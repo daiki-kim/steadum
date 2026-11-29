@@ -119,7 +119,7 @@ describe("squashed migrations (REL-2)", () => {
     expect(before.journal).toHaveLength(4);
 
     await expect(runMigrations(db.url)).rejects.toThrow(
-      new RegExp(`database "${db.name}" was migrated with the migrations squashed into 0000_init \\(REL-2\\).*recreate`),
+      new RegExp(`database "${db.name}" was migrated with the migrations squashed into 0000_init \\(REL-2\\); nothing was changed\\. Recreate it empty.*dropdb -U steadum --force ${db.name} && createdb -U steadum ${db.name}`),
     );
     expect({ schema: await schemaOf(db.url), journal: await journalOf(db.url) }).toEqual(before);
   });
