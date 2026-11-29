@@ -187,7 +187,9 @@ check_hardening() {
 
 check_version() {
   local body
-  body="$(curl --silent --fail --max-time 10 "https://localhost:$PROD_LOCAL_HTTPS_PORT/api/v1/version")" \
+  # Caddy may still be issuing its local certificate right after `up --wait`.
+  body="$(curl --silent --fail --max-time 10 --retry 12 --retry-delay 2 --retry-all-errors \
+    "https://localhost:$PROD_LOCAL_HTTPS_PORT/api/v1/version")" \
     || fail "version through Caddy failed"
   [[ "$body" == "{\"release\":\"$1\"}" ]] || fail "version is $body, expected $1"
 }
