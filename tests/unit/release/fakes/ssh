@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Fake `ssh HOST COMMAND...`: records the call; with FAKE_SSH_EXEC=1 runs the
+# command locally (the "production host" is this machine).
+set -euo pipefail
+host="$1"
+shift
+printf 'ssh %s %s\n' "$host" "$*" >>"$FAKE_LOG"
+if [[ "${FAKE_SSH_EXEC:-0}" == 1 ]]; then
+  exec bash -c "$*"
+fi

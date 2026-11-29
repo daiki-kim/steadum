@@ -1,0 +1,209 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { expect, test } from "../fixtures";
+import { waitForLayoutSettled } from "../support/layout";
+import { DAY, fixContributions, NOW, seedOwner, type Locale } from "./seed";
+
+/** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
+const SESSION_STARTED = new Date(`${DAY}T18:40:00+09:00`).toISOString();
+
+/**
+ * Visual snapshots (B-062) of the five areas, the workouts day screen (UX-1) and the login screen, at 390px
+ * and 1280px, in Japanese and English, and of the meals screen at 1024px
+ * (FIX-7). Baselines are made on macOS
+ * (lessons: no CI) and kept per platform (`snapshotPathTemplate`); on other
+ * platforms there is no baseline, so the suite is skipped there. Run
+ * `npx playwright test tests/e2e/visual --update-snapshots` after an intended
+ * change, look at every changed png, and commit them (B-062).
+ *
+ * The data is fixed (./seed.ts), the browser clock is fixed at 2026-06-15
+ * 19:30 in Tokyo, and the consistency map response is fixed to that day. Nothing
+ * on these screens depends on the real time: the body goal's days to its
+ * deadline and the settings' "today in this time zone" follow the browser's
+ * clock since GAP-8, so they are in the images too. Only the Google button on
+ * the login screen is masked (Google draws it).
+ */
+
+test.skip(process.platform !== "darwin", "visual baselines are made and compared on macOS only (decisions B-062)");
+
+/**
+ * At most 100 pixels may differ. A ratio (0.2% was tried) let a label that
+ * wrapped one character differently pass on a 390×2200 page; the same build
+ * renders the same pixels, so the allowance only absorbs stray antialiasing.
+ */
+const MAX_DIFF_PIXELS = 100;
+/**
+ * A pixel counts as different from a colour distance of 0.01 (Playwright's
+ * default 0.2 is blind to the tonal surfaces of DESIGN.md: an input on
+ * surface-high against surface-highest, #1d2024 vs #23262a, passed as equal).
+ */
+const PIXEL_THRESHOLD = 0.01;
+
+const WIDTHS = [
+  { name: "mobile", width: 390, height: 844 },
+  { name: "desktop", width: 1280, height: 800 },
+] as const;
+const LOCALES: Locale[] = ["ja", "en"];
+
+const GIS = "https://accounts.google.com/gsi/client";
+
+/** Replaces Google's script with a plain button (the real one is drawn by Google and is masked). */
+async function fakeGoogle(page: Page) {
+  await page.route(GIS, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { id: {
+        initialize() {},
+        renderButton(host) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Google";
+          button.style.cssText = "width:280px;height:44px;border-radius:22px";
+          host.replaceChildren(button);
+        },
+      } } };`,
+    }),
+  );
+}
+
+/**
+ * The whole page in one image. A `fullPage` capture leaves the fixed bars
+ * (bottom navigation, action bar) where the first viewport ends, over the
+ * middle of the content, so the viewport is grown to the page's height
+ * instead: the bars then sit at the bottom, as after scrolling to the end.
+ */
+async function snapshot(page: Page, name: string, mask: Locator[] = []) {
+  await waitForLayoutSettled(page);
+  const width = page.viewportSize()!.width;
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width, height });
+  await waitForLayoutSettled(page);
+  // Nothing may be hovered from loading (a hover colour would show in one run only).
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot(name, { maxDiffPixels: MAX_DIFF_PIXELS, threshold: PIXEL_THRESHOLD, mask });
+}
+
+/**
+ * Whether the inline element sits on one line and inside `container`
+ * (FIX-7: a label that wraps mid-word, or a part that sticks out, fails).
+ */
+async function expectOneLineInside(element: Locator, container: Locator) {
+  await expect(element).toBeVisible();
+  const outer = (await container.boundingBox())!;
+  const { lines, right } = await element.evaluate((node) => ({ lines: node.getClientRects().length, right: node.getBoundingClientRect().right }));
+  expect(lines, `${await element.textContent()} is on one line`).toBe(1);
+  expect(right).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+}
+
+for (const size of WIDTHS) {
+  for (const locale of LOCALES) {
+    test.describe(`${size.name} ${size.width}px ${locale}`, () => {
+      test.use({ viewport: { width: size.width, height: size.height } });
+
+      test.beforeEach(async ({ page }) => {
+        await page.clock.setFixedTime(NOW);
+        await fixContributions(page);
+      });
+
+      test("login", async ({ page, context }) => {
+        await fakeGoogle(page);
+        await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+        await page.goto("/login");
+        await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
+        await snapshot(page, `login-${size.name}-${locale}.png`, [page.locator(".login-google__button")]);
+      });
+
+      test("today", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/today");
+        // The days to the deadline count from the browser's (fixed) today, not the server's.
+        await expect(page.getByTestId("goal-deadline-days")).toHaveText(locale === "en" ? " (90 days left)" : "(あと 90 日)");
+        await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);
+        await expect(page.locator('#main a[href^="/workouts/sessions/"]').first()).toBeVisible();
+        await expect(page.locator(".td-maps [data-level='4']").first()).toBeVisible();
+        await snapshot(page, `today-${size.name}-${locale}.png`);
+      });
+
+      test("workout session", async ({ page, context }) => {
+        const { sessionId } = await seedOwner(page, context, locale);
+        await page.goto(`/workouts/sessions/${sessionId}`);
+        await expect(page.getByRole("article")).toHaveCount(2);
+        await expect(page.getByRole("article").first().getByRole("listitem").first()).toBeVisible();
+        // The start breaks only between its date and its time, never inside either (FIX-7).
+        const started = page.getByTestId("session-started");
+        await expect(started).toHaveAttribute("datetime", SESSION_STARTED);
+        const parts = started.locator(".wk-summary__part");
+        await expect(parts).toHaveText(locale === "en" ? ["Jun 15, 2026", "6:40 PM"] : ["2026/06/15", "18:40"]);
+        for (const part of await parts.all()) await expectOneLineInside(part, page.locator(".wk-summary"));
+        await snapshot(page, `session-${size.name}-${locale}.png`);
+      });
+
+      test("workouts day", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/workouts");
+        // The area nav (UX-1) above the day, the seeded session and template on the fixed day.
+        await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "筋トレのメニュー" })).toBeVisible();
+        await expect(page.locator(".wk-day-row").first()).toBeVisible();
+        await expect(page.locator(".wk-template").first()).toBeVisible();
+        await expect(page.locator(".wk-date")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        await snapshot(page, `workouts-${size.name}-${locale}.png`);
+      });
+
+      test("meals", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/meals");
+        await expect(page.locator(".ml-entry").first()).toBeVisible();
+        await snapshot(page, `meals-${size.name}-${locale}.png`);
+      });
+
+      test("progress", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/progress");
+        await expect(page.getByTestId("goal-deadline-days")).toHaveText(locale === "en" ? " (90 days left)" : "(あと 90 日)");
+        await expect(page.getByTestId("body-weight-chart")).toBeVisible();
+        await expect(page.locator("[data-level='4']").first()).toBeVisible();
+        await snapshot(page, `progress-${size.name}-${locale}.png`);
+      });
+
+      test("settings", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/settings");
+        await expect(page.getByTestId("time-zone-today")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // The link to the export is not split mid-word (FIX-7: the Japanese label broke inside "export" at 390px).
+        const exportLink = page.locator(".settings-delete__link");
+        await expectOneLineInside(exportLink, exportLink.locator("xpath=.."));
+        await snapshot(page, `settings-${size.name}-${locale}.png`);
+      });
+    });
+  }
+}
+
+/**
+ * The meals screen at 1024px (FIX-7): the first width with two columns, where
+ * the summary column is narrow enough that its macro cards stack in one
+ * column (container query, decisions B-062).
+ */
+for (const locale of LOCALES) {
+  test.describe(`tablet 1024px ${locale}`, () => {
+    test.use({ viewport: { width: 1024, height: 768 } });
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(NOW);
+      await fixContributions(page);
+    });
+
+    test("meals", async ({ page, context }) => {
+      await seedOwner(page, context, locale);
+      await page.goto("/meals");
+      await expect(page.locator(".ml-entry").first()).toBeVisible();
+      const macros = page.locator(".ml-macros").first();
+      await expect(macros).toBeVisible();
+      // One column: every card starts at the same left edge.
+      const lefts = await macros.locator(":scope > li").evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+      expect(lefts.length).toBeGreaterThan(1);
+      expect(new Set(lefts).size).toBe(1);
+      await snapshot(page, `meals-tablet-${locale}.png`);
+    });
+  });
+}

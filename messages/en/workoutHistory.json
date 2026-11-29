@@ -1,0 +1,19 @@
+{
+  "title": "Workout history",
+  "loading": "Loading history",
+  "unavailableBody": "The history could not be loaded",
+  "emptyTitle": "No completed sessions yet",
+  "emptyAction": "Record a workout",
+  "untitled": "Untitled session",
+  "openDay": "Open the record of {date}",
+  "duration": "{hours, plural, =0 {} other {# h }}{minutes, number} min",
+  "workingSets": "{count, plural, one {# working set} other {# working sets}}",
+  "volume": "{value} kg",
+  "reps": "{value} reps",
+  "noWorkingSets": "No working sets",
+  "sessionVolume": "Total volume {value} kg",
+  "progressLink": "{name} progress",
+  "loadMore": "Show more",
+  "loadingMore": "Loading",
+  "listLabel": "Completed sessions"
+}

@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Fake `docker` for tests/unit/release: records every call in $FAKE_LOG and
+# answers from FAKE_* variables instead of touching a daemon.
+#   FAKE_COMPOSE_VERSION   `docker compose version --short` (default 2.27.1)
+#   FAKE_CONFIG_STATUS     exit status of `docker compose ... config`
+#   FAKE_BAD_IMAGE         `compose up` fails while STEADUM_IMAGE is this ref
+#   FAKE_APP_RELEASE       release reported by the app (default $RELEASE_SHA)
+#   FAKE_RUNNING           services with a running container ("db app caddy")
+#   FAKE_STOPPED           services with a stopped container
+#   FAKE_ONEOFF            services with a one-off (`compose run`) container,
+#                          listed first unless filtered by oneoff=False
+#   FAKE_VOLUMES           existing volume names
+#   FAKE_NETWORKS          existing project networks ("backend egress")
+#   FAKE_BACKEND_IPRANGE   IPRange of the backend network
+#   FAKE_PREV_IMAGE        image of the running app container
+#   FAKE_PREV_RELEASE      RELEASE env of the running app container
+#   FAKE_PREV_DATABASE     database in the running app container's DATABASE_URL
+#                          (default steadum_v2; "steadum" = the pre-rebuild app)
+#   FAKE_PREV_DATABASE_URL the whole DATABASE_URL (overrides FAKE_PREV_DATABASE)
+#   FAKE_DBS               databases listed by psql (newline separated)
+#   FAKE_CONNECTIONS       count answered for pg_stat_activity (default 0)
+#   FAKE_DROP_STATUS       exit status of `DROP DATABASE` (default 0)
+#   FAKE_DROP_IGNORED      1: `DROP DATABASE` succeeds but the database stays listed
+#   FAKE_APP_READY_STATUS  exit status of `docker exec cid-app node ...` (default 0)
+#   FAKE_DUMP_FAIL         database names whose pg_dump fails
+#   FAKE_DUMP_INCOMPLETE   database names whose dump lacks the end marker
+#   FAKE_BUILD_STATUS      exit status of `docker buildx build`
+set -euo pipefail
+
+printf 'docker %s | image=%s release=%s\n' "$*" "${STEADUM_IMAGE:-}" "${RELEASE_SHA:-}" >>"$FAKE_LOG"
+
+project="${COMPOSE_PROJECT_NAME:-steadum-production}"
+has() { [[ " $1 " == *" $2 "* ]]; }
+
+service_from_filters() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in label=com.docker.compose.service=*) printf '%s' "${arg#label=com.docker.compose.service=}" ;; esac
+  done
+}
+
+case "${1:-}" in
+  compose)
+    shift
+    args=" $* "
+    if [[ "$args" == *" version "* ]]; then
+      printf '%s\n' "${FAKE_COMPOSE_VERSION:-2.27.1}"
+      exit 0
+    fi
+    if [[ "$args" == *" config "* ]]; then
+      exit "${FAKE_CONFIG_STATUS:-0}"
+    fi
+    if [[ "$args" == *" up "* ]]; then
+      [[ "${STEADUM_IMAGE:-}" != "${FAKE_BAD_IMAGE:-none}" ]] || exit 1
+      exit 0
+    fi
+    if [[ "$args" == *" exec "* && "$args" == *" app "* ]]; then
+      printf '{"release":"%s"}' "${FAKE_APP_RELEASE:-${RELEASE_SHA:-}}"
+      exit 0
+    fi
+    exit 0
+    ;;
+  ps)
+    shift
+    all=0
+    [[ " $* " == *" -aq "* || " $* " == *" -a "* ]] && all=1
+    [[ " $* " == *"label=com.docker.compose.project=$project"* ]] || exit 0
+    service="$(service_from_filters "$@")"
+    if has "${FAKE_ONEOFF:-}" "$service" && [[ " $* " != *"label=com.docker.compose.oneoff=False"* ]]; then
+      printf 'cid-oneoff-%s\n' "$service"
+    fi
+    if has "${FAKE_RUNNING:-}" "$service"; then
+      printf 'cid-%s\n' "$service"
+    elif [[ $all == 1 ]] && has "${FAKE_STOPPED:-}" "$service"; then
+      printf 'cid-%s\n' "$service"
+    fi
+    ;;
+  inspect)
+    if [[ " $* " == *"Config.Image"* ]]; then
+      printf '%s\n' "${FAKE_PREV_IMAGE:-}"
+    else
+      url="${FAKE_PREV_DATABASE_URL:-postgres://steadum:pw@db:5432/${FAKE_PREV_DATABASE:-steadum_v2}?sslmode=disable}"
+      printf 'PATH=/usr/bin\nDATABASE_URL=%s\nRELEASE=%s\n\n' "$url" "${FAKE_PREV_RELEASE:-}"
+    fi
+    ;;
+  volume)
+    name="${*: -1}"
+    has "${FAKE_VOLUMES:-}" "$name" || exit 1
+    printf '%s\n' "$name"
+    ;;
+  network)
+    name="${*: -1}"
+    short="${name#"$project"_}"
+    has "${FAKE_NETWORKS-backend egress}" "$short" || exit 1
+    if [[ "$short" == backend ]]; then
+      printf '%s \n' "${FAKE_BACKEND_IPRANGE-172.30.0.128/25}"
+    else
+      printf '%s\n' "$name"
+    fi
+    ;;
+  exec)
+    shift
+    if [[ "${1:-}" == cid-app && " $* " == *" node "* ]]; then
+      exit "${FAKE_APP_READY_STATUS:-0}"
+    fi
+    [[ "${1:-}" == cid-db ]] || exit 1
+    if [[ " $* " == *" psql "* && "$*" == *"pg_stat_activity"* ]]; then
+      printf '%s\n' "${FAKE_CONNECTIONS:-0}"
+      exit 0
+    fi
+    # Dropped databases are remembered next to the call log.
+    dropped="$FAKE_LOG.dropped"
+    if [[ " $* " == *" psql "* && "$*" == *"DROP DATABASE"* ]]; then
+      [[ "${FAKE_DROP_STATUS:-0}" == 0 ]] || exit "$FAKE_DROP_STATUS"
+      [[ "${FAKE_DROP_IGNORED:-0}" == 1 ]] || { sql="${*: -1}"; printf '%s\n' "${sql#DROP DATABASE }" >>"$dropped"; }
+      exit 0
+    fi
+    if [[ " $* " == *" psql "* ]]; then
+      printf '%s\n' "${FAKE_DBS-steadum_v2
+steadum}" | grep -vxF -f <(cat "$dropped" 2>/dev/null || true) || true
+      exit 0
+    fi
+    if [[ " $* " == *" pg_dump "* ]]; then
+      db="${*: -1}"
+      if has "${FAKE_DUMP_FAIL:-}" "$db"; then
+        echo "pg_dump: error: connection failed" >&2
+        exit 1
+      fi
+      printf -- '-- dump of %s\nCREATE TABLE t (id int);\n' "$db"
+      has "${FAKE_DUMP_INCOMPLETE:-}" "$db" || printf -- '-- PostgreSQL database dump complete\n'
+      exit 0
+    fi
+    exit 1
+    ;;
+  pull)
+    ;;
+  buildx)
+    status="${FAKE_BUILD_STATUS:-0}"
+    [[ "$status" == 0 ]] || exit "$status"
+    prev=""
+    for arg in "$@"; do
+      if [[ "$prev" == --metadata-file ]]; then
+        printf '{"containerimage.digest":"sha256:%s","image.name":"x"}\n' "$(printf 'a%.0s' {1..64})" >"$arg"
+      fi
+      prev="$arg"
+    done
+    ;;
+  *)
+    exit 0
+    ;;
+esac

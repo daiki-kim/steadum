@@ -1,0 +1,466 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import { gsubFeatures, variationAxes } from "../../tests/support/woff2";
+
+/**
+ * STYLE-1 (PO, 2026-11-29): a quiet Linear/Tailscale-like finish. Colors,
+ * layout and copy stay; these are the finish rules every stylesheet keeps
+ * (DESIGN.md Creative direction / Tokens).
+ */
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const files = execFileSync("git", ["ls-files", "*.css"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter(Boolean);
+const sheets = files.map((file) => ({
+  file,
+  css: readFileSync(`${root}/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""),
+}));
+const tokensCss = readFileSync(new URL("./styles/tokens.css", import.meta.url), "utf8");
+const componentsCss = sheets.find((s) => s.file === "src/ui/styles/components.css")!.css;
+const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+const packageJson = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+
+type Declaration = { file: string; property: string; value: string };
+
+/** Every declaration of every sheet whose property name matches `property` (a regex source). */
+function declarationsIn(list: { file: string; css: string }[], property: string): Declaration[] {
+  const out: Declaration[] = [];
+  const pattern = new RegExp(`(?:^|[;{\\s])(${property})\\s*:\\s*([^;}]+)`, "g");
+  for (const { file, css } of list) {
+    for (const match of css.matchAll(pattern)) out.push({ file, property: match[1]!, value: match[2]!.replace(/!important/, "").trim() });
+  }
+  return out;
+}
+const declarations = (property: string) => declarationsIn(sheets, property);
+
+/** The custom properties of tokens.css, `--name` → value. */
+function tokenValues(css: string): Map<string, string> {
+  return new Map([...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+}
+const tokens = tokenValues(tokensCss);
+
+/** Splits on commas that are not inside parentheses (shadow layers, transition lists). */
+function layers(value: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of value) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (char === "," && depth === 0) {
+      out.push(current.trim());
+      current = "";
+    } else current += char;
+  }
+  out.push(current.trim());
+  return out.filter(Boolean);
+}
+
+// --- the rules, each a function so a violating example can be fed to it below ---
+
+/** Weights above 600 (or bold/bolder) in font-weight, the font shorthand, or a --weight-* token. */
+function heavyWeights(list: { file: string; css: string }[]): Declaration[] {
+  const tooHeavy = (word: string) => /^(bold|bolder)$/.test(word) || (/^\d+$/.test(word) && Number(word) > 600);
+  const weights = declarationsIn(list, "font-weight").filter(({ value }) => tooHeavy(value));
+  // In `font: [style] [variant] [weight] size[/line-height] family`, a unitless integer word is the weight.
+  const shorthand = declarationsIn(list, "font").filter(({ value }) => value.split(/\s+/).some(tooHeavy));
+  const custom = declarationsIn(list, "--weight-[a-z-]+").filter(({ value }) => tooHeavy(value));
+  return [...weights, ...shorthand, ...custom];
+}
+
+/** Outer shadows that are not a faint dark drop (`0 Npx Npx rgb(0 0 0 / N%)`): glows, halos, colored shadows. */
+function glowingShadows(list: { file: string; css: string }[]): Declaration[] {
+  const drop = /^0 \d+px \d+px rgb\(0 0 0 \/ \d+%\)$/;
+  const bad: Declaration[] = [];
+  for (const declaration of declarationsIn(list, "box-shadow|text-shadow")) {
+    if (declaration.value === "none") continue;
+    // Inset layers of a box draw lines and bars; every other layer, each on its own, must be a dark drop.
+    const isLine = (layer: string) => declaration.property === "box-shadow" && /\binset\b/.test(layer);
+    if (layers(declaration.value).some((layer) => !isLine(layer) && !drop.test(layer))) bad.push(declaration);
+  }
+  for (const declaration of declarationsIn(list, "filter|backdrop-filter")) {
+    for (const shadow of declaration.value.matchAll(/drop-shadow\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) {
+      if (!drop.test(shadow[1]!.trim())) bad.push(declaration);
+    }
+  }
+  return bad;
+}
+
+/** Radii above 10px (rem/em counted at 16px), and any percentage other than 50% (a circle). */
+function largeRadii(list: { file: string; css: string }[]): Declaration[] {
+  return declarationsIn(list, "border(?:-[a-z]+)*-radius").filter(({ value }) =>
+    [...value.matchAll(/(\d*\.?\d+)(px|rem|em|%)/g)].some(([, n, unit]) => {
+      if (unit === "%") return Number(n) !== 50;
+      return Number(n) * (unit === "px" ? 1 : 16) > 10;
+    }),
+  );
+}
+
+/** Durations above 150ms in transitions, animations and --motion-* tokens. An infinite loop (a spinner) is a status, not a transition. */
+function slowMotion(list: { file: string; css: string }[]): Declaration[] {
+  const seconds = (value: string) =>
+    [...value.matchAll(/(?:^|[\s,(])(\d*\.?\d+)(ms|s)\b/g)].map(([, n, unit]) => Number(n) / (unit === "ms" ? 1000 : 1));
+  return declarationsIn(list, "transition(?:-duration)?|animation(?:-duration)?|--motion-[a-z-]+").filter(({ property, value }) =>
+    layers(value).some((layer) => {
+      if (property.startsWith("animation") && /\binfinite\b/.test(layer)) return false;
+      return seconds(layer).some((s) => s > 0.15);
+    }),
+  );
+}
+
+/** WCAG relative luminance of `#rrggbb`. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+/** A token's value with var() references followed to a hex color. */
+function resolve(name: string): string {
+  let value = tokens.get(name)!;
+  for (let i = 0; i < 5 && value.startsWith("var("); i += 1) value = tokens.get(value.slice(4, -1).trim())!;
+  return value;
+}
+
+const one = (css: string) => [{ file: "example.css", css }];
+
+/** Declarations that use the workout (primary) accent directly (UX-8: meal areas take the area or meal accent). */
+function workoutAccentIn(list: { file: string; css: string }[]): Declaration[] {
+  return declarationsIn(list, "[a-z-]+").filter(({ value }) => /var\(--color-(primary|on-primary|workout|on-workout)\)/.test(value));
+}
+
+/** Every accent and on-accent token: the area accents, the brand and the state colours. */
+const accentVar = /var\(--color-(?:on-)?(?:primary|secondary|tertiary|workout|meal|accent)\)/;
+/**
+ * UX-9 (PO): the parts every screen shares for secondary actions — outlined and text buttons, text
+ * links, disclosure toggles, the focus ring, the loading spinner and the retrying state — are
+ * neutral. Navigation items (the current place is an area mark) and the skip link (the brand) are not
+ * secondary actions.
+ */
+function isNeutralPart(selector: string): boolean {
+  if (/nav__link|skip-link/.test(selector)) return false;
+  return /\.ui-button--(?:secondary|ghost)\b|(?:^|[\s>+~])a(?=$|[.:[\s])|link|__back\b|summary\b|\.ui-loading__spinner|--retrying\b|:focus/.test(selector);
+}
+/** Declarations in the rules of neutral parts (or any outline) that name an accent. */
+function accentsOnNeutralParts(list: { file: string; css: string }[]): Declaration[] {
+  const bad: Declaration[] = [];
+  for (const { file, css } of list) {
+    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const neutral = selector!.split(",").some((part) => isNeutralPart(part.trim()));
+      for (const declaration of declarationsIn([{ file, css: `{${body}}` }], "[a-z-]+")) {
+        if (!accentVar.test(declaration.value)) continue;
+        if (neutral || /^outline(?:-color)?$/.test(declaration.property)) bad.push({ ...declaration, file: `${file} ${selector!.trim()}` });
+      }
+    }
+  }
+  return bad;
+}
+
+/** Font weights written as a number instead of a --weight-* token (the token is the one switch, STYLE-2). */
+function literalWeights(list: { file: string; css: string }[]): Declaration[] {
+  const numeric = /(?:^|\s)(\d{3}|bold|bolder|lighter)(?:\s|$)/;
+  const weights = declarationsIn(list, "font-weight").filter(({ value }) => !/^(var\(--weight-[a-z-]+\)|inherit|normal)$/.test(value));
+  const shorthand = declarationsIn(list, "font").filter(({ value }) => numeric.test(value));
+  return [...weights, ...shorthand];
+}
+
+/** `rgb(r g b …)`, `rgba(r, g, b, …)` and `#rrggbb` spellings of the accent colors outside tokens.css. */
+function rawAccents(list: { file: string; css: string }[], accents: string[]): Declaration[] {
+  const bad: Declaration[] = [];
+  for (const hex of accents) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const pattern = new RegExp(`rgba?\\(\\s*${r}[\\s,]+${g}[\\s,]+${b}\\b|${hex}\\b`, "i");
+    for (const declaration of declarationsIn(list, "[a-z-]+")) if (pattern.test(declaration.value)) bad.push(declaration);
+  }
+  return bad;
+}
+
+/** `color-mix(in srgb, a p%, b)` of two `#rrggbb` colors, as the browser computes it (gamma-encoded sRGB). */
+function mix(a: string, b: string, percent: number): string {
+  const p = percent / 100;
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(channel(a, i) * p + channel(b, i) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+const accentNames = ["--color-primary", "--color-secondary", "--color-tertiary", "--color-error"];
+const surfaceNames = [...tokens.keys()].filter((name) => name === "--color-bg" || name.startsWith("--color-surface"));
+
+describe("style contract", () => {
+  it("reads every tracked stylesheet", () => {
+    expect(files).toContain("src/ui/styles/components.css");
+    expect(files.length).toBeGreaterThan(10);
+  });
+
+  it("uses one Inter family for headings and body (no Space Grotesk)", () => {
+    expect(layout).not.toMatch(/space-grotesk/i);
+    expect(packageJson).not.toMatch(/space-grotesk/i);
+    expect(tokensCss).not.toMatch(/Space Grotesk/);
+    expect(tokens.get("--font-display-stack")).toBe("var(--font-body-stack)");
+  });
+
+  it("keeps weights at 600 or below", () => {
+    expect(heavyWeights(sheets)).toEqual([]);
+    expect([...tokens].filter(([name]) => name.startsWith("--weight-")).length).toBeGreaterThan(0);
+  });
+
+  it("catches a heavy weight in font-weight, the font shorthand and a --weight-* token", () => {
+    expect(heavyWeights(one(".x { font-weight: 650; }"))).toHaveLength(1);
+    expect(heavyWeights(one(".x { font-weight: bold; }"))).toHaveLength(1);
+    expect(heavyWeights(one(".x { font: 700 1rem/1.2 Inter, sans-serif; }"))).toHaveLength(1);
+    expect(heavyWeights(one(":root { --weight-heavy: 800; }"))).toHaveLength(1);
+    expect(heavyWeights(one(".x { font: inherit; font-weight: 600; }"))).toEqual([]);
+  });
+
+  it("sets tabular figures on the whole page", () => {
+    expect(componentsCss).toMatch(/html\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+  });
+
+  it("has no glow, glass or decorative gradient", () => {
+    expect(tokensCss).not.toMatch(/--glow|--glass/);
+    for (const { file, css } of sheets) expect(css, file).not.toMatch(/--glow|--glass|radial-gradient/);
+    expect(glowingShadows(sheets)).toEqual([]);
+  });
+
+  it("catches a glow in any shadow layer, a text shadow and a drop-shadow filter", () => {
+    expect(glowingShadows(one(".x { box-shadow: 0 0 32px rgb(202 253 0 / 18%); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { box-shadow: inset 0 0 0 1px red, 0 0 24px rgb(202 253 0 / 30%); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { text-shadow: 0 0 8px rgb(0 244 254 / 50%); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { filter: drop-shadow(0 0 12px rgb(202 253 0 / 40%)); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { box-shadow: inset 0 -2px 0 var(--color-primary), 0 8px 24px rgb(0 0 0 / 35%); }"))).toEqual([]);
+  });
+
+  it("keeps radii between 6px and 10px (circles are written 50%; pills only through --radius-pill)", () => {
+    expect(tokens.get("--radius-control")).toBe("6px");
+    expect(tokens.get("--radius-card")).toBe("8px");
+    expect(tokens.get("--radius-panel")).toBe("10px");
+    expect(largeRadii(sheets)).toEqual([]);
+  });
+
+  it("catches a large radius in px, rem, em and a percentage other than a circle", () => {
+    expect(largeRadii(one(".x { border-radius: 24px; }"))).toHaveLength(1);
+    expect(largeRadii(one(".x { border-radius: 1rem; }"))).toHaveLength(1);
+    expect(largeRadii(one(".x { border-top-left-radius: 0.75em; }"))).toHaveLength(1);
+    expect(largeRadii(one(".x { border-radius: 30%; }"))).toHaveLength(1);
+    expect(largeRadii(one(".x { border-radius: 50%; } .y { border-radius: 0.5rem; }"))).toEqual([]);
+  });
+
+  it("separates surfaces with a faint 1px line token", () => {
+    expect(tokens.get("--color-line")).toMatch(/^rgb\(255 255 255 \/ ([6-9]|10)%\)$/);
+  });
+
+  it("draws input boundaries at 3:1 or more against every surface (WCAG 1.4.11)", () => {
+    const line = resolve("--color-input-line");
+    expect(line).toMatch(/^#[0-9a-f]{6}$/);
+    const surfaces = [...tokens.keys()].filter((name) => name === "--color-bg" || name.startsWith("--color-surface"));
+    expect(surfaces.length).toBeGreaterThanOrEqual(5);
+    for (const surface of surfaces) {
+      expect(contrast(line, resolve(surface)), surface).toBeGreaterThanOrEqual(3);
+    }
+    expect(componentsCss).toMatch(/\.ui-field__input\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--color-input-line\)/);
+  });
+
+  it("keeps transitions short (150ms or less)", () => {
+    expect(slowMotion(sheets)).toEqual([]);
+    expect(slowMotion([{ file: "tokens.css", css: tokensCss }])).toEqual([]);
+  });
+
+  it("catches a slow transition in s or ms, a duration property, an animation and a --motion-* token", () => {
+    expect(slowMotion(one(".x { transition: color 0.3s ease; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition: color 300ms ease; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition-duration: 200ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { animation: fade 400ms ease-out; }"))).toHaveLength(1);
+    expect(slowMotion(one(":root { --motion-slow: 250ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition: color 120ms ease 0s; animation: spin 0.8s linear infinite; }"))).toEqual([]);
+  });
+
+  it("loads Inter 4 variable (the font of linear.app) with the cv01, ss03 and zero features and the opsz axis", () => {
+    const src = layout.match(/localFont\(\{\s*src:\s*"([^"]+)"/)?.[1];
+    expect(src).toBe("../../node_modules/inter-ui/variable-latin/InterVariable-subset.woff2");
+    const file = readFileSync(new URL(src!, new URL("../app/", import.meta.url)));
+    expect([...gsubFeatures(file)]).toEqual(expect.arrayContaining(["cv01", "ss03", "zero", "tnum"]));
+    expect(variationAxes(file).sort()).toEqual(["opsz", "wght"]);
+    expect(JSON.parse(packageJson).dependencies["inter-ui"]).toBe("4.1.1");
+    expect(packageJson).not.toMatch(/@fontsource/);
+  });
+
+  it("reads font features through a token that matches linear.app (cv01, ss03; zero in tables)", () => {
+    expect(tokens.get("--font-features")).toBe('"cv01", "ss03"');
+    expect(tokens.get("--font-features-table")).toBe('"cv01", "ss03", "zero"');
+    expect(componentsCss).toMatch(/html\s*\{[^}]*font-feature-settings:\s*var\(--font-features\)/);
+    expect(componentsCss).toMatch(/table\s*\{[^}]*font-feature-settings:\s*var\(--font-features-table\)/);
+    expect(declarations("font-feature-settings").filter(({ value }) => !value.startsWith("var(--font-features"))).toEqual([]);
+  });
+
+  it("uses linear.app's weights (400, 510, 590) and heading tracking (-0.022em) from tokens", () => {
+    expect(tokens.get("--weight-regular")).toBe("400");
+    expect(tokens.get("--weight-medium")).toBe("510");
+    expect(tokens.get("--weight-strong")).toBe("590");
+    expect(tokens.get("--tracking-heading")).toBe("-0.022em");
+    expect(componentsCss).toMatch(/h1,\s*h2,\s*h3\s*\{[^}]*letter-spacing:\s*var\(--tracking-heading\)/);
+    expect(literalWeights(sheets)).toEqual([]);
+  });
+
+  it("catches a number weight in font-weight and the font shorthand", () => {
+    expect(literalWeights(one(".x { font-weight: 600; }"))).toHaveLength(1);
+    expect(literalWeights(one(".x { font-weight: bold; }"))).toHaveLength(1);
+    expect(literalWeights(one(".x { font: 500 1rem/1.2 sans-serif; }"))).toHaveLength(1);
+    expect(literalWeights(one(".x { font: inherit; font-weight: var(--weight-strong); } .y { font-weight: normal; }"))).toEqual([]);
+  });
+
+  it("falls back to a Japanese system font before any generic or western system font", () => {
+    const stack = layers(tokens.get("--font-body-stack")!);
+    expect(stack.slice(0, 2)).toEqual(["var(--font-body)", '"Inter Variable"']);
+    const japanese = stack.findIndex((family) => /Hiragino Sans/.test(family));
+    const western = stack.findIndex((family) => /SF Pro|-apple-system|BlinkMacSystemFont|system-ui|Segoe UI|Roboto|sans-serif/.test(family));
+    expect(japanese).toBeGreaterThan(1);
+    expect(western).toBeGreaterThan(japanese);
+    expect(stack.at(-1)).toBe("sans-serif");
+  });
+
+  it("keeps every accent readable as text (4.5:1) on every surface, and the primary button's text on its fill", () => {
+    expect(surfaceNames).toHaveLength(5);
+    for (const accent of accentNames) {
+      for (const surface of surfaceNames) {
+        expect(contrast(resolve(accent), resolve(surface)), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(resolve("--color-on-primary"), resolve("--color-primary"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("draws the focus ring at 3:1 or more on every surface", () => {
+    for (const surface of surfaceNames) {
+      expect(contrast(resolve("--focus-ring-color"), resolve(surface)), surface).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("keeps every heatmap level mark at 3:1 or more on the card, one step apart from the next, in each map's area accent (UX-7, UX-8)", () => {
+    const heatmap = sheets.find((s) => s.file === "src/features/heatmap/heatmap.css")!.css;
+    // Workouts in the workout accent (green), meals in the meal accent (sky blue): the areas' own colours (UX-8).
+    const tones = [...heatmap.matchAll(/(\.hm(?:\[data-kind="([a-z]+)"\])?)\s*\{[^}]*--hm-tone:\s*([^;]+);/g)].map(([, , kind, tone]) => [kind ?? "default", tone]);
+    expect(tones).toEqual([
+      ["default", "var(--color-workout)"],
+      ["meals", "var(--color-meal)"],
+    ]);
+    expect(resolve("--color-workout")).toBe(resolve("--color-primary"));
+    expect(resolve("--color-meal")).toBe(resolve("--color-secondary"));
+    const levels = [...heatmap.matchAll(/\[data-level="(\d)"\] > \.hm__mark \{([^}]*)\}/g)];
+    expect(levels.map(([, level]) => level)).toEqual(["1", "2", "3", "4"]);
+    // Shade only: no level sets its own size (UX-7).
+    for (const [, level, body] of levels) expect(body, `level ${level}`).not.toMatch(/\b(width|height)\s*:/);
+    for (const tone of ["--color-workout", "--color-meal"]) {
+      const colors = levels.map(([, level, body]) => {
+        const background = body!.match(/background:\s*([^;]+);/)![1]!;
+        const share = background.match(/color-mix\(in srgb, var\(--hm-tone\) (\d+)%, var\((--color-[a-z-]+)\)\)/);
+        if (!share) expect(background, `level ${level}`).toBe("var(--hm-tone)");
+        return share ? mix(resolve(tone), resolve(share[2]!), Number(share[1])) : resolve(tone);
+      });
+      for (const [i, color] of colors.entries()) {
+        expect(contrast(color, resolve("--color-surface-low")), `${tone} level ${i + 1} on the card`).toBeGreaterThanOrEqual(3);
+        // Neighbouring levels are told apart by shade alone: each a visible step brighter than the one below.
+        if (i > 0) expect(contrast(color, colors[i - 1]!), `${tone} level ${i + 1} against level ${i}`).toBeGreaterThanOrEqual(1.4);
+      }
+    }
+  });
+
+  /*
+   * UX-8 (PO): workouts are green, meals sky blue. The shared parts take the area accent
+   * (--color-accent, green by default), and a meal area (.ui-area--meal) switches it to the meal
+   * accent, whose filled button carries dark text at 4.5:1 or more.
+   */
+  it("gives the meal accent a dark text colour at 4.5:1 on its fill, as the primary has (UX-8)", () => {
+    expect(contrast(resolve("--color-on-meal"), resolve("--color-meal"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(resolve("--color-on-workout"), resolve("--color-workout"))).toBeGreaterThanOrEqual(4.5);
+    expect(resolve("--color-accent")).toBe(resolve("--color-workout"));
+    expect(resolve("--color-on-accent")).toBe(resolve("--color-on-workout"));
+  });
+
+  it("switches the area accent to the meal accent inside a meal area (UX-8)", () => {
+    const area = componentsCss.match(/\.ui-area--meal\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(area).toMatch(/--color-accent:\s*var\(--color-meal\)/);
+    expect(area).toMatch(/--color-on-accent:\s*var\(--color-on-meal\)/);
+    // The shared parts that mark an area read the area accent, not the primary.
+    for (const selector of [".ui-button--primary", '.ui-nav__link[aria-current="page"]', ".ui-segment__option.is-selected", ".ui-save-status--saved"]) {
+      const bodies = [...componentsCss.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter(([, sel]) => sel!.split(",").some((s) => s.trim().endsWith(selector)))
+        .map(([, , body]) => body!)
+        .join(";");
+      const save = sheets.find((s) => s.file === "src/ui/save/save.css")!.css;
+      const all = selector.startsWith(".ui-save") ? [...save.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => sel!.trim() === selector).map(([, , b]) => b).join(";") : bodies;
+      expect(all, selector).toMatch(/var\(--color-accent\)/);
+      expect(all, selector).not.toMatch(/var\(--color-primary\)|var\(--color-on-primary\)/);
+    }
+  });
+
+  it("never uses the workout accent in the meal features' stylesheets (UX-8)", () => {
+    const mealSheets = sheets.filter((s) => /^src\/features\/(meals|foods|menus)\//.test(s.file));
+    expect(mealSheets.map((s) => s.file).sort()).toEqual(["src/features/foods/foods.css", "src/features/meals/meals.css", "src/features/menus/menus.css"]);
+    expect(workoutAccentIn(mealSheets)).toEqual([]);
+    expect(workoutAccentIn(one(".x { color: var(--color-primary); }"))).toHaveLength(1);
+    expect(workoutAccentIn(one(".x { background: color-mix(in srgb, var(--color-workout) 12%, transparent); }"))).toHaveLength(1);
+    expect(workoutAccentIn(one(".x { color: var(--color-accent); }"))).toEqual([]);
+  });
+
+  it("tints with the accent tokens (color-mix), never a copied rgb() or hex of an accent", () => {
+    const accents = accentNames.filter((name) => name !== "--color-error").map(resolve);
+    const others = sheets.filter((s) => s.file !== "src/ui/styles/tokens.css");
+    expect(rawAccents(others, accents)).toEqual([]);
+    const [primary] = accents;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(primary!.slice(i, i + 2), 16));
+    expect(rawAccents(one(`.x { background: rgb(${r} ${g} ${b} / 12%); }`), accents)).toHaveLength(1);
+    expect(rawAccents(one(`.x { color: rgba(${r}, ${g}, ${b}, 0.5); }`), accents)).toHaveLength(1);
+    expect(rawAccents(one(`.x { border-color: ${primary}; }`), accents)).toHaveLength(1);
+    expect(rawAccents(one(".x { background: color-mix(in srgb, var(--color-primary) 12%, transparent); }"), accents)).toEqual([]);
+  });
+
+  /*
+   * UX-9 (PO, 2026-11-29): accents mark the areas, the primary action and states only. Outlined
+   * buttons, text links, the focus ring and the spinner are neutral on every screen.
+   */
+  it("draws secondary buttons, links, disclosure toggles, the spinner and the focus ring without an accent (UX-9)", () => {
+    expect(accentsOnNeutralParts(sheets)).toEqual([]);
+    for (const name of ["--focus-ring-color", "--color-link", "--color-link-underline"]) {
+      expect(tokens.get(name), name).not.toMatch(accentVar);
+      const value = resolve(name);
+      expect(value, name).toMatch(/^#[0-9a-f]{6}$/);
+      for (const accent of accentNames) expect(value, `${name} is not ${accent}`).not.toBe(resolve(accent));
+    }
+    const secondary = componentsCss.match(/\.ui-button--secondary\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(secondary).toMatch(/color:\s*var\(--color-text\)/);
+    expect(secondary).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--color-line-strong\)/);
+    expect(componentsCss).toMatch(/\.ui-loading__spinner\s*\{[^}]*border-top-color:\s*var\(--color-text-muted\)/);
+  });
+
+  it("keeps the neutral focus ring at 3:1 and link text at 4.5:1 on every surface (UX-9)", () => {
+    for (const surface of surfaceNames) {
+      expect(contrast(resolve("--focus-ring-color"), resolve(surface)), `ring on ${surface}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(resolve("--color-link"), resolve(surface)), `link on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(resolve("--color-text-muted"), resolve(surface)), `spinner on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("catches an accent on a secondary button, a link, a summary, the spinner, a focus rule and an outline (UX-9)", () => {
+    expect(accentsOnNeutralParts(one(".ui-button--secondary { color: var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".x .ui-button--ghost:hover { color: var(--color-accent); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".pg-table tbody th a { color: var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".wh-session__date a:hover { color: var(--color-primary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".settings-metabolism__link { color: var(--color-primary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".body-screen__back { color: var(--color-meal); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".wp-table summary { color: var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".ui-loading__spinner { border-top-color: var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".ui-save-status--retrying { color: var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".x:focus-visible { outline-color: var(--color-workout); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".x { outline: 2px solid var(--color-secondary); }"))).toHaveLength(1);
+    expect(accentsOnNeutralParts(one(".x { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }"))).toEqual([]);
+    expect(accentsOnNeutralParts(one('.ui-nav__link[aria-current="page"] { color: var(--color-accent); } .ui-skip-link { background: var(--color-primary); }'))).toEqual([]);
+    expect(accentsOnNeutralParts(one(".ui-button--primary { background: var(--color-accent); } .badge { color: var(--color-tertiary); }"))).toEqual([]);
+  });
+});

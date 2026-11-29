@@ -1,0 +1,237 @@
+/* Exercise progress (B-015). Tonal surfaces, a lime line on the near-black canvas (DESIGN.md Tokens). */
+.wp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.wp-back:hover {
+  color: var(--color-text);
+}
+
+.wp-hint {
+  margin: 0 0 16px;
+  color: var(--color-text-muted);
+}
+
+.wp-hint {
+  font-size: 0.875rem;
+}
+
+.wp-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.wp-card[aria-busy="true"] .wp-figure {
+  opacity: 0.6;
+}
+
+.wp-controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.wp-figure {
+  margin: 0;
+}
+
+/* Each switch is one row of equal options on a 390px screen ("All time" does not drop to a second row). */
+.wp-controls .ui-segment__options {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  justify-self: stretch;
+}
+
+.wp-controls .ui-segment__option {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.wp-chart {
+  display: grid;
+  gap: 8px;
+}
+
+.wp-chart__area {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 220px;
+  /* Room for the top dot and its hit area. */
+  padding: 12px 0;
+}
+
+.wp-chart__ticks {
+  position: relative;
+  min-width: 3ch;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.wp-chart__tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+
+.wp-chart__plot {
+  position: relative;
+  margin: 0 12px;
+}
+
+.wp-chart__grid {
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  height: 1px;
+  background: var(--color-surface-high);
+}
+
+.wp-chart__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wp-chart__line polyline {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* A 44px hit area around a 10px mark (DESIGN.md Layout tap targets). */
+.wp-chart__dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+}
+
+.wp-chart__mark {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.wp-chart__dot:hover .wp-chart__mark {
+  width: 14px;
+  height: 14px;
+  background: var(--color-text);
+}
+
+.wp-chart__x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: calc(3ch + 20px);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.wp-summary {
+  margin: 12px 0 0;
+  font-size: 0.9375rem;
+}
+
+.wp-table {
+  margin-top: 16px;
+}
+
+.wp-table summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.wp-table__scroll {
+  overflow-x: auto;
+}
+
+.wp-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-table th,
+.wp-table td {
+  padding: 4px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wp-table thead th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-strong);
+  /* Headers wrap so the four columns fit a 390px screen. */
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.wp-table thead th:first-child,
+.wp-table tbody th {
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+
+.wp-table tbody th a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.wp-table tbody th a:hover {
+  text-decoration-color: currentColor;
+}
+
+.wp-table tbody tr:nth-child(odd) {
+  background: var(--color-surface);
+}
+
+@media (min-width: 1024px) {
+  .wp-controls .ui-segment__options {
+    justify-self: start;
+  }
+
+  .wp-controls .ui-segment__option {
+    padding: 0 18px;
+  }
+
+  .wp-controls {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 24px;
+  }
+
+  .wp-chart__area {
+    height: 300px;
+  }
+}

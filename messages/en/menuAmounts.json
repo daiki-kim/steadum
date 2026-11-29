@@ -1,0 +1,6 @@
+{
+  "formFieldName": "default amount",
+  "adderFieldName": "{food}<sr>, amount this time</sr>",
+  "adderDefault": "Default {quantity}",
+  "pickQuantity": "Default amount"
+}

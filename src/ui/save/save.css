@@ -1,0 +1,216 @@
+/* Save states, conflicts, page errors and the app-wide unsent notice (B-006).
+   Every state is written out as text; color only reinforces it (spec 14). */
+
+.ui-save-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 1.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+.ui-save-status__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-high);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.ui-save-status--saved {
+  color: var(--color-accent);
+}
+
+.ui-save-status--retrying {
+  color: var(--color-text);
+}
+
+.ui-save-status--conflict,
+.ui-save-status--confirming {
+  color: var(--color-tertiary);
+}
+
+.ui-save-status--validationError,
+.ui-save-status--networkError {
+  color: var(--color-error);
+}
+
+.ui-save-status__reason {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ui-save-status__action,
+.ui-unsent__action {
+  min-height: var(--tap-target);
+  min-width: var(--tap-target);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.ui-save-status__action:hover,
+.ui-unsent__action:hover {
+  background: var(--color-surface-highest);
+}
+
+/* Conflict: latest value vs mine */
+.ui-conflict {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 0 var(--color-tertiary);
+}
+
+.ui-conflict__title {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-weight: var(--weight-strong);
+}
+
+.ui-conflict__values {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.ui-conflict__values dt {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ui-conflict__values dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ui-conflict__actions,
+.ui-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-confirm__actions {
+  justify-content: flex-end;
+}
+
+/* Page-level error: top of the screen, never under a single input */
+.ui-page-error {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: rgb(255 115 81 / 10%);
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+
+.ui-page-error__title {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.ui-page-error__description {
+  margin: 0;
+}
+
+/* App-wide unsent notice, at the top of every screen in the shell */
+.ui-unsent {
+  position: sticky;
+  top: calc(var(--mobile-header-height) + 8px);
+  z-index: 15;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-high);
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+
+@media (min-width: 1024px) {
+  .ui-unsent {
+    top: 16px;
+  }
+}
+
+.ui-unsent__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-unsent__glyph {
+  color: var(--color-error);
+}
+
+.ui-unsent__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.ui-unsent__body {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.ui-unsent__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.ui-unsent__list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.ui-unsent__name {
+  font-weight: var(--weight-strong);
+}
+
+.ui-unsent__state {
+  color: var(--color-text-muted);
+}
+
+.ui-unsent__action {
+  justify-self: start;
+}
+
+.ui-unsent__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.ui-unsent__link:hover {
+  text-decoration-color: currentColor;
+}

@@ -1,0 +1,136 @@
+{
+  "title": "食事",
+  "todayBadge": "今日",
+  "dayNav": {
+    "label": "日付の移動",
+    "previous": "前の日",
+    "previousLabel": "前の日({date})",
+    "next": "次の日",
+    "nextLabel": "次の日({date})",
+    "noFuture": "今日より先の日には移動できません。",
+    "toToday": "今日へ",
+    "held": "未保存の変更があるため、この日を表示しています。"
+  },
+  "links": {
+    "catalog": "食品カタログ",
+    "targets": "栄養目標"
+  },
+  "future": {
+    "title": "未来の日付には記録できません",
+    "body": "摂取した記録は今日までの日付に付けられます。",
+    "toToday": "今日の食事へ",
+    "recordedTitle": "タイムゾーンの変更で未来になった日です",
+    "recordedBody": "表示・訂正・削除はできますが、追加はできません。"
+  },
+  "summary": {
+    "title": "1日の合計",
+    "target": "目標 {target} {unit}",
+    "percent": "{percent}%",
+    "noTarget": "目標未設定",
+    "noTargetTitle": "この日の栄養目標はありません",
+    "setTarget": "目標を設定する",
+    "intakeOnly": "摂取量のみ(目標なし)",
+    "partial": "判明分のみ",
+    "partialNote": "判明分のみ: 栄養値が未登録の食品を除いた合計",
+    "targetFrom": "{date} から有効な目標"
+  },
+  "meal": {
+    "breakfast": "朝食",
+    "lunch": "昼食",
+    "dinner": "夕食",
+    "snack": "間食"
+  },
+  "section": {
+    "empty": "記録なし",
+    "add": "{meal}に追加",
+    "total": "{meal}の合計",
+    "listLabel": "{meal}の食品"
+  },
+  "entry": {
+    "amount": "{quantity} {unit}",
+    "details": "栄養値の詳細",
+    "detailsLabel": "{name} {quantity} {unit} の栄養値",
+    "edit": "訂正",
+    "editLabel": "{name}を訂正",
+    "delete": "削除",
+    "deleteLabel": "{name}を削除",
+    "pending": "訂正を保存中: {summary}",
+    "summary": "{meal}・{quantity} {unit}・{date}"
+  },
+  "add": {
+    "open": "食品を追加",
+    "title": "食品を追加",
+    "meal": "区分",
+    "save": "{meal}に記録する",
+    "label": "{meal}への追加({name})",
+    "labelPending": "{meal}への追加",
+    "done": "「{name}」を{meal}に記録しました",
+    "pending": "{name} {quantity} {unit}(未保存)",
+    "createFood": "食品を作成",
+    "discard": "破棄",
+    "date": "記録先: {date}",
+    "retryHint": "同じ内容でもう一度「記録する」を押すと再送します(2 件にはなりません)。"
+  },
+  "edit": {
+    "title": "記録を訂正",
+    "description": "食品を変えるときは、削除して追加し直してください。",
+    "meal": "区分",
+    "date": "日付",
+    "save": "訂正を保存",
+    "label": "{name}の訂正",
+    "done": "「{name}」を訂正しました",
+    "errors": {
+      "dateRequired": "日付を入力してください。",
+      "dateFuture": "未来の日付にはできません。",
+      "server": "保存できない値があります(入力を見直してください)。"
+    }
+  },
+  "delete": {
+    "title": "「{name}」を削除しますか",
+    "description": "{summary}・{calories} を削除します(元に戻せません)。",
+    "confirm": "削除する",
+    "label": "{name}の削除",
+    "done": "「{name}」を削除しました",
+    "mine": "削除する"
+  },
+  "targets": {
+    "title": "栄養目標",
+    "back": "食事へ戻る",
+    "formTitle": "目標を設定",
+    "formLabel": "栄養目標",
+    "effective": "今日({date})から有効になります。",
+    "save": "目標を保存",
+    "saved": "栄養目標を保存しました",
+    "field": {
+      "calories": "カロリー",
+      "proteinG": "たんぱく質",
+      "fatG": "脂質",
+      "carbG": "炭水化物"
+    },
+    "hint": {
+      "calories": "1〜20000 の整数",
+      "grams": "0〜2000、小数 1 桁まで"
+    },
+    "errors": {
+      "required": "値を入力してください。",
+      "invalid": "0 以上の数値で入力してください。",
+      "min": "{min} 以上で入力してください。",
+      "max": "{max} 以下で入力してください。",
+      "decimals": "小数は {places} 桁までです。",
+      "decimalsNone": "整数で入力してください。",
+      "server": "保存できない値があります(入力を見直してください)。"
+    },
+    "summary": "{calories} kcal・P {proteinG} g・F {fatG} g・C {carbG} g",
+    "historyTitle": "履歴",
+    "historyLabel": "栄養目標の履歴",
+    "historyEmpty": "まだ目標を設定していません。",
+    "from": "{date} から",
+    "current": "現在有効",
+    "upcoming": "今日より後"
+  },
+  "otherDays": {
+    "title": "ほかの日の未保存の追加",
+    "where": "{date}・{meal}"
+  },
+  "disclaimerNote": "栄養値は参考情報です(医療診断・治療・専門家の助言の代わりではなく、完全性や適合も保証しません)。"
+}

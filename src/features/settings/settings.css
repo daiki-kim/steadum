@@ -1,0 +1,51 @@
+/* Settings (B-007). One column on mobile; at 1024px and wider the cards flow into
+   two columns (DESIGN.md Layout), each card keeping its own fields stacked. */
+.settings-layout {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .settings-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.settings-layout .ui-card {
+  display: grid;
+  gap: 20px;
+}
+
+.settings-field {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.settings-select {
+  appearance: auto;
+  cursor: pointer;
+}
+
+.settings-account__email {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.settings-account__unavailable {
+  margin: 0;
+  color: var(--color-error);
+}
+
+.settings-privacy {
+  margin: 16px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}

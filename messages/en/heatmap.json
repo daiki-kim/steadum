@@ -1,0 +1,40 @@
+{
+  "loading": "Loading the consistency maps",
+  "workouts": {
+    "title": "Workout consistency",
+    "unit": "Working sets",
+    "cell": "{date}: {count, plural, one {# working set} other {# working sets}}",
+    "legend": {
+      "level0": "No records",
+      "level1": "1–4 sets",
+      "level2": "5–8 sets",
+      "level3": "9–12 sets",
+      "level4": "13+ sets"
+    },
+    "emptyAction": "Log a workout"
+  },
+  "meals": {
+    "title": "Meal consistency",
+    "unit": "Meals logged",
+    "cell": "{date}: {count, plural, one {# meal logged} other {# meals logged}}",
+    "legend": {
+      "level0": "No records",
+      "level1": "1 meal",
+      "level2": "2 meals",
+      "level3": "3 meals",
+      "level4": "4 meals"
+    },
+    "emptyAction": "Log a meal"
+  },
+  "cellEmpty": "{date}: no records",
+  "gridLabel": "{title} (last 53 weeks)",
+  "keyboardHint": "Arrow keys move between days, Enter opens one (Home: first day, End: today)",
+  "legendLabel": "Shading",
+  "selected": "Selected",
+  "table": {
+    "summary": "Show as numbers ({days, plural, one {# day} other {# days}} with records)",
+    "caption": "{title}: days with records",
+    "date": "Date",
+    "none": "No days with records in the last 53 weeks."
+  }
+}

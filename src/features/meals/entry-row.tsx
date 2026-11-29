@@ -1,0 +1,260 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+
+import { useSaveAction, useSaveField } from "@/client/use-save-field";
+import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
+import { compareDate, isValidLocalDate } from "@/shared/time";
+import { Button, Dialog, Loading, SegmentedControl, TextField, useToast } from "@/ui";
+import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
+
+import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
+import { useDayHold } from "./day-hold";
+import { correctionBody, correctionOf, entryAsFood, type Correction } from "./model";
+import { ENTRY_INVALIDATES, entryPath } from "./queries";
+
+const SHORT_KEYS = ["proteinG", "fatG", "carbG"] as const;
+
+function useFormatQuantity() {
+  const locale = useLocale();
+  return (quantity: number) => new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(quantity);
+}
+
+function useDateText() {
+  const locale = useLocale();
+  return (date: string) => new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "Lunch · 110 g · 2026/06/10": a correction or entry in words, for pending, conflict and confirm texts. */
+export function useCorrectionText() {
+  const t = useTranslations("meals");
+  const tFoods = useTranslations("foods");
+  const quantity = useFormatQuantity();
+  const dateText = useDateText();
+  return (value: Correction, unit: FoodEntry["unit"]) =>
+    t("entry.summary", { meal: t(`meal.${value.meal}`), quantity: quantity(value.quantity), unit: tFoods(`unit.${unit}`), date: dateText(value.localDate) });
+}
+
+type EditBodyProps = {
+  entry: FoodEntry;
+  draft: Correction;
+  today: string;
+  busy: boolean;
+  error: string | null;
+  onSave: (correction: Correction) => void;
+  onUnchanged: () => void;
+};
+
+/** The correction form: slot and day, then the amount on the logged snapshot (FoodPicker locked to the food). */
+function EditBody({ entry, draft, today, busy, error, onSave, onUnchanged, live }: EditBodyProps & { live: Pick<Food, "servings" | "common"> | null }) {
+  const t = useTranslations("meals");
+  const [meal, setMeal] = useState<Meal>(draft.meal);
+  const [date, setDate] = useState(draft.localDate);
+  const [dateError, setDateError] = useState<string | null>(null);
+  const food = entryAsFood(entry, live);
+
+  const onPick = ({ quantity }: { quantity: number }) => {
+    if (!isValidLocalDate(date)) return setDateError(t("edit.errors.dateRequired"));
+    // Keeping the record's own day is allowed even when a time zone change made it the future (B-021); moving to a future day is not.
+    if (date !== entry.localDate && compareDate(date, today) > 0) return setDateError(t("edit.errors.dateFuture"));
+    const correction = { quantity, meal, localDate: date };
+    if (correctionBody(entry, correction) === null) return onUnchanged();
+    onSave(correction);
+  };
+
+  return (
+    <div className="ml-edit">
+      <SegmentedControl label={t("edit.meal")} options={MEALS.map((value) => ({ value, label: t(`meal.${value}`) }))} value={meal} onChange={setMeal} />
+      <TextField
+        type="date"
+        label={t("edit.date")}
+        value={date}
+        max={compareDate(entry.localDate, today) > 0 ? entry.localDate : today}
+        error={dateError ?? undefined}
+        onChange={(event) => {
+          setDate(event.target.value);
+          setDateError(null);
+        }}
+      />
+      <FoodPicker initial={{ food, quantity: draft.quantity }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
+      {error ? <p className="ui-field__error">{error}</p> : null}
+    </div>
+  );
+}
+
+/** Waits for the live food's conversion candidates (if the food still exists and can be read) before showing the amount step. */
+function EditBodyWithLiveFood(props: EditBodyProps & { foodId: string }) {
+  const live = useFood(props.foodId);
+  // Offline (the read is paused) the correction still works, without the candidates.
+  if (live.isPending && live.fetchStatus === "fetching") return <Loading />;
+  return <EditBody {...props} live={live.data ?? null} />;
+}
+
+/**
+ * One logged food (spec 7.4): name, amount, kcal and PFC (missing ones as
+ * "No data"), the seven nutrients on demand, and its correction (amount,
+ * slot, day) and deletion. Both go through the save queue with the entry's
+ * version; the queue chains a correction and a deletion made one after the
+ * other (offline too) on the same path.
+ */
+export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: string; canEdit: boolean }) {
+  const t = useTranslations("meals");
+  const tFoods = useTranslations("foods");
+  const locale = useLocale();
+  const toast = useToast();
+  const quantity = useFormatQuantity();
+  const correctionText = useCorrectionText();
+  const name = foodName(entry, locale);
+  const unit = tFoods(`unit.${entry.unit}`);
+  const [editing, setEditing] = useState(false);
+  const [openCount, setOpenCount] = useState(0);
+  const latest = useRef(entry);
+  useEffect(() => {
+    latest.current = entry;
+  });
+
+  const edit = useSaveField<Correction>({
+    slot: `meals:entry:${entry.id}:edit`,
+    label: t("edit.label", { name }),
+    value: correctionOf(entry),
+    // Sent once, when the dialog's save is pressed (setDraft is only called then).
+    autosaveMs: 0,
+    toRequest: (draft) => ({ method: "PATCH", path: entryPath(entry.id), body: correctionBody(latest.current, draft) ?? { version: latest.current.version } }),
+    fromCurrent: (current) => correctionOf(current as FoodEntry),
+    fieldError: (fields) => (fields.localDate ? t("edit.errors.dateFuture") : t("edit.errors.server")),
+    invalidates: ENTRY_INVALIDATES,
+    onSaved: () => {
+      setEditing(false);
+      toast.show(t("edit.done", { name }));
+    },
+  });
+
+  const remove = useSaveAction({
+    slot: `meals:entry:${entry.id}:delete`,
+    label: t("delete.label", { name }),
+    confirm: true,
+    request: () => ({ method: "DELETE", path: entryPath(entry.id), body: { version: latest.current.version } }),
+    invalidates: ENTRY_INVALIDATES,
+    onSaved: () => toast.show(t("delete.done", { name })),
+  });
+
+  // The shown day stays put while this record's dialogs are open (midnight on `/meals`).
+  useDayHold(editing || remove.confirming);
+
+  const saved = correctionOf(entry);
+  const pendingEdit = edit.state !== "idle" && edit.state !== "saved" && JSON.stringify(edit.draft) !== JSON.stringify(saved);
+  const calories = formatNutrient(entry.calories, "calories", locale);
+
+  return (
+    <li className="ml-entry" data-entry={entry.id}>
+      <div className="ml-entry__main">
+        <div className="ml-entry__body">
+          <p className="ml-entry__name">{name}</p>
+          <p className="ml-entry__meta">
+            {t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+            {SHORT_KEYS.map((key) => (
+              <span key={key} className="ml-entry__macro" data-nutrient={key}>
+                {" · "}
+                {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
+              </span>
+            ))}
+          </p>
+        </div>
+        <p className="ml-entry__kcal" data-nutrient="calories">
+          <NutrientValue value={entry.calories} nutrient="calories" />
+        </p>
+      </div>
+      <details className="ml-entry__details">
+        <summary>{t("entry.details")}</summary>
+        <NutrientList values={entry} label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+      </details>
+      {pendingEdit ? <p className="ml-entry__pending">{t("entry.pending", { summary: correctionText(edit.draft, entry.unit) })}</p> : null}
+      {canEdit ? (
+        <div className="ml-entry__actions">
+          <Button
+            variant="secondary"
+            aria-label={t("entry.editLabel", { name })}
+            onClick={() => {
+              setOpenCount((count) => count + 1);
+              setEditing(true);
+            }}
+          >
+            {t("entry.edit")}
+          </Button>
+          <Button variant="secondary" aria-label={t("entry.deleteLabel", { name })} onClick={remove.run} busy={remove.state === "saving" || remove.state === "retrying"}>
+            {t("entry.delete")}
+          </Button>
+        </div>
+      ) : null}
+      <div className="ml-entry__statuses">
+        <SaveStatus state={edit.state} label={t("edit.label", { name })} reason={edit.reason} onRetry={edit.retry} onDiscard={edit.discard} />
+        {edit.state === "validationError" && !editing ? (
+          <p className="ui-field__error">
+            {edit.error}{" "}
+            <button type="button" className="ui-save-status__action" onClick={edit.discard}>
+              {t("add.discard")}
+            </button>
+          </p>
+        ) : null}
+        {edit.conflict ? (
+          <ConflictNotice
+            label={t("edit.label", { name })}
+            latest={edit.conflict.latest ? correctionText(edit.conflict.latest, entry.unit) : "—"}
+            mine={correctionText(edit.conflict.mine, entry.unit)}
+            onUseLatest={edit.conflict.useLatest}
+            onKeepMine={edit.conflict.keepMine}
+          />
+        ) : null}
+        <SaveStatus state={remove.state === "confirming" ? "idle" : remove.state} label={t("delete.label", { name })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
+        {remove.conflict ? (
+          <ConflictNotice
+            label={t("delete.label", { name })}
+            latest={correctionText(correctionOf(remove.conflict.current as FoodEntry), entry.unit)}
+            mine={t("delete.mine")}
+            onUseLatest={remove.conflict.useLatest}
+            onKeepMine={remove.conflict.keepMine ?? undefined}
+          />
+        ) : null}
+      </div>
+      <Dialog open={editing} onClose={() => setEditing(false)} title={t("edit.title")} description={t("edit.description")}>
+        {editing ? (
+          entry.foodId ? (
+            <EditBodyWithLiveFood
+              key={openCount}
+              foodId={entry.foodId}
+              entry={entry}
+              draft={edit.draft}
+              today={today}
+              busy={edit.state === "saving" || edit.state === "retrying"}
+              error={edit.error}
+              onSave={edit.setDraft}
+              onUnchanged={() => setEditing(false)}
+            />
+          ) : (
+            <EditBody
+              key={openCount}
+              entry={entry}
+              live={null}
+              draft={edit.draft}
+              today={today}
+              busy={edit.state === "saving" || edit.state === "retrying"}
+              error={edit.error}
+              onSave={edit.setDraft}
+              onUnchanged={() => setEditing(false)}
+            />
+          )
+        ) : null}
+        {editing ? <SaveStatus state={edit.state} label={t("edit.label", { name })} reason={edit.reason} onRetry={edit.retry} onDiscard={edit.discard} /> : null}
+      </Dialog>
+      <ConfirmDialog
+        open={remove.confirming}
+        title={t("delete.title", { name })}
+        description={t("delete.description", { summary: correctionText(saved, entry.unit), calories: calories === null ? tFoods("noData") : `${calories} kcal` })}
+        confirmLabel={t("delete.confirm")}
+        onConfirm={remove.confirm}
+        onCancel={remove.cancel}
+      />
+    </li>
+  );
+}

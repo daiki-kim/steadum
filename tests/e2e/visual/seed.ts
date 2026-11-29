@@ -1,0 +1,143 @@
+import { randomUUID } from "node:crypto";
+
+import type { BrowserContext, Page } from "@playwright/test";
+import postgres from "postgres";
+
+import { addDays, last53Weeks } from "../../../src/shared/time/local-date";
+import { expect } from "../fixtures";
+import { signIn } from "../support/login";
+
+/**
+ * Fixed data of the visual snapshots (B-062). The browser clock is pinned to
+ * {@link NOW} with `page.clock.setFixedTime`, and every record that the
+ * screens show is written for days around {@link DAY} — never the day the
+ * suite runs (lessons), and with timestamps set in the database where the API
+ * would stamp the server's now. Only the user (a new one per test) and its ids
+ * differ between runs; the screens show neither.
+ */
+
+/** The browser's today: a Monday, 19:30 in Tokyo (the owner's default zone). */
+export const DAY = "2026-06-15";
+export const NOW = new Date(`${DAY}T19:30:00+09:00`);
+
+export type Locale = "ja" | "en";
+
+let sql: postgres.Sql | undefined;
+
+function db(): postgres.Sql {
+  const url = process.env.E2E_DATABASE_URL;
+  if (!url) throw new Error("E2E_DATABASE_URL is not set; global-setup did not run");
+  sql ??= postgres(url, { max: 2, onnotice: () => undefined });
+  return sql;
+}
+
+const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
+
+async function send<T>(page: Page, method: "post" | "patch" | "put", path: string, data: unknown): Promise<T> {
+  const response = await page.request[method](path, { headers: headers(), data });
+  expect(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`).toBe(true);
+  return response.json() as Promise<T>;
+}
+
+/** Tokyo wall-clock time on `date` as an ISO instant. */
+const at = (date: string, time: string) => new Date(`${date}T${time}:00+09:00`).toISOString();
+
+async function exerciseId(page: Page, name: string): Promise<string> {
+  const response = await page.request.get("/api/v1/exercises");
+  const { items } = (await response.json()) as { items: { id: string; name: string }[] };
+  const found = items.find((item) => item.name === name);
+  if (!found) throw new Error(`no exercise ${name}`);
+  return found.id;
+}
+
+async function foodId(page: Page, name: string): Promise<string> {
+  const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent(name)}`);
+  const { items } = (await response.json()) as { items: { id: string; name: string }[] };
+  const food = items.find((item) => item.name === name);
+  if (!food) throw new Error(`no food ${name}`);
+  return food.id;
+}
+
+type Session = { id: string; version: number; exercises: { id: string }[] };
+
+/**
+ * A signed-in owner in `locale` with a week of records ending on {@link DAY}:
+ * a nutrition target from a month before, three meals logged today (and a few
+ * past days), body records with an active goal, a completed session three days
+ * before and one in progress today with that session's sets as its targets.
+ * Returns the in-progress session's id.
+ */
+export async function seedOwner(page: Page, context: BrowserContext, locale: Locale): Promise<{ sessionId: string }> {
+  const me = await signIn(context);
+  if (locale === "en") await send(page, "patch", "/api/v1/profile", { version: 1, locale: "en" });
+  const owner = me.userId;
+
+  // Targets can only be saved from the server's today through the API, so the set is written directly.
+  await db()`
+    INSERT INTO nutrition_targets (owner_id, effective_from, calories, protein_g, fat_g, carb_g)
+    VALUES (${owner}, ${addDays(DAY, -30)}, 2200, 130, 60, 260)`;
+
+  for (const [date, meal, name, quantity] of [
+    [DAY, "breakfast", "ごはん(精白米)", 150],
+    [DAY, "breakfast", "鶏卵(全卵・生)", 50],
+    [DAY, "lunch", "サラダチキン(プレーン)", 110],
+    [DAY, "lunch", "ごはん(精白米)", 200],
+    [DAY, "snack", "バナナ", 100],
+    [addDays(DAY, -1), "dinner", "ごはん(精白米)", 180],
+    [addDays(DAY, -2), "lunch", "サラダチキン(プレーン)", 110],
+  ] as const) {
+    await send(page, "post", "/api/v1/food-entries", { foodId: await foodId(page, name), localDate: date, meal, quantity });
+  }
+
+  for (const [offset, weightKg, bodyFatPercent] of [
+    [-28, 73.4, 21.2],
+    [-21, 72.8, 20.9],
+    [-14, 72.1, 20.4],
+    [-7, 71.6, 20.1],
+    [0, 71.2, 19.8],
+  ] as const) {
+    await send(page, "put", `/api/v1/body-records/${addDays(DAY, offset)}`, { weightKg, bodyFatPercent, version: null });
+  }
+  await db()`
+    INSERT INTO body_goals (owner_id, target_weight_kg, target_body_fat_percent, deadline, status, start_weight_kg, start_body_fat_percent, started_at)
+    VALUES (${owner}, 68, 17, ${addDays(DAY, 90)}, 'active', 73.4, 21.2, ${at(addDays(DAY, -28), "08:00")})`;
+
+  const bench = await exerciseId(page, "Barbell Bench Press");
+  const curl = await exerciseId(page, "Dumbbell Biceps Curl");
+  const template = await send<{ id: string }>(page, "post", "/api/v1/workout-templates", { name: locale === "en" ? "Chest and arms" : "胸と腕", exerciseIds: [bench, curl] });
+
+  const previous = await send<Session>(page, "post", "/api/v1/workout-sessions", { templateId: template.id });
+  const [prevBench, prevCurl] = previous.exercises;
+  for (const set of [
+    { kind: "warmup", weightKg: 40, reps: 10 },
+    { kind: "working", weightKg: 60, reps: 8 },
+    { kind: "working", weightKg: 62.5, reps: 6 },
+  ]) {
+    await send(page, "post", `/api/v1/workout-sessions/${previous.id}/exercises/${prevBench!.id}/sets`, set);
+  }
+  await send(page, "post", `/api/v1/workout-sessions/${previous.id}/exercises/${prevCurl!.id}/sets`, { kind: "working", weightKg: 12, reps: 10 });
+  const latest = (await (await page.request.get(`/api/v1/workout-sessions/${previous.id}`)).json()) as Session;
+  await send(page, "patch", `/api/v1/workout-sessions/${previous.id}`, { version: latest.version, status: "completed" });
+  await db()`
+    UPDATE workout_sessions SET started_at = ${at(addDays(DAY, -3), "18:00")}, ended_at = ${at(addDays(DAY, -3), "19:05")}
+    WHERE id = ${previous.id}`;
+
+  const current = await send<Session>(page, "post", "/api/v1/workout-sessions", { templateId: template.id });
+  await send(page, "post", `/api/v1/workout-sessions/${current.id}/exercises/${current.exercises[0]!.id}/sets`, { kind: "warmup", weightKg: 40, reps: 10 });
+  await send(page, "post", `/api/v1/workout-sessions/${current.id}/exercises/${current.exercises[0]!.id}/sets`, { kind: "working", weightKg: 60, reps: 8 });
+  await db()`UPDATE workout_sessions SET started_at = ${at(DAY, "18:40")} WHERE id = ${current.id}`;
+
+  return { sessionId: current.id };
+}
+
+/**
+ * The consistency map counts up to the server's today, so its response is fixed to
+ * 53 weeks ending on {@link DAY} with a steady pattern of records.
+ */
+export async function fixContributions(page: Page) {
+  const weeks = last53Weeks(DAY);
+  const days = weeks.flat().filter((date) => date <= DAY);
+  const workouts = days.flatMap((date, index) => (index % 3 === 0 ? [{ date, count: 4 + (index % 4) * 3, level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }] : []));
+  const meals = days.flatMap((date, index) => (index % 5 === 4 ? [] : [{ date, count: 1 + (index % 4), level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }]));
+  await page.route("**/api/v1/contributions", (route) => route.fulfill({ json: { today: DAY, from: weeks[0]![0]!, workouts, meals } }));
+}

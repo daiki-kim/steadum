@@ -1,0 +1,172 @@
+/* Custom menu screens (B-023). Built on the food catalog's fd-* layout; only menu-specific parts here. */
+
+.mn-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+@media (min-width: 480px) {
+  .mn-totals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mn-totals__item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+}
+
+.mn-totals__item dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.mn-totals__item dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.mn-totals__value {
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.mn-totals__unit {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-regular);
+}
+
+/* No food of the menu has the value: "No data" in the body face, not a number (spec 7.2). */
+.mn-totals__value.mn-nodata {
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.875rem;
+  font-style: italic;
+  font-weight: var(--weight-regular);
+}
+
+/* Words, not color: an incomplete total says so (spec 7.5, 14). */
+.mn-partial {
+  color: var(--color-tertiary);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+.mn-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1024px) {
+  .mn-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mn-row {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.mn-row__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px;
+}
+
+.mn-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mn-adder,
+.mn-amounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+/* The choices of the amounts step, hidden while an unsent add of the menu offers only its retry and discard. */
+.mn-amounts__inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.mn-amounts__inputs[hidden] {
+  display: none;
+}
+
+.mn-unsent {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.mn-unsent p {
+  margin: 0;
+}
+
+.mn-choices {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mn-amount-list,
+.mn-items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.mn-item__badge {
+  margin-left: 8px;
+}
+
+.mn-amounts__totals {
+  display: grid;
+  gap: 8px;
+}
+
+.mn-amounts__totals .ui-field__label,
+.mn-amounts__totals .ui-field__hint {
+  margin: 0;
+}
+
+.mn-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.mn-choice__totals {
+  padding: 0 16px;
+}

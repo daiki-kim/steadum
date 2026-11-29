@@ -1,0 +1,40 @@
+{
+  "title": "Today",
+  "actions": {
+    "label": "Today's actions",
+    "recordMeal": "Log a meal"
+  },
+  "workout": {
+    "title": "Workout",
+    "activeLabel": "Session in progress",
+    "activeMeta": "Started {time} · {sets, plural, one {# working set} other {# working sets}}",
+    "activeHint": "Your sets are saved",
+    "none": "No session in progress",
+    "unavailable": "Could not show the session in progress"
+  },
+  "meals": {
+    "title": "Today's meals",
+    "statusLabel": "Logging status by meal",
+    "logged": "{count} {count, plural, one {food} other {foods}} logged",
+    "notLogged": "Not logged",
+    "emptyTitle": "No meals logged today yet",
+    "open": "Open the meals screen",
+    "unavailable": "Could not show today's meals",
+    "pendingTitle": "Unsaved menu additions"
+  },
+  "nutrition": {
+    "title": "Today's nutrition"
+  },
+  "body": {
+    "title": "Today's body composition",
+    "weight": "Weight",
+    "bodyFat": "Body fat",
+    "notEntered": "Not entered",
+    "emptyTitle": "No body composition logged today yet",
+    "unavailable": "Could not show today's body composition"
+  },
+  "maps": {
+    "title": "Contribution maps"
+  },
+  "held": "Showing {date}: a change is unsaved or a confirmation is open"
+}

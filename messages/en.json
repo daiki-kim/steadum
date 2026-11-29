@@ -1,0 +1,191 @@
+{
+  "app": {
+    "title": "Steadum",
+    "description": "Log workouts, meals and body composition quickly and review how they trend"
+  },
+  "nav": {
+    "today": "Today",
+    "workouts": "Workouts",
+    "meals": "Meals",
+    "progress": "Progress",
+    "settings": "Settings",
+    "sidebarLabel": "Main navigation",
+    "bottomLabel": "Main navigation",
+    "homeLabel": "Steadum, go to Today",
+    "tagline": "Steady records, real momentum",
+    "skipToContent": "Skip to content"
+  },
+  "pages": {
+    "today": {
+      "title": "Today"
+    },
+    "workouts": {
+      "title": "Workouts"
+    },
+    "progress": {
+      "title": "Progress",
+      "bodyLink": "Record body composition",
+      "mapsTitle": "Consistency maps"
+    },
+    "settings": {
+      "title": "Settings",
+      "display": "Display"
+    }
+  },
+  "languages": {
+    "ja": "日本語",
+    "en": "English"
+  },
+  "ui": {
+    "close": "Close",
+    "retry": "Retry",
+    "loading": "Loading",
+    "unavailableTitle": "Can't show this right now",
+    "unavailableBody": "We couldn't reach the server, so this content couldn't be shown.",
+    "notifications": "Notifications"
+  },
+  "exercises": {
+    "title": "Exercise catalog",
+    "backToCatalog": "Back to the exercise catalog",
+    "create": "Create exercise",
+    "newTitle": "Create exercise",
+    "editTitle": "Edit exercise",
+    "detailTitle": "Exercise details",
+    "category": {
+      "chest": "Chest",
+      "back": "Back",
+      "legs": "Legs",
+      "shoulders": "Shoulders",
+      "arms": "Arms",
+      "core": "Core",
+      "other": "Other"
+    },
+    "equipment": {
+      "barbell": "Barbell",
+      "dumbbell": "Dumbbell",
+      "smith-machine": "Smith machine",
+      "machine": "Machine",
+      "cable": "Cable",
+      "kettlebell": "Kettlebell",
+      "bodyweight": "Bodyweight",
+      "other": "Other"
+    },
+    "recordMode": {
+      "weighted": "Weighted",
+      "bodyweight": "Bodyweight"
+    },
+    "recordModeHint": {
+      "weighted": "Record weight and reps for each set.",
+      "bodyweight": "Record reps for each set, with optional added or assistance weight."
+    },
+    "side": {
+      "1": "×1 Standard",
+      "2": "×2 Per side"
+    },
+    "sideBadge": "Sides ×2",
+    "sideHint": "For one side at a time (enter one side; volume counts twice)",
+    "muscle": {
+      "adductors": "Adductors",
+      "anterior-deltoid": "Front delts",
+      "biceps-brachii": "Biceps",
+      "brachialis": "Brachialis",
+      "brachioradialis": "Brachioradialis",
+      "erector-spinae": "Erector spinae",
+      "forearm-flexors": "Forearm flexors",
+      "gastrocnemius": "Gastrocnemius",
+      "gluteus-maximus": "Glutes",
+      "hamstrings": "Hamstrings",
+      "hip-flexors": "Hip flexors",
+      "lateral-deltoid": "Side delts",
+      "latissimus-dorsi": "Lats",
+      "obliques": "Obliques",
+      "pectoralis-major": "Pecs",
+      "pectoralis-major-clavicular": "Upper pecs",
+      "pectoralis-major-sternal": "Mid/lower pecs",
+      "posterior-deltoid": "Rear delts",
+      "quadratus-lumborum": "Quadratus lumborum",
+      "quadriceps": "Quads",
+      "rectus-abdominis": "Abs",
+      "rhomboids": "Rhomboids",
+      "rotator-cuff": "Rotator cuff",
+      "soleus": "Soleus",
+      "teres-major": "Teres major",
+      "trapezius-middle": "Mid traps",
+      "trapezius-upper": "Upper traps",
+      "triceps-brachii": "Triceps"
+    },
+    "browser": {
+      "search": "Search exercises",
+      "category": "Category",
+      "allCategories": "All",
+      "equipment": "Equipment",
+      "allEquipment": "All equipment",
+      "showArchived": "Show archived",
+      "count": "{count, plural, one {# exercise} other {# exercises}}",
+      "listLabel": "Exercises",
+      "noMatchTitle": "No exercises match",
+      "noMatchBody": "Change the search or filters",
+      "clearFilters": "Clear filters",
+      "unavailableBody": "The exercises could not be loaded because the connection failed.",
+      "filtersLabel": "Search and filter exercises",
+      "filtersToggle": "Filters",
+      "filtersToggleCount": "Filters ({count})"
+    },
+    "badge": {
+      "common": "Shared",
+      "own": "Custom",
+      "archived": "Archived",
+      "inUse": "Recorded",
+      "added": "Added"
+    },
+    "form": {
+      "name": "Name",
+      "nameHint": "Create separate exercises for different equipment (e.g. barbell / dumbbell).",
+      "category": "Category",
+      "equipment": "Equipment",
+      "choose": "Choose",
+      "muscleTags": "Muscle tags (optional)",
+      "recordMode": "Record mode",
+      "sideMultiplier": "Side multiplier",
+      "inUseTitle": "Record mode and side multiplier are fixed",
+      "inUseBody": "Fixed because it is used in your records",
+      "create": "Create",
+      "save": "Save changes",
+      "createLabel": "New exercise",
+      "editLabel": "Exercise “{name}”",
+      "summary": "{name} / {category} / {equipment} / {recordMode} / ×{side}",
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "nameTooLong": "Use at most 100 characters.",
+        "categoryRequired": "Choose a category.",
+        "equipmentRequired": "Choose the equipment.",
+        "inUse": "Cannot change: the exercise has been recorded.",
+        "server": "This value couldn't be saved (check your input)."
+      }
+    },
+    "detail": {
+      "commonNote": "Shared exercises cannot be edited",
+      "archivedNote": "Archived (past records still show it)",
+      "notFoundTitle": "Exercise not found",
+      "notFoundBody": "It was removed or is not available to you",
+      "unavailableBody": "The exercise could not be loaded because the connection failed."
+    },
+    "archive": {
+      "action": "Archive",
+      "label": "Archiving the exercise",
+      "title": "Archive “{name}”?",
+      "description": "It leaves the exercise choices (past records keep it; you can restore it)",
+      "confirm": "Archive",
+      "done": "Archived “{name}”",
+      "restore": "Restore",
+      "restoreLabel": "Restoring the exercise",
+      "restored": "Restored “{name}”",
+      "stateArchived": "Archived",
+      "stateActive": "Not archived",
+      "mineArchive": "Archive it",
+      "mineRestore": "Restore it",
+      "heading": "Archive"
+    },
+    "created": "Created “{name}”"
+  }
+}

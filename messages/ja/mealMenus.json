@@ -1,0 +1,12 @@
+{
+  "open": "メニューから追加",
+  "sectionAdd": "メニューから",
+  "sectionAddLabel": "{meal}にメニューから追加",
+  "link": "カスタムメニュー",
+  "dialog": {
+    "date": "記録先: {date}"
+  },
+  "pending": "{label}(未保存)",
+  "refused": "この追加は保存できませんでした(破棄して追加し直してください)。",
+  "discard": "破棄"
+}

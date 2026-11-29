@@ -1,0 +1,73 @@
+{
+  "title": "トレーニングテンプレート",
+  "backToList": "テンプレート一覧へ戻る",
+  "create": "テンプレートを作成",
+  "newTitle": "新しいテンプレート",
+  "created": "「{name}」を作成しました",
+  "noExercises": "種目なし",
+  "archivedBadge": "アーカイブ済み",
+  "list": {
+    "label": "テンプレート一覧",
+    "showArchived": "アーカイブ済みも表示",
+    "emptyTitle": "テンプレートはまだありません",
+    "unavailableBody": "テンプレートを表示できませんでした"
+  },
+  "detail": {
+    "title": "テンプレートの詳細",
+    "basicsTitle": "名称とメモ",
+    "basicsHint": "入力は自動で保存されます",
+    "notFoundTitle": "テンプレートが見つかりません",
+    "notFoundBody": "URL が正しくない可能性があります",
+    "unavailableBody": "テンプレートを表示できませんでした"
+  },
+  "form": {
+    "createLabel": "新しいテンプレート",
+    "name": "名称",
+    "nameHint": "{max} 文字まで",
+    "note": "メモ(任意)",
+    "noteHint": "例: 胸と肩の日",
+    "create": "作成する",
+    "errors": {
+      "name": {
+        "required": "名称を入力してください。",
+        "tooLong": "名称は {max} 文字以内で入力してください。"
+      },
+      "note": "メモは {max} 文字以内で入力してください。",
+      "server": "保存できない値があります"
+    }
+  },
+  "exercises": {
+    "title": "種目",
+    "label": "テンプレートの種目",
+    "hint": "上から順にセッションへ並びます(最大 {max} 種目)",
+    "hintAutosave": "上から順にセッションへ並びます(最大 {max} 種目・自動保存)",
+    "empty": "まだ種目がありません",
+    "add": "種目を追加",
+    "full": "種目は {max} 個まで",
+    "pickTitle": "テンプレートに種目を追加",
+    "pickDescription": "追加済みの種目は出ません",
+    "moveUp": "「{name}」を上へ",
+    "moveDown": "「{name}」を下へ",
+    "remove": "外す",
+    "removeLabel": "「{name}」をテンプレートから外す",
+    "archivedHint": "外すとアーカイブ解除まで選び直せません",
+    "none": "種目なし"
+  },
+  "archive": {
+    "label": "テンプレートのアーカイブ",
+    "restoreLabel": "テンプレートのアーカイブ解除",
+    "action": "アーカイブ",
+    "restore": "アーカイブを解除",
+    "hint": "一覧と「テンプレートから開始」に出なくなります",
+    "archivedNote": "一覧と「テンプレートから開始」には出ません",
+    "title": "「{name}」をアーカイブしますか",
+    "description": "一覧と「テンプレートから開始」に出なくなります(あとで解除できます)",
+    "confirm": "アーカイブする",
+    "done": "「{name}」をアーカイブしました",
+    "restored": "「{name}」のアーカイブを解除しました",
+    "stateArchived": "アーカイブ済み",
+    "stateActive": "アーカイブされていない",
+    "mineArchive": "アーカイブする",
+    "mineRestore": "アーカイブを解除する"
+  }
+}

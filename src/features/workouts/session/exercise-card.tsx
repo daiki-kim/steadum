@@ -1,0 +1,294 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+
+import { useMutationQueue } from "@/client/provider";
+import { useSaveAction } from "@/client/use-save-field";
+import { useExerciseCatalog } from "@/features/exercises";
+import { Button } from "@/ui";
+import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
+
+import { isUnsettled, sessionSlots, useJobs } from "./jobs";
+import { copyBody, inputGuidance, moveId, SETS_PER_EXERCISE_MAX, type ExerciseTarget, type SessionExercise, type TargetSet, type WorkoutSession, type WorkoutSet } from "./model";
+import { entryPath, EXERCISES_INVALIDATES, SESSION_INVALIDATES, sessionKey, setsPath } from "./queries";
+import { SetRow, usePutSet } from "./set-row";
+
+/** "60 kg × 8 reps", "10 reps · added 5 kg": a target set in words. */
+function useTargetText() {
+  const t = useTranslations("workouts.session");
+  return (target: TargetSet, bodyweight: boolean) => {
+    const reps = target.reps === null ? "—" : `${target.reps} ${t("set.repsUnit")}`;
+    if (!bodyweight) return `${target.weightKg === null ? "—" : `${target.weightKg} kg`} × ${reps}`;
+    if (target.addedWeightKg !== null) return `${reps} · ${t("set.loadModes.added")} ${target.addedWeightKg} kg`;
+    if (target.assistanceWeightKg !== null) return `${reps} · ${t("set.loadModes.assistance")} ${target.assistanceWeightKg} kg`;
+    return reps;
+  };
+}
+
+function TargetRow({ session, entry, entryLabel, target, index }: { session: WorkoutSession; entry: SessionExercise; entryLabel: string; target: TargetSet; index: number }) {
+  const t = useTranslations("workouts.session");
+  const text = useTargetText();
+  const putSet = usePutSet(session.id);
+  const number = index + 1;
+  const copy = useSaveAction({
+    slot: sessionSlots(session.id).copySet(entry.id, index),
+    label: t("targets.copyLabel", { exercise: entryLabel, number }),
+    request: { method: "POST", path: setsPath(session.id, entry.id), body: copyBody(target, entry.recordMode) },
+    invalidates: SESSION_INVALIDATES,
+    onSaved: (data) => putSet(entry.id, data as WorkoutSet),
+  });
+  return (
+    <li className="wk-target">
+      <span className="wk-target__number" aria-hidden="true">
+        {number}
+      </span>
+      <span className="wk-target__value">{text(target, entry.recordMode === "bodyweight")}</span>
+      <Button variant="secondary" className="wk-target__copy" aria-label={t("targets.copy", { exercise: entryLabel, number })} busy={copy.state === "saving" || copy.state === "retrying"} onClick={copy.run}>
+        {t("targets.copyShort")}
+      </Button>
+      {copy.state !== "idle" && copy.pageError === null ? (
+        <SaveStatus state={copy.state} label={t("targets.copyLabel", { exercise: entryLabel, number })} reason={copy.reason} onRetry={copy.retry} onDiscard={copy.discard} className="wk-target__status" />
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The target column (spec 6.5): last time's working sets, each copied into the
+ * results with one tap (a new set with the target's values; the target stays
+ * as it is), or all at once. Shown for sessions started from a template; an
+ * exercise without a previous result shows an empty target, not zeros.
+ */
+function Targets({ session, entry, entryLabel, target, loading }: { session: WorkoutSession; entry: SessionExercise; entryLabel: string; target: ExerciseTarget | undefined; loading: boolean }) {
+  const t = useTranslations("workouts.session");
+  const format = useFormatter();
+  const queue = useMutationQueue();
+  const slots = sessionSlots(session.id);
+  const sets = target?.sets ?? [];
+  const full = entry.sets.length + sets.length > SETS_PER_EXERCISE_MAX;
+
+  const copyAll = () => {
+    sets.forEach((set, index) => {
+      const slot = slots.copySet(entry.id, index);
+      // A copy already on its way is not sent twice.
+      if (queue.jobs().some((job) => job.slot === slot && (job.status === "queued" || job.status === "sending"))) return;
+      queue.enqueue(
+        slot,
+        { method: "POST", path: setsPath(session.id, entry.id), body: copyBody(set, entry.recordMode) },
+        { label: t("targets.copyLabel", { exercise: entryLabel, number: index + 1 }), invalidates: SESSION_INVALIDATES, href: `${window.location.pathname}${window.location.search}` },
+      );
+    });
+  };
+
+  return (
+    <section className="wk-targets" aria-label={t("targets.title", { exercise: entryLabel })}>
+      <div className="wk-targets__head">
+        <h4 className="wk-subtitle">
+          {t("targets.heading")}
+          {target?.source ? <span className="wk-targets__source">{t("targets.source", { date: format.dateTime(new Date(target.source.startedAt), { dateStyle: "medium" }) })}</span> : null}
+        </h4>
+        {sets.length > 1 ? (
+          <Button variant="secondary" aria-label={t("targets.copyAll", { exercise: entryLabel })} disabled={full} onClick={copyAll}>
+            {t("targets.copyAllShort")}
+          </Button>
+        ) : null}
+      </div>
+      {loading ? (
+        <p className="wk-muted">{t("targets.loading")}</p>
+      ) : sets.length === 0 ? (
+        <p className="wk-muted">{target ? t("targets.none") : t("targets.unavailable")}</p>
+      ) : (
+        <ol className="wk-target-list">
+          {sets.map((set, index) => (
+            <TargetRow key={index} session={session} entry={entry} entryLabel={entryLabel} target={set} index={index} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export type ExerciseCardProps = {
+  session: WorkoutSession;
+  entry: SessionExercise;
+  index: number;
+  /** Targets are shown for a session started from a template (B-013). */
+  showTargets: boolean;
+  target: ExerciseTarget | undefined;
+  targetsLoading: boolean;
+  onMove: (entryId: string, delta: -1 | 1) => void;
+  moving: boolean;
+};
+
+/**
+ * One exercise of the session: its targets, its result sets (add, edit, move,
+ * delete) and its own move and delete. A set order sends every id of the
+ * exercise, so it waits while an add or delete of its sets may still reach
+ * the server (lessons: a reorder sends the whole list).
+ */
+export function ExerciseCard({ session, entry, index, showTargets, target, targetsLoading, onMove, moving }: ExerciseCardProps) {
+  const t = useTranslations("workouts.session");
+  const queryClient = useQueryClient();
+  const slots = sessionSlots(session.id);
+  const label = entry.name;
+  const putSet = usePutSet(session.id);
+  const [focusSet, setFocusSet] = useState<string | null>(null);
+  // The equipment is the catalog row's (archived included); the hint waits for the catalog.
+  const catalog = useExerciseCatalog();
+  const equipment = catalog.data?.find((exercise) => exercise.id === entry.exerciseId)?.equipment ?? null;
+  const guidance = inputGuidance(entry, equipment);
+
+  const latest = useRef(entry);
+  useEffect(() => {
+    latest.current = entry;
+  });
+
+  const add = useSaveAction({
+    slot: slots.addSet(entry.id),
+    label: t("sets.addLabel", { exercise: label }),
+    request: { method: "POST", path: setsPath(session.id, entry.id), body: {} },
+    invalidates: SESSION_INVALIDATES,
+    onSaved: (data) => {
+      putSet(entry.id, data as WorkoutSet);
+      setFocusSet((data as WorkoutSet).id);
+    },
+  });
+
+  const nextOrder = useRef<string[]>([]);
+  const order = useSaveAction({
+    slot: slots.setOrder(entry.id),
+    label: t("sets.orderLabel", { exercise: label }),
+    request: () => ({ method: "PATCH", path: entryPath(session.id, entry.id), body: { version: latest.current.version, setOrder: nextOrder.current } }),
+    invalidates: SESSION_INVALIDATES,
+    onSaved: (data) =>
+      queryClient.setQueryData<WorkoutSession | null>(sessionKey(session.id), (current) =>
+        current ? { ...current, exercises: current.exercises.map((candidate) => (candidate.id === entry.id ? (data as SessionExercise) : candidate)) } : current,
+      ),
+  });
+  const entryJobs = useJobs(slots.entry(entry.id));
+  const setsChanging = entryJobs.some((job) => isUnsettled(job) && (job.slot.startsWith(slots.newSetPrefix(entry.id)) || job.slot.endsWith(":delete")));
+  const ordering = order.state === "saving" || order.state === "retrying" || setsChanging;
+  const onMoveSet = (setId: string, delta: -1 | 1) => {
+    const ids = moveId(
+      entry.sets.map((set) => set.id),
+      setId,
+      delta,
+    );
+    if (!ids) return;
+    nextOrder.current = ids;
+    order.run();
+  };
+  // Refused (a set was added or removed elsewhere): show the latest list; the page error says why.
+  useEffect(() => {
+    if (order.pageError !== null) void queryClient.invalidateQueries({ queryKey: sessionKey(session.id) });
+  }, [order.pageError, queryClient, session.id]);
+
+  const remove = useSaveAction({
+    slot: slots.removeEntry(entry.id),
+    label: t("exercise.removeLabel", { exercise: label }),
+    request: () => ({ method: "DELETE", path: entryPath(session.id, entry.id), body: { version: latest.current.version } }),
+    confirm: true,
+    invalidates: EXERCISES_INVALIDATES,
+  });
+
+  const full = entry.sets.length >= SETS_PER_EXERCISE_MAX;
+  const headingId = `wk-entry-${entry.id}`;
+
+  return (
+    <li className="wk-entry">
+      <article className="ui-card wk-entry__card" aria-labelledby={headingId}>
+        <div className="wk-entry__head">
+          <div>
+            <h3 className="wk-entry__title" id={headingId}>
+              {label}
+            </h3>
+            <span className="wk-badges">
+              {entry.recordMode === "bodyweight" ? <span className="wk-badge">{t("exercise.bodyweight")}</span> : null}
+              {entry.sideMultiplier === 2 ? <span className="wk-badge">{t("exercise.perSide")}</span> : null}
+            </span>
+          </div>
+          <div className="wk-entry__tools">
+            <Button variant="ghost" className="wk-icon-button" aria-label={t("exercise.moveUp", { exercise: label })} disabled={index === 0 || moving} onClick={() => onMove(entry.id, -1)}>
+              <span aria-hidden="true">↑</span>
+            </Button>
+            <Button
+              variant="ghost"
+              className="wk-icon-button"
+              aria-label={t("exercise.moveDown", { exercise: label })}
+              disabled={index === session.exercises.length - 1 || moving}
+              onClick={() => onMove(entry.id, 1)}
+            >
+              <span aria-hidden="true">↓</span>
+            </Button>
+            <Button variant="ghost" aria-label={t("exercise.remove", { exercise: label })} busy={remove.state === "saving" || remove.state === "retrying"} onClick={remove.run}>
+              {t("exercise.removeShort")}
+            </Button>
+          </div>
+        </div>
+        {remove.state !== "idle" && remove.state !== "saved" && remove.state !== "confirming" && remove.pageError === null ? (
+          <SaveStatus state={remove.state} label={t("exercise.removeLabel", { exercise: label })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
+        ) : null}
+        {remove.conflict ? (
+          <ConflictNotice
+            label={t("exercise.removeLabel", { exercise: label })}
+            latest={t("exercise.changedElsewhere")}
+            mine={t("exercise.mineDelete")}
+            onUseLatest={remove.conflict.useLatest}
+            onKeepMine={remove.conflict.keepMine ?? undefined}
+          />
+        ) : null}
+
+        {showTargets ? <Targets session={session} entry={entry} entryLabel={label} target={target} loading={targetsLoading} /> : null}
+
+        <section className="wk-results" aria-label={t("sets.title", { exercise: label })}>
+          <h4 className="wk-subtitle">{t("sets.heading")}</h4>
+          {guidance.map((hint) => (
+            <p key={hint} className="ui-field__hint wk-results__guide">
+              {t(`sets.${hint}`)}
+            </p>
+          ))}
+          {entry.sets.length === 0 ? (
+            <p className="wk-muted">{showTargets && (target?.sets.length ?? 0) > 0 ? t("sets.emptyWithTarget") : t("sets.empty")}</p>
+          ) : (
+            <ol className="wk-set-list" aria-label={t("sets.title", { exercise: label })}>
+              {entry.sets.map((set, setIndex) => (
+                <SetRow key={set.id} session={session} entry={entry} entryLabel={label} set={set} index={setIndex} onMove={onMoveSet} moving={ordering} autoFocus={focusSet === set.id} />
+              ))}
+            </ol>
+          )}
+          {setsChanging && entry.sets.length > 1 ? <p className="ui-field__hint">{t("sets.waitPending")}</p> : null}
+          {order.state !== "idle" && order.state !== "saved" && order.pageError === null ? (
+            <SaveStatus state={order.state} label={t("sets.orderLabel", { exercise: label })} reason={order.reason} onRetry={order.retry} onDiscard={order.discard} />
+          ) : null}
+          {order.conflict ? (
+            <ConflictNotice
+              label={t("sets.orderLabel", { exercise: label })}
+              latest={t("sets.orderChanged")}
+              mine={t("sets.orderMine")}
+              onUseLatest={order.conflict.useLatest}
+              onKeepMine={order.conflict.keepMine ?? undefined}
+            />
+          ) : null}
+          <div className="wk-results__add">
+            <Button variant="secondary" aria-label={t("sets.add", { exercise: label })} disabled={full} busy={add.state === "saving" || add.state === "retrying"} onClick={add.run}>
+              <span aria-hidden="true">+</span> {t("sets.addShort")}
+            </Button>
+            {full ? <p className="ui-field__hint">{t("sets.limit", { max: SETS_PER_EXERCISE_MAX })}</p> : null}
+            {add.state !== "idle" && add.pageError === null ? <SaveStatus state={add.state} label={t("sets.addLabel", { exercise: label })} reason={add.reason} onRetry={add.retry} onDiscard={add.discard} /> : null}
+          </div>
+        </section>
+
+        <ConfirmDialog
+          open={remove.confirming}
+          title={t("exercise.deleteTitle", { exercise: label })}
+          description={t("exercise.deleteBody", { count: entry.sets.length })}
+          confirmLabel={t("exercise.deleteConfirm")}
+          onConfirm={remove.confirm}
+          onCancel={remove.cancel}
+        />
+      </article>
+    </li>
+  );
+}

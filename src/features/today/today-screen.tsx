@@ -1,0 +1,365 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
+import { type RefObject, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import type { QueueSnapshot } from "@/client/mutation-queue";
+import { useMutationQueue } from "@/client/provider";
+import { useDayText } from "@/client/use-day-text";
+import { useOwnerToday } from "@/client/use-owner-today";
+import { BodyRecordForm, BodyRefusedChanges, bodyDayKey, bodyEntrySlot, fetchBodyDay } from "@/features/body";
+import { BodyGoalPanel } from "@/features/goals";
+import { ContributionMaps } from "@/features/heatmap";
+import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
+import { MENU_EXPAND_SLOT_PREFIX, MenuAdder } from "@/features/menus";
+import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
+import { Button, Card, Dialog, EmptyState, Loading, Unavailable } from "@/ui";
+import { PageError, SaveStatus } from "@/ui/save";
+
+import { mealStatuses } from "./model";
+
+import "./today.css";
+
+const NO_JOBS: QueueSnapshot = { jobs: [], saved: {} };
+
+/**
+ * Whether a change made on the Today screen for `day` is still in the save
+ * queue (unsent, failed or refused): its body record entry for `day`, a menu
+ * expansion (pinned to the day it was made for), or a session start (and its
+ * discard-and-start). While one is, the screen stays on its day (lessons:
+ * no day change under an unsent or failed change). Changes of other screens
+ * do not hold it (as the meals screen's own check).
+ */
+function useUnsentOnScreen(day: string): boolean {
+  const queue = useMutationQueue();
+  const snapshot = useSyncExternalStore(queue.subscribe, () => queue.snapshot(), () => NO_JOBS);
+  const body = bodyEntrySlot(day);
+  return snapshot.jobs.some((job) => job.slot === body || job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX) || job.slot.startsWith(START_SLOT));
+}
+
+type StartApi = ReturnType<typeof useStart>;
+
+/** The session in progress, or how to start one: from a template here, empty from the primary action. */
+function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onStart: (templateId: string | null) => void; busy: boolean }) {
+  const t = useTranslations("today");
+  const ts = useTranslations("workouts.start");
+  const tSession = useTranslations("workouts.session");
+  const format = useFormatter();
+  const active = useActiveSession();
+  const session = active.data ?? null;
+
+  return (
+    <Card title={t("workout.title")} region feature className="td-workout ui-area--workout" data-testid="today-workout">
+      {active.isPending ? (
+        <Loading />
+      ) : active.isError && !active.data ? (
+        <Unavailable description={t("workout.unavailable")} onRetry={() => void active.refetch()} />
+      ) : session ? (
+        <div className="td-active">
+          <p className="td-eyebrow">{t("workout.activeLabel")}</p>
+          <p className="td-active__name">{session.name || tSession("untitled")}</p>
+          <p className="td-muted">
+            {t("workout.activeMeta", { time: format.dateTime(new Date(session.startedAt), { timeStyle: "short" }), sets: recordedWorkingSets(session) })}
+          </p>
+          <p className="td-muted">{t("workout.activeHint")}</p>
+        </div>
+      ) : (
+        <p className="td-muted td-workout__none">{t("workout.none")}</p>
+      )}
+      {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
+      <h3 className="td-subtitle">{ts("templatesTitle")}</h3>
+      <TemplateList onStart={(template) => onStart(template.id)} busy={busy} />
+      {session ? (
+        // Starting while one is in progress asks first (resume, or discard it and start).
+        <Button variant="secondary" className="td-workout__empty" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => onStart(null)}>
+          {ts("empty")}
+        </Button>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Logging state of breakfast, lunch, dinner and snacks (spec 5.1) and the ways to log food today. */
+function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void }) {
+  const t = useTranslations("today");
+  const tMeals = useTranslations("meals");
+  const tMenus = useTranslations("mealMenus");
+  const day = useFoodDay(date);
+  const dateText = useDayText();
+  // Menu adds made here (or elsewhere) the server has not taken yet: each with its day, meal, state, retry and discard.
+  const expansions = usePendingExpansions();
+
+  let body;
+  if (day.isPending) body = <Loading />;
+  else if (day.isError && !day.data) body = <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} />;
+  else {
+    const statuses = mealStatuses(day.data!);
+    const logged = statuses.some((status) => status.count > 0);
+    // One block: the empty state, the four meals and a refetch failure, td-meals__body keeps them apart (UX-7).
+    body = (
+      <div className="td-meals__body">
+        {logged ? null : <EmptyState title={t("meals.emptyTitle")} headingLevel={3} />}
+        <ul className="td-meal-status" aria-label={t("meals.statusLabel")}>
+          {statuses.map((status) => (
+            <li key={status.meal} className="td-meal-status__item" data-meal={status.meal} data-logged={status.count > 0}>
+              <span className="td-meal-status__name">{tMeals(`meal.${status.meal}`)}</span>
+              <span className="td-meal-status__value">{status.count > 0 ? t("meals.logged", { count: status.count }) : t("meals.notLogged")}</span>
+            </li>
+          ))}
+        </ul>
+        {day.isError ? <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} /> : null}
+      </div>
+    );
+  }
+
+  return (
+    <Card title={t("meals.title")} region className="td-meals ui-area--meal" data-testid="today-meals">
+      {body}
+      {expansions.length > 0 ? (
+        <section className="td-pending" aria-labelledby={`td-pending-${date}`}>
+          <h3 className="td-subtitle" id={`td-pending-${date}`}>
+            {t("meals.pendingTitle")}
+          </h3>
+          <ul className="ml-entries">
+            {expansions.map((expansion) => (
+              <li key={expansion.slot} className="td-pending__item">
+                <p className="td-muted">{tMeals("otherDays.where", { date: dateText(expansion.localDate), meal: tMeals(`meal.${expansion.meal}`) })}</p>
+                <ul className="ml-entries">
+                  <PendingExpansionRow expansion={expansion} />
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <div className="td-card-actions">
+        {/* The meals screen of this day (its own date URL): every food, correction and target. */}
+        <Link className="ui-button ui-button--secondary" href={mealsHref(date)}>
+          {t("meals.open")}
+        </Link>
+        <Button variant="secondary" onClick={onAddMenu}>
+          {tMenus("open")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Today's weight and body fat % with their input (spec 5.1). */
+function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChange: (open: boolean) => void }) {
+  const t = useTranslations("today");
+  const format = useFormatter();
+  const record = useQuery({ queryKey: bodyDayKey(date), queryFn: () => fetchBodyDay(date) });
+  const number = (value: number) => format.number(value, { maximumFractionDigits: 2 });
+
+  return (
+    <Card title={t("body.title")} region className="td-body" data-testid="today-body">
+      {record.isPending ? (
+        <Loading />
+      ) : record.isError && record.data === undefined ? (
+        <Unavailable description={t("body.unavailable")} onRetry={() => void record.refetch()} />
+      ) : record.data ? (
+        <dl className="td-body__values">
+          <div>
+            <dt>{t("body.weight")}</dt>
+            <dd data-testid="today-weight">{`${number(record.data.weightKg)} kg`}</dd>
+          </div>
+          <div>
+            <dt>{t("body.bodyFat")}</dt>
+            <dd data-testid="today-body-fat">{record.data.bodyFatPercent === null ? t("body.notEntered") : `${number(record.data.bodyFatPercent)} %`}</dd>
+          </div>
+        </dl>
+      ) : (
+        <EmptyState title={t("body.emptyTitle")} headingLevel={3} />
+      )}
+      <BodyRecordForm today={date} date={date} onConfirmingChange={onConfirmingChange} />
+    </Card>
+  );
+}
+
+/**
+ * From 1024px (today.css): whether the goal panel spans both columns instead of
+ * sitting under the right column's cards (UX-5). It goes under them when the
+ * room the left column leaves there is at least half its height; otherwise it
+ * would hang far below the left column (an active goal is tall), so it spans
+ * both. Measured, because the card heights depend on the day's data and the
+ * language. The goal's height is the one last measured in the right column,
+ * so its width change does not flip the choice back and forth. Below 1024px the
+ * class has no effect.
+ */
+function useWideGoal(grid: RefObject<HTMLDivElement | null>): boolean {
+  const [wide, setWide] = useState(false);
+  const narrowGoalHeight = useRef(0);
+  useLayoutEffect(() => {
+    const element = grid.current;
+    if (!element) return;
+    const measure = () => {
+      const main = element.querySelector(".td-column--main");
+      const goal = element.querySelector(".td-goal");
+      if (!main || !goal) return;
+      const cards = [...element.querySelectorAll(".td-column--side > *")].filter((card) => card !== goal);
+      const gap = parseFloat(getComputedStyle(element).rowGap) || 0;
+      const side = cards.reduce((sum, card) => sum + card.getBoundingClientRect().height + gap, 0);
+      const goalHeight = goal.getBoundingClientRect().height;
+      if (!element.classList.contains("td-grid--wide-goal") || narrowGoalHeight.current === 0) narrowGoalHeight.current = goalHeight;
+      const room = main.getBoundingClientRect().height - side;
+      setWide(room < narrowGoalHeight.current / 2);
+    };
+    const observer = new ResizeObserver(measure);
+    for (const child of element.querySelectorAll(".td-column--main, .td-column--side > *")) observer.observe(child);
+    measure();
+    return () => observer.disconnect();
+  }, [grid]);
+  return wide;
+}
+
+/**
+ * `/today` (spec 5): the day at a glance and the quick inputs. Today's
+ * nutrition against the target (bars and %, "Known values only"), the four meals'
+ * record state, the session in progress or starting one, today's body record and
+ * its input, the distance to the active body goal and the consistency maps. The shortcut
+ * cards of spec 5.1 are left out (UX-5): the navigation links every area.
+ * Unsent changes are listed above every screen by the app layout (spec 5.2).
+ *
+ * "Today" follows the clock (`useOwnerToday`), but not while a dialog of this
+ * screen is open or a change made here is unsent or refused: the open dialog
+ * and the unsent change stay on the day they were made on, and the screen
+ * says why it still shows that day.
+ */
+export function TodayScreen({ today: serverToday }: { today: string }) {
+  const t = useTranslations("today");
+  const tWorkoutDay = useTranslations("workouts.day");
+  const ts = useTranslations("workouts.start");
+  const tMenus = useTranslations("menus");
+  const tMealMenus = useTranslations("mealMenus");
+  const dateText = useDayText();
+  const [addingMenu, setAddingMenu] = useState<number | null>(null);
+  const [bodyConfirming, setBodyConfirming] = useState(false);
+  // The day shown last: a held screen keeps it, so its body record entry is the one that holds.
+  const [shown, setShown] = useState(serverToday);
+  const unsent = useUnsentOnScreen(shown);
+  const today = useOwnerToday(serverToday, { hold: unsent || addingMenu !== null || bodyConfirming });
+  if (shown !== today) setShown(today);
+  const live = useOwnerToday(serverToday);
+  // The day a menu dialog adds to is the day it was opened on.
+  const [menuDate, setMenuDate] = useState(today);
+
+  const active = useActiveSession();
+  const session = active.data ?? null;
+  const { start, run, returnFocus } = useStart();
+  const lastTemplate = useRef<string | null>(null);
+  const startWith = (templateId: string | null) => {
+    lastTemplate.current = templateId;
+    run(templateId);
+  };
+  const busy = start.state === "saving" || start.state === "retrying";
+  const grid = useRef<HTMLDivElement>(null);
+  const wideGoal = useWideGoal(grid);
+
+  return (
+    <div className="td-page">
+      <div className="td-header">
+        <div>
+          <h1 className="ui-page-title td-title">{t("title")}</h1>
+          <p className="td-date">
+            <time dateTime={today}>{dateText(today)}</time>
+          </p>
+        </div>
+        {/* The current task's actions: below 1024px a bar above the bottom navigation (thumb reach, DESIGN.md Layout). */}
+        <div className="td-actions" role="group" aria-label={t("actions.label")}>
+          {session ? (
+            <Link className="ui-button ui-button--secondary td-actions__workout" href={sessionHref(session.id)}>
+              {tWorkoutDay("resumeActive")}
+            </Link>
+          ) : (
+            <Button
+              variant="secondary"
+              className="td-actions__workout"
+              busy={busy}
+              disabled={active.isPending}
+              data-start-trigger={startTrigger(null)}
+              onClick={() => startWith(null)}
+            >
+              {ts("empty")}
+            </Button>
+          )}
+          <Link className="ui-button ui-button--secondary td-actions__meal" href={MEALS_HREF}>
+            {t("actions.recordMeal")}
+          </Link>
+        </div>
+      </div>
+      {live !== today ? (
+        <p className="td-held" role="status">
+          {t("held", { date: dateText(today) })}
+        </p>
+      ) : null}
+
+      <BodyRefusedChanges />
+      {start.pageError ? <PageError kind={start.pageError} onDismiss={start.discard} /> : null}
+
+      {/* Below 1024px one column in this order; from 1024px the two columns side by side, the goal under the right
+          column (or under both while a goal is active) and the maps under both. The DOM order stays the reading order. */}
+      <div ref={grid} className={wideGoal ? "td-grid td-grid--wide-goal" : "td-grid"}>
+        <div className="td-column td-column--main">
+          <div className="td-nutrition ui-area--meal">
+            <DaySummaryForDay date={today} title={t("nutrition.title")} />
+          </div>
+          <MealsCard
+            date={today}
+            onAddMenu={() => {
+              setMenuDate(today);
+              setAddingMenu(Date.now());
+            }}
+          />
+        </div>
+        <div className="td-column td-column--side">
+          <WorkoutCard start={start} onStart={startWith} busy={busy} />
+          <BodyCard date={today} onConfirmingChange={setBodyConfirming} />
+          <BodyGoalPanel variant="compact" className="td-goal" />
+        </div>
+        <section className="td-maps" aria-labelledby="td-maps-title">
+          <h2 className="td-section-title" id="td-maps-title">
+            {t("maps.title")}
+          </h2>
+          <ContributionMaps headingLevel={3} />
+        </section>
+      </div>
+
+      <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
+      {addingMenu !== null ? (
+        <Dialog key={addingMenu} open onClose={() => setAddingMenu(null)} title={tMenus("adder.title")} className="td-dialog ui-area--meal">
+          <div className="td-menu-add">
+            <p className="td-muted">{tMealMenus("dialog.date", { date: dateText(menuDate) })}</p>
+            <MenuAdder date={menuDate} onAdded={() => setAddingMenu(null)} headingLevel={3} />
+          </div>
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Today's totals and target progress (B-022's `DaySummary`), with its loading
+ * and unavailable states, and the spec 15 notice under the totals in the
+ * meals screen's words (a small line, so the day at a glance keeps the first
+ * screen).
+ */
+function DaySummaryForDay({ date, title }: { date: string; title: string }) {
+  const t = useTranslations("today");
+  const tMeals = useTranslations("meals");
+  const day = useFoodDay(date);
+  if (day.isPending) return <Loading />;
+  if (day.isError && !day.data) return <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} />;
+  return (
+    <>
+      <DaySummary day={day.data!} title={title} />
+      {/* A failed refetch keeps the last totals and says so, as the meals card does for the same read. */}
+      {day.isError ? <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} /> : null}
+      <p className="td-disclaimer" role="note">
+        {tMeals("disclaimerNote")}
+      </p>
+    </>
+  );
+}

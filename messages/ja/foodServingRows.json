@@ -1,0 +1,6 @@
+{
+  "legend": "換算候補 {number}",
+  "moveUp": "候補 {number} を上へ",
+  "moveDown": "候補 {number} を下へ",
+  "remove": "候補 {number} を削除"
+}

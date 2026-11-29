@@ -1,0 +1,40 @@
+{
+  "title": "今日",
+  "actions": {
+    "label": "今日の操作",
+    "recordMeal": "食事を記録"
+  },
+  "workout": {
+    "title": "筋トレ",
+    "activeLabel": "進行中のセッション",
+    "activeMeta": "{time} 開始 · 本番 {sets} セット",
+    "activeHint": "セットは保存済みです",
+    "none": "進行中のセッションはありません",
+    "unavailable": "進行中のセッションを表示できませんでした"
+  },
+  "meals": {
+    "title": "今日の食事",
+    "statusLabel": "食事区分ごとの記録状態",
+    "logged": "記録済み {count} 品",
+    "notLogged": "未記録",
+    "emptyTitle": "今日の食事はまだ記録されていません",
+    "open": "食事画面を開く",
+    "unavailable": "今日の食事を表示できませんでした",
+    "pendingTitle": "未保存のメニュー追加"
+  },
+  "nutrition": {
+    "title": "今日の栄養"
+  },
+  "body": {
+    "title": "今日の体組成",
+    "weight": "体重",
+    "bodyFat": "体脂肪率",
+    "notEntered": "未入力",
+    "emptyTitle": "今日の体組成はまだ記録されていません",
+    "unavailable": "今日の体組成を表示できませんでした"
+  },
+  "maps": {
+    "title": "継続マップ"
+  },
+  "held": "未保存の変更か開いている確認があるため {date} を表示中"
+}

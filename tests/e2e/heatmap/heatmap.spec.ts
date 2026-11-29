@@ -1,0 +1,267 @@
+import { randomUUID } from "node:crypto";
+
+import type { Page } from "@playwright/test";
+import postgres from "postgres";
+
+import { expect, test } from "../fixtures";
+import { dayText } from "../support/day-text";
+import { signIn } from "../support/login";
+import { DAY, fixContributions } from "../visual/seed";
+
+/**
+ * Consistency maps (B-040, spec 11, 14) on `/progress` against the production build,
+ * a real session and this run's database: records made through the real APIs
+ * shade the cells, cells open the dated screens, a deletion is recounted, the
+ * keyboard moves through one tab stop, the latest week is in view on a phone,
+ * and the read states. Each test signs in as its own user.
+ */
+
+let sql: postgres.Sql;
+
+test.beforeAll(() => {
+  sql = postgres(process.env.E2E_DATABASE_URL!, { max: 2, onnotice: () => {} });
+});
+
+test.afterAll(async () => {
+  await sql.end();
+});
+
+const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
+
+async function send(page: Page, method: "post" | "patch" | "delete", path: string, data: unknown) {
+  const response = await page.request[method](path, { headers: headers(), data });
+  expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
+  return response.status() === 204 ? null : response.json();
+}
+
+async function today(page: Page): Promise<string> {
+  const response = await page.request.get("/api/v1/contributions");
+  expect(response.status()).toBe(200);
+  return (await response.json()).today;
+}
+
+/** A completed session today with `sets` recorded working sets; returns its id and version. */
+async function completeSession(page: Page, sets: number): Promise<{ id: string; version: number }> {
+  const exercises = await (await page.request.get("/api/v1/exercises")).json();
+  const weighted = exercises.items.find((e: { recordMode: string }) => e.recordMode === "weighted");
+  const session = await send(page, "post", "/api/v1/workout-sessions", {});
+  const entry = await send(page, "post", `/api/v1/workout-sessions/${session.id}/exercises`, { exerciseId: weighted.id });
+  for (let i = 0; i < sets; i++) {
+    await send(page, "post", `/api/v1/workout-sessions/${session.id}/exercises/${entry.id}/sets`, { weightKg: 60, reps: 8 });
+  }
+  const done = await send(page, "patch", `/api/v1/workout-sessions/${session.id}`, { version: session.version, status: "completed" });
+  return { id: done.id, version: done.version };
+}
+
+async function logMeals(page: Page, date: string, meals: string[]) {
+  const foods = await (await page.request.get("/api/v1/foods")).json();
+  const food = foods.items[0];
+  for (const meal of meals) await send(page, "post", "/api/v1/food-entries", { foodId: food.id, localDate: date, meal, quantity: 100 });
+}
+
+const map = (page: Page, kind: "workouts" | "meals") => page.getByTestId(`heatmap-${kind}`);
+const cell = (page: Page, kind: "workouts" | "meals", date: string) => map(page, kind).locator(`a[data-date="${date}"]`);
+
+/** `YYYY-MM-DD` shifted by `n` days. */
+function shift(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+test.describe("/progress 継続マップ", () => {
+  test("records shade today's cells, cells open the dated screens, and a deleted session is recounted", async ({ page }) => {
+    await signIn(page.context());
+    const day = await today(page);
+    const session = await completeSession(page, 5);
+    await logMeals(page, day, ["breakfast", "dinner", "dinner"]);
+
+    await page.goto("/progress");
+    const workout = cell(page, "workouts", day);
+    await expect(workout).toHaveAttribute("data-level", "2");
+    await expect(workout).toHaveAccessibleName(/本番セット 5 件$/);
+    const meal = cell(page, "meals", day);
+    await expect(meal).toHaveAttribute("data-level", "2");
+    await expect(meal).toHaveAccessibleName(/食事 2 区分を記録$/);
+    // The same text without the screen reader: the selected day under the map and the table.
+    await expect(page.getByTestId("heatmap-workouts-detail")).toContainText(`${dayText(day)}: 本番セット 5 件`);
+    await map(page, "workouts").getByText("数値で見る(記録のある日 1 日)").click();
+    await expect(map(page, "workouts").getByRole("table").getByRole("row").nth(1)).toHaveText(`${dayText(day)}5`);
+    // A cell has no visible text: its name reads the day in words, not the short date with weekday (UX-6).
+    await expect(workout).toHaveAccessibleName(new RegExp(`^${+day.slice(0, 4)}年${+day.slice(5, 7)}月${+day.slice(8)}日[日月火水木金土]曜日: 本番セット 5 件$`));
+
+    await workout.click();
+    await expect(page).toHaveURL(`/workouts/${day}`);
+    await page.goBack();
+    await expect(page).toHaveURL("/progress");
+    await cell(page, "meals", day).click();
+    await expect(page).toHaveURL(`/meals/${day}`);
+
+    await send(page, "delete", `/api/v1/workout-sessions/${session.id}`, { version: session.version });
+    await page.goto("/progress");
+    await expect(cell(page, "workouts", day)).toHaveAttribute("data-level", "0");
+    await expect(cell(page, "workouts", day)).toHaveAccessibleName(/記録なし$/);
+    await expect(cell(page, "meals", day)).toHaveAttribute("data-level", "2");
+  });
+
+  test("the map is one tab stop; arrows move by day and week, Home/End to the ends, with a focus outline", async ({ page }) => {
+    await signIn(page.context());
+    const day = await today(page);
+    await page.goto("/progress");
+    const first = await map(page, "workouts").locator("a[data-date]").first().getAttribute("data-date");
+
+    // Reach the map with Tab from the page title area.
+    await page.getByRole("heading", { level: 1 }).click();
+    let guard = 0;
+    while (!(await cell(page, "workouts", day).evaluate((el) => el === document.activeElement)) && guard++ < 30) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(cell(page, "workouts", day)).toBeFocused();
+    const outline = await cell(page, "workouts", day).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.outlineStyle} ${style.outlineWidth}`;
+    });
+    expect(outline).not.toMatch(/^none|\b0px$/);
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(cell(page, "workouts", shift(day, -7))).toBeFocused();
+    await expect(page.getByTestId("heatmap-workouts-detail")).toContainText(dayText(shift(day, -7)));
+    await page.keyboard.press("ArrowUp");
+    await expect(cell(page, "workouts", shift(day, -8))).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect(cell(page, "workouts", day)).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(cell(page, "workouts", first!)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(cell(page, "workouts", day)).toBeFocused();
+
+    // One Tab leaves the map (no walking through 371 cells); Shift+Tab comes back to the same cell.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Tab");
+    const inside = await map(page, "workouts").evaluate((el) => el.querySelector('[role="grid"]')!.contains(document.activeElement));
+    expect(inside).toBe(false);
+    await page.keyboard.press("Shift+Tab");
+    await expect(cell(page, "workouts", shift(day, -7))).toBeFocused();
+
+    // Enter opens the focused day.
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/workouts/${shift(day, -7)}`);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("starts scrolled to the latest week, with no half cell on the left, and the page itself does not scroll sideways", async ({ page }) => {
+      await signIn(page.context());
+      const day = await today(page);
+      await page.goto("/progress");
+      const scroller = page.getByTestId("heatmap-workouts-scroller");
+      await expect(cell(page, "workouts", day)).toBeVisible();
+      const scroll = await scroller.evaluate((el) => ({ left: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth }));
+      expect(scroll.total).toBeGreaterThan(scroll.width);
+      expect(scroll.left + scroll.width).toBeGreaterThanOrEqual(scroll.total - 1);
+      await expect(cell(page, "workouts", day)).toBeInViewport();
+
+      // The scroller's left edge (inside its padding) falls on the start of a week, not inside a cell (B-062).
+      const edge = await scroller.evaluate((el) => {
+        const left = el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
+        const starts = [...el.querySelectorAll('[role="row"]:first-child > [role="gridcell"]')].map((c) => c.getBoundingClientRect().left);
+        return starts.some((start) => Math.abs(start - left) < 1);
+      });
+      expect(edge).toBe(true);
+      const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(pageScroll).toBeLessThanOrEqual(0);
+      // The workout map starts on the first screen.
+      const top = (await map(page, "workouts").boundingBox())!.y;
+      expect(top).toBeLessThan(844 / 2);
+    });
+  });
+
+  /**
+   * UX-7 (PO): GitHub's contribution graph. Every level is the same square
+   * (the old "1–4 sets" mark: 16px on a phone, up to GitHub's 11px on a PC
+   * where the year fits) with a gap of 2-3 tenths of the cell and a small
+   * radius; the levels differ in shade only, and the legend uses the same
+   * squares.
+   */
+  for (const { width, size } of [
+    { width: 390, size: [16, 16] },
+    { width: 1024, size: [8, 11] },
+    { width: 1280, size: [11, 11] },
+  ]) {
+    test(`every level is the same square, told apart by shade only (${width}px)`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page.context());
+      await fixContributions(page);
+      await page.goto("/progress");
+      for (const kind of ["workouts", "meals"] as const) {
+        await expect(cell(page, kind, DAY)).toBeVisible();
+        const measured = await map(page, kind).evaluate((root) => {
+          const marks = (selector: string) =>
+            [...root.querySelectorAll(selector)].map((el) => {
+              const box = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return { width: box.width, height: box.height, left: box.left, radius: parseFloat(style.borderTopLeftRadius), color: style.backgroundColor };
+            });
+          const levels = [0, 1, 2, 3, 4].map((level) => marks(`a[data-level="${level}"] > .hm__mark`));
+          const row = [...root.querySelectorAll('[role="row"]:last-child > [role="gridcell"]')].map((el) => el.getBoundingClientRect().left);
+          return { levels, legend: marks(".hm__legend-item > .hm__mark"), pitch: row[row.length - 1]! - row[row.length - 2]! };
+        });
+        const all = [...measured.levels.flat(), ...measured.legend];
+        for (const [level, marks] of measured.levels.entries()) expect(marks.length, `${kind} level ${level} is on the map`).toBeGreaterThan(0);
+        const sizes = new Set(all.flatMap((mark) => [mark.width, mark.height]));
+        expect([...sizes], `${kind}: one size for every level and the legend`).toHaveLength(1);
+        const [cellSize] = [...sizes] as [number];
+        expect(cellSize).toBeGreaterThanOrEqual(size[0]!);
+        expect(cellSize).toBeLessThanOrEqual(size[1]!);
+        const gap = measured.pitch - cellSize;
+        expect(gap / cellSize, `${kind}: gap ${gap}px for a ${cellSize}px cell`).toBeGreaterThanOrEqual(0.2);
+        expect(gap / cellSize).toBeLessThanOrEqual(0.3);
+        for (const mark of all) expect(mark.radius).toBeLessThanOrEqual(3);
+        // Five shades, each level one shade on the map and in the legend.
+        const shades = measured.levels.map((marks) => new Set(marks.map((mark) => mark.color)));
+        for (const shade of shades) expect(shade.size).toBe(1);
+        expect(new Set(shades.map((shade) => [...shade][0])).size).toBe(5);
+        expect(measured.legend.map((mark) => mark.color)).toEqual(shades.map((shade) => [...shade][0]));
+      }
+      if (width >= 1024) {
+        const scroll = await page.getByTestId("heatmap-workouts-scroller").evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(scroll).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  test("loading, then unavailable with a retry that brings the maps back", async ({ page }) => {
+    await signIn(page.context());
+    let fail = true;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/v1/contributions", async (route) => {
+      await held;
+      if (fail) await route.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"code":"internal_error","message":"x"}}' });
+      else await route.continue();
+    });
+    await page.goto("/progress");
+    await expect(page.getByRole("status").filter({ hasText: "継続マップを読み込み中" })).toBeVisible();
+    release();
+    // The query retries before giving up; every attempt fails while `fail` is set.
+    await expect(page.getByRole("alert").filter({ hasText: "表示できません" })).toBeVisible({ timeout: 20_000 });
+    fail = false;
+    await page.getByRole("button", { name: "再試行" }).click();
+    await expect(map(page, "workouts")).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "表示できません" })).toHaveCount(0);
+  });
+
+  test("empty maps say what to record next; in English too", async ({ page }) => {
+    const { userId } = await signIn(page.context());
+    await page.goto("/progress");
+    await expect(map(page, "workouts").getByRole("link", { name: "筋トレを記録する" })).toHaveAttribute("href", "/workouts");
+    await expect(map(page, "meals").getByRole("link", { name: "食事を記録する" })).toHaveAttribute("href", "/meals");
+
+    await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
+    await page.reload();
+    await expect(map(page, "workouts").getByRole("heading", { name: "Workout consistency" })).toBeVisible();
+    await expect(map(page, "meals").getByRole("link", { name: "Log a meal" })).toBeVisible();
+    await expect(map(page, "workouts").getByRole("grid", { name: "Workout consistency (last 53 weeks)" })).toBeVisible();
+  });
+});

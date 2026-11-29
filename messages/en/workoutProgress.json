@@ -1,0 +1,49 @@
+{
+  "title": "{name} progress",
+  "fallbackTitle": "Exercise progress",
+  "backToExercise": "Back to the exercise",
+  "archived": "Archived exercise",
+  "loading": "Loading progress",
+  "unavailableBody": "Progress could not be loaded",
+  "notFoundTitle": "Exercise not found",
+  "notFoundBody": "It was deleted or is not available to you",
+  "catalogLink": "Go to the exercise catalog",
+  "rangeLabel": "Period",
+  "range": {
+    "30d": "30 days",
+    "90d": "90 days",
+    "1y": "1 year",
+    "all": "All time"
+  },
+  "metricLabel": "Value",
+  "metric": {
+    "volume": "Total volume",
+    "maxWeight": "Top weight",
+    "reps": "Total reps",
+    "maxAdded": "Top added weight"
+  },
+  "metricHint": {
+    "volume": "Sum of weight × reps × side multiplier over working sets",
+    "maxWeight": "Heaviest weight entered in a working set",
+    "reps": "Sum of reps over working sets",
+    "maxAdded": "Largest added weight in a working set (days without added weight have no point)"
+  },
+  "valueKg": "{value} kg",
+  "valueReps": "{value} reps",
+  "noAddedWeight": "No added weight",
+  "emptyTitle": "No records in this period",
+  "emptyBodyRange": "Switch to “All time” for older records",
+  "emptyAction": "Record a workout",
+  "noAddedTitle": "No weighted sets in this period",
+  "chartLabel": "{metric} over {range}",
+  "summary": "{days, plural, one {# day} other {# days}} · latest {latest} ({latestDate}) · highest {max} ({maxDate})",
+  "dot": "{date}: {value}",
+  "table": {
+    "summary": "Show the numbers ({days, plural, one {# day} other {# days}})",
+    "caption": "{name} by day (newest first)",
+    "date": "Date",
+    "sessions": "Sessions",
+    "openDay": "Open the record of {date}"
+  },
+  "progressLink": "View progress"
+}

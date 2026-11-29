@@ -1,0 +1,443 @@
+/* Progress screen (B-041). Tonal surfaces, no decorative borders (DESIGN.md). One
+   column on a phone (maps first, then the trends, the goal and the exercise
+   links); from 1024px the two trend cards sit side by side, and so do the
+   goal panel and the exercise links (the goal figures need half the width). */
+
+.pg-title {
+  margin-bottom: 24px;
+}
+
+.pg-layout {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.pg-maps,
+.pg-trends,
+.pg-side {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pg-trends__head {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 12px;
+}
+
+.pg-trends__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+}
+
+.pg-trends__cards {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pg-card {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pg-card > .ui-card__title {
+  margin: 0;
+}
+
+.pg-card[aria-busy="true"] .pg-figure {
+  opacity: 0.6;
+}
+
+/* Each switch is one row of equal options on a 390px screen. */
+.pg-controls {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  min-width: 0;
+}
+
+.pg-controls .ui-segment__options {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  justify-self: stretch;
+}
+
+.pg-controls .ui-segment__option {
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+/* The four nutrients in two rows of two: the Japanese "Protein" and "Carbohydrates" do
+   not fit a quarter of a 390px card or of a 1024px column. */
+.pg-controls--nutrients .ui-segment__options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+  border-radius: var(--radius-panel);
+}
+
+.pg-figure {
+  /* The area accent: sky blue in the nutrition card (a meal area, UX-8), green for the body weight. */
+  --pg-tone: var(--color-accent);
+  margin: 0;
+}
+
+.pg-figure--bodyFat {
+  --pg-tone: var(--color-secondary);
+}
+
+.pg-series {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pg-series + .pg-series {
+  margin-top: 8px;
+}
+
+.pg-series__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+/* Start value, latest value and change: three figures in a row. */
+.pg-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.pg-figures__item {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.pg-figures dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.pg-figures dd {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-figures dd.pg-figures__date {
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.75rem;
+  font-weight: var(--weight-regular);
+}
+
+/* Chart: the same construction as the exercise chart (B-015). */
+.pg-chart {
+  display: grid;
+  gap: 8px;
+}
+
+.pg-chart__area {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 200px;
+  /* Room for the top dot and its hit area. */
+  padding: 12px 0;
+}
+
+.pg-chart__ticks {
+  position: relative;
+  min-width: 3ch;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pg-chart__tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+
+.pg-chart__plot {
+  position: relative;
+  margin: 0 12px;
+}
+
+.pg-chart__grid {
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  height: 1px;
+  background: var(--color-surface-high);
+}
+
+/* The target line: dashed tertiary steps, one per target set. */
+.pg-chart__target {
+  position: absolute;
+  height: 0;
+  border-top: 2px dashed var(--color-tertiary);
+  transform: translateY(1px);
+}
+
+.pg-chart__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pg-chart__line polyline {
+  fill: none;
+  stroke: var(--pg-tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* A 44px hit area around a 10px mark (DESIGN.md Layout tap targets). */
+.pg-chart__dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+}
+
+.pg-chart__mark {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--pg-tone);
+}
+
+/* Known values only: a hollow dot, so it is not told by colour alone. */
+.pg-chart__dot--partial .pg-chart__mark {
+  border-color: var(--pg-tone);
+  background: var(--color-bg);
+}
+
+a.pg-chart__dot:hover .pg-chart__mark {
+  width: 14px;
+  height: 14px;
+}
+
+.pg-chart__x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: calc(3ch + 20px);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.pg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.pg-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-legend__item::before {
+  content: "";
+  display: block;
+  flex: none;
+}
+
+.pg-legend__item--value::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pg-tone);
+}
+
+.pg-legend__item--partial::before {
+  width: 6px;
+  height: 6px;
+  border: 2px solid var(--pg-tone);
+  border-radius: 50%;
+}
+
+.pg-legend__item--target::before {
+  width: 16px;
+  border-top: 2px dashed var(--color-tertiary);
+}
+
+.pg-summary {
+  margin: 12px 0 0;
+  font-size: 0.9375rem;
+}
+
+.pg-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.pg-empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.pg-partial {
+  display: block;
+  color: var(--color-tertiary);
+  font-size: 0.75rem;
+}
+
+.pg-table summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.pg-table__scroll {
+  overflow-x: auto;
+}
+
+.pg-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-table th,
+.pg-table td {
+  padding: 4px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pg-table thead th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-strong);
+  vertical-align: bottom;
+}
+
+.pg-table thead th:first-child,
+.pg-table tbody th {
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+
+.pg-table tbody th a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.pg-table tbody th a:hover {
+  text-decoration-color: currentColor;
+}
+
+.pg-table tbody tr:nth-child(odd) {
+  background: var(--color-surface);
+}
+
+.pg-links {
+  margin: 0;
+}
+
+.pg-exercises {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-exercises__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--tap-target);
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.pg-exercises__link:hover {
+  background: var(--color-surface-high);
+}
+
+.pg-disclaimer {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .pg-trends__cards,
+  .pg-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .pg-trends__head {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pg-controls .ui-segment__options {
+    justify-self: start;
+  }
+
+  .pg-controls .ui-segment__option {
+    padding: 0 16px;
+  }
+
+  /* Half a column is narrow: the nutrient rows keep the card's width. */
+  .pg-controls--nutrients .ui-segment__options {
+    justify-self: stretch;
+  }
+
+  .pg-controls--nutrients .ui-segment__option {
+    padding: 0 8px;
+  }
+
+  .pg-chart__area {
+    height: 260px;
+  }
+}

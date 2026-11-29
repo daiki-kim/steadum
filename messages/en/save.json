@@ -1,0 +1,59 @@
+{
+  "state": {
+    "idle": "No changes",
+    "editing": "Unsaved changes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "validationError": "Check your input",
+    "networkError": "Couldn't save — no connection (your input is kept)",
+    "retrying": "Retrying…",
+    "conflict": "Changed elsewhere",
+    "confirming": "Confirm before continuing"
+  },
+  "reason": {
+    "network": "Retry once you are back online.",
+    "server": "Something went wrong on the server (try again in a moment).",
+    "unauthenticated": "Your session expired (sign in again, then retry).",
+    "refused": "This change can't be saved (discard it).",
+    "stale": "Sent a while ago: check it wasn't already saved before resending."
+  },
+  "fieldError": "This value couldn't be saved (check your input).",
+  "retry": "Retry",
+  "retryField": "Retry {field}",
+  "discard": "Discard",
+  "discardField": "Discard changes to {field}",
+  "conflict": {
+    "title": "{field} was changed elsewhere",
+    "latest": "Latest value",
+    "mine": "Your input",
+    "useLatest": "Use the latest value",
+    "keepMine": "Overwrite with mine"
+  },
+  "confirm": {
+    "cancel": "Cancel"
+  },
+  "unsent": {
+    "title": "{count, plural, one {# unsent change} other {# unsent changes}}",
+    "retryAll": "Retry all",
+    "listLabel": "Unsent changes",
+    "autoResend": "Your input is kept and resent once you're back online.",
+    "needsChoice": "Your input is kept (review the ones that can't be resent on their screens).",
+    "open": "Review {field}",
+    "attention": {
+      "stale": "Not resent automatically after this long (check it on its screen)",
+      "refused": "Couldn't be saved (review it on its screen)",
+      "choice": "Waiting for your choice on its screen"
+    }
+  },
+  "pageError": {
+    "title": "Couldn't save",
+    "not_found": "The record wasn't found (it may have been deleted).",
+    "forbidden": "This action isn't allowed (reload the page and try again).",
+    "unsupported_media_type": "The request couldn't be processed (reload the page and try again).",
+    "bad_request": "The request couldn't be processed (reload the page and try again).",
+    "conflict": "This conflicts with another record, so it wasn't saved.",
+    "already_saved": "Your earlier input was already saved, so the new input was not."
+  },
+  "retryStale": "Check and resend",
+  "retryStaleField": "Check {field} wasn't saved, then resend"
+}

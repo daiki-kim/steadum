@@ -1,0 +1,9 @@
+{
+  "label": "筋トレのメニュー",
+  "day": "記録",
+  "history": "履歴",
+  "exercises": "種目",
+  "templates": "テンプレート",
+  "more": "ほか {count, number} 件",
+  "exerciseCount": "{count, number} 種目"
+}

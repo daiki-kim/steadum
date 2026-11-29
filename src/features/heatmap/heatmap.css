@@ -1,0 +1,275 @@
+/* Consistency maps (B-040, UX-7). Tonal surfaces, no decorative borders (DESIGN.md).
+   GitHub's contribution graph (UX-7, PO): every cell is the same small square
+   with a narrow gap and a small radius, and the levels differ in shade only
+   (dark surface for no records, then the map's area accent ever stronger:
+   green for workouts, sky blue for meals, UX-8). The
+   days and counts are also written out (the selected-day line, the table) and
+   reached by keyboard, which stand in for the small targets (UX-7).
+   The 53 weeks scroll sideways inside the card on a phone. */
+
+.hm-maps {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hm-maps__card {
+  min-width: 0;
+}
+
+.hm {
+  /* One week (a column) is --hm-pitch wide: the cell and the gap after it. */
+  --hm-pitch: 20px;
+  --hm-gap: 4px;
+  --hm-cell: calc(var(--hm-pitch) - var(--hm-gap));
+  --hm-weekday-width: 40px;
+  --hm-tone: var(--color-workout);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* UX-8 (PO): the meal map in the meal accent, as the meal screens are. */
+.hm[data-kind="meals"] {
+  --hm-tone: var(--color-meal);
+}
+
+.hm__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.hm__frame {
+  display: flex;
+  min-width: 0;
+}
+
+.hm__weekdays {
+  display: grid;
+  flex: none;
+  grid-template-rows: repeat(7, var(--hm-cell));
+  row-gap: var(--hm-gap);
+  width: var(--hm-weekday-width);
+  /* Aligns with the grid under the month row. */
+  padding-top: calc(1.25rem + 4px);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.hm__weekday {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+/* Mon, Wed and Fri only, as on GitHub: a name on every one of the small rows crowds them. */
+.hm__weekday:nth-child(odd) {
+  visibility: hidden;
+}
+
+.hm__scroller {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--color-surface-high) transparent;
+  scrollbar-width: thin;
+  /* Room for the focus outline of the cells on the edges (width + offset). */
+  padding: 0 4px 6px;
+  /*
+   * A whole number of weeks wide (B-062): scrolled to the latest week, the
+   * left edge then falls on the start of a week instead of cutting a cell.
+   * Where the 53 weeks fit (PC) this is at least their width and changes
+   * nothing; without round() it is ignored and the scroller fills the row.
+   */
+  max-width: calc(round(down, 100cqi - var(--hm-weekday-width) - 8px + var(--hm-gap), var(--hm-pitch)) - var(--hm-gap) + 8px);
+}
+
+.hm__months {
+  display: grid;
+  grid-template-columns: repeat(53, var(--hm-cell));
+  column-gap: var(--hm-gap);
+  height: 1.25rem;
+  margin-bottom: 4px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.hm__month {
+  grid-row: 1;
+}
+
+.hm__grid {
+  display: grid;
+  grid-template-rows: repeat(7, var(--hm-cell));
+  row-gap: var(--hm-gap);
+  width: max-content;
+}
+
+.hm__row {
+  display: grid;
+  grid-template-columns: repeat(53, var(--hm-cell));
+  column-gap: var(--hm-gap);
+}
+
+.hm__cell {
+  display: flex;
+  width: var(--hm-cell);
+  height: var(--hm-cell);
+}
+
+.hm__link {
+  display: flex;
+  flex: 1;
+  text-decoration: none;
+}
+
+/* Just outside the square: the gap leaves room, and the scroller's padding on the edges. */
+.hm__link:focus-visible {
+  outline-offset: 1px;
+}
+
+.hm__link:hover > .hm__mark {
+  box-shadow: inset 0 0 0 1px var(--color-text-muted);
+}
+
+/* Level marks: one size, the shade steps up (UX-7). 0 is a dark square close to
+   the card; 1 is the faintest that still has 3:1 on it, 3 is the accent itself
+   and 4 goes past it towards the text colour, so that each level is a clear
+   step (about 1.4:1) from the next. */
+.hm__mark {
+  display: block;
+  flex: none;
+  width: var(--hm-cell);
+  height: var(--hm-cell);
+  border-radius: 2px;
+  background: var(--color-surface-highest);
+}
+
+[data-level="1"] > .hm__mark {
+  background: color-mix(in srgb, var(--hm-tone) 55%, var(--color-surface-high));
+}
+
+[data-level="2"] > .hm__mark {
+  background: color-mix(in srgb, var(--hm-tone) 75%, var(--color-surface-high));
+}
+
+[data-level="3"] > .hm__mark {
+  background: var(--hm-tone);
+}
+
+[data-level="4"] > .hm__mark {
+  background: color-mix(in srgb, var(--hm-tone) 55%, var(--color-text));
+}
+
+.hm__detail {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm__detail-label {
+  margin-right: 4px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.hm__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.hm__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hm__empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.hm__table > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.hm__table table {
+  width: 100%;
+  max-width: 480px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm__table th,
+.hm__table td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+}
+
+.hm__table th {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+.hm__table tbody tr:nth-child(odd) td {
+  background: var(--color-surface);
+}
+
+.hm__table td:first-child {
+  padding-left: 12px;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.hm__table td:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.hm__table th:first-child {
+  padding-left: 12px;
+}
+
+.hm__table td a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-text);
+}
+
+/* PC (B-041, UX-7): with a mouse or trackpad and no coarse pointer, the weeks
+   shrink to the card's width so the whole 53 weeks fit and a year is seen at
+   once, up to GitHub's 11px cell and 3px gap; both screens place the maps
+   across the full width from 1024px. Touch screens keep the phone's 16px
+   cells and the sideways scroll. Whole pixels, so the squares stay crisp. The
+   legend (also a child of .hm) takes the same size. */
+@media (min-width: 1024px) and (not (any-pointer: coarse)) {
+  .hm > * {
+    --hm-weekday-width: 32px;
+    /* The card's width shared by the 53 weeks (8px for the scroller's padding,
+       2px of rounding room). At 1024px the narrowest card still gives 11px. */
+    --hm-pitch: round(down, clamp(8px, calc((100cqi - var(--hm-weekday-width) - 10px) / 53), 14px), 1px);
+    --hm-gap: round(var(--hm-pitch) * 0.22, 1px);
+    /* Declared again: a custom property's var()s resolve where it is declared. */
+    --hm-cell: calc(var(--hm-pitch) - var(--hm-gap));
+  }
+
+  .hm__weekdays,
+  .hm__months {
+    font-size: 0.625rem;
+  }
+}

@@ -1,0 +1,1 @@
+CREATE INDEX "workout_session_exercises_owner_exercise_idx" ON "workout_session_exercises" USING btree ("owner_id","exercise_id");

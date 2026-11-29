@@ -1,0 +1,816 @@
+[
+  {
+    "id": "7515982e-d350-5064-90b9-1115f6feba96",
+    "catalog_slug": "barbell-bench-press",
+    "name": "バーベルベンチプレス",
+    "name_en": "Barbell Bench Press",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major",
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "630da3c6-59ed-5307-9320-ccaa6d9f2585",
+    "catalog_slug": "smith-machine-bench-press",
+    "name": "スミスマシンベンチプレス",
+    "name_en": "Smith Machine Bench Press",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major",
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "smith-machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "21520b37-5431-5ffe-9456-534325d3e63a",
+    "catalog_slug": "dumbbell-bench-press",
+    "name": "ダンベルベンチプレス",
+    "name_en": "Dumbbell Bench Press",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major",
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "63f5b7a4-d89d-5d5c-ac1e-1a47e49363ae",
+    "catalog_slug": "barbell-incline-bench-press",
+    "name": "インクラインバーベルベンチプレス",
+    "name_en": "Incline Barbell Bench Press",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major-clavicular",
+      "anterior-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "97bbaf77-80dc-5821-9c4a-a5539239a962",
+    "catalog_slug": "dumbbell-incline-bench-press",
+    "name": "インクラインダンベルプレス",
+    "name_en": "Incline Dumbbell Press",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major-clavicular",
+      "anterior-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "620638e0-408e-5466-bb67-dd6f76e2c832",
+    "catalog_slug": "cable-crossover",
+    "name": "ケーブルクロスオーバー",
+    "name_en": "Cable Crossover",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "5b106953-3120-5a6c-befc-ccd77729ea50",
+    "catalog_slug": "pec-deck-fly",
+    "name": "ペックデックフライ",
+    "name_en": "Pec Deck Fly",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "f290a6b1-eb4d-5dc2-9e2e-8d721da4fd4c",
+    "catalog_slug": "push-up",
+    "name": "腕立て伏せ",
+    "name_en": "Push-Up",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major",
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "039e7b5f-b846-5135-9327-31430b9b6c3c",
+    "catalog_slug": "chest-dip",
+    "name": "ディップス",
+    "name_en": "Chest Dip",
+    "category": "chest",
+    "muscle_tags": [
+      "pectoralis-major-sternal",
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "8b5fedf8-312f-56d0-8de4-bbda10bbe6f9",
+    "catalog_slug": "deadlift",
+    "name": "デッドリフト",
+    "name_en": "Deadlift",
+    "category": "back",
+    "muscle_tags": [
+      "erector-spinae",
+      "gluteus-maximus",
+      "hamstrings",
+      "latissimus-dorsi"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "2d23e183-ad83-55a4-9b17-0c9775d657c4",
+    "catalog_slug": "barbell-bent-over-row",
+    "name": "ベントオーバーロウ",
+    "name_en": "Barbell Bent-Over Row",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "rhomboids",
+      "trapezius-middle",
+      "biceps-brachii"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "c4a46843-43be-58ee-8aae-8227aae14998",
+    "catalog_slug": "one-arm-dumbbell-row",
+    "name": "ワンハンドダンベルロウ",
+    "name_en": "One-Arm Dumbbell Row",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "rhomboids",
+      "biceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "4cd0d006-74d4-5ba9-b8be-5cac4e7f99a2",
+    "catalog_slug": "lat-pulldown",
+    "name": "ラットプルダウン",
+    "name_en": "Lat Pulldown",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "teres-major",
+      "biceps-brachii"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "e6d04214-bbbe-5562-b92e-ae8823e38e8a",
+    "catalog_slug": "seated-cable-row",
+    "name": "シーテッドケーブルロウ",
+    "name_en": "Seated Cable Row",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "rhomboids",
+      "trapezius-middle"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "63497858-bc3c-5e58-83c0-b0d11a45b5e7",
+    "catalog_slug": "t-bar-row",
+    "name": "Tバーロウ",
+    "name_en": "T-Bar Row",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "rhomboids",
+      "trapezius-middle"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "c2e3aaa6-c0ae-555d-89ed-2d455f8801fe",
+    "catalog_slug": "pull-up",
+    "name": "懸垂",
+    "name_en": "Pull-Up",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "teres-major",
+      "biceps-brachii"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "85523122-903f-570a-9573-2cc26d2c49f7",
+    "catalog_slug": "chin-up",
+    "name": "チンニング",
+    "name_en": "Chin-Up",
+    "category": "back",
+    "muscle_tags": [
+      "latissimus-dorsi",
+      "biceps-brachii"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "a0a5c3af-f7e4-5441-a87d-0d8f48c696f4",
+    "catalog_slug": "back-extension",
+    "name": "バックエクステンション",
+    "name_en": "Back Extension",
+    "category": "back",
+    "muscle_tags": [
+      "erector-spinae",
+      "gluteus-maximus",
+      "hamstrings"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "7596b457-c90c-5552-92c3-ade1412c2178",
+    "catalog_slug": "barbell-back-squat",
+    "name": "バーベルバックスクワット",
+    "name_en": "Barbell Back Squat",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus",
+      "adductors"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "a79fb502-03a9-5436-b21e-a5227148e310",
+    "catalog_slug": "smith-machine-squat",
+    "name": "スミスマシンスクワット",
+    "name_en": "Smith Machine Squat",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "equipment": "smith-machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "02a5668a-b023-5aa7-9447-a60e81ecde1c",
+    "catalog_slug": "goblet-squat",
+    "name": "ゴブレットスクワット",
+    "name_en": "Goblet Squat",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "4d3f7947-0e4b-5cc8-8cc2-1685b72e4cdc",
+    "catalog_slug": "leg-press",
+    "name": "レッグプレス",
+    "name_en": "Leg Press",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "826c151c-fad8-55df-95f4-952961e864c6",
+    "catalog_slug": "romanian-deadlift",
+    "name": "ルーマニアンデッドリフト",
+    "name_en": "Romanian Deadlift",
+    "category": "legs",
+    "muscle_tags": [
+      "hamstrings",
+      "gluteus-maximus",
+      "erector-spinae"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "bf64fd4d-5d9c-5460-b17c-3d0651e81280",
+    "catalog_slug": "bulgarian-split-squat",
+    "name": "ブルガリアンスクワット",
+    "name_en": "Bulgarian Split Squat",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "9ae941aa-fd05-5c84-a7ba-f98210371ce5",
+    "catalog_slug": "walking-lunge",
+    "name": "ウォーキングランジ",
+    "name_en": "Walking Lunge",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus",
+      "hamstrings"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "0aaf8e00-8543-51b8-8e3a-eead45f3159b",
+    "catalog_slug": "leg-extension",
+    "name": "レッグエクステンション",
+    "name_en": "Leg Extension",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "77b3e02c-8c46-5103-8b9a-0fbb28538f61",
+    "catalog_slug": "lying-leg-curl",
+    "name": "レッグカール",
+    "name_en": "Lying Leg Curl",
+    "category": "legs",
+    "muscle_tags": [
+      "hamstrings"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "d296644e-7ebe-59cf-85a4-9602ef2f0ebc",
+    "catalog_slug": "barbell-hip-thrust",
+    "name": "ヒップスラスト",
+    "name_en": "Barbell Hip Thrust",
+    "category": "legs",
+    "muscle_tags": [
+      "gluteus-maximus",
+      "hamstrings"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "bdd8279e-8fc9-5be1-8954-0f4ce095c7ee",
+    "catalog_slug": "standing-calf-raise",
+    "name": "スタンディングカーフレイズ",
+    "name_en": "Standing Calf Raise",
+    "category": "legs",
+    "muscle_tags": [
+      "gastrocnemius",
+      "soleus"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "b4a1eedd-5bd2-59d6-bcdd-51c40e47bdd0",
+    "catalog_slug": "bodyweight-squat",
+    "name": "自重スクワット",
+    "name_en": "Bodyweight Squat",
+    "category": "legs",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "04126849-7430-5ebc-bbe4-b5cc3cefaeab",
+    "catalog_slug": "barbell-overhead-press",
+    "name": "バーベルショルダープレス",
+    "name_en": "Barbell Overhead Press",
+    "category": "shoulders",
+    "muscle_tags": [
+      "anterior-deltoid",
+      "lateral-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "83a24e43-9814-52f3-8c04-e71abf7ceb94",
+    "catalog_slug": "dumbbell-shoulder-press",
+    "name": "ダンベルショルダープレス",
+    "name_en": "Dumbbell Shoulder Press",
+    "category": "shoulders",
+    "muscle_tags": [
+      "anterior-deltoid",
+      "lateral-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "a1f47612-3b5f-52f0-a711-675de5f2badf",
+    "catalog_slug": "smith-machine-shoulder-press",
+    "name": "スミスマシンショルダープレス",
+    "name_en": "Smith Machine Shoulder Press",
+    "category": "shoulders",
+    "muscle_tags": [
+      "anterior-deltoid",
+      "lateral-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "smith-machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "c192f905-4e94-5378-94fc-b6e9b5af2ff6",
+    "catalog_slug": "dumbbell-lateral-raise",
+    "name": "サイドレイズ",
+    "name_en": "Dumbbell Lateral Raise",
+    "category": "shoulders",
+    "muscle_tags": [
+      "lateral-deltoid"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "76b00ec5-0ab1-595a-8172-080b9e6a8510",
+    "catalog_slug": "dumbbell-rear-delt-fly",
+    "name": "リアレイズ",
+    "name_en": "Dumbbell Rear Delt Fly",
+    "category": "shoulders",
+    "muscle_tags": [
+      "posterior-deltoid",
+      "rhomboids"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "147ab1d2-8de7-51ea-a439-ebb3639600d5",
+    "catalog_slug": "face-pull",
+    "name": "フェイスプル",
+    "name_en": "Face Pull",
+    "category": "shoulders",
+    "muscle_tags": [
+      "posterior-deltoid",
+      "trapezius-middle",
+      "rotator-cuff"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "322a9d09-681e-560c-95b9-114029c367ad",
+    "catalog_slug": "barbell-shrug",
+    "name": "バーベルシュラッグ",
+    "name_en": "Barbell Shrug",
+    "category": "shoulders",
+    "muscle_tags": [
+      "trapezius-upper"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "f0eae40a-b0dd-5495-869f-3b40d7099b71",
+    "catalog_slug": "pike-push-up",
+    "name": "パイクプッシュアップ",
+    "name_en": "Pike Push-Up",
+    "category": "shoulders",
+    "muscle_tags": [
+      "anterior-deltoid",
+      "triceps-brachii"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "25580705-9394-5820-b5ea-c7462bb5154f",
+    "catalog_slug": "dumbbell-biceps-curl",
+    "name": "ダンベルカール",
+    "name_en": "Dumbbell Biceps Curl",
+    "category": "arms",
+    "muscle_tags": [
+      "biceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "070e0d14-1973-530f-a50f-047f3204da17",
+    "catalog_slug": "barbell-biceps-curl",
+    "name": "バーベルカール",
+    "name_en": "Barbell Biceps Curl",
+    "category": "arms",
+    "muscle_tags": [
+      "biceps-brachii"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "38d6502f-79c6-5ea5-8d15-63241d6a9964",
+    "catalog_slug": "cable-biceps-curl",
+    "name": "ケーブルカール",
+    "name_en": "Cable Biceps Curl",
+    "category": "arms",
+    "muscle_tags": [
+      "biceps-brachii"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "7edb9f4e-1c3a-52f7-8198-eee728a3797e",
+    "catalog_slug": "hammer-curl",
+    "name": "ハンマーカール",
+    "name_en": "Hammer Curl",
+    "category": "arms",
+    "muscle_tags": [
+      "brachialis",
+      "brachioradialis",
+      "biceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "2b9c39e8-4b8e-5472-99fc-6366df4fd38f",
+    "catalog_slug": "preacher-curl",
+    "name": "プリーチャーカール",
+    "name_en": "Preacher Curl",
+    "category": "arms",
+    "muscle_tags": [
+      "biceps-brachii",
+      "brachialis"
+    ],
+    "equipment": "machine",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "fc6e4b53-db42-5443-a3cb-58f8da49361e",
+    "catalog_slug": "cable-triceps-pushdown",
+    "name": "トライセプスプッシュダウン",
+    "name_en": "Cable Triceps Pushdown",
+    "category": "arms",
+    "muscle_tags": [
+      "triceps-brachii"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "f823c512-aa1e-5755-8664-fa19773cb73c",
+    "catalog_slug": "lying-triceps-extension",
+    "name": "スカルクラッシャー",
+    "name_en": "Lying Triceps Extension",
+    "category": "arms",
+    "muscle_tags": [
+      "triceps-brachii"
+    ],
+    "equipment": "barbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "aafa3e07-aec9-5a50-8f05-69aed35b9b43",
+    "catalog_slug": "overhead-triceps-extension",
+    "name": "オーバーヘッドトライセプスエクステンション",
+    "name_en": "Overhead Triceps Extension",
+    "category": "arms",
+    "muscle_tags": [
+      "triceps-brachii"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "5adbf7c7-cc6c-5418-88d3-08aea3c0d39d",
+    "catalog_slug": "bench-dip",
+    "name": "ベンチディップス",
+    "name_en": "Bench Dip",
+    "category": "arms",
+    "muscle_tags": [
+      "triceps-brachii",
+      "anterior-deltoid"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "854527ca-eaf1-5397-86be-bb03293be16d",
+    "catalog_slug": "crunch",
+    "name": "クランチ",
+    "name_en": "Crunch",
+    "category": "core",
+    "muscle_tags": [
+      "rectus-abdominis"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "95fc6585-0a8f-51f5-b7c6-7a63df281b44",
+    "catalog_slug": "hanging-leg-raise",
+    "name": "ハンギングレッグレイズ",
+    "name_en": "Hanging Leg Raise",
+    "category": "core",
+    "muscle_tags": [
+      "rectus-abdominis",
+      "hip-flexors"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "38ddf507-6011-54f4-9c98-a9dbe72b6888",
+    "catalog_slug": "russian-twist",
+    "name": "ロシアンツイスト",
+    "name_en": "Russian Twist",
+    "category": "core",
+    "muscle_tags": [
+      "obliques",
+      "rectus-abdominis"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "21403ed4-b392-5f5b-94db-d4bc5d52ed6f",
+    "catalog_slug": "ab-wheel-rollout",
+    "name": "アブローラー",
+    "name_en": "Ab Wheel Rollout",
+    "category": "core",
+    "muscle_tags": [
+      "rectus-abdominis",
+      "obliques",
+      "latissimus-dorsi"
+    ],
+    "equipment": "other",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "b1f38308-03e4-5aaa-8f20-ea6d7159fe67",
+    "catalog_slug": "cable-crunch",
+    "name": "ケーブルクランチ",
+    "name_en": "Cable Crunch",
+    "category": "core",
+    "muscle_tags": [
+      "rectus-abdominis"
+    ],
+    "equipment": "cable",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "2ffc278f-d4f1-5104-8c58-96bc7ebaaea2",
+    "catalog_slug": "dumbbell-side-bend",
+    "name": "ダンベルサイドベンド",
+    "name_en": "Dumbbell Side Bend",
+    "category": "core",
+    "muscle_tags": [
+      "obliques",
+      "quadratus-lumborum"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "aca44c37-c492-5685-9791-42e695e6e889",
+    "catalog_slug": "kettlebell-swing",
+    "name": "ケトルベルスイング",
+    "name_en": "Kettlebell Swing",
+    "category": "other",
+    "muscle_tags": [
+      "gluteus-maximus",
+      "hamstrings",
+      "erector-spinae"
+    ],
+    "equipment": "kettlebell",
+    "record_mode": "weighted",
+    "side_multiplier": 1
+  },
+  {
+    "id": "d7bb4c02-8f86-5add-820b-0520bb50d8cd",
+    "catalog_slug": "farmers-walk",
+    "name": "ファーマーズウォーク",
+    "name_en": "Farmer's Walk",
+    "category": "other",
+    "muscle_tags": [
+      "forearm-flexors",
+      "trapezius-upper",
+      "rectus-abdominis"
+    ],
+    "equipment": "dumbbell",
+    "record_mode": "weighted",
+    "side_multiplier": 2
+  },
+  {
+    "id": "eca0352e-051e-5576-99e5-7d9941ba0687",
+    "catalog_slug": "burpee",
+    "name": "バーピー",
+    "name_en": "Burpee",
+    "category": "other",
+    "muscle_tags": [
+      "quadriceps",
+      "pectoralis-major",
+      "anterior-deltoid"
+    ],
+    "equipment": "bodyweight",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  },
+  {
+    "id": "4174f060-5feb-5636-bb7f-50b052d6ea9f",
+    "catalog_slug": "box-jump",
+    "name": "ボックスジャンプ",
+    "name_en": "Box Jump",
+    "category": "other",
+    "muscle_tags": [
+      "quadriceps",
+      "gluteus-maximus",
+      "gastrocnemius"
+    ],
+    "equipment": "other",
+    "record_mode": "bodyweight",
+    "side_multiplier": 1
+  }
+]

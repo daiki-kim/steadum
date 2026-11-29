@@ -1,0 +1,19 @@
+{
+  "title": "筋トレの履歴",
+  "loading": "履歴を読み込み中",
+  "unavailableBody": "履歴を表示できませんでした",
+  "emptyTitle": "完了したセッションはまだありません",
+  "emptyAction": "筋トレを記録する",
+  "untitled": "名称未設定のセッション",
+  "openDay": "{date} の記録を開く",
+  "duration": "{hours, plural, =0 {} other {# 時間 }}{minutes, number} 分",
+  "workingSets": "本番 {count, number} セット",
+  "volume": "{value} kg",
+  "reps": "{value} 回",
+  "noWorkingSets": "本番セットなし",
+  "sessionVolume": "合計ボリューム {value} kg",
+  "progressLink": "{name} のプログレス",
+  "loadMore": "さらに表示",
+  "loadingMore": "読み込み中",
+  "listLabel": "完了したセッション"
+}

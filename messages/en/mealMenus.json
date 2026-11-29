@@ -1,0 +1,12 @@
+{
+  "open": "Add from a menu",
+  "sectionAdd": "From a menu",
+  "sectionAddLabel": "Add to {meal} from a menu",
+  "link": "Custom menus",
+  "dialog": {
+    "date": "Logging to: {date}"
+  },
+  "pending": "{label} (not saved)",
+  "refused": "This add could not be saved (discard it and add again).",
+  "discard": "Discard"
+}

@@ -1,0 +1,20 @@
+{
+  "title": "BMR・TDEE(参考値)",
+  "bmr": "BMR(基礎代謝量)",
+  "tdee": "TDEE(1日の消費エネルギー量)",
+  "kcalPerDay": "{value} kcal/日",
+  "basis": "計算に使った値: 体重 {weight} kg({date} の記録)・身長 {height} cm・{age} 歳・{sex}・活動係数 {factor}",
+  "basisNoFactor": "計算に使った値: 体重 {weight} kg({date} の記録)・身長 {height} cm・{age} 歳・{sex}",
+  "formula": "Mifflin–St Jeor 式・TDEE = BMR × 活動係数(1 kcal 単位)",
+  "missingLead": "未入力の項目があるため計算していません",
+  "missingTdeeLead": "未入力の項目があるため TDEE は計算していません",
+  "missing_heightCm": "身長を入力する",
+  "missing_birthDate": "生年月日を入力する",
+  "missing_bmrSex": "BMR 計算用の性別を選ぶ",
+  "missing_activityFactor": "活動係数を入力する",
+  "missing_weightKg": "体組成(体重)を記録する",
+  "implausible": "この値では計算できません(身長・体重・生年月日を確認してください)。",
+  "notApplied": "栄養目標には自動で反映しません",
+  "disclaimer": "BMR・TDEE は参考値です(医療診断・治療・専門家の助言の代わりではありません)。",
+  "weightUnavailable": "最新の体重を読み込めませんでした。"
+}

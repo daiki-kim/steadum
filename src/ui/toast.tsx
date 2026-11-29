@@ -1,0 +1,77 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { Icon } from "./icons";
+
+export const TOAST_DURATION_MS = 5_000;
+
+type Toast = { id: number; message: ReactNode };
+
+type ToastApi = { show: (message: ReactNode) => void };
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+/**
+ * Short confirmations (e.g. "saved"). Errors are not toasts: they stay next to
+ * the field or as the page's unavailable state (spec 13). Toasts live in a
+ * polite region that is always mounted, so screen readers announce additions.
+ */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useTranslations("ui");
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextId = useRef(0);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  const dismiss = useCallback((id: number) => {
+    const timer = timers.current.get(id);
+    if (timer) clearTimeout(timer);
+    timers.current.delete(id);
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const show = useCallback(
+    (message: ReactNode) => {
+      const id = nextId.current++;
+      setToasts((current) => [...current, { id, message }]);
+      timers.current.set(
+        id,
+        setTimeout(() => dismiss(id), TOAST_DURATION_MS),
+      );
+    },
+    [dismiss],
+  );
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
+
+  const api = useMemo(() => ({ show }), [show]);
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <section className="ui-toasts" aria-label={t("notifications")} aria-live="polite">
+        {toasts.map((toast) => (
+          <div key={toast.id} className="ui-toast">
+            <p className="ui-toast__message">{toast.message}</p>
+            <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={() => dismiss(toast.id)}>
+              <Icon name="close" />
+            </button>
+          </div>
+        ))}
+      </section>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error("useToast must be used inside <ToastProvider>");
+  return api;
+}

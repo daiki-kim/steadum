@@ -1,0 +1,18 @@
+{
+  "title": "Sign in",
+  "eyebrow": "Owner access",
+  "headline": "Turn daily records into steady progress.",
+  "googleLabel": "Sign in with Google",
+  "googleLoading": "Loading Google sign-in",
+  "devLogin": "Development sign-in",
+  "devLoginHint": "Development only: signs in as the first allowed address",
+  "expired": "Your session expired, so please sign in again.",
+  "denied": "This account can't sign in (try another account).",
+  "network": "Couldn't reach the server (check your connection and retry).",
+  "rateLimited": "Too many sign-in attempts (wait a while, then retry).",
+  "googleUnavailable": "Couldn't load Google sign-in (check your connection and retry).",
+  "retry": "Try again",
+  "signingIn": "Signing in",
+  "privacy": "Only you can see your records.",
+  "notConfigured": "Sign-in isn't configured (set GOOGLE_CLIENT_ID)."
+}

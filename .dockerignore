@@ -1,0 +1,23 @@
+# Build context for the production image (Dockerfile). Only sources needed by
+# `next build` (which type-checks tests too) and the bootstrap bundle; never
+# local env files or state.
+.git
+.worktrees
+.claude
+private
+AGENTS.md
+CLAUDE.md
+node_modules
+**/node_modules
+**/.next
+.env*
+!.env.example
+*.log
+coverage
+playwright-report
+test-results
+docs
+deploy/terraform
+deploy/production
+Dockerfile
+.dockerignore

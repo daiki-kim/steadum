@@ -1,0 +1,49 @@
+{
+  "title": "{name} のプログレス",
+  "fallbackTitle": "種目別プログレス",
+  "backToExercise": "種目の詳細へ戻る",
+  "archived": "アーカイブ済みの種目",
+  "loading": "プログレスを読み込み中",
+  "unavailableBody": "プログレスを表示できませんでした",
+  "notFoundTitle": "種目が見つかりません",
+  "notFoundBody": "削除されたか、アクセスできない種目です",
+  "catalogLink": "種目カタログへ",
+  "rangeLabel": "期間",
+  "range": {
+    "30d": "30日",
+    "90d": "90日",
+    "1y": "1年",
+    "all": "全期間"
+  },
+  "metricLabel": "表示する値",
+  "metric": {
+    "volume": "トータルボリューム",
+    "maxWeight": "最高重量",
+    "reps": "総回数",
+    "maxAdded": "最大追加重量"
+  },
+  "metricHint": {
+    "volume": "本番セットの 重量 × 回数 × 左右倍率 の合計",
+    "maxWeight": "本番セットに入力した重量の最大値",
+    "reps": "本番セットの回数の合計",
+    "maxAdded": "本番セットの追加重量の最大値(加重していない日は点がありません)"
+  },
+  "valueKg": "{value} kg",
+  "valueReps": "{value} 回",
+  "noAddedWeight": "加重なし",
+  "emptyTitle": "この期間の記録はありません",
+  "emptyBodyRange": "「全期間」で以前の記録も表示できます",
+  "emptyAction": "筋トレを記録する",
+  "noAddedTitle": "この期間に加重したセットはありません",
+  "chartLabel": "{metric}の推移({range})",
+  "summary": "{days, number} 日分 · 最新 {latest}({latestDate})· 最大 {max}({maxDate})",
+  "dot": "{date}: {value}",
+  "table": {
+    "summary": "数値で見る({days, number} 日)",
+    "caption": "{name} の日別の値(新しい順)",
+    "date": "日付",
+    "sessions": "セッション数",
+    "openDay": "{date} の記録を開く"
+  },
+  "progressLink": "プログレスを見る"
+}

@@ -1,0 +1,22 @@
+# Copy this file to terraform.tfvars for local Terraform commands.
+# Do not commit terraform.tfvars; it may contain machine-specific settings.
+aws_profile = "your-aws-cli-profile"
+
+# The steadum.com migration toggles (enable_production_record and
+# enable_legacy_production_record) are deliberately NOT set here. This file's
+# copy, terraform.tfvars, is git-ignored, so a toggle set there is invisible to
+# reviewers, absent on every other machine, and lost whenever the working copy is
+# recreated -- while an apply made with it would still destroy or publish a
+# Production DNS record. Flip a toggle by changing its `default` in
+# deploy/terraform/variables.tf inside a reviewed pull request, then review the
+# operator-run `terraform plan` transcript before applying; see the retirement
+# step in docs/deployment.md ("Changing the domain").
+
+# Required. IPv4 addresses allowed to SSH (22/tcp) to the host, normally your
+# own public IP as a /32 (find it with `curl -4 https://checkip.amazonaws.com`).
+# The Lightsail console's browser SSH is always allowed as well, so a changed
+# home IP never locks you out; update this list and re-apply when it changes
+# (docs/deployment.md, "Security notes"). 0.0.0.0/0 and prefixes shorter than
+# /16 are rejected. Never commit real addresses: this example uses the
+# documentation range 203.0.113.0/24.
+# operator_cidrs = ["203.0.113.7/32"]

@@ -1,0 +1,148 @@
+import { expect, test } from "./fixtures";
+
+const mobile = { width: 390, height: 844 };
+
+test("/ui-fixtures is not served without UI_FIXTURES", async ({ playwright }) => {
+  const ctx = await playwright.request.newContext({ baseURL: process.env.E2E_DB_DOWN_BASE_URL });
+  try {
+    const res = await ctx.get("/ui-fixtures");
+    expect(res.status()).toBe(404);
+  } finally {
+    await ctx.dispose();
+  }
+});
+
+test.describe("Dialog in a real browser", () => {
+  test("Escape closes it through the parent and focus returns to the opener", async ({ page }) => {
+    await page.goto("/ui-fixtures");
+    const opener = page.getByRole("button", { name: "ダイアログを開く" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+
+    const dialog = page.getByRole("dialog", { name: "食品を追加" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription("量を入力してください");
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    await expect(page.getByTestId("plain-state")).toHaveText("開いている");
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("plain-state")).toHaveText("閉じている");
+    await expect(opener).toBeFocused();
+  });
+
+  test("the close button closes it and focus returns to the opener", async ({ page }) => {
+    await page.goto("/ui-fixtures");
+    const opener = page.getByRole("button", { name: "ダイアログを開く" });
+    await opener.click();
+    await page.getByRole("dialog").getByRole("button", { name: "閉じる" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("a parent that keeps it open stays in sync through repeated Escape", async ({ page }) => {
+    await page.goto("/ui-fixtures");
+    const opener = page.getByRole("button", { name: "閉じない確認を開く" });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "未保存の変更があります" });
+    await expect(dialog).toBeVisible();
+    const memo = dialog.getByLabel("メモ");
+    await memo.focus();
+
+    // Chrome force-closes on the second Escape without user activation between.
+    for (let i = 1; i <= 3; i++) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("close-requests")).toHaveText(String(i));
+      await expect(dialog).toBeVisible();
+      await expect(page.getByTestId("guarded-state")).toHaveText("開いている");
+      expect(await dialog.evaluate((el) => (el as HTMLDialogElement).open)).toBe(true);
+      // Reopening after a forced close puts focus back where it was in the dialog.
+      await expect(memo).toBeFocused();
+    }
+
+    await dialog.getByRole("button", { name: "破棄して閉じる" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("guarded-state")).toHaveText("閉じている");
+    await expect(opener).toBeFocused();
+  });
+});
+
+test("every interactive part of the kit is at least a 44px tap target", async ({ page }) => {
+  await page.setViewportSize(mobile);
+  await page.goto("/ui-fixtures");
+  await page.getByRole("button", { name: "トーストを出す" }).click();
+  await expect(page.getByRole("region", { name: "通知" })).toContainText("保存しました");
+
+  const measure = async () => {
+    const targets = await page.locator("button:visible, input:visible, a:visible, [role=radio]:visible").all();
+    expect(targets.length).toBeGreaterThan(10);
+    for (const target of targets) {
+      const box = await target.boundingBox();
+      const label = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
+      expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(44);
+      expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await measure();
+
+  await page.getByRole("button", { name: "ダイアログを開く" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const close = page.getByRole("dialog").getByRole("button", { name: "閉じる" });
+  const box = await close.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  const input = await page.getByRole("dialog").getByLabel("量").boundingBox();
+  expect(input!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("the sheet sits at the bottom on mobile and the dialog is centered on desktop", async ({ page }) => {
+  await page.setViewportSize(mobile);
+  await page.goto("/ui-fixtures");
+  await page.getByRole("button", { name: "ダイアログを開く" }).click();
+  const sheet = await page.getByRole("dialog").boundingBox();
+  expect(sheet!.y + sheet!.height).toBeCloseTo(mobile.height, 0);
+  expect(sheet!.width).toBeCloseTo(mobile.width, 0);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "ダイアログを開く" }).click();
+  const dialog = await page.getByRole("dialog").boundingBox();
+  expect(dialog!.width).toBeLessThanOrEqual(560);
+  expect(Math.abs(dialog!.x + dialog!.width / 2 - 640)).toBeLessThan(2);
+});
+
+/** Tabs through the page and returns, for each focused control, whether a focus outline is drawn. */
+async function tabAndCollectOutlines(page: import("@playwright/test").Page, steps: number) {
+  const seen: Array<{ label: string; outline: string }> = [];
+  for (let i = 0; i < steps; i++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const style = getComputedStyle(el);
+      const label = `${el.tagName.toLowerCase()}${el.getAttribute("role") ? `[${el.getAttribute("role")}]` : ""} ${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`;
+      return { label, outline: `${style.outlineStyle} ${style.outlineWidth}` };
+    });
+    if (info) seen.push(info);
+  }
+  return seen;
+}
+
+test("every kind of control shows a focus outline when reached with Tab", async ({ page }) => {
+  await page.goto("/ui-fixtures");
+  const seen = await tabAndCollectOutlines(page, 20);
+  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]"];
+  for (const kind of kinds) expect(seen.some((s) => s.label.includes(kind)), `reached ${kind}`).toBe(true);
+  for (const { label, outline } of seen) {
+    expect(outline, label).not.toMatch(/^none|\b0px$/);
+  }
+
+  // Inside the dialog: its fields and buttons, including the close button.
+  await page.getByRole("button", { name: "閉じない確認を開く" }).click();
+  const inDialog = await tabAndCollectOutlines(page, 4);
+  expect(inDialog.some((s) => s.label.includes("閉じる"))).toBe(true);
+  expect(inDialog.some((s) => s.label.includes("破棄して閉じる"))).toBe(true);
+  for (const { label, outline } of inDialog) {
+    expect(outline, label).not.toMatch(/^none|\b0px$/);
+  }
+});

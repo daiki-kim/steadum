@@ -1,0 +1,7 @@
+# Overlay on deploy/production/compose.yaml for `make prod-local`: the same
+# services, images and Caddyfile, but Caddy is published on loopback only and
+# serves https://localhost with its internal CA. Used by prod-local.sh.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${PROD_LOCAL_HTTPS_PORT:-8443}:443"

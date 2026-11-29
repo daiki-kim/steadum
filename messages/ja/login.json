@@ -1,0 +1,18 @@
+{
+  "title": "ログイン",
+  "eyebrow": "本人専用",
+  "headline": "日々の記録を、静かな前進へ。",
+  "googleLabel": "Google でログイン",
+  "googleLoading": "Google ログインを読み込み中",
+  "devLogin": "開発用ログイン",
+  "devLoginHint": "開発環境のみ: 許可リストの最初のアドレスでログイン",
+  "expired": "有効期限が切れたため、もう一度ログインしてください。",
+  "denied": "このアカウントではログインできません(別のアカウントで再試行してください)。",
+  "network": "サーバーに接続できませんでした(通信を確認して再試行してください)。",
+  "rateLimited": "試行回数が多すぎます(しばらく待って再試行してください)。",
+  "googleUnavailable": "Google ログインを読み込めませんでした(通信を確認して再試行してください)。",
+  "retry": "再試行",
+  "signingIn": "ログインしています",
+  "privacy": "記録は本人だけが閲覧できます。",
+  "notConfigured": "ログインが設定されていません(GOOGLE_CLIENT_ID を設定してください)。"
+}

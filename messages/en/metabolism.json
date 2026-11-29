@@ -1,0 +1,20 @@
+{
+  "title": "BMR & TDEE (reference)",
+  "bmr": "BMR (basal metabolic rate)",
+  "tdee": "TDEE (total daily energy expenditure)",
+  "kcalPerDay": "{value} kcal/day",
+  "basis": "Calculated from: weight {weight} kg (recorded {date}), height {height} cm, age {age}, {sex}, activity factor {factor}",
+  "basisNoFactor": "Calculated from: weight {weight} kg (recorded {date}), height {height} cm, age {age}, {sex}",
+  "formula": "Mifflin–St Jeor; TDEE = BMR × activity factor (to the nearest kcal)",
+  "missingLead": "Not calculated: some items are missing",
+  "missingTdeeLead": "TDEE not calculated: an item is missing",
+  "missing_heightCm": "Enter your height",
+  "missing_birthDate": "Enter your date of birth",
+  "missing_bmrSex": "Choose the sex used for BMR",
+  "missing_activityFactor": "Enter your activity factor",
+  "missing_weightKg": "Record your body composition (weight)",
+  "implausible": "These values can't give a result (check your height, weight and date of birth).",
+  "notApplied": "Not applied to your nutrition targets",
+  "disclaimer": "BMR and TDEE are for reference only (not medical diagnosis, treatment or advice).",
+  "weightUnavailable": "Could not load your latest weight."
+}

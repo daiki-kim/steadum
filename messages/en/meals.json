@@ -1,0 +1,136 @@
+{
+  "title": "Meals",
+  "todayBadge": "Today",
+  "dayNav": {
+    "label": "Change day",
+    "previous": "Previous day",
+    "previousLabel": "Previous day ({date})",
+    "next": "Next day",
+    "nextLabel": "Next day ({date})",
+    "noFuture": "You cannot move past today.",
+    "toToday": "Go to today",
+    "held": "Unsaved changes keep this screen on this day."
+  },
+  "links": {
+    "catalog": "Food catalog",
+    "targets": "Nutrition targets"
+  },
+  "future": {
+    "title": "Future days cannot be logged",
+    "body": "Food you ate can be logged up to today.",
+    "toToday": "Today's meals",
+    "recordedTitle": "A future day after a time zone change",
+    "recordedBody": "You can view, correct and delete records, but not add new ones."
+  },
+  "summary": {
+    "title": "Daily total",
+    "target": "Target {target} {unit}",
+    "percent": "{percent}%",
+    "noTarget": "No target",
+    "noTargetTitle": "No nutrition target for this day",
+    "setTarget": "Set targets",
+    "intakeOnly": "Intake only (no target)",
+    "partial": "Known values only",
+    "partialNote": "Known values only: totals without foods missing that value",
+    "targetFrom": "Target in force from {date}"
+  },
+  "meal": {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack"
+  },
+  "section": {
+    "empty": "Nothing logged",
+    "add": "Add to {meal}",
+    "total": "{meal} total",
+    "listLabel": "{meal} foods"
+  },
+  "entry": {
+    "amount": "{quantity} {unit}",
+    "details": "Nutrition details",
+    "detailsLabel": "Nutrition of {name} {quantity} {unit}",
+    "edit": "Correct",
+    "editLabel": "Correct {name}",
+    "delete": "Delete",
+    "deleteLabel": "Delete {name}",
+    "pending": "Saving correction: {summary}",
+    "summary": "{meal} · {quantity} {unit} · {date}"
+  },
+  "add": {
+    "open": "Add food",
+    "title": "Add food",
+    "meal": "Meal",
+    "save": "Log to {meal}",
+    "label": "Adding to {meal} ({name})",
+    "labelPending": "Adding to {meal}",
+    "done": "Logged \"{name}\" to {meal}",
+    "pending": "{name} {quantity} {unit} (not saved)",
+    "createFood": "Create a food",
+    "discard": "Discard",
+    "date": "Logging to: {date}",
+    "retryHint": "Press “Log” again with the same input to resend (not logged twice)."
+  },
+  "edit": {
+    "title": "Correct entry",
+    "description": "To change the food, delete it and add it again.",
+    "meal": "Meal",
+    "date": "Day",
+    "save": "Save correction",
+    "label": "Correction of {name}",
+    "done": "Corrected \"{name}\"",
+    "errors": {
+      "dateRequired": "Enter a day.",
+      "dateFuture": "The day cannot be in the future.",
+      "server": "Some values can't be saved (check your input)."
+    }
+  },
+  "delete": {
+    "title": "Delete \"{name}\"?",
+    "description": "Deletes {summary} · {calories} (cannot be undone).",
+    "confirm": "Delete",
+    "label": "Deletion of {name}",
+    "done": "Deleted \"{name}\"",
+    "mine": "Delete"
+  },
+  "targets": {
+    "title": "Nutrition targets",
+    "back": "Back to meals",
+    "formTitle": "Set targets",
+    "formLabel": "Nutrition targets",
+    "effective": "Applies from today ({date}).",
+    "save": "Save targets",
+    "saved": "Nutrition targets saved",
+    "field": {
+      "calories": "Calories",
+      "proteinG": "Protein",
+      "fatG": "Fat",
+      "carbG": "Carbohydrate"
+    },
+    "hint": {
+      "calories": "Whole number, 1–20000",
+      "grams": "0–2000, up to 1 decimal place"
+    },
+    "errors": {
+      "required": "Enter a value.",
+      "invalid": "Enter a number of 0 or more.",
+      "min": "Enter {min} or more.",
+      "max": "Enter {max} or less.",
+      "decimals": "Up to {places} decimal place.",
+      "decimalsNone": "Enter a whole number.",
+      "server": "Some values can't be saved (check your input)."
+    },
+    "summary": "{calories} kcal · P {proteinG} g · F {fatG} g · C {carbG} g",
+    "historyTitle": "History",
+    "historyLabel": "Nutrition target history",
+    "historyEmpty": "No targets set yet.",
+    "from": "From {date}",
+    "current": "In force",
+    "upcoming": "After today"
+  },
+  "otherDays": {
+    "title": "Unsaved adds for other days",
+    "where": "{date} · {meal}"
+  },
+  "disclaimerNote": "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you)."
+}

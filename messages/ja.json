@@ -1,0 +1,191 @@
+{
+  "app": {
+    "title": "Steadum",
+    "description": "筋トレ・食事・体組成をすばやく記録して推移を振り返る"
+  },
+  "nav": {
+    "today": "今日",
+    "workouts": "筋トレ",
+    "meals": "食事",
+    "progress": "進捗",
+    "settings": "設定",
+    "sidebarLabel": "メインナビゲーション",
+    "bottomLabel": "メインナビゲーション",
+    "homeLabel": "Steadum 今日へ",
+    "tagline": "記録を、静かに積み上げる",
+    "skipToContent": "本文へ移動"
+  },
+  "pages": {
+    "today": {
+      "title": "今日"
+    },
+    "workouts": {
+      "title": "筋トレ"
+    },
+    "progress": {
+      "title": "進捗",
+      "bodyLink": "体組成を記録する",
+      "mapsTitle": "継続マップ"
+    },
+    "settings": {
+      "title": "設定",
+      "display": "表示設定"
+    }
+  },
+  "languages": {
+    "ja": "日本語",
+    "en": "English"
+  },
+  "ui": {
+    "close": "閉じる",
+    "retry": "再試行",
+    "loading": "読み込み中",
+    "unavailableTitle": "表示できません",
+    "unavailableBody": "通信できなかったため、内容を表示できませんでした。",
+    "notifications": "通知"
+  },
+  "exercises": {
+    "title": "種目カタログ",
+    "backToCatalog": "種目カタログへ戻る",
+    "create": "種目を作成",
+    "newTitle": "種目を作成",
+    "editTitle": "種目を編集",
+    "detailTitle": "種目の詳細",
+    "category": {
+      "chest": "胸",
+      "back": "背中",
+      "legs": "脚",
+      "shoulders": "肩",
+      "arms": "腕",
+      "core": "体幹",
+      "other": "その他"
+    },
+    "equipment": {
+      "barbell": "バーベル",
+      "dumbbell": "ダンベル",
+      "smith-machine": "スミスマシン",
+      "machine": "マシン",
+      "cable": "ケーブル",
+      "kettlebell": "ケトルベル",
+      "bodyweight": "自重",
+      "other": "その他"
+    },
+    "recordMode": {
+      "weighted": "通常重量",
+      "bodyweight": "自重"
+    },
+    "recordModeHint": {
+      "weighted": "セットごとに重量と回数を記録します。",
+      "bodyweight": "セットごとに回数を記録し、加重・補助の重量も記録できます。"
+    },
+    "side": {
+      "1": "×1 通常",
+      "2": "×2 片側入力"
+    },
+    "sideBadge": "左右 ×2",
+    "sideHint": "片側ずつ行う種目用(片側の値で入力し、ボリュームは 2 倍)",
+    "muscle": {
+      "adductors": "内転筋群",
+      "anterior-deltoid": "三角筋前部",
+      "biceps-brachii": "上腕二頭筋",
+      "brachialis": "上腕筋",
+      "brachioradialis": "腕橈骨筋",
+      "erector-spinae": "脊柱起立筋",
+      "forearm-flexors": "前腕屈筋群",
+      "gastrocnemius": "腓腹筋",
+      "gluteus-maximus": "大臀筋",
+      "hamstrings": "ハムストリングス",
+      "hip-flexors": "腸腰筋",
+      "lateral-deltoid": "三角筋中部",
+      "latissimus-dorsi": "広背筋",
+      "obliques": "腹斜筋",
+      "pectoralis-major": "大胸筋",
+      "pectoralis-major-clavicular": "大胸筋上部",
+      "pectoralis-major-sternal": "大胸筋中下部",
+      "posterior-deltoid": "三角筋後部",
+      "quadratus-lumborum": "腰方形筋",
+      "quadriceps": "大腿四頭筋",
+      "rectus-abdominis": "腹直筋",
+      "rhomboids": "菱形筋",
+      "rotator-cuff": "回旋筋腱板",
+      "soleus": "ヒラメ筋",
+      "teres-major": "大円筋",
+      "trapezius-middle": "僧帽筋中部",
+      "trapezius-upper": "僧帽筋上部",
+      "triceps-brachii": "上腕三頭筋"
+    },
+    "browser": {
+      "search": "種目を検索",
+      "category": "大分類",
+      "allCategories": "すべて",
+      "equipment": "器具",
+      "allEquipment": "すべての器具",
+      "showArchived": "アーカイブ済みも表示",
+      "count": "{count} 件",
+      "listLabel": "種目一覧",
+      "noMatchTitle": "条件に合う種目はありません",
+      "noMatchBody": "検索語や絞り込みを変えてください",
+      "clearFilters": "絞り込みを解除",
+      "unavailableBody": "通信できなかったため、種目を表示できませんでした。",
+      "filtersLabel": "種目の検索と絞り込み",
+      "filtersToggle": "絞り込み",
+      "filtersToggleCount": "絞り込み({count})"
+    },
+    "badge": {
+      "common": "共通",
+      "own": "自作",
+      "archived": "アーカイブ済み",
+      "inUse": "記録あり",
+      "added": "追加済み"
+    },
+    "form": {
+      "name": "名称",
+      "nameHint": "器具が違う種目は別の種目として作成してください(例: バーベル / ダンベル)。",
+      "category": "大分類",
+      "equipment": "器具",
+      "choose": "選択してください",
+      "muscleTags": "筋肉タグ(任意)",
+      "recordMode": "記録形式",
+      "sideMultiplier": "左右倍率",
+      "inUseTitle": "記録形式と左右倍率は変更できません",
+      "inUseBody": "記録に使われている種目のため固定です",
+      "create": "作成する",
+      "save": "変更を保存",
+      "createLabel": "新しい種目",
+      "editLabel": "種目「{name}」",
+      "summary": "{name} / {category} / {equipment} / {recordMode} / ×{side}",
+      "errors": {
+        "nameRequired": "名称を入力してください。",
+        "nameTooLong": "名称は 100 文字以内で入力してください。",
+        "categoryRequired": "大分類を選んでください。",
+        "equipmentRequired": "器具を選んでください。",
+        "inUse": "記録に使われているため変更できません。",
+        "server": "この値は保存できませんでした(入力を見直してください)。"
+      }
+    },
+    "detail": {
+      "commonNote": "共通の種目は編集できません",
+      "archivedNote": "アーカイブ済み(過去の記録には表示されます)",
+      "notFoundTitle": "種目が見つかりません",
+      "notFoundBody": "削除されたか、アクセスできない種目です",
+      "unavailableBody": "通信できなかったため、種目を表示できませんでした。"
+    },
+    "archive": {
+      "action": "アーカイブ",
+      "label": "種目のアーカイブ",
+      "title": "「{name}」をアーカイブしますか",
+      "description": "種目の選択肢から外れます(過去の記録には残り、あとで戻せます)",
+      "confirm": "アーカイブする",
+      "done": "「{name}」をアーカイブしました",
+      "restore": "アーカイブを解除",
+      "restoreLabel": "種目のアーカイブ解除",
+      "restored": "「{name}」のアーカイブを解除しました",
+      "stateArchived": "アーカイブ済み",
+      "stateActive": "アーカイブされていない",
+      "mineArchive": "アーカイブする",
+      "mineRestore": "アーカイブを解除する",
+      "heading": "アーカイブ"
+    },
+    "created": "「{name}」を作成しました"
+  }
+}

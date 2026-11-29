@@ -1,0 +1,88 @@
+/* DESIGN.md Tokens. Components read these variables; nothing else hard-codes a color, radius or tap size. */
+:root {
+  color-scheme: dark;
+
+  --color-bg: #0c0e11;
+  --color-surface-low: #111417;
+  --color-surface: #171a1d;
+  --color-surface-high: #1d2024;
+  --color-surface-highest: #23262a;
+
+  --color-text: #f9f9fd;
+  --color-text-muted: #aaabaf;
+  --color-outline: #747579;
+  --color-outline-variant: #46484b;
+
+  /* STYLE-2: a calm sage green, a soft sky blue and a muted gold. Every one reads as text (4.5:1) on every surface. */
+  --color-primary: #5fb88d;
+  --color-on-primary: #0b2016;
+  --color-secondary: #7ab3e0;
+  --color-on-secondary: #0b1a28;
+  --color-tertiary: #e3bd5b;
+  --color-error: #ff7351;
+  /*
+   * UX-8 (PO): each area has its accent — workouts the primary green, meals the secondary sky blue.
+   * The shared parts that mark an area (the filled button, selection, the current navigation item,
+   * progress) read the area accent below, green by default and the meal accent inside `.ui-area--meal`.
+   */
+  --color-workout: var(--color-primary);
+  --color-on-workout: var(--color-on-primary);
+  --color-meal: var(--color-secondary);
+  --color-on-meal: var(--color-on-secondary);
+  --color-accent: var(--color-workout);
+  --color-on-accent: var(--color-on-workout);
+
+  /*
+   * UX-9 (PO): accents mark the areas, the primary action and states only. Secondary actions are
+   * neutral on every screen: outlined buttons are body text on --color-line-strong, text links are
+   * body text with a grey underline that brightens on hover, and the focus ring is the body text
+   * (3:1 or more on every surface; checked in src/ui/style-contract.test.ts).
+   */
+  --color-link: var(--color-text);
+  --color-link-underline: var(--color-outline);
+  --color-focus: var(--color-text);
+
+  /* Lines (STYLE-1): surfaces are told apart by a faint 1px line, not by fill. */
+  --color-line: rgb(255 255 255 / 8%);
+  /* Outlined buttons and chips: their text names them, so the line is decoration. */
+  --color-line-strong: rgb(255 255 255 / 16%);
+  /* Input boundaries identify the control (WCAG 1.4.11): at least 3:1 on every surface (#747579: 3.55:1 on the highest). */
+  --color-input-line: var(--color-outline);
+
+  /*
+   * Type (STYLE-2): the font of linear.app — Inter 4 variable (src/app/layout.tsx) with its
+   * character variants, weights and heading tracking. Inter has no Japanese glyphs, so they fall
+   * to the Japanese system fonts before any western system font (which would pick Chinese forms).
+   */
+  --font-body-stack: var(--font-body), "Inter Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", "Yu Gothic", Meiryo, "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display-stack: var(--font-body-stack);
+  --font-features: "cv01", "ss03";
+  /* Tables of figures also slash the zero, as linear.app does. */
+  --font-features-table: "cv01", "ss03", "zero";
+  --weight-regular: 400;
+  --weight-medium: 510;
+  --weight-strong: 590;
+  --tracking-heading: -0.022em;
+
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-panel: 10px;
+  /* Status chips and dots only. */
+  --radius-pill: 999px;
+
+  --motion-fast: 120ms;
+
+  /* DESIGN.md Layout / spec 14: every tap target is at least this tall (and wide when it has no text). */
+  --tap-target: 44px;
+
+  --header-blur: 12px;
+  /* Focus is drawn with `outline`, never box-shadow, so no part's own shadow can hide it. */
+  --focus-ring-width: 2px;
+  --focus-ring-color: var(--color-focus);
+  --focus-ring-offset: 2px;
+
+  --sidebar-width: 256px;
+  --bottom-nav-height: 64px;
+  --mobile-header-height: 56px;
+}

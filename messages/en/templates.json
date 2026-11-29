@@ -1,0 +1,73 @@
+{
+  "title": "Workout templates",
+  "backToList": "Back to templates",
+  "create": "Create template",
+  "newTitle": "New template",
+  "created": "Created “{name}”",
+  "noExercises": "No exercises",
+  "archivedBadge": "Archived",
+  "list": {
+    "label": "Templates",
+    "showArchived": "Show archived",
+    "emptyTitle": "No templates yet",
+    "unavailableBody": "The templates could not be shown"
+  },
+  "detail": {
+    "title": "Template details",
+    "basicsTitle": "Name and note",
+    "basicsHint": "Changes save automatically",
+    "notFoundTitle": "Template not found",
+    "notFoundBody": "The URL may be wrong",
+    "unavailableBody": "The template could not be shown"
+  },
+  "form": {
+    "createLabel": "New template",
+    "name": "Name",
+    "nameHint": "Up to {max} characters",
+    "note": "Note (optional)",
+    "noteHint": "e.g. Chest and shoulders",
+    "create": "Create",
+    "errors": {
+      "name": {
+        "required": "Enter a name.",
+        "tooLong": "Use {max} characters or fewer for the name."
+      },
+      "note": "Use {max} characters or fewer for the note.",
+      "server": "Some values can’t be saved"
+    }
+  },
+  "exercises": {
+    "title": "Exercises",
+    "label": "Exercises of the template",
+    "hint": "Sessions list them in this order (up to {max})",
+    "hintAutosave": "Sessions list them in this order (up to {max}, saved automatically)",
+    "empty": "No exercises yet",
+    "add": "Add exercise",
+    "full": "Up to {max} exercises",
+    "pickTitle": "Add an exercise to the template",
+    "pickDescription": "Exercises already added are not shown",
+    "moveUp": "Move “{name}” up",
+    "moveDown": "Move “{name}” down",
+    "remove": "Remove",
+    "removeLabel": "Remove “{name}” from the template",
+    "archivedHint": "Once removed, it can’t be chosen until restored",
+    "none": "No exercises"
+  },
+  "archive": {
+    "label": "Archiving the template",
+    "restoreLabel": "Restoring the template",
+    "action": "Archive",
+    "restore": "Restore",
+    "hint": "It leaves the list and “Start from a template”",
+    "archivedNote": "Not in the list or in “Start from a template”",
+    "title": "Archive “{name}”?",
+    "description": "It leaves the list and “Start from a template” (you can restore it later)",
+    "confirm": "Archive",
+    "done": "Archived “{name}”",
+    "restored": "Restored “{name}”",
+    "stateArchived": "Archived",
+    "stateActive": "Not archived",
+    "mineArchive": "Archive it",
+    "mineRestore": "Restore it"
+  }
+}

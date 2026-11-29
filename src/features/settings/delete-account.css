@@ -1,0 +1,43 @@
+/* Account deletion (B-051). */
+.settings-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.settings-delete__step {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.settings-delete__items {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.settings-delete__warning,
+.settings-delete__notice {
+  margin: 0;
+  color: var(--color-error);
+  font-weight: var(--weight-strong);
+  font-size: 0.875rem;
+}
+
+.settings-delete__export {
+  margin: 0;
+}
+
+.settings-delete__link {
+  /* One line, never the Japanese label wrapped in the middle of "export" at 390px (FIX-7). */
+  white-space: nowrap;
+}
+
+.settings-delete__google {
+  display: grid;
+  gap: 8px;
+  min-height: 44px;
+}

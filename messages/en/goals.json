@@ -1,0 +1,81 @@
+{
+  "title": "Body goal",
+  "backToProgress": "Back to Progress",
+  "disclaimer": "Body goal figures are for reference only (not medical diagnosis, treatment or advice).",
+  "weight": "Weight",
+  "bodyFat": "Body fat",
+  "start": "Start",
+  "current": "Current",
+  "target": "Target",
+  "toTarget": "To target",
+  "sinceStart": "Since start",
+  "noValue": "No record",
+  "noDifference": "—",
+  "recordedOn": "Recorded {date}",
+  "asOf": "At start, {date}",
+  "zero": "±0 {unit}",
+  "targetSummary": "Target {weight} kg",
+  "targetSummaryWithFat": "Target {weight} kg · {bodyFat} %",
+  "startedOn": "Started {date}",
+  "period": "{start} – {end}",
+  "deadline": "Deadline",
+  "noDeadline": "No deadline",
+  "daysLeft": "{date} ({days, plural, one {# day} other {# days}} left)",
+  "dueToday": "{date} (today)",
+  "overdue": "{date} ({days, plural, one {# day} other {# days}} overdue)",
+  "status": {
+    "active": "In progress",
+    "achieved": "Achieved",
+    "cancelled": "Cancelled"
+  },
+  "active": {
+    "title": "Goal in progress",
+    "emptyTitle": "No goal in progress",
+    "achieve": "End as achieved",
+    "cancel": "Cancel goal",
+    "achieveTitle": "End the goal as achieved?",
+    "achieveBody": "{summary} ends as achieved (it can't go back in progress).",
+    "cancelTitle": "Cancel the goal?",
+    "cancelBody": "{summary} ends as cancelled (it can't go back in progress).",
+    "achieveAction": "Achieving the goal",
+    "cancelAction": "Cancelling the goal",
+    "endConflict": "Not ended: the goal was changed elsewhere (the latest is shown)."
+  },
+  "new": {
+    "title": "Start a new goal",
+    "label": "New goal",
+    "targetWeight": "Target weight",
+    "targetBodyFat": "Target body fat (optional)",
+    "deadline": "Deadline (optional)",
+    "submit": "Start goal",
+    "startValues": "The start values are your latest body record: {summary}",
+    "startWeightOnly": "Weight {weight} kg · body fat no record",
+    "startWithFat": "Weight {weight} kg · body fat {bodyFat} %",
+    "noRecord": "No body record yet, so the goal starts without start values.",
+    "recordLink": "Record body composition",
+    "endFirst": "End the goal in progress to start a new one.",
+    "activeExists": "Not started: a goal is already in progress (end it first)."
+  },
+  "errors": {
+    "weightRequired": "Enter a target weight.",
+    "weightNumber": "Enter the target weight as a number.",
+    "weightRange": "Enter a target weight between 1 and 500 kg.",
+    "weightDecimals": "The target weight can have up to 2 decimal places.",
+    "bodyFatNumber": "Enter the target body fat as a number.",
+    "bodyFatRange": "Enter a target body fat between 1 and 80 %.",
+    "bodyFatDecimals": "The target body fat can have 1 decimal place.",
+    "deadlinePast": "Choose a deadline of today or later.",
+    "server": "This value can't be saved (check your input)."
+  },
+  "past": {
+    "title": "Past goals",
+    "empty": "No ended goals yet",
+    "startValues": "At start: {summary}"
+  },
+  "panel": {
+    "title": "Body goal",
+    "empty": "No goal in progress",
+    "set": "Set a goal",
+    "open": "View goal"
+  }
+}

@@ -1,0 +1,288 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
+
+import { useDayText } from "@/client/use-day-text";
+import { useOwnerToday } from "@/client/use-owner-today";
+import { useSaveField, type SaveField } from "@/client/use-save-field";
+import { setLocale } from "@/i18n/actions";
+import {
+  birthDateProblem,
+  BMR_SEXES,
+  isValidActivityFactor,
+  isValidHeightCm,
+  LOCALES,
+  parseDecimalInput,
+  type BmrSex,
+  type Profile,
+  type ProfileLocale,
+  type TimeZoneChoice,
+} from "@/shared/profile";
+import { normalizeTimeZone, todayIn } from "@/shared/time";
+import { NumberField, SegmentedControl, TextField } from "@/ui";
+import { ConflictNotice, SaveStatus } from "@/ui/save";
+
+export const PROFILE_QUERY = ["profile"];
+
+/** Element ids of the body profile inputs, so the BMR/TDEE section can send the user to a missing one. */
+export const BODY_FIELD_IDS = {
+  heightCm: "settings-height-cm",
+  birthDate: "settings-birth-date",
+  bmrSex: "settings-bmr-sex",
+  activityFactor: "settings-activity-factor",
+} as const;
+const PATH = "/api/v1/profile";
+const SLOT = "profile.";
+/** Typed values are saved this long after the last keystroke, and at once on blur. */
+const TYPING_MS = 800;
+
+type Key = Exclude<keyof Profile, "version">;
+
+/** The PATCH that saves one field; the version chains across fields in the queue (src/client). */
+function patchOf(profile: Profile, key: Key, value: unknown) {
+  return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: profile.version } };
+}
+
+function useProfileField<V>(profile: Profile, key: Key, options: {
+  label: string;
+  value: V;
+  toBody: (draft: V) => unknown;
+  fromCurrent: (current: Profile) => V;
+  validate?: (draft: V) => string | null;
+  autosaveMs?: number;
+  onSaved?: (saved: Profile) => void;
+}): SaveField<V> {
+  return useSaveField<V>({
+    slot: `${SLOT}${key}`,
+    label: options.label,
+    value: options.value,
+    autosaveMs: options.autosaveMs,
+    validate: options.validate,
+    toRequest: (draft) => patchOf(profile, key, options.toBody(draft)),
+    fromCurrent: (current) => options.fromCurrent(current as Profile),
+    invalidates: [PROFILE_QUERY],
+    onSaved: options.onSaved ? (data) => options.onSaved!(data as Profile) : undefined,
+  });
+}
+
+/** Save state and the conflict choice, placed right under the field (spec 13). */
+function FieldStatus<V>({ field, label, format }: { field: SaveField<V>; label: string; format: (value: V) => ReactNode }) {
+  return (
+    <>
+      <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
+      {field.conflict ? (
+        <ConflictNotice
+          label={label}
+          latest={field.conflict.latest === undefined ? "" : format(field.conflict.latest)}
+          mine={format(field.conflict.mine)}
+          onUseLatest={field.conflict.useLatest}
+          onKeepMine={field.conflict.keepMine}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const asText = (value: number | null) => (value === null ? "" : String(value));
+
+/**
+ * The language (spec 3.2). Saved to the profile, which every signed-in render
+ * reads (src/i18n/request.ts); once saved, the `steadum_locale` cookie is set
+ * to match by a server action, which also re-renders the route in place, so
+ * the copy and `<html lang>` change without leaving the URL.
+ */
+export function LanguageField({ profile }: { profile: Profile }) {
+  const t = useTranslations();
+  const label = t("settings.language");
+  const [, startTransition] = useTransition();
+  const field = useProfileField<ProfileLocale>(profile, "locale", {
+    label,
+    value: profile.locale,
+    autosaveMs: 0,
+    toBody: (draft) => draft,
+    fromCurrent: (current) => current.locale,
+    onSaved: (saved) => startTransition(() => setLocale(saved.locale)),
+  });
+  return (
+    <div className="settings-field">
+      <SegmentedControl
+        label={label}
+        value={field.draft}
+        options={LOCALES.map((value) => ({ value, label: <span lang={value}>{t(`languages.${value}`)}</span> }))}
+        onChange={field.setDraft}
+      />
+      <FieldStatus field={field} label={label} format={(value) => t(`languages.${value}`)} />
+    </div>
+  );
+}
+
+const searchable = (text: string) => text.toLowerCase().replace(/_/g, " ");
+
+/**
+ * The time zone, chosen from the server's list (never typed in: the API
+ * accepts only listed names). A search box narrows the select. The choice is
+ * saved when it is confirmed (leaving the select, or Enter), not on every
+ * change: arrow keys on a closed select change the value one zone at a time,
+ * and each save re-renders the route. Once saved, the route re-renders so
+ * every date shown is evaluated in the new zone (spec 3.2).
+ *
+ * "Today in this time zone" starts from the server's `today` (so hydration
+ * matches) and then follows the browser's clock in the profile's zone
+ * (`useOwnerToday`): left open past midnight it shows the new day (GAP-8).
+ */
+export function TimeZoneField({ profile, choices, today }: { profile: Profile; choices: readonly TimeZoneChoice[]; today: string }) {
+  const t = useTranslations("settings");
+  const dayText = useDayText();
+  const ownerToday = useOwnerToday(today);
+  // A local date is a calendar day (the zone is already applied).
+  const todayLabel = dayText(ownerToday);
+  const label = t("timeZone");
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState("");
+  const field = useProfileField<string>(profile, "timezone", {
+    label,
+    value: profile.timezone,
+    toBody: (draft) => draft,
+    fromCurrent: (current) => current.timezone,
+    onSaved: () => {
+      void queryClient.invalidateQueries();
+      router.refresh();
+    },
+  });
+  const options = useMemo(() => {
+    const wanted = searchable(query.trim());
+    const matching = wanted === "" ? [...choices] : choices.filter((choice) => searchable(choice.label).includes(wanted));
+    // The selected zone stays selectable while the search hides it, and a stored
+    // value the list no longer offers is shown as it is rather than replaced.
+    if (!matching.some((choice) => choice.value === field.draft)) {
+      const known = choices.find((choice) => choice.value === field.draft);
+      matching.unshift(known ?? { value: field.draft, label: t("timeZoneUnlisted", { zone: field.draft }) });
+    }
+    return matching;
+  }, [choices, query, field.draft, t]);
+  const noMatch = query.trim() !== "" && options.length === 1 && !searchable(options[0]!.label).includes(searchable(query.trim()));
+  const labelOf = (value: string) => choices.find((choice) => choice.value === value)?.label ?? value;
+  return (
+    <div className="settings-field">
+      <TextField type="search" label={t("timeZoneSearch")} hint={t("timeZoneSearchHint")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      {/* Always mounted, so "no match" is announced when it appears. */}
+      <p className="ui-field__hint" role="status" aria-live="polite" data-testid="time-zone-search-result">
+        {noMatch ? t("timeZoneNoMatch") : null}
+      </p>
+      <div className="ui-field">
+        <label className="ui-field__label" htmlFor="settings-time-zone">
+          {label}
+        </label>
+        <select
+          id="settings-time-zone"
+          className="ui-field__input settings-select"
+          value={field.draft}
+          aria-describedby="settings-time-zone-today"
+          onChange={(event) => field.setDraft(event.target.value)}
+          onBlur={field.submit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") field.submit();
+          }}
+        >
+          {options.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </select>
+        <p className="ui-field__hint" id="settings-time-zone-today" data-testid="time-zone-today">
+          {t("timeZoneToday", { date: todayLabel })}
+        </p>
+      </div>
+      <FieldStatus field={field} label={label} format={labelOf} />
+    </div>
+  );
+}
+
+function useDecimalField(profile: Profile, key: "heightCm" | "activityFactor", label: string, isValid: (value: number) => boolean, invalid: string) {
+  return useProfileField<string>(profile, key, {
+    label,
+    value: asText(profile[key]),
+    autosaveMs: TYPING_MS,
+    toBody: (draft) => parseDecimalInput(draft),
+    fromCurrent: (current) => asText(current[key]),
+    validate: (draft) => {
+      const parsed = parseDecimalInput(draft);
+      return parsed === "invalid" || (parsed !== null && !isValid(parsed)) ? invalid : null;
+    },
+  });
+}
+
+export function HeightField({ profile }: { profile: Profile }) {
+  const t = useTranslations("settings");
+  const label = t("heightCm");
+  const field = useDecimalField(profile, "heightCm", label, isValidHeightCm, t("heightInvalid"));
+  return (
+    <div className="settings-field">
+      <NumberField id={BODY_FIELD_IDS.heightCm} label={label} unit="cm" hint={t("optionalHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <FieldStatus field={field} label={label} format={(value) => (value ? `${value} cm` : t("unset"))} />
+    </div>
+  );
+}
+
+export function ActivityFactorField({ profile }: { profile: Profile }) {
+  const t = useTranslations("settings");
+  const label = t("activityFactor");
+  const field = useDecimalField(profile, "activityFactor", label, isValidActivityFactor, t("activityFactorInvalid"));
+  return (
+    <div className="settings-field">
+      <NumberField id={BODY_FIELD_IDS.activityFactor} label={label} hint={t("activityFactorHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
+    </div>
+  );
+}
+
+export function BirthDateField({ profile }: { profile: Profile }) {
+  const t = useTranslations("settings");
+  const label = t("birthDate");
+  const field = useProfileField<string>(profile, "birthDate", {
+    label,
+    value: profile.birthDate ?? "",
+    autosaveMs: TYPING_MS,
+    toBody: (draft) => (draft === "" ? null : draft),
+    fromCurrent: (current) => current.birthDate ?? "",
+    validate: (draft) => {
+      if (draft === "") return null;
+      const problem = birthDateProblem(draft, todayIn(normalizeTimeZone(profile.timezone) ?? "UTC"));
+      return problem === null ? null : t(`birthDate_${problem}`);
+    },
+  });
+  return (
+    <div className="settings-field">
+      <TextField id={BODY_FIELD_IDS.birthDate} type="date" label={label} hint={t("optionalHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
+    </div>
+  );
+}
+
+const UNSET = "unset";
+type SexChoice = BmrSex | typeof UNSET;
+
+export function BmrSexField({ profile }: { profile: Profile }) {
+  const t = useTranslations("settings");
+  const label = t("bmrSex");
+  const field = useProfileField<SexChoice>(profile, "bmrSex", {
+    label,
+    value: profile.bmrSex ?? UNSET,
+    autosaveMs: 0,
+    toBody: (draft) => (draft === UNSET ? null : draft),
+    fromCurrent: (current) => current.bmrSex ?? UNSET,
+  });
+  const choices: readonly SexChoice[] = [UNSET, ...BMR_SEXES];
+  return (
+    <div className="settings-field" id={BODY_FIELD_IDS.bmrSex}>
+      <SegmentedControl label={label} value={field.draft} options={choices.map((value) => ({ value, label: t(`sex_${value}`) }))} onChange={field.setDraft} />
+      <p className="ui-field__hint">{t("bmrSexHint")}</p>
+      <FieldStatus field={field} label={label} format={(value) => t(`sex_${value}`)} />
+    </div>
+  );
+}

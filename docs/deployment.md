@@ -1,0 +1,193 @@
+# Deployment
+
+How to self-host Steadum on a single Linux host with Docker Compose, release new versions, roll back, and back up and restore the database. For local development, see [development.md](development.md).
+
+In the examples, `$` is your own machine and `host$` is a shell on the server. Replace `example.com`, `<host>` and similar placeholders with your own values, and keep real addresses and secrets out of the repository.
+
+## Architecture
+
+One host runs three containers from `deploy/production/compose.yaml` (compose project `steadum-production`, files in `/opt/steadum`):
+
+- **caddy**: the only service published on the host (80/tcp, 443/tcp and 443/udp). It obtains TLS certificates from Let's Encrypt for `STEADUM_DOMAIN`, sets the security headers (`deploy/caddy/Caddyfile`) and proxies to the app.
+- **app**: the production image built from `Dockerfile`, a single Next.js standalone process serving the UI and `/api/v1` on port 3000. It runs as a non-root user with a read-only root file system, no capabilities and resource limits. On every start, `bootstrap.mjs` creates the `steadum_v2` database if it is missing, applies the migrations, loads the seed data and creates or repairs the `steadum_app` role, and only then starts the server. If that fails, the server does not start.
+- **db**: PostgreSQL 17. It is not published on the host.
+
+Networks: `backend` is internal (Caddy, app and db; Caddy has the fixed address `172.30.0.2`, which the app trusts as its only proxy), `edge` connects Caddy to the outside, and `egress` gives the app outbound access only (it fetches Google's signing keys to verify sign-ins).
+
+The app server connects as `steadum_app`, which is not a superuser and has only data (DML) rights on `steadum_v2`. The superuser `steadum` is used only by the start-up step and by backups.
+
+All base images are pinned by digest. Migrations only move forward and are applied when the app starts.
+
+### Optional: Terraform for AWS
+
+`deploy/terraform` describes the AWS resources the author uses. You can run the stack on any host with Docker instead.
+
+- a Lightsail instance (Ubuntu 24.04, IPv4-only) with a static IP and its public ports
+- a Route 53 hosted zone and A record for the production domain
+- a private, encrypted and versioned S3 bucket for backups, with lifecycle expiry
+- a dedicated IAM user for the host's backup uploads
+
+Stateful resources (instance, static IP, bucket, zone) have `prevent_destroy`. The instance ignores later changes to user-data (`deploy/terraform/user-data.sh.tftpl`), so user-data changes only affect newly created hosts. Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored), set `aws_profile` and `operator_cidrs`, and set the domain variables in `variables.tf` (`route53_zone_name`, `production_domain`, and the `legacy_*` / `enable_legacy_production_record` settings) to your own domain. Always review `terraform plan` before `terraform apply`; no script in this repository runs either. Terraform state is local (no backend is declared) and is never committed.
+
+## Host requirements
+
+- Linux with bash, coreutils, curl, Docker and Docker Compose 2.20.0 or later. Node.js is not needed on the host.
+- The AWS CLI v2, configured with the backup IAM user's key, if backups go to S3.
+- A user (by default `ubuntu`) that can run `docker` and passwordless `sudo` (used to install the backup timer), reachable over SSH with a key.
+- `/opt/steadum` owned by that user with mode `750`, containing `releases/` and `backups/`.
+- DNS for your domain pointing at the host before Caddy starts, or the ACME challenge fails and uses up the rate limit.
+
+## Configuration (`/opt/steadum/.env`)
+
+Compose reads `/opt/steadum/.env`; the app container only receives the variables `compose.yaml` lists. Start from `deploy/production/env.example`. The file holds secrets: create it on the host with mode `600`, and do not copy it around or leave it in shell history.
+
+| Variable | Purpose |
+| --- | --- |
+| `STEADUM_DOMAIN` | The hostname(s) Caddy serves. Several are separated by a comma and a space (`"a.example.com, b.example.com"`) |
+| `ACME_EMAIL` | Contact address for Let's Encrypt |
+| `POSTGRES_PASSWORD` | Password of the Postgres superuser `steadum`. Keep it unchanged for an existing database volume |
+| `POSTGRES_APP_PASSWORD` | Password of `steadum_app`, the role the app server uses (see below) |
+| `SESSION_SECRET` | Key for the session cookies (see below) |
+| `STEADUM_ALLOWED_EMAILS` | Comma-separated Google account addresses allowed to sign in |
+| `GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in, read at runtime. Add `https://<your domain>` as an authorized JavaScript origin of that client |
+| `AWS_S3_BUCKET` | Backup bucket. Not passed to any container |
+| `STEADUM_IMAGE`, `RELEASE_SHA` | The digest-pinned image and its commit. `make release` rewrites them; do not edit them by hand |
+
+Secret rules, checked by the container before it touches the database (it refuses to start otherwise, and the error never quotes the value):
+
+- `SESSION_SECRET` must be at least 32 random bytes, encoded as hex or base64. The `env.example` placeholder, the development value and shorter values are rejected. Generate it with `openssl rand -hex 32`.
+- `POSTGRES_APP_PASSWORD` follows the same rule, as hex or base64url (no characters a URL would need escaped). Generate it with `openssl rand -hex 32`. It must differ from `POSTGRES_PASSWORD`; the placeholder, the local development password and typed patterns are rejected. The start-up step creates the role on the first start and resets its password to this value on every start, so changing it needs only a restart of `app`.
+
+`compose.yaml` builds both database URLs from these values: `BOOTSTRAP_DATABASE_URL` (superuser, used only by the start-up step and unset before the server starts) and `DATABASE_URL` (`steadum_app`, used by the server). Neither is written in `.env`.
+
+To check a `.env` against a new `compose.yaml` before a release:
+
+```sh
+host$ docker compose --project-directory /opt/steadum --env-file /opt/steadum/.env \
+  -f /tmp/steadum-compose-check.yaml config --quiet && echo compose-ok
+```
+
+## Release
+
+Releases are built on your machine and deployed over SSH. You need Docker with buildx, a container registry you can push to (the scripts are written for GHCR; log in with `docker login ghcr.io` first), SSH access to the host, and a clean checkout (the release refuses to run with uncommitted changes). If the registry package is private, log in on the host too.
+
+```sh
+$ make release-dry-run                              # build the linux/amd64 image, print its digest; pushes nothing
+$ export PRODUCTION_HOST=<host>
+$ export GHCR_IMAGE=ghcr.io/<owner>/steadum         # repository only, no tag or digest
+$ make release
+```
+
+Optional variables: `PRODUCTION_USER` (default `ubuntu`), `PRODUCTION_DIR` (default `/opt/steadum`), `SSH_CMD` and `SCP_CMD`, and `DEPLOY_WAIT_TIMEOUT` on the host side (seconds, default 300).
+
+`make release` (`deploy/release/release.sh`, then `remote-deploy.sh` on the host):
+
+1. Builds the linux/amd64 image, pushes `<GHCR_IMAGE>:<sha>` and deploys by the pushed digest, never by tag.
+2. Copies the release bundle (compose file, Caddyfile, scripts, systemd units) to `/opt/steadum/releases/<sha>/`.
+3. On the host, stopping at the first failure: checks the Compose version, validates the new compose file against `.env`, records the running release as the rollback target, pulls the image, backs up the database (no deploy without a backup, except on a fresh host where it does not exist yet), saves the current files to `/opt/steadum/rollback/`, installs the new files, starts with `up --wait`, and checks the app's readiness and version directly and through Caddy.
+4. If a check fails, rolls back automatically to the previous release and exits non-zero. On success, installs the backup script and the daily timer.
+
+Only one deploy or rollback runs at a time (a lock in `/opt/steadum/.deploy.lock`).
+
+After a release:
+
+```sh
+$ curl -sS https://example.com/api/v1/health/ready     # {"status":"ready"}
+$ curl -sS https://example.com/api/v1/version          # {"release":"<the released sha>"}
+```
+
+Then sign in with Google in a private browser window and check the browser console for Content Security Policy errors.
+
+## Rollback
+
+Every release saves the state it replaced (compose file, Caddyfile, `.env`, and the digest-pinned image with its release SHA) in `/opt/steadum/rollback/`. Only one level is kept.
+
+```sh
+host$ cat /opt/steadum/rollback/release.env                  # the release you would go back to
+host$ bash /opt/steadum/releases/backup-production.sh        # back up the current database first
+host$ bash /opt/steadum/releases/rollback-production.sh
+```
+
+A rollback stops all services and recreates the networks (volumes are kept), so the site is down for a few minutes.
+
+A rollback does **not** revert the database or its migrations. A release whose migrations drop or rename columns cannot be rolled back to an image older than those migrations; check `db/migrations` before rolling back. To go further back, or when the older code cannot run on the newer schema, release a fixed commit instead (`git switch --detach <sha>`, then `make release`). To bring back data, restore a backup.
+
+If a rollback fails, inspect `docker compose ps -a` and `docker compose logs --tail 100 caddy app db` in `/opt/steadum`. Never use `docker compose down -v`: it deletes the database volume.
+
+## Backup
+
+`backup-production.sh` dumps `steadum_v2` from the running db container (`pg_dump --format=plain --no-owner --no-privileges`), writes `steadum_v2-<UTC time>.sql.gz` and a `.sha256` file, checks that the dump is complete and uploads both to `s3://<AWS_S3_BUCKET>/postgres/` with server-side encryption.
+
+- Backups run daily from `steadum-backup.timer` (03:00 UTC, with up to 15 minutes of random delay; missed runs are caught up after boot), and before every release.
+- Local copies in `/opt/steadum/backups/` are kept for 7 days (`BACKUP_KEEP_DAYS`). In S3, backups expire after `backup_retention_days` (35 by default), and deleted or expired versions are removed one day later.
+- Grants are not part of the dump; the app's start-up step recreates them.
+- The backup IAM user can read and write backups but cannot delete them.
+
+Take a manual backup before any manual change to the database:
+
+```sh
+host$ bash /opt/steadum/releases/backup-production.sh
+host$ systemctl list-timers steadum-backup.timer             # check the timer
+```
+
+## Restore
+
+### Test a backup locally
+
+`deploy/release/restore-backup.sh` restores a backup into a local, empty database whose name contains `restore`, on `127.0.0.1` or `localhost`, only with `STEADUM_RESTORE_REHEARSAL=1` and a matching `.sha256`. Backups contain personal data: keep them in a temporary directory outside the repository and delete them afterwards.
+
+```sh
+$ work="$(mktemp -d)"                                        # put the .sql.gz and its .sha256 here (e.g. aws s3 cp)
+$ make db
+$ docker exec steadum-db-1 psql -U steadum -d postgres -c "CREATE DATABASE steadum_restore_check"
+$ BACKUP_FILE="$work/steadum_v2-<stamp>.sql.gz" STEADUM_RESTORE_REHEARSAL=1 \
+  RESTORE_TARGET_DATABASE_URL=postgres://steadum@127.0.0.1:5432/steadum_restore_check \
+  PSQL="docker exec -i steadum-db-1 psql" \
+  deploy/release/restore-backup.sh
+$ docker exec steadum-db-1 psql -U steadum -d postgres -c "DROP DATABASE steadum_restore_check"
+$ rm -rf "$work"
+```
+
+### Restore production
+
+Keep the current database under another name, load the backup into a new empty `steadum_v2`, and start the app. If anything fails, renaming the old database back undoes the restore.
+
+```sh
+host$ cd /opt/steadum
+host$ file=backups/steadum_v2-<stamp>.sql.gz                 # or download it and its .sha256 from S3
+host$ (cd backups && sha256sum -c "$(basename "$file").sha256")
+host$ bash /opt/steadum/releases/backup-production.sh        # keep the broken state too
+host$ docker compose stop caddy app                          # db keeps running
+host$ old="steadum_v2_broken_$(date -u +%Y%m%dt%H%M%Sz)"
+host$ docker compose exec -T db psql -U steadum -d postgres -v ON_ERROR_STOP=1 \
+  -c "ALTER DATABASE steadum_v2 RENAME TO $old" -c "CREATE DATABASE steadum_v2"
+host$ gzip -dc "$file" | docker compose exec -T db psql -U steadum -d steadum_v2 \
+  -v ON_ERROR_STOP=1 --single-transaction --quiet >/dev/null && echo restore-ok
+host$ docker compose up -d --wait                            # migrations, seed and grants are reapplied
+```
+
+If `restore-ok` is not printed, undo it with `DROP DATABASE steadum_v2` and `ALTER DATABASE $old RENAME TO steadum_v2`, then start again. Data entered after the backup's time is lost. Drop the renamed database once you are sure you no longer need it; it is not backed up.
+
+`make prod-local` runs this same restore procedure locally on every run, and `make release-rehearsal` restores a backup taken by the release scripts.
+
+## Changing the domain
+
+To serve a new hostname without breaking sign-in:
+
+1. Add `https://<new domain>` to the OAuth client's authorized JavaScript origins first.
+2. Create the DNS record and wait until the name resolves to the host from public resolvers.
+3. Serve both names: set `STEADUM_DOMAIN="<new domain>, <old domain>"` in `.env`, validate with `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, and apply with `docker compose up -d caddy` (`restart` keeps the old environment).
+4. After the new name works, remove the old DNS record, then set `STEADUM_DOMAIN` to the new name only, and remove the old origin from the OAuth client.
+
+With Terraform, change record toggles such as `enable_legacy_production_record` through their defaults in `variables.tf` in a reviewed change, not in the git-ignored `terraform.tfvars`.
+
+The Caddyfile sends HSTS with `includeSubDomains`. Once the apex domain has been served, browsers open every subdomain over HTTPS only for a year.
+
+## Security notes
+
+- **SSH access (`operator_cidrs`)**: Terraform opens 22/tcp only to the IPv4 CIDRs in `operator_cidrs` and to the Lightsail browser SSH client (`lightsail-connect`). Set it only in the git-ignored `terraform.tfvars`. There is no default, so a missing value fails the plan; `0.0.0.0/0`, prefixes shorter than `/16`, addresses with host bits set, IPv6 and an empty list are rejected. When your address changes, update the list and apply again; do not edit the firewall in the Lightsail console, since the next apply silently reverts it. 80/tcp, 443/tcp and 443/udp are open to any IPv4 address; no other port is published.
+- **Backup key restricted by source IP**: every statement of the backup IAM user's policy has an `aws:SourceIp` condition for the host's static IP, so a leaked key cannot be used elsewhere. Do not enable the S3 dual-stack endpoint (`use_dualstack_endpoint`) in the host's AWS CLI: S3 would see the host's IPv6 address and every upload would fail with `AccessDenied`, which also blocks releases. The key is not managed by Terraform; rotate it regularly (for example every 90 days) and never commit it.
+- **IPv4 only**: the instance is created with `ip_address_type = "ipv4"`, so nothing is reachable over IPv6. Publish only A records for the domain.
+- **sshd**: new hosts get `/etc/ssh/sshd_config.d/00-steadum.conf` from user-data, which disables password and keyboard-interactive authentication and root login.
+- **Pinned images**: base images are pinned by digest and do not pick up security fixes on their own. Refresh the pins regularly; `tests/unit/release/base-images.test.ts` checks that the pins and the Node.js version lines agree.
+- **Sign-in**: only the Google accounts in `STEADUM_ALLOWED_EMAILS` can sign in. The development login does not exist in production builds.

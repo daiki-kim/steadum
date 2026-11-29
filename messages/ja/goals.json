@@ -1,0 +1,81 @@
+{
+  "title": "身体目標",
+  "backToProgress": "進捗へ戻る",
+  "disclaimer": "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。",
+  "weight": "体重",
+  "bodyFat": "体脂肪率",
+  "start": "開始",
+  "current": "現在",
+  "target": "目標",
+  "toTarget": "目標まで",
+  "sinceStart": "開始から",
+  "noValue": "記録なし",
+  "noDifference": "—",
+  "recordedOn": "{date} の記録",
+  "asOf": "{date} 開始時点",
+  "zero": "±0 {unit}",
+  "targetSummary": "目標 {weight} kg",
+  "targetSummaryWithFat": "目標 {weight} kg・{bodyFat} %",
+  "startedOn": "{date} 開始",
+  "period": "{start}〜{end}",
+  "deadline": "期限",
+  "noDeadline": "期限なし",
+  "daysLeft": "{date}(あと {days} 日)",
+  "dueToday": "{date}(今日まで)",
+  "overdue": "{date}(期限を {days} 日過ぎています)",
+  "status": {
+    "active": "進行中",
+    "achieved": "達成",
+    "cancelled": "中止"
+  },
+  "active": {
+    "title": "進行中の目標",
+    "emptyTitle": "進行中の目標はありません",
+    "achieve": "達成として終了",
+    "cancel": "中止する",
+    "achieveTitle": "目標を達成として終了しますか",
+    "achieveBody": "{summary} を達成として終了します(進行中には戻せません)。",
+    "cancelTitle": "目標を中止しますか",
+    "cancelBody": "{summary} を中止します(進行中には戻せません)。",
+    "achieveAction": "目標の達成",
+    "cancelAction": "目標の中止",
+    "endConflict": "ほかの操作で変更されたため終了していません(最新を表示しています)。"
+  },
+  "new": {
+    "title": "新しい目標を始める",
+    "label": "新しい目標",
+    "targetWeight": "目標体重",
+    "targetBodyFat": "目標体脂肪率(任意)",
+    "deadline": "達成期限(任意)",
+    "submit": "目標を始める",
+    "startValues": "開始時点の値は最新の体組成です: {summary}",
+    "startWeightOnly": "体重 {weight} kg・体脂肪率 記録なし",
+    "startWithFat": "体重 {weight} kg・体脂肪率 {bodyFat} %",
+    "noRecord": "体組成の記録がないため、開始値なしで始まります。",
+    "recordLink": "体組成を記録する",
+    "endFirst": "進行中の目標を終了すると、新しい目標を始められます。",
+    "activeExists": "進行中の目標があるため始められませんでした(先に終了してください)。"
+  },
+  "errors": {
+    "weightRequired": "目標体重を入力してください。",
+    "weightNumber": "目標体重は数値で入力してください。",
+    "weightRange": "目標体重は 1〜500 kg の範囲で入力してください。",
+    "weightDecimals": "目標体重は小数第 2 位まで入力できます。",
+    "bodyFatNumber": "目標体脂肪率は数値で入力してください。",
+    "bodyFatRange": "目標体脂肪率は 1〜80 % の範囲で入力してください。",
+    "bodyFatDecimals": "目標体脂肪率は小数第 1 位まで入力できます。",
+    "deadlinePast": "達成期限は今日以降の日付にしてください。",
+    "server": "保存できない値です(入力を見直してください)。"
+  },
+  "past": {
+    "title": "過去の目標",
+    "empty": "終了した目標はまだありません",
+    "startValues": "開始時 {summary}"
+  },
+  "panel": {
+    "title": "身体目標",
+    "empty": "進行中の目標はありません",
+    "set": "目標を設定する",
+    "open": "目標を見る"
+  }
+}

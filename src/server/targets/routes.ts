@@ -1,0 +1,46 @@
+import { created, defineRoute, ok, type AuthResolver } from "@/server/http";
+
+import { saveTargetSchema, targetQuerySchema } from "./schema";
+import { getTargetForDate, listTargets, ownerToday, setTarget } from "./service";
+
+/**
+ * `/api/v1/nutrition-targets` (spec 7.6). Built from a resolver so tests can
+ * pass their own; the route file passes `sessionAuth`.
+ *
+ * - `GET ?date=YYYY-MM-DD` → `{ date, target }`: the set in force on that day
+ *   (default: today in the owner's time zone), `target: null` when none is.
+ * - `POST { calories, proteinG, fatG, carbG, version }` → the set in force
+ *   from today: 201 when a new set starts today, 200 when today's set was
+ *   replaced, 409 `version_conflict` when `version` is not today's set's.
+ * - `GET /history` → `{ today, items }`: every set of the caller, newest
+ *   effective date first, and the owner's today (the day a save starts on),
+ *   for the target screen's history and the version it saves on (B-022).
+ */
+export function nutritionTargetRoutes(auth: AuthResolver) {
+  const GET = defineRoute({
+    auth,
+    query: targetQuerySchema,
+    handler: async ({ user, query, tx }) => {
+      const date = query.date ?? (await ownerToday(tx, user.id));
+      return ok({ date, target: await getTargetForDate(tx, user.id, date) });
+    },
+  });
+
+  const POST = defineRoute({
+    auth,
+    idempotent: true,
+    body: saveTargetSchema,
+    handler: async ({ user, body, tx }) => {
+      const { version, ...values } = body;
+      const saved = await setTarget(tx, user.id, values, version);
+      return saved.created ? created(saved.target) : ok(saved.target);
+    },
+  });
+
+  const history = defineRoute({
+    auth,
+    handler: async ({ user, tx }) => ok({ today: await ownerToday(tx, user.id), items: await listTargets(tx, user.id) }),
+  });
+
+  return { GET, POST, history };
+}

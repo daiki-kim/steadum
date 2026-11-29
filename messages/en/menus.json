@@ -1,0 +1,104 @@
+{
+  "title": "Custom menus",
+  "backToMeals": "Back to meals",
+  "backToList": "Back to custom menus",
+  "create": "Create menu",
+  "newTitle": "New menu",
+  "created": "Created “{name}”",
+  "partial": "Known values only",
+  "foodCount": "{count, plural, one {# food} other {# foods}}",
+  "totalsOf": "Totals of “{name}”",
+  "addToMeals": "Add to meals",
+  "addToMealsLabel": "Add “{name}” to meals",
+  "meal": {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack"
+  },
+  "list": {
+    "label": "Menus",
+    "showArchived": "Show archived",
+    "emptyTitle": "No menus yet"
+  },
+  "detail": {
+    "title": "Menu details",
+    "editTitle": "Edit menu",
+    "addTitle": "Add to meals",
+    "addHint": "Logging to: {date}",
+    "notFoundTitle": "Menu not found",
+    "notFoundBody": "It may have been removed, or the URL is wrong."
+  },
+  "form": {
+    "createLabel": "New menu",
+    "editLabel": "Menu “{name}”",
+    "name": "Name",
+    "note": "Note (optional)",
+    "items": "Foods",
+    "noItems": "No foods yet",
+    "quantityHint": "Default amount ({unit})",
+    "addFood": "Add food",
+    "pickTitle": "Add a food to the menu",
+    "pickConfirm": "Put in menu",
+    "moveUp": "Move “{name}” up",
+    "moveDown": "Move “{name}” down",
+    "remove": "Remove",
+    "removeLabel": "Remove “{name}” from the menu",
+    "totals": "Totals at default amounts",
+    "create": "Create",
+    "save": "Save changes",
+    "summary": "{name} / {count, plural, one {# food} other {# foods}}",
+    "errors": {
+      "name": {
+        "required": "Enter a name.",
+        "tooLong": "Use at most {max} characters."
+      },
+      "note": "Use at most {max} characters for the note.",
+      "items": {
+        "required": "Add at least one food.",
+        "tooMany": "A menu can have up to {max} foods."
+      },
+      "server": "Some values can't be saved (check your input)."
+    },
+    "summaryNameOnly": "Name and note only ({name} / note: {note}); the foods stay as the latest"
+  },
+  "adder": {
+    "open": "Add from a menu",
+    "title": "Add from a menu",
+    "chooseMenu": "Choose a menu",
+    "listLabel": "Menus to add",
+    "select": "Choose “{name}”",
+    "selected": "Chosen menu",
+    "change": "Choose another menu",
+    "meal": "Meal",
+    "amounts": "Check amounts",
+    "amountsHint": "For this time only (the defaults stay)",
+    "defaultAmount": "Default {quantity} {unit}",
+    "totals": "Totals",
+    "totalsAdjusted": "Adjusted totals",
+    "add": "Add to {meal}",
+    "saveLabel": "Adding menu “{name}”",
+    "added": "Added {count, plural, one {# food} other {# foods}} of “{name}” to {meal}",
+    "future": "Cannot add to a future day.",
+    "changed": "Not added because the menu changed (check the amounts and add again).",
+    "gone": "This menu could not be found.",
+    "chosenGone": "The chosen menu is no longer listed.",
+    "emptyTitle": "No menus yet"
+  },
+  "archive": {
+    "label": "Archiving the menu",
+    "restoreLabel": "Restoring the menu",
+    "action": "Archive",
+    "restore": "Restore",
+    "hint": "It leaves the list and “Add from a menu”.",
+    "title": "Archive “{name}”?",
+    "description": "It leaves the list and “Add from a menu” (past records stay).",
+    "confirm": "Archive",
+    "done": "Archived “{name}”",
+    "restored": "Restored “{name}”",
+    "stateArchived": "Archived",
+    "stateActive": "Not archived",
+    "mineArchive": "Archive",
+    "mineRestore": "Restore"
+  }
+}

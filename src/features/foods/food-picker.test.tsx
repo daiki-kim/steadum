@@ -1,0 +1,229 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Food } from "@/shared/foods";
+
+import { renderWithIntl } from "../../../tests/support/render";
+import { FoodPicker } from "./food-browser";
+
+/**
+ * `FoodPicker` is what the meals screen (B-022) opens for "Add food"; no
+ * screen uses it yet, so it is checked here: search through the API, choose a
+ * food, pick a conversion candidate or type g/ml, see the seven nutrients
+ * scaled to the amount (missing ones as "No data"), and hand it over.
+ */
+
+const base = { kind: "product", baseUnit: "g", common: true, archived: false, version: 1 } as const;
+const chicken: Food = {
+  ...base,
+  id: "chicken",
+  name: "サラダチキン(プレーン)",
+  nameEn: "Ready-to-eat chicken breast, plain",
+  calories: 105,
+  proteinG: 23.8,
+  fatG: 1.2,
+  carbG: 0.3,
+  sugarG: null,
+  fiberG: null,
+  saltG: 1.2,
+  servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }],
+};
+const milk: Food = {
+  ...base,
+  id: "milk",
+  kind: "ingredient",
+  baseUnit: "ml",
+  name: "牛乳(普通牛乳)",
+  nameEn: "Whole milk",
+  calories: 63,
+  proteinG: 3.4,
+  fatG: 3.9,
+  carbG: 4.9,
+  sugarG: 4.9,
+  fiberG: 0,
+  saltG: 0.1,
+  servings: [],
+};
+
+const respond = (body: unknown, status = 200) => vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+
+function renderPicker(onPick = vi.fn(), locale: "ja" | "en" = "ja") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderWithIntl(
+    <QueryClientProvider client={client}>
+      <FoodPicker onPick={onPick} />
+    </QueryClientProvider>,
+    { locale },
+  );
+  return onPick;
+}
+
+/** The value shown for nutrient `name` in the nutrient list labelled `label`. */
+const valueIn = (container: HTMLElement, label: string, name: string) => {
+  const list = within(container).getByLabelText(label);
+  return within(list)
+    .getAllByRole("term")
+    .find((node) => node.textContent === name)!.nextElementSibling!.textContent;
+};
+
+let fetchMock: ReturnType<typeof respond>;
+
+beforeEach(() => {
+  fetchMock = respond({ items: [chicken, milk], hasMore: false });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("FoodPicker", () => {
+  it("chooses a food, fills the amount from a candidate, scales all seven nutrients, and hands the choice over", async () => {
+    const onPick = renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    // Rows show the per-100 calories; live foods only (no archived switch in a picker).
+    expect(within(list).getByRole("button", { name: /サラダチキン/ })).toHaveTextContent("100g あたり 105 kcal");
+    expect(screen.queryByLabelText("アーカイブ済みも表示")).toBeNull();
+    expect(String(fetchMock.mock.calls[0]![0])).not.toContain("includeArchived");
+
+    await userEvent.click(within(list).getByRole("button", { name: "サラダチキン(プレーン)を選ぶ" }));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    expect(within(panel).getByText("サラダチキン(プレーン)")).toBeInTheDocument();
+    // No help text before an amount: the preview appears once there is one (UX-3).
+    expect(within(panel).queryByRole("definition")).toBeNull();
+
+    await userEvent.click(within(panel).getByRole("button", { name: "1袋(110 g)" }));
+    expect(within(panel).getByLabelText("摂取量")).toHaveValue("110");
+    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "true");
+    const value = (name: string) => valueIn(panel, "110 g あたりの栄養値", name);
+    expect(value("カロリー")).toBe("116 kcal");
+    expect(value("たんぱく質")).toBe("26.2 g");
+    expect(value("糖質")).toBe("データなし");
+    expect(value("食物繊維")).toBe("データなし");
+    expect(value("塩分")).toBe("1.3 g");
+
+    // Adjusting the amount rescales every value and leaves the candidate.
+    const quantity = within(panel).getByLabelText("摂取量");
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, "200");
+    const value200 = (name: string) => valueIn(panel, "200 g あたりの栄養値", name);
+    expect(value200("カロリー")).toBe("210 kcal");
+    expect(value200("脂質")).toBe("2.4 g");
+    expect(value200("炭水化物")).toBe("0.6 g");
+    expect(value200("糖質")).toBe("データなし");
+    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
+    expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 200 });
+
+    await userEvent.click(within(panel).getByRole("button", { name: "1袋(110 g)" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110 });
+  });
+
+  it("refuses an amount that is not above 0, next to the input, and can go back to the list", async () => {
+    const onPick = renderPicker();
+    await userEvent.click(await screen.findByRole("button", { name: "牛乳(普通牛乳)を選ぶ" }));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    await userEvent.type(within(panel).getByLabelText("摂取量"), "0");
+    await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(within(panel).getByText("0 より大きい値を入力してください。")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("摂取量")).toHaveAttribute("aria-invalid", "true");
+    // ml foods are measured in ml.
+    expect(within(panel).getByText("ml", { selector: ".ui-field__unit" })).toBeInTheDocument();
+
+    await userEvent.click(within(panel).getByRole("button", { name: "別の食品を選ぶ" }));
+    expect(await screen.findByRole("list", { name: "食品一覧" })).toBeInTheDocument();
+  });
+
+  it("searches through the API by name, says when more foods matched, and offers to clear a search with no match", async () => {
+    renderPicker();
+    await screen.findByRole("list", { name: "食品一覧" });
+    fetchMock = respond({ items: [chicken], hasMore: true });
+    vi.stubGlobal("fetch", fetchMock);
+    await userEvent.type(screen.getByLabelText("食品を検索"), "チキン");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toBe(`/api/v1/foods?q=${encodeURIComponent("チキン")}`);
+    expect(await screen.findByText("先頭 1 件のみ表示(検索語で絞り込めます)")).toBeInTheDocument();
+
+    vi.stubGlobal("fetch", respond({ items: [], hasMore: false }));
+    await userEvent.type(screen.getByLabelText("食品を検索"), "xyz");
+    expect(await screen.findByRole("heading", { name: "条件に合う食品はありません" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", respond({ items: [chicken, milk], hasMore: false }));
+    await userEvent.click(screen.getByRole("button", { name: "検索を解除" }));
+    expect(screen.getByLabelText("食品を検索")).toHaveValue("");
+    expect(await screen.findByRole("list", { name: "食品一覧" })).toBeInTheDocument();
+  });
+
+  it("names foods and candidates in English when the UI is English", async () => {
+    renderPicker(vi.fn(), "en");
+    await userEvent.click(await screen.findByRole("button", { name: "Choose Ready-to-eat chicken breast, plain" }));
+    const panel = screen.getByRole("group", { name: "Chosen food" });
+    await userEvent.click(within(panel).getByRole("button", { name: "1 pack (110 g)" }));
+    const preview = within(panel).getByLabelText("Nutrients for 110 g");
+    expect(within(preview).getAllByText("No data")).toHaveLength(2);
+  });
+
+  it("shows loading, then unavailable with a retry", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    renderPicker();
+    expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("通信できなかったため、内容を表示できませんでした。");
+    vi.stubGlobal("fetch", respond({ items: [chicken], hasMore: false }));
+    await userEvent.click(within(alert).getByRole("button", { name: "再試行" }));
+    await waitFor(() => expect(screen.getByRole("list", { name: "食品一覧" })).toBeInTheDocument());
+  });
+
+  it("renders no form of its own, confirms with Enter, and holds while the caller is busy", async () => {
+    const onPick = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = renderWithIntl(
+      <QueryClientProvider client={client}>
+        <form aria-label="外側">
+          <FoodPicker onPick={onPick} />
+        </form>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "牛乳(普通牛乳)を選ぶ" }));
+    expect(document.querySelectorAll("form")).toHaveLength(1);
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    await userEvent.type(within(panel).getByLabelText("摂取量"), "250{Enter}");
+    expect(onPick).toHaveBeenCalledWith({ food: milk, quantity: 250 });
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <form aria-label="外側">
+          <FoodPicker onPick={onPick} busy />
+        </form>
+      </QueryClientProvider>,
+    );
+    expect(within(screen.getByRole("group", { name: "選んだ食品" })).getByRole("button", { name: "追加する" })).toBeDisabled();
+    await userEvent.type(within(screen.getByRole("group", { name: "選んだ食品" })).getByLabelText("摂取量"), "{Enter}");
+    expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts on the amount step for a record being corrected, with the candidate it matches, and can lock the food", async () => {
+    const onPick = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={client}>
+        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110 }} lockFood pickLabel="量を保存" />
+      </QueryClientProvider>,
+    );
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    expect(within(panel).getByLabelText("摂取量")).toHaveValue("110");
+    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "true");
+    expect(valueIn(panel, "110 g あたりの栄養値", "カロリー")).toBe("116 kcal");
+    expect(within(panel).queryByRole("button", { name: "別の食品を選ぶ" })).toBeNull();
+    await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
+    expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 110 });
+  });
+});

@@ -1,0 +1,68 @@
+/* BMR & TDEE reference values (B-032): two large figures, then what they came from. */
+.settings-metabolism__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.settings-metabolism__figure {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.settings-metabolism__figure dt {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.settings-metabolism__figure dd {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-metabolism__basis,
+.settings-metabolism__notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-metabolism__basis {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.settings-metabolism__missing ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 1.25rem;
+}
+
+.settings-metabolism__record {
+  margin: 8px 0 0;
+}
+
+.settings-metabolism__link {
+  display: inline-block;
+  min-height: var(--tap-target);
+  padding: 10px 0;
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.settings-metabolism__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.settings-metabolism__disclaimer {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}

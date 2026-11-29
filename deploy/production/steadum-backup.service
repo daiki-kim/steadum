@@ -1,0 +1,15 @@
+# Installed by deploy/release/remote-deploy.sh. Dumps steadum_v2 from the
+# running db container and uploads it to s3://$AWS_S3_BUCKET/postgres/
+# (deploy/release/backup-production.sh).
+[Unit]
+Description=Steadum PostgreSQL backup (steadum_v2)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/steadum
+Environment=STEADUM_DIR=/opt/steadum
+EnvironmentFile=/opt/steadum/.env
+ExecStart=/bin/bash /opt/steadum/releases/backup-production.sh

@@ -1,0 +1,307 @@
+/* Body goal screens (B-031). Tokens only: src/ui/styles/tokens.css. */
+.goal-screen__head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.goal-screen__back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.goal-screen__back:hover {
+  text-decoration-color: currentColor;
+}
+
+.goal-screen__end-first {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.goal-screen {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Desktop: the active goal and the history on the left, the new goal form on the right. */
+@media (min-width: 1024px) {
+  .goal-screen {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 24px;
+  }
+
+  .goal-screen__active {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .goal-screen__new {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .goal-screen__past {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+.goal-disclaimer {
+  margin: 16px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.goal-active,
+.goal-figures,
+.goal-form {
+  display: grid;
+  gap: 16px;
+}
+
+.goal-active__target,
+.goal-panel__target {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.375rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+}
+
+.goal-active__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.goal-figures__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.goal-figures__series {
+  display: grid;
+  gap: 12px;
+}
+
+/*
+ * Two series side by side only when the panel itself is wide enough (B-062):
+ * the progress screen puts the panel in a half-width card at 1280px, where a
+ * viewport query split it into columns too narrow for "71.2 kg".
+ */
+.goal-figures {
+  container-type: inline-size;
+}
+
+@container (min-width: 520px) {
+  .goal-figures__series {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.goal-series {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.goal-series__name {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.goal-series__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.goal-figure {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.goal-figure dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.goal-figure dd {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-figure--current dd {
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+}
+
+.goal-figure--to-target dd {
+  color: var(--color-text);
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+}
+
+.goal-form__start {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+div.goal-form__start {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  /* The button inside keeps its own size and colour; only the sentence is the small muted note. */
+  color: inherit;
+  font-size: inherit;
+}
+
+div.goal-form__start > p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.goal-form__fields {
+  display: grid;
+  gap: 16px;
+}
+
+/* Mobile: the start button stays within thumb reach, just above the bottom
+   navigation, while the form is on screen (as the exercise form, B-010U). */
+@media (max-width: 1023.98px) {
+  .goal-form__submit {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    z-index: 5;
+    margin: 0 -12px;
+    padding: 12px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  html:has(.goal-form) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+}
+
+.goal-past {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-past__item {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.goal-past__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-past__target {
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+}
+
+.goal-past__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.goal-past__empty,
+.goal-panel__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.goal-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-high);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+}
+
+.goal-status--achieved {
+  color: var(--color-primary);
+}
+
+.goal-status--cancelled {
+  color: var(--color-text-muted);
+}
+
+.goal-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.goal-panel .goal-disclaimer {
+  margin: 0;
+}
+
+/* The two endings' live regions stay mounted but take no room while idle. */
+.goal-active__status {
+  display: grid;
+  gap: 4px;
+  margin-top: -12px;
+}
+
+.goal-active__status .ui-save-status--idle {
+  min-height: 0;
+}
+
+.goal-figure .goal-figure__date {
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.75rem;
+  font-weight: var(--weight-regular);
+}
+
+/* The Today screen's compact panel (B-042): one series per row, whatever the width. */
+.goal-figures--compact .goal-figures__series {
+  grid-template-columns: minmax(0, 1fr);
+}

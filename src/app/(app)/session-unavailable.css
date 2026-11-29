@@ -1,0 +1,7 @@
+.session-unavailable {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--color-bg);
+}

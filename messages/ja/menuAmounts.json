@@ -1,0 +1,6 @@
+{
+  "formFieldName": "既定量",
+  "adderFieldName": "{food}<sr> 今回の量</sr>",
+  "adderDefault": "既定量 {quantity}",
+  "pickQuantity": "既定量"
+}

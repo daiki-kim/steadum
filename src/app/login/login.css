@@ -1,0 +1,121 @@
+/* Login (DESIGN.md: near-black canvas, a faintly lined surface, green only for the primary signal). */
+.login-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--color-bg);
+}
+
+.login-card {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 440px);
+  padding: 40px 24px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-low);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .login-card {
+    padding: 48px 40px;
+  }
+}
+
+.login-brand {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 8px;
+}
+
+.login-brand .ui-logo__wordmark {
+  font-size: 1.25rem;
+}
+
+.login-eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.login-headline {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-heading);
+  /* Japanese breaks between phrases, not inside a word. */
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+
+.login-privacy,
+.login-dev__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.login-privacy,
+.login-dev__hint {
+  font-size: 0.8125rem;
+}
+
+.login-actions {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.login-google {
+  display: grid;
+  min-height: var(--tap-target);
+  place-items: center;
+}
+
+.login-google[hidden] {
+  display: none;
+}
+
+.login-google__loading {
+  color: var(--color-text-muted);
+}
+
+.login-google__button:empty {
+  display: none;
+}
+
+.login-dev {
+  display: grid;
+  gap: 8px;
+}
+
+.login-notice,
+.login-status {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.login-notice {
+  color: var(--color-tertiary);
+}
+
+.login-error {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 16px;
+  border-radius: var(--radius-control);
+  background: rgb(255 115 81 / 10%);
+}
+
+.login-error p {
+  margin: 0;
+  color: var(--color-error);
+}

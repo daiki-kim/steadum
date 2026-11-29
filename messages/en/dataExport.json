@@ -1,0 +1,12 @@
+{
+  "title": "Data export",
+  "description": "Saves your records, custom data, targets and profile as JSON (shared catalogs excluded).",
+  "action": "Export data",
+  "exporting": "Exporting…",
+  "done": "Downloaded the export ({fileName}).",
+  "failed": "Couldn't export your data (check your connection and retry).",
+  "retry": "Retry",
+  "failedServer": "Couldn't export your data (try again later).",
+  "expired": "Your sign-in expired, so the export didn't run.",
+  "signInAgain": "Sign in again"
+}

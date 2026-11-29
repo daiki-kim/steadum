@@ -1,0 +1,47 @@
+{
+  email {$ACME_EMAIL}
+  admin off
+}
+
+# Every path, /api/* included, is served by the Next.js app on 3000.
+# `make prod-local` runs this same file with STEADUM_DOMAIN=localhost, for
+# which Caddy issues a certificate from its internal CA instead of ACME.
+{$STEADUM_DOMAIN} {
+  # Bodies over this are refused (413) before they reach the app, which
+  # itself reads at most 64 KB of JSON (src/server/http/route.ts).
+  request_body {
+    max_size 256KB
+  }
+  encode zstd gzip
+  # The same headers (but HSTS) are also set by the app (next.config.ts), so
+  # it is never served without them. `defer` applies them as the response is
+  # written, replacing the app's copies; without it reverse_proxy adds the
+  # app's values to Caddy's and every header goes out twice. (The `-Server`
+  # deletion below also implies `defer`; it is explicit so it stays if that
+  # line goes.)
+  header {
+    defer
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy strict-origin-when-cross-origin
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    # same-origin-allow-popups: Google's sign-in popup (GIS) must still report back.
+    Cross-Origin-Opener-Policy same-origin-allow-popups
+    # Content-Security-Policy is set by the app (src/proxy.ts): its script
+    # nonce changes per request. Do not add one here; a second policy would
+    # also be enforced and block the app's scripts.
+    -Server
+    -Via
+  }
+  reverse_proxy app:3000 {
+    # Overwrite client-controlled values; the app trusts them only from
+    # Caddy's fixed address (STEADUM_TRUSTED_PROXY_IPS).
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Real-IP {remote_host}
+  }
+  log {
+    output stdout
+    format json
+  }
+}

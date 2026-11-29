@@ -1,0 +1,635 @@
+/* Meals day screen and nutrition targets (B-022). Tonal surfaces, no decorative
+   borders (DESIGN.md); tap targets at least var(--tap-target); state in words
+   and marks, never color alone (spec 14). */
+
+.ml-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.ml-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.ml-header__title {
+  margin: 0;
+}
+
+.ml-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ml-daynav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.ml-daynav__date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.ml-daynav__step {
+  white-space: nowrap;
+}
+
+/* "Go to today" is a move between days, so it is a button-shaped link (copy guidelines 4), with the reason for holding the day beside it. */
+.ml-today-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.ml-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-high);
+  color: var(--color-accent);
+  font-family: var(--font-body-stack);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+}
+
+.ml-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .ml-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+.ml-summary__from {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.ml-notarget {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-high);
+}
+
+.ml-notarget__title {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ml-notarget .ui-button {
+  justify-self: start;
+}
+
+.ml-macros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Two columns only while each card can hold "≈ Known values only" on one line
+ * (B-062): the meals screen's summary column is about 200px wide at 1024px.
+ */
+.ml-summary {
+  container-type: inline-size;
+}
+
+@container (max-width: 299px) {
+  .ml-macros {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ml-macro {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ml-macro__label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+}
+
+.ml-macro__value {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+}
+
+.ml-macro__target {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-highest);
+}
+
+.ml-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  /* UX-8: every nutrient's bar is the meal accent; the nutrient is named beside it. */
+  background: var(--color-accent);
+}
+
+.ml-subtitle {
+  margin: 16px 0 8px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+/*
+ * Sugar, fiber and salt as one row each (B-062): three columns left a third of
+ * a 390px card per value, too narrow for "146.2 g" and "≈ Known values only"
+ * on one line.
+ */
+.ml-intake {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.ml-intake__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ml-intake__item dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+}
+
+.ml-intake__item dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ml-total {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+/* "Known values only": words plus a mark, not color alone. */
+.ml-partial {
+  /* One line: the pill never wraps (its rounded ends would cut the second line, B-062). */
+  display: inline-block;
+  line-height: 1.4;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-high);
+  color: var(--color-tertiary);
+  font-family: var(--font-body-stack);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-strong);
+}
+
+.ml-partial::before {
+  content: "≈ ";
+}
+
+.ml-meals {
+  display: grid;
+  gap: 12px;
+}
+
+.ml-meal {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.ml-meal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.ml-meal__title {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+}
+
+.ml-meal__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-meal__totals div {
+  display: flex;
+  gap: 4px;
+}
+
+.ml-meal__totals dd {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.ml-meal__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.ml-meal__add {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+  /* "+ Add to Breakfast" stays one label: if both do not fit, the menu add moves to the next row (B-062). */
+  white-space: nowrap;
+}
+
+/* A meal's two adds (B-025): a food, or a custom menu with this meal preselected. */
+.ml-meal__adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ml-meal__add--menu {
+  white-space: nowrap;
+}
+
+/* The bottom adds: "Add from a menu" beside "Add food", both within thumb reach. */
+.ml-add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ml-entries {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ml-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ml-entry--pending {
+  background: var(--color-surface-low);
+}
+
+.ml-entry__main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ml-entry__body {
+  min-width: 0;
+}
+
+.ml-entry__name {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.ml-entry__meta {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-entry__kcal {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.ml-entry__details summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.ml-entry__pending {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: 0.8125rem;
+}
+
+/* The live regions stay mounted (so each state is announced) but an idle one takes no room. */
+.ml-entry__statuses {
+  display: grid;
+}
+
+.ml-entry__statuses .ui-save-status[data-state="idle"] {
+  min-height: 0;
+}
+
+.ml-entry__statuses > :not([data-state="idle"]) + :not([data-state="idle"]) {
+  margin-top: 6px;
+}
+
+.ml-entry__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ml-disclaimer {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-add,
+.ml-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* A value with its unit; missing data in words, set apart by style as well (spec 7.2, 14). */
+.ml-value__unit {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+.ml-nodata {
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.875rem;
+  font-style: italic;
+  font-weight: var(--weight-strong);
+}
+
+/* The targets form. minmax(0, 1fr): the one-line state of the sticky bar never widens it past the screen. */
+.ml-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.ml-target-grid {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .ml-target-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ml-form__feedback {
+  display: grid;
+  gap: 8px;
+}
+
+.ml-form__submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ml-form__state {
+  display: none;
+}
+
+.ml-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .ml-targets {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.ml-history {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ml-history__item {
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ml-history__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ml-history__values {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+}
+
+/* Mobile: "Add food" floats above the bottom navigation (thumb reach), like
+   the catalog's create action (B-010U/B-020U); the page leaves room below the
+   last section for it. */
+@media (max-width: 1023.98px) {
+  /* The save button of the targets form stays within thumb reach: only the button and a one-line state. */
+  .ml-form__submit {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 12px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .ml-form__state {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: var(--weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ml-form__state[data-state="validationError"],
+  .ml-form__state[data-state="networkError"] {
+    color: var(--color-error);
+  }
+
+  html:has(.ml-form__submit) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+
+  /* A control reached with Tab is scrolled clear of the fixed adds and the bottom navigation (QA-5). */
+  html:has(.ml-add-bar--end) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 48px);
+  }
+
+  /* The copy placed after the day navigation is for a PC (QA-5). */
+  .ml-add-bar--page {
+    display: none;
+  }
+
+  .ml-add-bar {
+    position: fixed;
+    right: 16px;
+    left: 16px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    z-index: 25;
+    flex-wrap: nowrap;
+    pointer-events: none;
+  }
+
+  .ml-add-bar > * {
+    pointer-events: auto;
+  }
+
+  .ml-add-fab {
+    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  }
+
+  /* Floating over the meals, the outlined button needs an opaque canvas behind its text. */
+  .ml-add-bar__menu {
+    background: var(--color-bg);
+  }
+
+  .ml-page {
+    padding-bottom: calc(var(--tap-target) + 32px);
+  }
+
+  .ml-daynav__step {
+    padding-inline: 10px;
+  }
+}
+
+/* PC: the adds stay in the page, right-aligned above the summary and the meals (QA-3). A fixed bar in the
+   corner covered the meal cards of the right column while scrolling (B-062 only cleared the end). */
+@media (min-width: 1024px) {
+  /* The copy placed after the day's content is for a phone, where it is fixed at the bottom (QA-5). */
+  .ml-add-bar--end {
+    display: none;
+  }
+}
+
+.ml-add__date {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ml-other-days__item {
+  display: grid;
+  gap: 4px;
+}
+
+.ml-today-link__why {
+  color: var(--color-text-muted);
+}
+
+/* Records left on a future day by a time zone change (spec 7.4, GAP-5): why the day has records and no add. */
+.ml-future-note {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-high);
+}
+
+.ml-future-note__title {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ml-future-note__body {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,40 @@
+{
+  "loading": "継続マップを読み込み中",
+  "workouts": {
+    "title": "筋トレの継続",
+    "unit": "本番セット",
+    "cell": "{date}: 本番セット {count, number} 件",
+    "legend": {
+      "level0": "記録なし",
+      "level1": "1〜4 セット",
+      "level2": "5〜8 セット",
+      "level3": "9〜12 セット",
+      "level4": "13 セット以上"
+    },
+    "emptyAction": "筋トレを記録する"
+  },
+  "meals": {
+    "title": "食事の継続",
+    "unit": "記録した食事区分",
+    "cell": "{date}: 食事 {count, number} 区分を記録",
+    "legend": {
+      "level0": "記録なし",
+      "level1": "1 区分",
+      "level2": "2 区分",
+      "level3": "3 区分",
+      "level4": "4 区分"
+    },
+    "emptyAction": "食事を記録する"
+  },
+  "cellEmpty": "{date}: 記録なし",
+  "gridLabel": "{title}(直近 53 週)",
+  "keyboardHint": "矢印キーで日を移動、Enter で開く(Home は最初の日、End は今日)",
+  "legendLabel": "濃さの目安",
+  "selected": "選択中",
+  "table": {
+    "summary": "数値で見る(記録のある日 {days, number} 日)",
+    "caption": "{title}: 記録のある日",
+    "date": "日付",
+    "none": "直近 53 週に記録のある日はありません。"
+  }
+}

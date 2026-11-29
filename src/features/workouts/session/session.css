@@ -1,0 +1,661 @@
+/* Workout day and session screens (B-014). Tonal surfaces, no decorative borders
+   (DESIGN.md); every tap target at least var(--tap-target); state in words and
+   marks, not color alone. Layout follows the exercise catalog (B-010U). */
+
+.wk-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.wk-back:hover {
+  color: var(--color-text);
+}
+
+.wk-eyebrow {
+  margin: 0 0 4px;
+  color: var(--color-workout);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.wk-title {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.wk-date {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+}
+
+.wk-date .wk-eyebrow {
+  display: inline;
+  margin-right: 6px;
+}
+
+.wk-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.wk-day-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.wk-day-nav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-target);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.wk-day-nav__link:hover {
+  color: var(--color-text);
+}
+
+.wk-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.wk-subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+}
+
+.wk-section-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display-stack);
+  font-size: 1.0625rem;
+}
+
+.wk-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wk-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-highest);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+}
+
+.wk-badge--live {
+  background: color-mix(in srgb, var(--color-workout) 12%, transparent);
+  color: var(--color-workout);
+}
+
+.wk-link-button {
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.wk-link-button:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Day screen */
+
+.wk-day {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .wk-day {
+    grid-template-columns: 2fr 3fr;
+    align-items: start;
+  }
+
+  .wk-day__list:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.wk-day__start {
+  display: grid;
+  gap: 16px;
+}
+
+.wk-start {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.wk-active {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-high);
+}
+
+.wk-active__label {
+  margin: 0;
+  color: var(--color-workout);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+}
+
+.wk-active__name {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.wk-template-list,
+.wk-day-list,
+.wk-entry-list,
+.wk-set-list,
+.wk-target-list,
+.wk-pending-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wk-entry-list {
+  gap: 16px;
+}
+
+.wk-template {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.wk-template__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The start button keeps its one-line label; the name and exercises take the narrowing (B-062: the ja "Start" label broke mid-word at 390px). */
+.wk-template > .ui-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.wk-template__name {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.wk-template__meta {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.wk-day-row {
+  display: grid;
+  gap: 4px;
+  min-height: var(--tap-target);
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.wk-day-row:hover {
+  background: var(--color-surface-high);
+}
+
+.wk-day-row__name {
+  font-family: var(--font-display-stack);
+  font-size: 1.0625rem;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.wk-day-row__meta {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.wk-day-row__action {
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+.wk-no-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.wk-no-templates .wk-muted {
+  margin: 0;
+}
+
+/* Mobile: the primary action floats above the bottom navigation (thumb reach);
+   from 1024px it sits in the page header (B-010U). */
+@media (max-width: 1023.98px) {
+  .wk-primary {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    z-index: 25;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  }
+
+  .wk-page--floating-action {
+    padding-bottom: calc(var(--tap-target) + 32px);
+  }
+}
+
+/* Session screen */
+
+.wk-session {
+  display: grid;
+  /* One track no wider than the page: at 320px the auto track took the content's 319px and the page scrolled sideways (QA-6). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.wk-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.wk-summary div {
+  display: grid;
+  gap: 2px;
+}
+
+/*
+ * The start (date and time, each kept whole) takes two columns, and a row of
+ * its own while the summary is narrow, so the other figures stay side by side
+ * under it (FIX-7: at 390px one column could not hold "Jun 15, 2026").
+ */
+.wk-summary {
+  container-type: inline-size;
+}
+
+.wk-summary__start {
+  grid-column: span 2;
+}
+
+@container (max-width: 599px) {
+  .wk-summary__start {
+    grid-column: 1 / -1;
+  }
+}
+
+.wk-summary__part {
+  white-space: nowrap;
+}
+
+.wk-summary dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+  /* A two-line label splits at a phrase into even lines, not mid-word at 390px (B-062). */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+.wk-summary dd {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.wk-info {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .wk-info {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.wk-note {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.wk-entry__card {
+  display: grid;
+  gap: 16px;
+}
+
+.wk-entry__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wk-entry__title {
+  margin: 0 0 4px;
+  font-family: var(--font-display-stack);
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.wk-entry__tools,
+.wk-set__tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.wk-icon-button {
+  min-width: var(--tap-target);
+  padding-inline: 8px;
+}
+
+.wk-targets,
+.wk-results {
+  display: grid;
+  gap: 8px;
+}
+
+/* What to enter for this exercise (spec 6.2): one muted line each, wrapping in its card. */
+.wk-results__guide {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wk-targets {
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.wk-targets__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wk-targets__source {
+  margin-left: 8px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+
+.wk-target {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.wk-target__number,
+.wk-set__number {
+  color: var(--color-text-muted);
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.wk-target__value {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-target__status {
+  grid-column: 2 / -1;
+}
+
+.wk-set {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/* A warm-up row sits on the card's own surface, so a faint line keeps its outline. */
+.wk-set--warmup {
+  background: var(--color-surface-low);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+
+/* The set's status lines: empty (idle) live regions take no room, so only the lines with text show. */
+.wk-set__statuses {
+  display: grid;
+}
+
+.wk-set__statuses > .ui-save-status[data-state="idle"] {
+  min-height: 0;
+}
+
+.wk-set__statuses > .ui-save-status:not([data-state="idle"]) ~ .ui-save-status:not([data-state="idle"]) {
+  margin-top: 4px;
+}
+
+.wk-set__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Below 360px the number, the warm-up toggle and the three tools do not fit on one line: the tools wrap under it instead of widening the page (QA-4). */
+@media (max-width: 359px) {
+  .wk-set__head {
+    flex-wrap: wrap;
+  }
+}
+
+.wk-set__number {
+  min-width: 24px;
+}
+
+.wk-kind {
+  min-height: var(--tap-target);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* An outlined toggle (STYLE-1): the accent is the line and the text, with the check mark. */
+.wk-kind[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-tertiary) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-tertiary);
+  color: var(--color-tertiary);
+}
+
+.wk-set__values,
+.wk-set__load {
+  max-width: 520px;
+}
+
+.wk-set__values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.wk-set__volume {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.wk-set__load {
+  display: grid;
+  gap: 8px;
+}
+
+.wk-results__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.wk-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.wk-notice {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-tertiary) 10%, transparent);
+}
+
+.wk-notice:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.wk-notice--alert {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+
+.wk-notice__title {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.wk-notice__body {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.wk-session__danger {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.wk-conflict {
+  display: grid;
+  gap: 16px;
+}
+
+.wk-conflict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The action bar (add exercise, finish): sticky at the bottom so the current
+   task's action stays in thumb reach (DESIGN.md Layout). It holds only buttons
+   and a one-line state; details stay in the page (lessons: sticky bars). */
+.wk-actionbar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-high);
+}
+
+.wk-actionbar__state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wk-actionbar__state[data-state="networkError"],
+.wk-actionbar__state[data-state="validationError"] {
+  color: var(--color-error);
+}
+
+html:has(.wk-actionbar) {
+  scroll-padding-bottom: 112px;
+}
+
+@media (max-width: 1023.98px) {
+  .wk-actionbar {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    margin: 0 -12px;
+  }
+
+  html:has(.wk-actionbar) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+}
+
+.wk-picker {
+  width: min(720px, 100%);
+}

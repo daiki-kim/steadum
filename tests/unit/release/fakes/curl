@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Fake `curl` for the Caddy check: answers like a ready app unless
+# FAKE_CURL_STATUS is non-zero.
+set -euo pipefail
+printf 'curl %s\n' "$*" >>"$FAKE_LOG"
+status="${FAKE_CURL_STATUS:-0}"
+[[ "$status" == 0 ]] || exit "$status"
+printf '{"status":"ready"}'

@@ -1,0 +1,79 @@
+{
+  "trendsTitle": "推移",
+  "rangeLabel": "グラフの期間",
+  "range": {
+    "30d": "30日",
+    "90d": "90日",
+    "1y": "1年",
+    "all": "全期間"
+  },
+  "loading": "推移を読み込み中",
+  "unavailableBody": "推移を表示できませんでした",
+  "nutrition": {
+    "title": "カロリー・PFC",
+    "nutrientLabel": "表示する項目",
+    "nutrient": {
+      "calories": "カロリー",
+      "proteinG": "たんぱく質",
+      "fatG": "脂質",
+      "carbG": "炭水化物"
+    },
+    "kcal": "{value} kcal",
+    "grams": "{value} g",
+    "legendIntake": "日別の摂取量",
+    "legendTarget": "その日に有効だった目標",
+    "legendPartial": "白抜きの点は判明分のみ",
+    "chartLabel": "{nutrient}の推移({range})",
+    "summary": "{days, number} 日分の記録。最新は {date} の {value}({target})。",
+    "summaryPartial": "うち {days, number} 日は判明分のみの合計です。",
+    "targetValue": "目標 {value}",
+    "noTarget": "目標なし",
+    "partial": "判明分のみ",
+    "dot": "{date}: {value}",
+    "emptyTitle": "この期間の食事記録はありません",
+    "emptyAction": "食事を記録する",
+    "targetsLink": "栄養目標",
+    "table": {
+      "summary": "数値で見る({days, number} 日)",
+      "caption": "日別のカロリー・PFC と、その日に有効だった目標(新しい順)",
+      "date": "日付"
+    },
+    "cell": "{value} / {target}",
+    "noData": "データなし",
+    "summaryNoData": "うち {days, number} 日は{nutrient}がデータなし(0 ではありません)で、点を打っていません。",
+    "summaryAllNoData": "この期間の記録はすべて{nutrient}がデータなしです(0 ではありません)。"
+  },
+  "body": {
+    "title": "体組成",
+    "weight": "体重",
+    "bodyFat": "体脂肪率",
+    "start": "開始",
+    "latest": "最新",
+    "change": "変化",
+    "kg": "{value} kg",
+    "percent": "{value} %",
+    "legendValue": "記録した値",
+    "legendTarget": "進行中の身体目標",
+    "noGoal": "進行中の身体目標はありません",
+    "chartLabel": "{series}の推移({range})",
+    "summary": "{days, number} 日分の記録。開始 {startDate} の {start}、最新 {latestDate} の {latest}、変化 {change}。",
+    "summaryTarget": "目標は {target}({date} に始めた進行中の目標。線は期間全体に引いています)。",
+    "dot": "{date}: {value}",
+    "noBodyFat": "この期間に体脂肪率の記録はありません。",
+    "emptyTitle": "この期間の体組成記録はありません",
+    "table": {
+      "summary": "数値で見る({days, number} 日)",
+      "caption": "日別の体重と体脂肪率(新しい順)",
+      "date": "日付",
+      "none": "未記録"
+    }
+  },
+  "exercises": {
+    "title": "種目別プログレス",
+    "empty": "完了したセッションはまだありません",
+    "emptyAction": "筋トレを記録する",
+    "open": "{name} のプログレス",
+    "catalog": "すべての種目",
+    "unavailable": "最近の種目を読み込めませんでした。"
+  }
+}

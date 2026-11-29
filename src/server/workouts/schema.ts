@@ -1,0 +1,169 @@
+import { z } from "zod";
+
+import { idParam, int4Field, versionField } from "@/server/http";
+import type { RecordMode, SideMultiplier } from "@/shared/exercises";
+import { isValidLocalDate } from "@/shared/time";
+import { SET_KINDS, type SetKind } from "@/shared/workouts";
+
+/** Limits of a session (B-012). */
+export const SESSION_NAME_MAX = 100;
+export const SESSION_NOTE_MAX = 1000;
+export const SESSION_EXERCISES_MAX = 50;
+export const SETS_PER_EXERCISE_MAX = 50;
+/** Upper bound of every weight field, kg. Far inside numeric(7,3). */
+export const SET_WEIGHT_MAX_KG = 1000;
+export const SET_REPS_MAX = 1000;
+
+/** Empty is allowed: an unnamed session (the screen shows a localized fallback). */
+const name = z
+  .string()
+  .trim()
+  .max(SESSION_NAME_MAX, { error: `Must be at most ${SESSION_NAME_MAX} characters.` });
+
+/** Free text; `""` is "no note" (NOT NULL column, so `null` is refused). */
+const note = z.string().max(SESSION_NOTE_MAX, { error: `Must be at most ${SESSION_NOTE_MAX} characters.` });
+
+/** Gram precision: at most three decimal places (refused, never rounded). */
+function hasGramPrecision(value: number): boolean {
+  const scaled = value * 1000;
+  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+}
+
+const kg = (min: "zero" | "positive") => {
+  const base = z.number().max(SET_WEIGHT_MAX_KG, { error: `Must be at most ${SET_WEIGHT_MAX_KG}.` });
+  return (min === "zero" ? base.min(0, { error: "Must not be negative." }) : base.positive({ error: "Must be greater than 0." })).refine(
+    hasGramPrecision,
+    { error: "Must have at most three decimal places." },
+  );
+};
+
+const setValues = {
+  kind: z.enum(SET_KINDS),
+  /** Weighted: total (or per-side) weight. Must be null for bodyweight exercises. */
+  weightKg: kg("zero").nullable(),
+  reps: int4Field.min(0, { error: "Must not be negative." }).max(SET_REPS_MAX, { error: `Must be at most ${SET_REPS_MAX}.` }).nullable(),
+  /** Bodyweight: added load. Positive; never together with `assistanceWeightKg`. */
+  addedWeightKg: kg("positive").nullable(),
+  /** Bodyweight: assistance. Positive; never together with `addedWeightKg`. */
+  assistanceWeightKg: kg("positive").nullable(),
+};
+
+const isoInstant = z.iso.datetime({ offset: true, error: "Must be an ISO 8601 date-time with an offset." });
+
+/** Ids of children in their new display order (sessions' exercises, an exercise's sets). */
+const order = z
+  .array(idParam)
+  .refine((ids) => new Set(ids).size === ids.length, { error: "Must not repeat an id." });
+
+/**
+ * `POST /api/v1/workout-sessions`: start an empty session, or one from a
+ * template (its exercises are snapshotted in order). Strict: unknown keys are 422.
+ */
+export const startSessionSchema = z.strictObject({
+  templateId: idParam.optional(),
+  name: name.optional(),
+});
+
+/**
+ * `PATCH /api/v1/workout-sessions/[id]`. Omitted keys keep their value.
+ * `status: "completed"` completes the session (spec 6.6); `exerciseOrder`
+ * reorders its exercises; `startedAt` / `endedAt` correct the times.
+ */
+export const updateSessionSchema = z.strictObject({
+  version: versionField,
+  name: name.optional(),
+  note: note.optional(),
+  status: z.literal("completed").optional(),
+  startedAt: isoInstant.optional(),
+  endedAt: isoInstant.optional(),
+  exerciseOrder: order.max(SESSION_EXERCISES_MAX).optional(),
+});
+
+/** `POST /api/v1/workout-sessions/[id]/exercises`. The same exercise may be added more than once. */
+export const addExerciseSchema = z.strictObject({
+  exerciseId: idParam,
+});
+
+/** `PATCH /api/v1/workout-sessions/[id]/exercises/[sessionExerciseId]`: reorders its sets. */
+export const updateSessionExerciseSchema = z.strictObject({
+  version: versionField,
+  setOrder: order.max(SETS_PER_EXERCISE_MAX).optional(),
+});
+
+/** `POST .../sets`. Every value may be omitted (an empty set, filled in by later PATCHes). */
+export const addSetSchema = z.strictObject({
+  kind: setValues.kind.default("working"),
+  weightKg: setValues.weightKg.default(null),
+  reps: setValues.reps.default(null),
+  addedWeightKg: setValues.addedWeightKg.default(null),
+  assistanceWeightKg: setValues.assistanceWeightKg.default(null),
+});
+
+/** `PATCH .../sets/[setId]`. Omitted keys keep their value; `null` clears it. */
+export const updateSetSchema = z.strictObject({
+  version: versionField,
+  kind: setValues.kind.optional(),
+  weightKg: setValues.weightKg.optional(),
+  reps: setValues.reps.optional(),
+  addedWeightKg: setValues.addedWeightKg.optional(),
+  assistanceWeightKg: setValues.assistanceWeightKg.optional(),
+});
+
+/**
+ * Body of every DELETE here: the version of the row the path names, in the
+ * JSON body (not the query), so the client's version chain (keyed by path
+ * and body `version`) carries it from a PATCH queued before it.
+ */
+export const deleteSchema = z.strictObject({ version: versionField });
+
+/** `GET /api/v1/workout-sessions?date=YYYY-MM-DD`: the sessions started on that day in the owner's time zone. */
+export const listSessionsQuerySchema = z.object({
+  date: z.string().refine(isValidLocalDate, { error: "Must be a date (YYYY-MM-DD)." }),
+});
+
+export type StartSession = z.output<typeof startSessionSchema>;
+export type UpdateSession = z.output<typeof updateSessionSchema>;
+export type AddExercise = z.output<typeof addExerciseSchema>;
+export type UpdateSessionExercise = z.output<typeof updateSessionExerciseSchema>;
+export type AddSet = z.output<typeof addSetSchema>;
+export type UpdateSet = z.output<typeof updateSetSchema>;
+export type DeleteBody = z.output<typeof deleteSchema>;
+export type ListSessionsQuery = z.output<typeof listSessionsQuerySchema>;
+
+export type WorkoutSet = {
+  id: string;
+  kind: SetKind;
+  weightKg: number | null;
+  reps: number | null;
+  addedWeightKg: number | null;
+  assistanceWeightKg: number | null;
+  version: number;
+};
+
+/** An exercise of a session: a snapshot of the catalog row taken when it was added. */
+export type SessionExercise = {
+  id: string;
+  /** The catalog exercise, or `null` once it no longer exists (the snapshot stays). */
+  exerciseId: string | null;
+  name: string;
+  recordMode: RecordMode;
+  sideMultiplier: SideMultiplier;
+  /** In display order. */
+  sets: WorkoutSet[];
+  version: number;
+};
+
+export type WorkoutSession = {
+  id: string;
+  templateId: string | null;
+  name: string;
+  note: string;
+  status: "active" | "completed";
+  startedAt: string;
+  endedAt: string | null;
+  /** `endedAt - startedAt` in whole seconds; `null` while active (not stored: B-002). */
+  durationSeconds: number | null;
+  /** In display order. */
+  exercises: SessionExercise[];
+  version: number;
+};

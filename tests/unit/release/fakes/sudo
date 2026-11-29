@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake `sudo`: records the command and does not run it; exits with
+# FAKE_SUDO_STATUS (default 0).
+set -euo pipefail
+printf 'sudo %s\n' "$*" >>"$FAKE_LOG"
+exit "${FAKE_SUDO_STATUS:-0}"

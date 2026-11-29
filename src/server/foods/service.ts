@@ -1,0 +1,284 @@
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+
+import type { Database } from "@/server/db/client";
+import { foods, foodServings } from "@/server/db/schema";
+import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
+import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
+
+import { gramLimitErrors, type CreateFood, type ListFoodsQuery, type ServingInput, type UpdateFood } from "./schema";
+
+/** A handler's `tx`, or the database itself (scripts, tests). */
+export type Executor = Database | Transaction;
+
+type FoodRow = typeof foods.$inferSelect;
+type ServingRow = typeof foodServings.$inferSelect;
+
+/**
+ * Positions are parked at `position + OFFSET` before being renumbered, so the
+ * non-deferrable `food_serving_position_unique` never sees two rows on one
+ * position mid-update (B-002).
+ */
+const PARK_OFFSET = 1_000_000;
+
+/** A common food, or one of `ownerId`'s own: everything the owner may read. */
+function visibleTo(ownerId: string): SQL {
+  return or(isNull(foods.ownerId), eq(foods.ownerId, ownerId))!;
+}
+
+/** Only `ownerId`'s own food `id`: the common catalog is never writable. */
+function ownedBy(ownerId: string, id: string): SQL {
+  return and(eq(foods.id, id), eq(foods.ownerId, ownerId))!;
+}
+
+function presentServing(row: ServingRow): FoodServing {
+  return { id: row.id, kind: row.kind, label: row.label, labelEn: row.labelEn, quantity: row.quantity };
+}
+
+function present(row: FoodRow, servings: ServingRow[]): Food {
+  return {
+    id: row.id,
+    name: row.name,
+    nameEn: row.nameEn,
+    kind: row.kind,
+    baseUnit: row.baseUnit,
+    calories: row.calories,
+    proteinG: row.proteinG,
+    fatG: row.fatG,
+    carbG: row.carbG,
+    sugarG: row.sugarG,
+    fiberG: row.fiberG,
+    saltG: row.saltG,
+    servings: servings.map(presentServing),
+    common: row.ownerId === null,
+    archived: row.archivedAt !== null,
+    version: row.version,
+  };
+}
+
+async function withServings(db: Executor, rows: FoodRow[]): Promise<Food[]> {
+  if (rows.length === 0) return [];
+  const servings = await db
+    .select()
+    .from(foodServings)
+    .where(
+      inArray(
+        foodServings.foodId,
+        rows.map((row) => row.id),
+      ),
+    )
+    .orderBy(asc(foodServings.position));
+  const byFood = new Map<string, ServingRow[]>();
+  for (const serving of servings) {
+    const list = byFood.get(serving.foodId) ?? [];
+    list.push(serving);
+    byFood.set(serving.foodId, list);
+  }
+  return rows.map((row) => present(row, byFood.get(row.id) ?? []));
+}
+
+/** `%`, `_` and the escape character itself match literally (spec 7.1 search is plain substring). */
+function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/**
+ * The catalog as `ownerId` sees it, optionally narrowed by `q`: a
+ * case-insensitive substring of the Japanese or English name. The owner's own
+ * foods come first, then names starting with `q`, then by name. Archived
+ * foods are left out unless `includeArchived` (they stay readable by id).
+ */
+export async function listFoods(
+  db: Executor,
+  ownerId: string,
+  query: ListFoodsQuery = {},
+): Promise<{ items: Food[]; hasMore: boolean }> {
+  const limit = query.limit ?? FOOD_LIST_LIMIT_MAX;
+  const conditions: SQL[] = [visibleTo(ownerId)];
+  if (query.includeArchived !== "true") conditions.push(isNull(foods.archivedAt));
+  const q = query.q?.trim() ?? "";
+  const order: SQL[] = [sql`${isNotNull(foods.ownerId)} DESC`];
+  if (q) {
+    const pattern = likePattern(q);
+    conditions.push(
+      or(sql`${foods.name} ILIKE ${pattern} ESCAPE '\\'`, sql`${foods.nameEn} ILIKE ${pattern} ESCAPE '\\'`)!,
+    );
+    const prefix = likePattern(q).slice(1);
+    order.push(
+      sql`(${foods.name} ILIKE ${prefix} ESCAPE '\\' OR coalesce(${foods.nameEn}, '') ILIKE ${prefix} ESCAPE '\\') DESC`,
+    );
+  }
+  const rows = await db
+    .select()
+    .from(foods)
+    .where(and(...conditions))
+    .orderBy(...order, asc(foods.name), asc(foods.id))
+    .limit(limit + 1);
+  // One row past the limit tells whether the result was cut off.
+  return { items: await withServings(db, rows.slice(0, limit)), hasMore: rows.length > limit };
+}
+
+/** One food `ownerId` may read (common or own, archived included), or `null`. */
+export async function getFood(db: Executor, ownerId: string, id: string): Promise<Food | null> {
+  const [row] = await db
+    .select()
+    .from(foods)
+    .where(and(eq(foods.id, id), visibleTo(ownerId)));
+  return row ? (await withServings(db, [row]))[0]! : null;
+}
+
+async function readOwned(db: Executor, ownerId: string, id: string): Promise<Food | undefined> {
+  const [row] = await db.select().from(foods).where(ownedBy(ownerId, id));
+  return row && (await withServings(db, [row]))[0];
+}
+
+/** Creates a food of `ownerId`'s own, with its conversion candidates in the given order. */
+export async function createFood(db: Executor, ownerId: string, values: CreateFood): Promise<Food> {
+  const { servings, ...food } = values;
+  const [row] = await db
+    .insert(foods)
+    .values({ ownerId, ...food })
+    .returning();
+  if (!row) throw new Error("food insert returned nothing");
+  const servingRows =
+    servings.length === 0
+      ? []
+      : await db
+          .insert(foodServings)
+          .values(servings.map((serving, position) => ({ ...serving, ownerId: row.ownerId, foodId: row.id, position })))
+          .returning();
+  return present(row, servingRows.sort((a, b) => a.position - b.position));
+}
+
+/**
+ * Edits / archives / restores `ownerId`'s own food `id` (spec 7.1).
+ *
+ * - A common food, another owner's or an unknown id is a 404.
+ * - `version` is in the UPDATE's WHERE; a stale one is 409 `version_conflict`.
+ * - `baseUnit` cannot change (422 `base_unit_immutable`); gram nutrients are
+ *   bounded by the stored unit.
+ */
+export async function updateFood(db: Executor, ownerId: string, id: string, changes: UpdateFood): Promise<Food> {
+  const { version, archived, baseUnit, ...values } = changes;
+  const owned = ownedBy(ownerId, id);
+  // base_unit never changes once stored, so reading it without a lock is safe.
+  const [stored] = await db.select({ baseUnit: foods.baseUnit }).from(foods).where(owned);
+  if (!stored) throw notFound();
+  if (baseUnit !== undefined && baseUnit !== stored.baseUnit) {
+    throw new HttpError(422, "base_unit_immutable", "The base unit of a food cannot be changed.", {
+      fields: { baseUnit: "Cannot change once the food has been created." },
+    });
+  }
+  const tooMuch = gramLimitErrors(values, stored.baseUnit);
+  if (Object.keys(tooMuch).length > 0) {
+    throw new HttpError(422, "validation_failed", "The request has invalid fields.", { fields: tooMuch });
+  }
+
+  if (archived === undefined && Object.values(values).every((value) => value === undefined)) {
+    // Nothing to change: answer the current food without bumping its version,
+    // but still refuse a stale version like any other edit.
+    const current = await readOwned(db, ownerId, id);
+    if (!current) throw notFound();
+    if (current.version !== version) throw versionConflict(current);
+    return current;
+  }
+
+  const archivedAt = archived === undefined ? undefined : archived ? sql`COALESCE(${foods.archivedAt}, now())` : null;
+  return updateVersioned({
+    update: async () => {
+      const [row] = await db
+        .update(foods)
+        .set({ ...values, archivedAt, version: sql`${foods.version} + 1`, updatedAt: sql`now()` })
+        .where(and(owned, eq(foods.version, version)))
+        .returning();
+      return row && (await withServings(db, [row]))[0];
+    },
+    load: () => readOwned(db, ownerId, id),
+    represent: (latest) => latest,
+  });
+}
+
+/**
+ * Locks `ownerId`'s own food `id` for a change of its candidates, or 404.
+ * Every candidate change takes this lock first, so changes to one food's
+ * candidates run one at a time (no position collisions, no stale reorder).
+ */
+async function lockOwnedFood(db: Executor, ownerId: string, id: string): Promise<FoodRow> {
+  const [row] = await db.select().from(foods).where(ownedBy(ownerId, id)).for("update");
+  if (!row) throw notFound();
+  return row;
+}
+
+/** Marks the food changed after a candidate change; the version stays (B-020). */
+async function touch(db: Executor, food: FoodRow): Promise<FoodRow> {
+  const [row] = await db.update(foods).set({ updatedAt: sql`now()` }).where(eq(foods.id, food.id)).returning();
+  return row ?? food;
+}
+
+async function servingsOf(db: Executor, foodId: string): Promise<ServingRow[]> {
+  return db.select().from(foodServings).where(eq(foodServings.foodId, foodId)).orderBy(asc(foodServings.position));
+}
+
+/** Gives the food's candidates positions 0..n-1 in `orderedIds` order (two-step, see PARK_OFFSET). */
+async function renumber(db: Executor, foodId: string, orderedIds: string[]): Promise<void> {
+  if (orderedIds.length === 0) return;
+  await db
+    .update(foodServings)
+    .set({ position: sql`${foodServings.position} + ${PARK_OFFSET}` })
+    .where(eq(foodServings.foodId, foodId));
+  for (const [position, servingId] of orderedIds.entries()) {
+    await db
+      .update(foodServings)
+      .set({ position })
+      .where(and(eq(foodServings.foodId, foodId), eq(foodServings.id, servingId)));
+  }
+}
+
+/**
+ * Appends a conversion candidate to `ownerId`'s own food `id` (spec 7.3).
+ * The candidate's owner is copied from the food: the composite FK does not
+ * check a NULL owner (B-002).
+ */
+export async function addServing(db: Executor, ownerId: string, id: string, serving: ServingInput): Promise<Food> {
+  const food = await lockOwnedFood(db, ownerId, id);
+  const current = await servingsOf(db, food.id);
+  if (current.length >= SERVINGS_PER_FOOD_MAX) {
+    throw new HttpError(422, "servings_limit", `A food holds at most ${SERVINGS_PER_FOOD_MAX} conversion candidates.`);
+  }
+  const position = current.reduce((max, row) => Math.max(max, row.position + 1), 0);
+  await db.insert(foodServings).values({ ...serving, ownerId: food.ownerId, foodId: food.id, position });
+  return present(await touch(db, food), await servingsOf(db, food.id));
+}
+
+/**
+ * Reorders the candidates of `ownerId`'s own food `id`. `servingIds` must be
+ * exactly the current candidates; otherwise (one was added or removed
+ * meanwhile) it is a 409 `servings_changed` carrying the current food.
+ */
+export async function reorderServings(db: Executor, ownerId: string, id: string, servingIds: string[]): Promise<Food> {
+  const food = await lockOwnedFood(db, ownerId, id);
+  const current = await servingsOf(db, food.id);
+  const currentIds = new Set(current.map((row) => row.id));
+  if (servingIds.length !== currentIds.size || !servingIds.every((servingId) => currentIds.has(servingId))) {
+    throw new HttpError(409, "servings_changed", "The conversion candidates were changed by another request.", {
+      current: present(food, current),
+    });
+  }
+  await renumber(db, food.id, servingIds);
+  return present(await touch(db, food), await servingsOf(db, food.id));
+}
+
+/** Removes candidate `servingId` of `ownerId`'s own food `id` and closes the gap; 404 when it is not one. */
+export async function deleteServing(db: Executor, ownerId: string, id: string, servingId: string): Promise<Food> {
+  const food = await lockOwnedFood(db, ownerId, id);
+  const deleted = await db
+    .delete(foodServings)
+    .where(and(eq(foodServings.id, servingId), eq(foodServings.foodId, food.id), eq(foodServings.ownerId, ownerId)))
+    .returning({ id: foodServings.id });
+  if (deleted.length === 0) throw notFound();
+  await renumber(
+    db,
+    food.id,
+    (await servingsOf(db, food.id)).map((row) => row.id),
+  );
+  return present(await touch(db, food), await servingsOf(db, food.id));
+}

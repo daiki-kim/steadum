@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fake `scp SRC... HOST:DEST`: records the call and copies to DEST locally.
+set -euo pipefail
+printf 'scp %s\n' "$*" >>"$FAKE_LOG"
+dest="${*: -1}"
+dest="${dest#*:}"
+mkdir -p "$dest"
+count=$(($# - 1))
+for src in "${@:1:$count}"; do
+  [[ "$src" == -* ]] && continue
+  cp "$src" "$dest"
+done

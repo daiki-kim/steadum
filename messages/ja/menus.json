@@ -1,0 +1,104 @@
+{
+  "title": "カスタムメニュー",
+  "backToMeals": "食事へ戻る",
+  "backToList": "カスタムメニューへ戻る",
+  "create": "メニューを作成",
+  "newTitle": "新しいメニュー",
+  "created": "「{name}」を作成しました",
+  "partial": "判明分のみ",
+  "foodCount": "{count} 品",
+  "totalsOf": "「{name}」の合計",
+  "addToMeals": "食事に追加",
+  "addToMealsLabel": "「{name}」を食事に追加",
+  "meal": {
+    "breakfast": "朝",
+    "lunch": "昼",
+    "dinner": "夕",
+    "snack": "間食"
+  },
+  "list": {
+    "label": "メニュー一覧",
+    "showArchived": "アーカイブ済みも表示",
+    "emptyTitle": "メニューはまだありません"
+  },
+  "detail": {
+    "title": "メニューの詳細",
+    "editTitle": "メニューの編集",
+    "addTitle": "食事に追加",
+    "addHint": "記録先: {date}",
+    "notFoundTitle": "メニューが見つかりません",
+    "notFoundBody": "削除されたか、URL が正しくない可能性があります。"
+  },
+  "form": {
+    "createLabel": "新しいメニュー",
+    "editLabel": "メニュー「{name}」",
+    "name": "名称",
+    "note": "メモ(任意)",
+    "items": "構成食品",
+    "noItems": "食品はまだありません",
+    "quantityHint": "既定量({unit})",
+    "addFood": "食品を追加",
+    "pickTitle": "メニューに食品を追加",
+    "pickConfirm": "メニューに入れる",
+    "moveUp": "「{name}」を上へ",
+    "moveDown": "「{name}」を下へ",
+    "remove": "外す",
+    "removeLabel": "「{name}」をメニューから外す",
+    "totals": "既定量での合計",
+    "create": "作成する",
+    "save": "変更を保存",
+    "summary": "{name} / {count} 品",
+    "errors": {
+      "name": {
+        "required": "名称を入力してください。",
+        "tooLong": "名称は {max} 文字以内で入力してください。"
+      },
+      "note": "メモは {max} 文字以内で入力してください。",
+      "items": {
+        "required": "食品を 1 つ以上入れてください。",
+        "tooMany": "食品は {max} 品までです。"
+      },
+      "server": "保存できない値があります(入力を見直してください)。"
+    },
+    "summaryNameOnly": "名称・メモだけを上書き({name} / メモ: {note})、構成食品は最新のまま"
+  },
+  "adder": {
+    "open": "メニューから追加",
+    "title": "メニューから追加",
+    "chooseMenu": "メニューを選ぶ",
+    "listLabel": "追加するメニュー",
+    "select": "「{name}」を選ぶ",
+    "selected": "選んだメニュー",
+    "change": "別のメニューを選ぶ",
+    "meal": "区分",
+    "amounts": "量の確認",
+    "amountsHint": "今回だけの量です(既定量は変わりません)",
+    "defaultAmount": "既定量 {quantity} {unit}",
+    "totals": "合計",
+    "totalsAdjusted": "調整後の合計",
+    "add": "{meal}に追加する",
+    "saveLabel": "メニュー「{name}」の追加",
+    "added": "「{name}」の {count} 品を{meal}に追加しました",
+    "future": "未来の日付には追加できません。",
+    "changed": "メニューが変更されたため追加できませんでした(量を確かめて追加し直してください)。",
+    "gone": "このメニューは見つかりませんでした。",
+    "chosenGone": "選んだメニューは一覧にありません。",
+    "emptyTitle": "メニューはまだありません"
+  },
+  "archive": {
+    "label": "メニューのアーカイブ",
+    "restoreLabel": "メニューのアーカイブ解除",
+    "action": "アーカイブ",
+    "restore": "アーカイブを解除",
+    "hint": "一覧と「メニューから追加」に出なくなります。",
+    "title": "「{name}」をアーカイブしますか",
+    "description": "一覧と「メニューから追加」から外れます(過去の記録はそのまま)。",
+    "confirm": "アーカイブする",
+    "done": "「{name}」をアーカイブしました",
+    "restored": "「{name}」のアーカイブを解除しました",
+    "stateArchived": "アーカイブ済み",
+    "stateActive": "アーカイブされていない",
+    "mineArchive": "アーカイブする",
+    "mineRestore": "アーカイブを解除する"
+  }
+}

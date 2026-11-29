@@ -1,0 +1,78 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import type { SaveState } from "@/client/save-state";
+
+import "./save.css";
+
+/**
+ * Why a change is unsent; picks the explanation under the state text.
+ * `stale`: first sent so long ago that the server may have forgotten its key,
+ * so the retry button asks the user to check first.
+ */
+export type SaveFailureReason = "network" | "server" | "unauthenticated" | "refused" | "stale";
+
+export type SaveStatusProps = {
+  state: SaveState;
+  /** Name of the field or record, for the accessible names of the actions. */
+  label: string;
+  reason?: SaveFailureReason;
+  /** Shown on a retryable network error. */
+  onRetry?: () => void;
+  /** Shown on a refused change, which retrying cannot fix. */
+  onDiscard?: () => void;
+  className?: string;
+};
+
+// Each state also has a glyph, so meaning never rests on color (spec 14).
+const GLYPHS: Record<SaveState, string> = {
+  idle: "",
+  editing: "•",
+  saving: "…",
+  saved: "✓",
+  validationError: "!",
+  networkError: "⚠",
+  retrying: "↻",
+  conflict: "⇄",
+  confirming: "?",
+};
+
+/**
+ * The save state of one field or record, placed next to its input. A
+ * persistent polite live region: it stays mounted (empty while idle) so each
+ * new state is announced. The text always names the state; color only
+ * reinforces it.
+ */
+export function SaveStatus({ state, label, reason, onRetry, onDiscard, className }: SaveStatusProps) {
+  const t = useTranslations("save");
+  const refused = reason === "refused";
+  return (
+    <div className={["ui-save-status", `ui-save-status--${state}`, className].filter(Boolean).join(" ")} role="status" aria-live="polite" data-state={state}>
+      {state === "idle" ? null : (
+        <>
+          <span className="ui-save-status__glyph" aria-hidden="true">
+            {GLYPHS[state]}
+          </span>
+          <span className="ui-save-status__text">{t(`state.${state}`)}</span>
+          {state === "networkError" && reason ? <span className="ui-save-status__reason">{t(`reason.${reason}`)}</span> : null}
+          {state === "networkError" && !refused && onRetry ? (
+            <button
+              type="button"
+              className="ui-save-status__action"
+              aria-label={reason === "stale" ? t("retryStaleField", { field: label }) : t("retryField", { field: label })}
+              onClick={onRetry}
+            >
+              {reason === "stale" ? t("retryStale") : t("retry")}
+            </button>
+          ) : null}
+          {state === "networkError" && refused && onDiscard ? (
+            <button type="button" className="ui-save-status__action" aria-label={t("discardField", { field: label })} onClick={onDiscard}>
+              {t("discard")}
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

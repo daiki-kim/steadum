@@ -1,0 +1,124 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+
+import { Icon } from "./icons";
+
+export type DialogProps = {
+  open: boolean;
+  /** Called for the close button and Escape; the parent decides by setting `open`. */
+  onClose: () => void;
+  title: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+  /** Where focus goes on close; defaults to the element focused when the dialog opened. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
+};
+
+/**
+ * A modal on the native `<dialog>` (`showModal`): focus is moved in and kept
+ * there, the page behind is inert, Escape asks to close. Rendered as a bottom
+ * sheet below 1024px (thumb reach, spec 14) and a centered dialog above.
+ *
+ * `open` is the source of truth. Escape and the close button only ask, through
+ * `onClose`. If the browser closes the dialog on its own (Chrome does on a
+ * repeated Escape with no user activation in between), `onClose` is called and
+ * the dialog is shown again for as long as the parent keeps `open` true, so the
+ * screen never disagrees with the parent's state; focus goes back to the
+ * control inside the dialog that had it. On close, focus returns to
+ * `returnFocusTo` when given, otherwise to the element that had it when the
+ * dialog opened.
+ */
+export function Dialog({ open, onClose, title, description, children, className, returnFocusTo }: DialogProps) {
+  const t = useTranslations("ui");
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const onCloseRef = useRef(onClose);
+  const returnFocusRef = useRef(returnFocusTo);
+  const lastFocusedInside = useRef<HTMLElement | null>(null);
+  const [closedByBrowser, setClosedByBrowser] = useState(0);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    returnFocusRef.current = returnFocusTo;
+  }, [onClose, returnFocusTo]);
+
+  // Declared before the showModal effect so it sees the opener still focused.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      lastFocusedInside.current = null;
+      const target = returnFocusRef.current?.current ?? opener;
+      if (target?.isConnected) target.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !open) return;
+    if (!dialog.open) {
+      dialog.showModal();
+      // After a forced close, showModal focuses the first control; put focus
+      // back where the user was.
+      const previous = lastFocusedInside.current;
+      if (previous && dialog.contains(previous)) previous.focus();
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) lastFocusedInside.current = event.target;
+    };
+    const onCancel = (event: Event) => {
+      // A non-cancelable cancel is followed by `close`, which reports it.
+      if (!event.cancelable) return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    const onNativeClose = () => {
+      // `close` is fired from a queued task, so it can arrive after the dialog
+      // was shown again: React StrictMode (development) runs this effect's
+      // cleanup, which closes the dialog, and then the effect again, which
+      // reopens it. That stale event is not a close; ignore it (QA-1).
+      if (dialog.open) return;
+      onCloseRef.current();
+      setClosedByBrowser((count) => count + 1);
+    };
+    dialog.addEventListener("focusin", onFocusIn);
+    dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("close", onNativeClose);
+    return () => {
+      dialog.removeEventListener("focusin", onFocusIn);
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", onNativeClose);
+      if (dialog.open) dialog.close();
+    };
+  }, [open, closedByBrowser]);
+
+  if (!open) return null;
+
+  return (
+    <dialog
+      ref={ref}
+      className={["ui-dialog", className].filter(Boolean).join(" ")}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+    >
+      <div className="ui-dialog__header">
+        <h2 className="ui-dialog__title" id={titleId}>
+          {title}
+        </h2>
+        <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </div>
+      {description ? (
+        <p className="ui-dialog__description" id={descriptionId}>
+          {description}
+        </p>
+      ) : null}
+      <div className="ui-dialog__body">{children}</div>
+    </dialog>
+  );
+}

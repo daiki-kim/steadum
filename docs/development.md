@@ -1,0 +1,135 @@
+# Development
+
+How to run Steadum locally, test it and find your way around the code. For running it in production, see [deployment.md](deployment.md).
+
+## Prerequisites
+
+- Node.js 22.23.5 and npm 10.9.9 (`.nvmrc`, `package.json` `engines`)
+- Docker with Compose v2: the local Postgres 17, and the production-like checks
+- For `make infra-check`: the `terraform` CLI
+- For `make release-rehearsal` and the restore check: `jq`, `openssl` and `sha256sum` (on macOS, `brew install coreutils`)
+
+## Start the app
+
+```sh
+npm ci
+make up
+```
+
+`make up` does the following, in order:
+
+1. Reinstalls dependencies with `npm ci` if `package-lock.json` changed since the last install.
+2. Starts Postgres (compose project `steadum`, `127.0.0.1:5432`). Every checkout and worktree shares this one container.
+3. Copies `.env.example` to `.env` if `.env` does not exist.
+4. Applies the migrations and the seed data to the development database. Both are idempotent.
+5. Starts `next dev` on `http://localhost:3000`.
+
+Stop the server with Ctrl+C. `make down` stops Postgres and keeps its volume. To reset the development database, run `docker compose -f compose.yaml down -v`, then `make up` again.
+
+`next dev` may rewrite `next-env.d.ts`. It is generated and git-ignored; do not commit it.
+
+## Environment
+
+`.env` is local only and never committed. The defaults in `.env.example` work as they are.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | The development database (`steadum` on the local Postgres) |
+| `DATABASE_ADMIN_URL` | Used by the tests to create and drop a database per run |
+| `RELEASE` | Reported by `GET /api/v1/version`; `local` when unset |
+| `DEV_LOGIN` | `1` enables the development login (development server only) |
+| `STEADUM_ALLOWED_EMAILS` | Comma-separated addresses allowed to sign in, compared case-insensitively. The first one is the development login's account |
+| `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
+| `SESSION_SECRET` | Optional outside production; a fixed development value is used when unset |
+
+## Sign in
+
+Open `http://localhost:3000`. You are redirected to `/login`; press the development login button. It signs in as the first address in `STEADUM_ALLOWED_EMAILS` (`dev@steadum.local` by default) and opens `/today`.
+
+The development login works only in the development server with `DEV_LOGIN=1`. Production builds (`make prod-local`, the production image) never show the button, and its API answers 404, whatever `DEV_LOGIN` says.
+
+To sign in as another user, put another address first (for example `STEADUM_ALLOWED_EMAILS=other@steadum.local,dev@steadum.local`), restart `make up`, sign out and sign in again.
+
+### Real Google sign-in
+
+The tests verify Google ID tokens against a fake key set. To try a real Google account:
+
+1. In the Google Cloud console, create an OAuth 2.0 client of type "Web application", preferably one used only for development. Add `http://localhost:3000` and `http://localhost` as authorized JavaScript origins, without a trailing slash. Redirect URIs are not used. Changes can take minutes to hours to apply.
+2. Set `GOOGLE_CLIENT_ID` to the client ID and add your Google address to `STEADUM_ALLOWED_EMAILS` in `.env`, then restart `make up`.
+3. Open `http://localhost:3000/login` (not `127.0.0.1`, which is not a registered origin and fails with `origin_mismatch`) and sign in with Google.
+
+An account that is not in the allow list is refused. Account deletion in Settings asks you to sign in with Google again first.
+
+## Make targets
+
+| Command | What it does |
+| --- | --- |
+| `make up` | Postgres, migrations, seed, `next dev` (see above) |
+| `make down` | Stop Postgres (data is kept) |
+| `make migrate` | Apply the migrations to the development database |
+| `make seed` | Load the shared seed data (idempotent) |
+| `make typecheck` | `next typegen` and `tsc --noEmit` |
+| `make lint` | ESLint |
+| `make db-check` | `drizzle-kit check`, and that the schema and `db/migrations` agree (run `npm run db:generate` after a schema change) |
+| `make test` | Unit tests (Vitest, `tests/unit` and `src/**/*.test.ts(x)`) |
+| `make test-int` | Integration tests (Vitest against a real Postgres, `tests/integration`) |
+| `make e2e` | Production build, then Playwright against the standalone server (installs Chromium if it cannot start) |
+| `make build` | `next build` |
+| `make infra-check` | Terraform `fmt -check`, `init -backend=false` and `validate`, plus static checks of the public ports, lifecycle rules and user-data. Never plans |
+| `make shellcheck` | Static analysis of the shell scripts under `deploy/` |
+| `make verify` | All of the above checks, in order. Non-zero if any fails |
+| `make prod-local` | The production image on this machine behind Caddy (see below) |
+| `make release-dry-run` | Build the linux/amd64 production image and print its digest. Pushes nothing |
+| `make release-rehearsal` | The release, rollback and restore scripts against a fake production host on this machine |
+
+## Tests
+
+Run `make verify` before you open a pull request. It is the only gate; there is no CI.
+
+- Integration and E2E runs each create their own database (`steadum_t_<pid>_<rand>`), apply `db/migrations` and the seed, and drop it at the end (`tests/support/test-database.ts`). Databases left behind by a crashed run are removed by the next run. Several checkouts can run `make verify` at the same time.
+- Inside one run, all integration test files share that database and run in parallel. Connect with `getTestDb()` from `tests/support/db.ts`, create owners and addresses with `uniqueTestId()` / `uniqueTestEmail()`, and scope every assertion to your own owner. Treat the seed data as read-only.
+- E2E picks a free port and starts the production server itself (`tests/e2e/global-setup.ts`). Timeouts: 10 s per expectation, 60 s per test, no retries. Override the worker count with `E2E_WORKERS=3` or `E2E_WORKERS=50%`, and Vitest's with `VITEST_WORKERS=4`.
+- Visual snapshots (`tests/e2e/visual`) are compared on macOS. After a visual change, update them with `npx playwright test tests/e2e/visual --update-snapshots` and review the new images.
+- `make verify` tests the production build, so it cannot catch problems that only occur under React StrictMode in development. `npx playwright test -c tests/e2e/support/dev-build/playwright.config.ts` runs a small suite against `next dev`; stop `make up` in the same checkout first.
+- Running Vitest directly (`npx vitest run ...`) skips the npm `pre*` scripts; run `npm run i18n:generate` first.
+
+## Production-like checks
+
+These are heavy, so they are not part of `make verify`. None of them contacts a real server. `make prod-local` and `make release-rehearsal` both use `https://localhost:8443`; do not run them at the same time.
+
+- `make prod-local` builds the production image for the native architecture and starts Caddy, the app and Postgres from `deploy/production/compose.yaml`. It checks health and version through Caddy, the security headers, the container hardening, that the server connects as the non-superuser `steadum_app`, the migrations and seed, a restart, and a backup restore. `PROD_LOCAL_KEEP=1 make prod-local` leaves the stack running (Caddy's internal CA signs the certificate, so the browser warns); remove it with `docker compose -p steadum-prod-local down -v --remove-orphans`. `PROD_LOCAL_HTTPS_PORT` changes the port.
+- `make release-rehearsal` runs the real release scripts against a local registry and a local compose project standing in for the host: a first release, a second release with a real backup, a rollback from a broken image and a restore. It uses the HEAD commit, so commit first.
+
+## Messages (i18n)
+
+UI text lives in `messages/` and is merged per locale by `src/i18n/messages.ts`:
+
+- `messages/<locale>.json`: the original combined file. Do not add new text here.
+- `messages/<locale>/<namespace>.json`: one file per feature; the file name is the top-level namespace (`messages/en/workouts.json` is `useTranslations("workouts")`). Add new text here, in both `ja` and `en`. Namespaces are camelCase and must not repeat a top-level key of `messages/<locale>.json`.
+
+`npm run i18n:generate` writes `src/i18n/namespaces.generated.ts` (git-ignored), which imports the namespace files. It runs on `npm ci` and before `dev`, `build`, `typecheck`, `test` and `test:int`. If you create a namespace file while `npm run dev` is running, run it by hand. The unit tests check that `ja` and `en` have the same keys and no empty strings, and the message types come from the merged catalog, so a missing key is a type error.
+
+## Project layout
+
+```
+src/app/          routes, and the HTTP API under /api/v1
+src/server/       server-only code (database client in src/server/db, API helpers in src/server/http)
+src/shared/       zod schemas, types and pure functions shared by server and client
+src/client/       client-side helpers (API client, offline mutation queue)
+src/ui/           design system components
+src/features/     screens, one directory per feature
+src/i18n/         next-intl setup and the message catalog
+messages/         UI text per locale
+db/migrations/    SQL migrations generated by drizzle-kit (npm run db:generate)
+tests/            unit, integration and e2e tests, and shared test support
+deploy/           production assets: container start-up, Caddy, production compose, release scripts, Terraform
+docs/             this guide, the deployment guide and the design contract
+```
+
+New API handlers follow `src/server/http/README.md`. Merged migrations are never edited; a schema change adds a new migration with `npm run db:generate`.
+
+## Health endpoints
+
+- `GET /api/v1/health/live` returns `200 {"status":"live"}`.
+- `GET /api/v1/health/ready` returns `200 {"status":"ready"}` when the database answers, and `503 {"status":"not_ready"}` when it does not.
+- `GET /api/v1/version` returns `200 {"release":"<RELEASE>"}` (`local` when unset).

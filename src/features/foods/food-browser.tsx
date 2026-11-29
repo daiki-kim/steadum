@@ -1,0 +1,322 @@
+"use client";
+
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { useId, useState, type ReactNode } from "react";
+
+import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
+import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
+import { Button, EmptyState, Loading, NumberField, TextField, Unavailable } from "@/ui";
+
+import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
+import { FoodBadges, NutrientList, usePer100 } from "./parts";
+import { useFoodSearch } from "./queries";
+
+import "./foods.css";
+
+/** What a row does: open the food (catalog screen) or hand it to the caller (picker). */
+export type FoodRowAction = { kind: "link"; href: (food: Food) => string } | { kind: "select"; onSelect: (food: Food) => void };
+
+export type FoodBrowserProps = {
+  filters: FoodFilters;
+  onFiltersChange: (filters: FoodFilters) => void;
+  action: FoodRowAction;
+  /** Offer the "show archived" switch (the catalog screen; a picker only offers live foods). */
+  allowArchived?: boolean;
+  /**
+   * The next step offered when nothing matches (e.g. a link to create a
+   * food). A function gets the search text, so the step can carry it (UX-3).
+   */
+  emptyAction?: ReactNode | ((query: string) => ReactNode);
+  /** Level of the list's own heading, under the screen's or dialog's title. */
+  headingLevel?: 2 | 3;
+};
+
+function FoodRow({ food, action }: { food: Food; action: FoodRowAction }) {
+  const t = useTranslations("foods");
+  const locale = useLocale();
+  const per100 = usePer100();
+  const name = foodName(food, locale);
+  const calories = formatNutrient(food.calories, "calories", locale, { exact: true });
+  const body = (
+    <>
+      <span className="fd-row__name">{name}</span>
+      <span className="fd-row__meta">{calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories })}</span>
+      <FoodBadges food={food} />
+    </>
+  );
+  return (
+    <li className="fd-row">
+      {action.kind === "link" ? (
+        <Link className="fd-row__target" href={action.href(food)}>
+          {body}
+        </Link>
+      ) : (
+        <button type="button" className="fd-row__target" aria-label={t("browser.select", { name })} onClick={() => action.onSelect(food)}>
+          {body}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The catalog's list with search (spec 7.1): common and own foods, matched by
+ * the API against the Japanese and English names. Reused as is by
+ * `FoodPicker`. The caller owns the filters, so the catalog screen can keep
+ * them in its URL.
+ *
+ * Read states: loading, populated (with a note when the API cut the list),
+ * nothing matching (with the next step), unavailable (with retry).
+ */
+export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = false, emptyAction, headingLevel = 2 }: FoodBrowserProps) {
+  const t = useTranslations("foods");
+  const effective = allowArchived ? filters : { ...filters, archived: false };
+  const search = useFoodSearch(effective);
+  const archivedId = useId();
+  const listHeadingId = useId();
+  const Heading = `h${headingLevel}` as const;
+  const set = (changes: Partial<FoodFilters>) => onFiltersChange({ ...filters, ...changes });
+
+  let content: ReactNode;
+  if (search.isPending) {
+    content = <Loading />;
+  } else if (search.isError && !search.data) {
+    content = <Unavailable onRetry={() => void search.refetch()} />;
+  } else {
+    const { items, hasMore } = search.data!;
+    content = (
+      <>
+        {search.isError ? <Unavailable onRetry={() => void search.refetch()} /> : null}
+        <p className="fd-count" role="status">
+          {t("browser.count", { count: items.length })}
+        </p>
+        {hasMore ? <p className="fd-notice fd-notice__body">{t("browser.hasMore", { count: Math.min(items.length, FOOD_LIST_LIMIT_MAX) })}</p> : null}
+        {items.length === 0 ? (
+          <EmptyState
+            headingLevel={3}
+            title={t("browser.noMatchTitle")}
+            action={
+              <div className="fd-actions">
+                {filters.query.trim() !== "" ? (
+                  <Button variant="secondary" onClick={() => onFiltersChange({ ...NO_FILTERS, archived: filters.archived })}>
+                    {t("browser.clearFilters")}
+                  </Button>
+                ) : null}
+                {typeof emptyAction === "function" ? emptyAction(filters.query) : emptyAction}
+              </div>
+            }
+          />
+        ) : (
+          <ul className="fd-list" aria-labelledby={listHeadingId} aria-busy={search.isPlaceholderData || undefined}>
+            {items.map((food) => (
+              <FoodRow key={food.id} food={food} action={action} />
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="fd-browser">
+      <div className="fd-filters" role="search" aria-label={t("browser.filtersLabel")}>
+        <TextField type="search" label={t("browser.search")} value={filters.query} autoComplete="off" onChange={(event) => set({ query: event.target.value })} />
+        {allowArchived ? (
+          <label className="fd-check" htmlFor={archivedId}>
+            <input id={archivedId} type="checkbox" checked={filters.archived} onChange={(event) => set({ archived: event.target.checked })} />
+            <span>{t("browser.showArchived")}</span>
+          </label>
+        ) : null}
+      </div>
+      <Heading className="sr-only" id={listHeadingId}>
+        {t("browser.listLabel")}
+      </Heading>
+      {content}
+    </div>
+  );
+}
+
+/**
+ * What `FoodPicker` hands over: the food and the amount in its base unit
+ * (g/ml). A conversion candidate only fills the amount; it is not part of the
+ * pick (`POST /api/v1/food-entries` takes `quantity` in g/ml, B-021).
+ */
+export type FoodPick = { food: Food; quantity: number };
+
+/**
+ * The amount step of the picker: candidates (spec 7.3) fill the g/ml input,
+ * the user may adjust it, and the seven nutrients are shown scaled to it
+ * (value × amount / 100, missing ones as "No data").
+ */
+function FoodPortion({
+  food,
+  initialQuantity,
+  onBack,
+  onPick,
+  pickLabel,
+  quantityText,
+  busy,
+  disabled,
+}: {
+  food: Food;
+  initialQuantity?: number;
+  onBack?: () => void;
+  onPick: (pick: FoodPick) => void;
+  pickLabel?: string;
+  quantityText?: FoodPickerProps["quantityText"];
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  const t = useTranslations("foods");
+  const locale = useLocale();
+  const per100 = usePer100();
+  const titleId = useId();
+  const [quantity, setQuantity] = useState(initialQuantity === undefined ? "" : String(initialQuantity));
+  const [servingId, setServingId] = useState<string | null>(() => food.servings.find((candidate) => candidate.quantity === initialQuantity)?.id ?? null);
+  const [showError, setShowError] = useState(false);
+  const unit = t(`unit.${food.baseUnit}`);
+  const amount = parseAmount(quantity);
+  const error = quantityError(quantity);
+  const serving = food.servings.find((candidate) => candidate.id === servingId && parseAmount(quantity) === candidate.quantity) ?? null;
+
+  // Not a <form>: the picker may sit inside the caller's form (B-022), so Enter in the amount confirms by hand.
+  const confirm = () => {
+    if (disabled || busy) return;
+    if (error !== null || amount === null) {
+      setShowError(true);
+      return;
+    }
+    onPick({ food, quantity: amount });
+  };
+
+  const formattedAmount = amount === null ? "" : new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(amount);
+
+  return (
+    <div className="fd-portion" role="group" aria-labelledby={titleId}>
+      <div className="fd-portion__head">
+        <div>
+          <p className="fd-eyebrow" id={titleId}>
+            {t("picker.selected")}
+          </p>
+          <p className="fd-portion__name">{foodName(food, locale)}</p>
+          <p className="fd-row__meta">{per100(food.baseUnit)}</p>
+        </div>
+        {onBack ? (
+          <Button variant="secondary" onClick={onBack}>
+            {t("picker.change")}
+          </Button>
+        ) : null}
+      </div>
+      {food.servings.length > 0 ? (
+        <div className="fd-field-group">
+          <p className="ui-field__label">{t("picker.servings")}</p>
+          <div className="fd-chips">
+            {food.servings.map((candidate) => {
+              const pressed = serving?.id === candidate.id;
+              return (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  className={`fd-chip${pressed ? " is-pressed" : ""}`}
+                  aria-pressed={pressed}
+                  onClick={() => {
+                    setServingId(candidate.id);
+                    setQuantity(String(candidate.quantity));
+                    setShowError(false);
+                  }}
+                >
+                  <span className="fd-chip__mark" aria-hidden="true">
+                    {pressed ? "✓" : "+"}
+                  </span>
+                  {t("servingOption", { label: servingLabel(candidate, locale), quantity: candidate.quantity, unit })}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <NumberField
+        label={quantityText?.label ?? t("picker.quantity")}
+        unit={unit}
+        value={quantity}
+        error={showError && error ? t(`form.errors.amount.${error}`, { max: ENTRY_QUANTITY_MAX, places: ENTRY_QUANTITY_DECIMALS }) : undefined}
+        onChange={(event) => {
+          setQuantity(event.target.value);
+          setShowError(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          confirm();
+        }}
+      />
+      {amount !== null && error === null ? (
+        <div className="fd-preview">
+          <NutrientList values={scaleNutrients(food, amount)} label={t("picker.preview", { quantity: formattedAmount, unit })} />
+          {NUTRIENT_KEYS.some((key) => food[key] === null) ? <p className="ui-field__hint">{t("picker.noDataNote")}</p> : null}
+        </div>
+      ) : null}
+      <div className="fd-actions">
+        <Button onClick={confirm} busy={busy} disabled={disabled}>
+          {pickLabel ?? t("picker.add")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export type FoodPickerProps = {
+  /** Called with the chosen food and amount when the user confirms. */
+  onPick: (pick: FoodPick) => void;
+  /** The confirm button's text (default "Add"). */
+  pickLabel?: string;
+  /** What the amount is called when it is not an intake (default "Amount"), e.g. a menu's "default amount" (QA-3). */
+  quantityText?: { label: string };
+  /** The caller is saving the pick: the confirm button shows busy and does not fire again. */
+  busy?: boolean;
+  /** The confirm button is off (e.g. a future date). */
+  disabled?: boolean;
+  /**
+   * Start on the amount step for this food and amount (editing a record): the
+   * search step is skipped, and "Choose another food" goes back to it unless
+   * `lockFood` is set.
+   */
+  initial?: { food: Food; quantity: number };
+  /** With `initial`, the food cannot be changed (only the amount). */
+  lockFood?: boolean;
+  /**
+   * Start on the amount step for this food with no amount yet (a food just
+   * created from "Add food", UX-3); "Choose another food" goes back to the search.
+   */
+  initialFood?: Food;
+  emptyAction?: FoodBrowserProps["emptyAction"];
+  headingLevel?: 2 | 3;
+};
+
+/**
+ * Search-and-choose over live (not archived) foods with the amount step, for
+ * "Add food" on the meals screen (B-022). It renders no `<form>` (Enter in
+ * the amount confirms), so it can sit inside the caller's form. Place it
+ * inside a `Dialog`; the caller saves the pick (and closes the dialog).
+ */
+export function FoodPicker({ onPick, pickLabel, quantityText, busy, disabled, initial, lockFood = false, initialFood, emptyAction, headingLevel = 3 }: FoodPickerProps) {
+  const [filters, setFilters] = useState<FoodFilters>(NO_FILTERS);
+  const [chosen, setChosen] = useState<Food | null>(initial?.food ?? initialFood ?? null);
+  if (chosen) {
+    return (
+      <FoodPortion
+        key={chosen.id}
+        food={chosen}
+        initialQuantity={chosen.id === initial?.food.id ? initial.quantity : undefined}
+        onBack={lockFood && initial ? undefined : () => setChosen(null)}
+        onPick={onPick}
+        pickLabel={pickLabel}
+        quantityText={quantityText}
+        busy={busy}
+        disabled={disabled}
+      />
+    );
+  }
+  return <FoodBrowser filters={filters} onFiltersChange={setFilters} action={{ kind: "select", onSelect: setChosen }} emptyAction={emptyAction} headingLevel={headingLevel} />;
+}

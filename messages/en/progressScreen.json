@@ -1,0 +1,79 @@
+{
+  "trendsTitle": "Trends",
+  "rangeLabel": "Chart period",
+  "range": {
+    "30d": "30 days",
+    "90d": "90 days",
+    "1y": "1 year",
+    "all": "All time"
+  },
+  "loading": "Loading trends",
+  "unavailableBody": "Could not show the trends",
+  "nutrition": {
+    "title": "Calories and PFC",
+    "nutrientLabel": "Value shown",
+    "nutrient": {
+      "calories": "Calories",
+      "proteinG": "Protein",
+      "fatG": "Fat",
+      "carbG": "Carbohydrates"
+    },
+    "kcal": "{value} kcal",
+    "grams": "{value} g",
+    "legendIntake": "Daily intake",
+    "legendTarget": "Target in force that day",
+    "legendPartial": "Hollow dots: known values only",
+    "chartLabel": "{nutrient} trend ({range})",
+    "summary": "{days, number} days recorded. Latest: {value} on {date} ({target}).",
+    "summaryPartial": " {days, number} of them add known values only.",
+    "targetValue": "target {value}",
+    "noTarget": "no target",
+    "partial": "Known values only",
+    "dot": "{date}: {value}",
+    "emptyTitle": "No meals recorded in this period",
+    "emptyAction": "Log a meal",
+    "targetsLink": "Nutrition targets",
+    "table": {
+      "summary": "Show numbers ({days, number} days)",
+      "caption": "Daily calories and PFC with the target in force that day (newest first)",
+      "date": "Date"
+    },
+    "cell": "{value} / {target}",
+    "noData": "No data",
+    "summaryNoData": " Of them, {days, number} days have no {nutrient} data (not 0) and no dot.",
+    "summaryAllNoData": "Every recorded day in this period has no {nutrient} data (not 0)."
+  },
+  "body": {
+    "title": "Body composition",
+    "weight": "Weight",
+    "bodyFat": "Body fat",
+    "start": "Start",
+    "latest": "Latest",
+    "change": "Change",
+    "kg": "{value} kg",
+    "percent": "{value}%",
+    "legendValue": "Recorded value",
+    "legendTarget": "Active body goal",
+    "noGoal": "No active body goal",
+    "chartLabel": "{series} trend ({range})",
+    "summary": "{days, number} days recorded. Start {start} on {startDate}, latest {latest} on {latestDate}, change {change}.",
+    "summaryTarget": " Target {target} (the active goal started on {date}; the line spans the whole period).",
+    "dot": "{date}: {value}",
+    "noBodyFat": "No body fat recorded in this period.",
+    "emptyTitle": "No body composition recorded in this period",
+    "table": {
+      "summary": "Show numbers ({days, number} days)",
+      "caption": "Daily weight and body fat (newest first)",
+      "date": "Date",
+      "none": "Not recorded"
+    }
+  },
+  "exercises": {
+    "title": "Exercise progress",
+    "empty": "No completed sessions yet",
+    "emptyAction": "Log a workout",
+    "open": "{name} progress",
+    "catalog": "All exercises",
+    "unavailable": "Recent exercises could not be loaded."
+  }
+}

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake `aws`: records the call; `s3 cp` fails when FAKE_AWS_STATUS is non-zero.
+set -euo pipefail
+printf 'aws %s\n' "$*" >>"$FAKE_LOG"
+exit "${FAKE_AWS_STATUS:-0}"

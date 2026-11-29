@@ -1,0 +1,5 @@
+{
+  "unsent": "Adding “{name}” to {meal} on {date} is not sent yet.",
+  "discard": "Discard the unsent add",
+  "discardHint": "If it was already saved, the record stays."
+}

@@ -1,0 +1,500 @@
+/* Food catalog (B-020U). Tonal surfaces, no decorative borders (DESIGN.md);
+   every tap target at least var(--tap-target); state in words and marks, not color alone. */
+
+.fd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.fd-back:hover {
+  color: var(--color-text);
+}
+
+.fd-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.fd-header__title {
+  margin-bottom: 8px;
+}
+
+/* minmax(0, 1fr): a one-line (nowrap) state in the sticky bar must not widen the form past the screen. */
+.fd-browser,
+.fd-form,
+.fd-portion,
+.fd-servings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.fd-filters {
+  display: grid;
+  gap: 12px;
+}
+
+.fd-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-target);
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.fd-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-accent);
+}
+
+.fd-count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.02em;
+}
+
+.fd-list,
+.fd-serving-list,
+.fd-draft-servings {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-list[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+@media (min-width: 1024px) {
+  .fd-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fd-row__target {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.fd-row__target:hover {
+  background: var(--color-surface-high);
+}
+
+.fd-row__name,
+.fd-portion__name {
+  font-family: var(--font-display-stack);
+  font-size: 1.0625rem;
+  font-weight: var(--weight-strong);
+}
+
+.fd-portion__name {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.fd-row__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.fd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fd-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-highest);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fd-badge--own {
+  color: var(--color-text);
+}
+
+.fd-badge--archived {
+  background: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
+  color: var(--color-tertiary);
+}
+
+.fd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fd-fieldset > legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.fd-field-group {
+  display: grid;
+  gap: 6px;
+}
+
+.fd-field-group > .ui-field__label,
+.fd-field-group > .ui-field__hint {
+  margin: 0;
+}
+
+.fd-fixed-value {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  margin: 0;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-low);
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
+}
+
+/* Two columns from tablet width; one on a phone. */
+.fd-nutrient-grid,
+.fd-serving-inputs {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .fd-nutrient-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fd-serving-inputs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.fd-mark {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+}
+
+.fd-mark--required {
+  color: var(--color-accent);
+}
+
+.fd-select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%), linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.fd-draft-serving,
+.fd-serving {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.fd-serving {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.fd-serving > .ui-save-status {
+  grid-column: 1 / -1;
+}
+
+.fd-serving__body {
+  display: grid;
+  gap: 2px;
+}
+
+.fd-serving__label {
+  font-weight: var(--weight-strong);
+}
+
+.fd-serving-add {
+  padding-top: 8px;
+}
+
+.fd-subtitle {
+  margin: 8px 0 0;
+  font-family: var(--font-display-stack);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.fd-form__submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.fd-archive {
+  display: grid;
+  gap: 12px;
+}
+
+.fd-notice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  box-shadow: inset 3px 0 0 var(--color-tertiary);
+}
+
+.fd-notice__body {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.fd-details {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.fd-details > div {
+  display: grid;
+  gap: 2px;
+}
+
+.fd-details dt {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+.fd-details dd {
+  margin: 0;
+}
+
+/* The seven nutrients: label over value, tonal tiles (references meal-logger macro cards). */
+.fd-nutrients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .fd-nutrients {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fd-nutrients__item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+}
+
+.fd-nutrients__item dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+}
+
+.fd-nutrients__item dd {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.fd-value__unit {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+}
+
+/* Missing data in words, set apart by style as well as text (spec 7.2, 14). */
+.fd-nodata {
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.875rem;
+  font-style: italic;
+  font-weight: var(--weight-strong);
+}
+
+.fd-portion__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fd-eyebrow {
+  margin: 0 0 4px;
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.fd-chip:hover {
+  color: var(--color-text);
+}
+
+/* Pressed: an accent line, fill, weight and a ✓ mark, not color alone (spec 14). */
+.fd-chip.is-pressed {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent);
+  font-weight: var(--weight-medium);
+}
+
+.fd-chip__mark {
+  width: 1em;
+  text-align: center;
+}
+
+.fd-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.fd-form__feedback {
+  display: grid;
+  gap: 8px;
+}
+
+.fd-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.fd-form__state {
+  display: none;
+}
+
+/* Mobile: the save button stays within thumb reach, just above the bottom
+   navigation. The bar holds only the button and a one-line state, and the
+   page scrolls focused controls clear of it (scroll-padding). */
+@media (max-width: 1023.98px) {
+  .fd-form__submit {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 12px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .fd-form__state {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: var(--weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fd-form__state[data-state="validationError"],
+  .fd-form__state[data-state="networkError"] {
+    color: var(--color-error);
+  }
+
+  html:has(.fd-form__submit) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+
+  /* The create action floats above the bottom navigation (thumb reach); from 1024px it sits in the page header. */
+  .fd-create {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    z-index: 25;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  }
+
+  /* Room for the floating button (its height and gap) below the last row. */
+  .fd-page--floating-action {
+    padding-bottom: calc(var(--tap-target) + 32px);
+  }
+}

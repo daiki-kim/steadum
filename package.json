@@ -1,0 +1,62 @@
+{
+  "name": "steadum",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "22.23.5",
+    "npm": "10.9.9"
+  },
+  "scripts": {
+    "predev": "npm run i18n:generate",
+    "dev": "next dev",
+    "prebuild": "npm run i18n:generate",
+    "build": "next build",
+    "start": "next start",
+    "pretypecheck": "npm run i18n:generate",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "pretest": "npm run i18n:generate",
+    "test": "vitest run --project unit",
+    "pretest:int": "npm run i18n:generate",
+    "test:int": "vitest run --project integration",
+    "e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check && tsx db/check/check-migrations.ts",
+    "db:migrate": "tsx src/server/db/migrate-cli.ts",
+    "db:seed": "tsx src/server/db/seed-cli.ts",
+    "i18n:generate": "tsx src/i18n/generate-catalog.ts",
+    "postinstall": "npm run i18n:generate"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "drizzle-orm": "^0.45.4",
+    "inter-ui": "4.1.1",
+    "next": "16.4.6",
+    "next-intl": "^4.16.2",
+    "postgres": "^3.4.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

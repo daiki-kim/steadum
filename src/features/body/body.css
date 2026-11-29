@@ -1,0 +1,127 @@
+/* Body composition screens (B-030). Tokens only: src/ui/styles/tokens.css. */
+.body-screen__head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.body-screen__back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.body-screen__back:hover {
+  text-decoration-color: currentColor;
+}
+
+.body-screen {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .body-screen {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 24px;
+  }
+}
+
+.body-form,
+.body-record__edit {
+  display: grid;
+  gap: 16px;
+}
+
+.body-fields {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 480px) {
+  .body-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.body-form__existing {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  color: var(--color-tertiary);
+  font-size: 0.875rem;
+}
+
+.body-records {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.body-record {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.body-record__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.body-record__date {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-strong);
+}
+
+.body-record__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  grid-column: 1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.body-record__value {
+  color: var(--color-text);
+  font-family: var(--font-display-stack);
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.body-record__missing {
+  font-size: 0.875rem;
+}
+
+.body-record__actions {
+  display: flex;
+  gap: 8px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.body-record__edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+

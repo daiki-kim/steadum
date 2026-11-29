@@ -1,0 +1,9 @@
+{
+  "label": "Workout sections",
+  "day": "Log",
+  "history": "History",
+  "exercises": "Exercises",
+  "templates": "Templates",
+  "more": "+{count, number} more",
+  "exerciseCount": "{count, plural, one {# exercise} other {# exercises}}"
+}

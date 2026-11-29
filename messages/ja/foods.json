@@ -1,0 +1,153 @@
+{
+  "title": "食品カタログ",
+  "backToMeals": "食事へ戻る",
+  "backToCatalog": "食品カタログへ戻る",
+  "create": "食品を作成",
+  "newTitle": "新しい食品",
+  "detailTitle": "食品の詳細",
+  "editTitle": "自作食品の編集",
+  "created": "「{name}」を作成しました",
+  "noData": "データなし",
+  "per100": "100{unit} あたり",
+  "unit": {
+    "g": "g",
+    "ml": "ml"
+  },
+  "baseUnit": {
+    "g": "グラム(g)",
+    "ml": "ミリリットル(ml)"
+  },
+  "nutrient": {
+    "calories": "カロリー",
+    "proteinG": "たんぱく質",
+    "fatG": "脂質",
+    "carbG": "炭水化物",
+    "sugarG": "糖質",
+    "fiberG": "食物繊維",
+    "saltG": "塩分"
+  },
+  "nutrientShort": {
+    "calories": "kcal",
+    "proteinG": "P",
+    "fatG": "F",
+    "carbG": "C"
+  },
+  "nutrientUnit": {
+    "calories": "kcal",
+    "gram": "g"
+  },
+  "badge": {
+    "common": "共通",
+    "own": "自作",
+    "archived": "アーカイブ済み",
+    "ingredient": "一般食材",
+    "product": "市販品"
+  },
+  "servingKind": {
+    "package": "内容量",
+    "serving": "1 食分"
+  },
+  "servingOption": "{label}({quantity} {unit})",
+  "browser": {
+    "filtersLabel": "食品の検索",
+    "search": "食品を検索",
+    "showArchived": "アーカイブ済みも表示",
+    "listLabel": "食品一覧",
+    "count": "{count} 件",
+    "hasMore": "先頭 {count} 件のみ表示(検索語で絞り込めます)",
+    "noMatchTitle": "条件に合う食品はありません",
+    "clearFilters": "検索を解除",
+    "select": "{name}を選ぶ",
+    "summary": "{per} {calories} kcal"
+  },
+  "picker": {
+    "selected": "選んだ食品",
+    "change": "別の食品を選ぶ",
+    "servings": "換算候補",
+    "quantity": "摂取量",
+    "preview": "{quantity} {unit} あたりの栄養値",
+    "add": "追加する",
+    "noDataNote": "「データなし」は 0 ではなく、値が登録されていない項目です。"
+  },
+  "form": {
+    "createLabel": "新しい食品",
+    "editLabel": "食品「{name}」",
+    "name": "名称",
+    "baseUnit": "基準単位",
+    "baseUnitHint": "作成後は変更できません",
+    "baseUnitFixed": "基準単位は作成後に変更できません。",
+    "nutrients": "栄養値({per})",
+    "required": "必須",
+    "optional": "任意",
+    "servings": "換算候補",
+    "create": "作成する",
+    "save": "変更を保存",
+    "summary": "{name} / {calories} kcal・P {proteinG}・F {fatG}・C {carbG}",
+    "errors": {
+      "name": {
+        "required": "名称を入力してください。",
+        "tooLong": "名称は {max} 文字以内で入力してください。"
+      },
+      "amount": {
+        "required": "値を入力してください。",
+        "invalid": "0 以上の数値で入力してください。",
+        "positive": "0 より大きい値を入力してください。",
+        "max": "{max} 以下で入力してください。",
+        "decimals": "小数は {places} 桁までです。"
+      },
+      "label": {
+        "required": "表示名を入力してください。",
+        "tooLong": "表示名は {max} 文字以内で入力してください。"
+      },
+      "server": "保存できない値があります(入力を見直してください)。"
+    }
+  },
+  "servings": {
+    "title": "換算候補",
+    "none": "換算候補はありません。",
+    "kind": "種類",
+    "label": "表示名",
+    "labelHint": "例: 1 袋、茶碗 1 杯",
+    "quantity": "量",
+    "add": "換算候補を追加",
+    "addLabel": "換算候補の追加",
+    "addRow": "候補を追加",
+    "limit": "換算候補は {max} 件までです。",
+    "remove": "削除",
+    "removeLabel": "「{label}」を削除",
+    "moveUp": "「{label}」を上へ",
+    "moveDown": "「{label}」を下へ",
+    "orderLabel": "換算候補の並び順",
+    "deleteTitle": "「{label}」を削除しますか",
+    "deleteBody": "過去の食事記録は変わりません。",
+    "deleteConfirm": "削除する",
+    "changed": "並べ替えを保存できませんでした(最新の並びを読み込みました)。",
+    "deleted": "「{label}」を削除しました",
+    "waitPending": "換算候補の追加・削除の保存が終わるまで、並べ替えはできません。"
+  },
+  "archive": {
+    "action": "アーカイブ",
+    "label": "食品のアーカイブ",
+    "restore": "アーカイブを解除",
+    "restoreLabel": "食品のアーカイブ解除",
+    "title": "「{name}」をアーカイブしますか",
+    "description": "新しい記録の検索に出なくなります(過去の記録はそのまま)。",
+    "confirm": "アーカイブする",
+    "done": "「{name}」をアーカイブしました",
+    "restored": "「{name}」のアーカイブを解除しました",
+    "stateArchived": "アーカイブ済み",
+    "stateActive": "アーカイブされていない",
+    "mineArchive": "アーカイブする",
+    "mineRestore": "アーカイブを解除する"
+  },
+  "detail": {
+    "commonNote": "共通の食品は編集できません。",
+    "nameEn": "英語名",
+    "kind": "分類",
+    "baseUnit": "基準単位",
+    "nutrients": "栄養値({per})",
+    "servings": "換算候補",
+    "notFoundTitle": "食品が見つかりません",
+    "notFoundBody": "削除されたか、表示できない食品です。"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "legend": "Conversion {number}",
+  "moveUp": "Move conversion {number} up",
+  "moveDown": "Move conversion {number} down",
+  "remove": "Delete conversion {number}"
+}
