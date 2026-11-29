@@ -26,6 +26,13 @@ make up
 
 Stop the server with Ctrl+C. `make down` stops Postgres and keeps its volume. To reset the development database, run `docker compose -f compose.yaml down -v`, then `make up` again.
 
+The migrations were squashed into one `db/migrations/0000_init.sql` before the first production start. A development database migrated before that is refused with `was migrated with the migrations squashed into 0000_init`; it cannot be migrated forward. Recreate only that database (other worktrees' test databases on the same Postgres are kept), then start again:
+
+```sh
+docker compose -f compose.yaml exec -T db sh -c 'dropdb -U steadum --force steadum && createdb -U steadum steadum'
+make up
+```
+
 `next dev` may rewrite `next-env.d.ts`. It is generated and git-ignored; do not commit it.
 
 ## Environment
@@ -126,7 +133,7 @@ deploy/           production assets: container start-up, Caddy, production compo
 docs/             this guide, the deployment guide and the design contract
 ```
 
-New API handlers follow `src/server/http/README.md`. Merged migrations are never edited; a schema change adds a new migration with `npm run db:generate`.
+New API handlers follow `src/server/http/README.md`. Merged migrations are never edited; a schema change adds a new migration with `npm run db:generate`. (The one exception was the squash into `0000_init` before production first ran the app.)
 
 ## Health endpoints
 
