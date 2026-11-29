@@ -62,7 +62,6 @@ export function FoodCatalogScreen({ initialFilters }: { initialFilters: FoodFilt
   // On a phone the create action floats above the bottom navigation (thumb reach); from 1024px it sits in the header.
   return (
     <div className="fd-page--floating-action">
-      <BackLink href="/meals">{t("backToMeals")}</BackLink>
       <div className="fd-header">
         <div>
           <h1 className="ui-page-title fd-header__title">{t("title")}</h1>

@@ -63,7 +63,7 @@ test.describe("adding a menu from the meals screen", () => {
     await page.goto("/meals");
     const today = await ownerToday(page);
     await createMenu(page);
-    await expect(page.getByRole("link", { name: "カスタムメニュー" })).toHaveAttribute("href", "/meals/menus");
+    await expect(page.getByRole("navigation", { name: "食事のセクション" }).getByRole("link", { name: "メニュー" })).toHaveAttribute("href", "/meals/menus");
     await expect(meal(page, "夕食")).toContainText("記録なし");
     // The day is read (and cached) before the add, so the rows below come from the invalidation, not a first read.
     await expect(total(page, "calories")).toContainText("0");
@@ -307,7 +307,7 @@ test.describe("English", () => {
     const english = await page.request.patch("/api/v1/profile", { headers: headers(), data: { version: 1, locale: "en" } });
     expect(english.status()).toBe(200);
     await page.goto("/meals");
-    await expect(page.getByRole("link", { name: "Custom menus" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Meal sections" }).getByRole("link", { name: "Menus" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add from a menu", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add to Lunch from a menu" })).toBeVisible();
   });

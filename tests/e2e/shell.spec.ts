@@ -198,7 +198,8 @@ test("navigation links, including the current one, show a focus outline when rea
       const info = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
         const style = getComputedStyle(el);
-        return { text: el.textContent?.trim() ?? "", nav: !!el.closest("nav"), outline: `${style.outlineStyle} ${style.outlineWidth}` };
+        // The main navigation only: the Meals screen has its own area nav too (UX-10, checked in meals/area-nav.spec.ts).
+        return { text: el.textContent?.trim() ?? "", nav: !!el.closest("nav:not(.ui-area-nav)"), outline: `${style.outlineStyle} ${style.outlineWidth}` };
       });
       if (info.nav) outlines[info.text] = info.outline;
     }

@@ -65,7 +65,7 @@ test.describe("food catalog list", () => {
   test("is reached from Meals, stays in the Meals area, and searches both names with the text kept in the URL", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/meals");
-    await page.getByRole("link", { name: "食品カタログ" }).click();
+    await page.getByRole("navigation", { name: "食事のセクション" }).getByRole("link", { name: "食品" }).click();
     await expect(page).toHaveURL(/\/meals\/foods$/);
     await expect(page.getByRole("heading", { level: 1, name: "食品カタログ" })).toBeVisible();
     await expect(mainNav(page).getByRole("link", { name: "食事" })).toHaveAttribute("aria-current", "page");

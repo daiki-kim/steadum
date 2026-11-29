@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button, Card, Dialog, EmptyState, Loading, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { AreaNav, Button, Card, Dialog, EmptyState, Loading, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -54,6 +54,13 @@ export function UiFixtures() {
           />
           <ToastButton />
         </Card>
+        <AreaNav
+          label="エリアのナビ"
+          sections={[
+            { href: "/ui-fixtures", label: "エリアの記録" },
+            { href: "/ui-fixtures/other", label: "エリアの項目" },
+          ]}
+        />
         <EmptyState title="記録はまだありません" action={<Button>記録する</Button>} />
         <Loading />
         <Unavailable onRetry={() => {}} />

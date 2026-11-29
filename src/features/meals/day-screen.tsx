@@ -14,14 +14,14 @@ import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { Button, EmptyState, Loading, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
-import { FOODS_HREF, withoutResumeAdd } from "../foods";
-import { MENU_EXPAND_SLOT_PREFIX, MENUS_HREF } from "../menus";
+import { withoutResumeAdd } from "../foods";
+import { MENU_EXPAND_SLOT_PREFIX } from "../menus";
 import { AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
 import { DayHoldContext } from "./day-hold";
 import { DaySummary, TotalValue } from "./day-summary";
 import { EntryRow } from "./entry-row";
 import { MenuAddDialog, PendingExpansionRow, usePendingExpansions, type PendingExpansion } from "./menu-add";
-import { dayNavigation, mealsHref, TARGETS_HREF } from "./model";
+import { dayNavigation, mealsHref } from "./model";
 import { FOOD_DAYS_KEY, useFoodDay } from "./queries";
 
 import "./meals.css";
@@ -162,7 +162,6 @@ export function MealDayScreen({
   resume?: { foodId: string; meal: Meal } | null;
 }) {
   const t = useTranslations("meals");
-  const tMenus = useTranslations("mealMenus");
   const timeZone = useUserTimeZone();
   // The live today (the next-day link, the future check); the shown day below may be held on the old one.
   const today = useOwnerToday(initialToday);
@@ -278,17 +277,6 @@ export function MealDayScreen({
       <div className="ml-page">
         <div className="ml-header">
           <h1 className="ui-page-title ml-header__title">{t("title")}</h1>
-          <div className="ml-links">
-            <Link className="ui-button ui-button--ghost" href={FOODS_HREF}>
-              {t("links.catalog")}
-            </Link>
-            <Link className="ui-button ui-button--ghost" href={MENUS_HREF}>
-              {tMenus("link")}
-            </Link>
-            <Link className="ui-button ui-button--ghost" href={TARGETS_HREF}>
-              {t("links.targets")}
-            </Link>
-          </div>
         </div>
         <div className="ml-daynav" role="navigation" aria-label={t("dayNav.label")}>
           <Link className="ui-button ui-button--secondary ml-daynav__step" href={mealsHref(nav.previous)} aria-label={t("dayNav.previousLabel", { date: dateText(nav.previous) })}>
