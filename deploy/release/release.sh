@@ -11,8 +11,8 @@
 #     2. Copy the release bundle to <PRODUCTION_DIR>/releases/<sha>/ over scp.
 #     3. Over ssh, run remote-deploy.sh: compose version check → validation →
 #        backup → replace → health check → rollback on failure.
-#     The first release of the rebuild also stops every service once to
-#     recreate the networks (after the backup; volumes are kept).
+#     A release whose networks differ from the running ones stops every
+#     service once to recreate them (after the backup; volumes are kept).
 #
 # Environment (release): PRODUCTION_HOST and GHCR_IMAGE (repository without
 # tag, e.g. ghcr.io/owner/steadum) are required. PRODUCTION_USER (default
@@ -20,7 +20,7 @@
 # SCP_CMD (default scp) are optional. `docker login ghcr.io` must be done
 # beforehand. RELEASE_PLATFORM overrides linux/amd64 (local rehearsal only).
 # STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1 is passed on to remote-deploy.sh (deploy
-# although a new-app release is installed and steadum_v2 is missing).
+# although a release is installed and steadum_v1 is missing).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

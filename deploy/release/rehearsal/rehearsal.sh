@@ -11,28 +11,29 @@
 #             https://localhost:8443 (an overlay keeps every port on loopback)
 #
 # Scenario, all from HEAD (commit first; uncommitted changes are not used).
-# Production starts on an empty steadum_v2 and never goes back to the legacy
-# app (REL-1):
+# Production starts on an empty steadum_v1 on a new db volume and never goes
+# back to the legacy app (REL-1, REL-2):
 #   0. the host runs the pre-rebuild stack: legacy-v1's compose.yaml,
 #      Caddyfile and an .env without STEADUM_IMAGE; the legacy app is a
 #      stub answering health and RELEASE on 8080, with a marker row in the
 #      legacy `steadum` database
-#   1. first cutover with an image that never becomes healthy: no backup
-#      (steadum_v2 does not exist yet), networks recreated, NOT rolled back
-#      to the legacy stack; the legacy data is still on the volume
-#   2. the host is put back on the legacy stack, then the first real cutover
-#      (release.sh): network recreation, new stack live through Caddy on an
-#      empty steadum_v2 (catalog seeded, no users), no rollback snapshot
-#   3. drop-legacy-database.sh (release.md §6.5): `steadum` is dropped,
-#      steadum_v2 untouched, the db restarts healthy and the app stays ready
-#   4. release.sh again: steadum_v2 backed up first (real pg_dump), no
-#      network change, rollback snapshot = step 2's release
-#   5. an unhealthy image on the new stack: rolled back to step 4's release
-#   6. restore-backup.sh loads the backup into a disposable database on the
+#   1. release.sh before the cutover is refused: nothing changes, the legacy
+#      stack stays live with its data
+#   2. the cutover commands of docs/deployment.md: containers and networks
+#      removed, the db volume found with `docker volume ls` and removed (the
+#      legacy data is gone), the Caddy volumes kept
+#   3. first deploy with an image that never becomes healthy: no backup
+#      (fresh host), NOT rolled back to the legacy stack
+#   4. release.sh: new stack live through Caddy on an empty steadum_v1
+#      (catalog seeded, no users), the only database on the volume
+#   5. release.sh again: steadum_v1 backed up first (real pg_dump), no
+#      network change, rollback snapshot = step 4's release
+#   6. an unhealthy image on the new stack: rolled back to step 5's release
+#   7. restore-backup.sh loads the backup into a disposable database on the
 #      local dev Postgres (`make db`) with the same contents
-# After steps 2, 4 and 5 the app must connect as steadum_app (created by
-# bootstrap on the volume the legacy stack left), which is not a superuser
-# and cannot run DDL, and every container must run hardened (SEC-3).
+# After steps 4, 5 and 6 the app must connect as steadum_app (created by
+# bootstrap), which is not a superuser and cannot run DDL, and every
+# container must run hardened (SEC-3).
 # Everything is removed afterwards unless REHEARSAL_KEEP=1.
 set -euo pipefail
 
@@ -169,11 +170,11 @@ check_hardening() {
   local role users out ddl service app_password
   role="$(psql_prod postgres "SELECT rolsuper || '/' || rolcreatedb || '/' || rolcreaterole || '/' || (SELECT count(*) FROM pg_auth_members WHERE member = r.oid) FROM pg_roles r WHERE rolname = 'steadum_app'")"
   [[ "$role" == "false/false/false/0" ]] || fail "steadum_app should be a plain role (super/createdb/createrole/memberships = $role)"
-  users="$(psql_prod postgres "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'steadum_v2' AND client_addr IS NOT NULL")"
+  users="$(psql_prod postgres "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'steadum_v1' AND client_addr IS NOT NULL")"
   [[ "$users" == "steadum_app" ]] || fail "the app's connections use '$users', expected only steadum_app"
   app_password="$(env_file_value POSTGRES_APP_PASSWORD "$host/.env")"
   for ddl in "CREATE TABLE rehearsal_probe (id int)" "DROP TABLE exercises CASCADE"; do
-    out="$(compose exec -T -e PGPASSWORD="$app_password" db psql -h 127.0.0.1 -U steadum_app -d steadum_v2 \
+    out="$(compose exec -T -e PGPASSWORD="$app_password" db psql -h 127.0.0.1 -U steadum_app -d steadum_v1 \
       -v ON_ERROR_STOP=1 -tAc "$ddl" 2>&1 || true)"
     grep -q "permission denied\|must be owner" <<<"$out" || fail "steadum_app could run '$ddl': $out"
   done
@@ -300,84 +301,88 @@ databases() {
   psql_prod postgres "SELECT string_agg(datname, ',' ORDER BY datname) FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'"
 }
 
-# 1. A failed first cutover does not go back to the legacy stack.
-say "1. first cutover with an image that never becomes healthy"
-deploy_expect_no_rollback "$broken" "$work/cutover-fail.log"
-grep -q 'network definition changed' "$work/cutover-fail.log" || fail "the network change was not detected"
-grep -q 'predates the rebuild' "$work/cutover-fail.log" || fail "the legacy app was not recognised"
-grep -q 'steadum_v2 does not exist yet' "$work/cutover-fail.log" || fail "the missing steadum_v2 was not reported"
-if ls "$host/backups/"*.sql.gz >/dev/null 2>&1; then fail "the legacy database was backed up"; fi
-[[ ! -e "$host/rollback" ]] || fail "a rollback snapshot of the legacy stack was kept"
-[[ "$(running_image)" == "$broken" ]] || fail "after the failed cutover the app runs $(running_image), expected $broken"
-[[ "$(psql_prod steadum "SELECT v FROM rehearsal_marker")" == legacy ]] || fail "the legacy data is gone from the volume"
-say "ok: not rolled back to the legacy stack; legacy data still on the volume"
+# 1. Without the cutover, the release is refused and changes nothing.
+say "1. release.sh before the cutover"
+: >"$calls"
+status=0
+release >/dev/null || status=$?
+[[ $status -ne 0 ]] || fail "release.sh deployed over the legacy stack"
+grep -q 'uses the database steadum, not steadum_v1' "$release_out" || fail "the legacy app was not refused"
+if grep -q 'compose up\|pg_dump' "$calls"; then fail "the refused release changed the stack"; fi
+cmp -s "$work/legacy-compose.yaml" "$host/compose.yaml" || fail "the refused release replaced compose.yaml"
+check_version "$legacy_release"
+[[ "$(psql_prod steadum "SELECT v FROM rehearsal_marker")" == legacy ]] || fail "the legacy data is gone"
+say "ok: refused; legacy stack still live with its data"
 
-# 2. The first real cutover, from the legacy stack again.
-say "2. first cutover (release.sh)"
-start_legacy_stack
+# 2. The cutover, with the commands of docs/deployment.md.
+say "2. cutover: remove the legacy containers, networks and db volume"
+project="$COMPOSE_PROJECT_NAME"
+docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs docker rm -f >/dev/null
+docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs docker network rm >/dev/null
+db_volume="$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep 'postgres-data$')" \
+  || fail "docker volume ls does not show the db volume"
+[[ "$db_volume" == "${project}_postgres-data" ]] || fail "unexpected db volume name $db_volume"
+docker volume rm "$db_volume" >/dev/null
+if docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q postgres-data; then fail "the db volume is still there"; fi
+docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q 'caddy-data$' || fail "the Caddy volume was removed"
+say "ok: legacy stack and data removed ($db_volume)"
+
+# 3. A failed first deploy on the wiped host has nothing to roll back to.
+say "3. first deploy with an image that never becomes healthy"
+deploy_expect_no_rollback "$broken" "$work/cutover-fail.log"
+grep -q 'fresh host' "$work/cutover-fail.log" || fail "the wiped host was not deployed as a fresh host"
+if ls "$host/backups/"*.sql.gz >/dev/null 2>&1; then fail "a backup was taken on the wiped host"; fi
+[[ ! -e "$host/rollback" ]] || fail "a rollback snapshot of the legacy stack was kept"
+[[ "$(running_image)" == "$broken" ]] || fail "after the failed deploy the app runs $(running_image), expected $broken"
+say "ok: not rolled back to the legacy stack"
+
+# 4. The first release of the new app.
+say "4. first release (release.sh)"
 : >"$calls"
 release
 check_version "$sha"
-grep -q 'network definition changed' "$release_out" || fail "the first cutover did not recreate the networks"
-grep -q 'predates the rebuild' "$release_out" || fail "the legacy app was not recognised"
-[[ ! -e "$host/rollback" ]] || fail "the first cutover kept a rollback snapshot of the legacy stack"
 [[ ! -e "$host/rollback-legacy-v1" ]] || fail "a legacy snapshot was kept"
 first_image="$(running_image)"
 [[ "$first_image" == "$repository@sha256:"* ]] || fail "app runs $first_image, not a digest-pinned image"
 grep -qx "STEADUM_IMAGE=$first_image" "$host/.env" || fail ".env does not point at $first_image"
 grep -q '^sudo systemctl enable --now steadum-backup.timer' "$calls" || fail "backup timer was not installed"
-[[ "$(psql_prod steadum_v2 "SELECT count(*) FROM users")" == 0 ]] || fail "steadum_v2 is not empty"
-[[ "$(psql_prod steadum_v2 "SELECT count(*) FROM exercises WHERE owner_id IS NULL")" -gt 0 ]] || fail "steadum_v2 has no preset exercises"
-[[ "$(databases)" == "steadum,steadum_v2" ]] || fail "expected steadum and steadum_v2 before the legacy drop, got $(databases)"
+[[ "$(psql_prod steadum_v1 "SELECT count(*) FROM users")" == 0 ]] || fail "steadum_v1 is not empty"
+[[ "$(psql_prod steadum_v1 "SELECT count(*) FROM exercises WHERE owner_id IS NULL")" -gt 0 ]] || fail "steadum_v1 has no preset exercises"
+[[ "$(databases)" == "steadum_v1" ]] || fail "expected only steadum_v1 on the new volume, got $(databases)"
 check_hardening
-say "ok: new stack live on an empty steadum_v2 ($first_image); app connects as steadum_app (DML only), containers hardened"
+say "ok: new stack live on an empty steadum_v1 ($first_image); app connects as steadum_app (DML only), containers hardened"
 
-# 3. The legacy database is dropped with the runbook's script.
-say "3. drop the legacy database (drop-legacy-database.sh)"
-status=0
-STEADUM_DIR="$host" bash "$host/releases/drop-legacy-database.sh" 2>"$work/drop-unconfirmed.log" || status=$?
-[[ $status -ne 0 ]] || fail "drop-legacy-database.sh ran without the confirmation"
-[[ "$(databases)" == "steadum,steadum_v2" ]] || fail "the unconfirmed run changed the databases"
-STEADUM_DROP_LEGACY_DATABASE=steadum STEADUM_DIR="$host" bash "$host/releases/drop-legacy-database.sh"
-[[ "$(databases)" == "steadum_v2" ]] || fail "expected only steadum_v2 after the drop, got $(databases)"
-STEADUM_DROP_LEGACY_DATABASE=steadum STEADUM_DIR="$host" bash "$host/releases/drop-legacy-database.sh" 2>"$work/drop-again.log"
-grep -q 'nothing to do' "$work/drop-again.log" || fail "a second run was not a no-op"
-compose restart db >/dev/null
-compose up -d --wait --wait-timeout 120 >/dev/null || fail "the db is not healthy without the legacy database"
-check_version "$sha"
-say "ok: legacy database dropped; db healthy and app ready"
+v1_count_query="SELECT (SELECT count(*) FROM exercises) || '/' || (SELECT count(*) FROM foods)"
+v1_before="$(psql_prod steadum_v1 "$v1_count_query")"
 
-v2_count_query="SELECT (SELECT count(*) FROM exercises) || '/' || (SELECT count(*) FROM foods)"
-v2_before="$(psql_prod steadum_v2 "$v2_count_query")"
-
-# 4. Second release: steadum_v2 backed up first, no network change.
-say "4. release again (backup, snapshot, replace)"
+# 5. Second release: steadum_v1 backed up first, no network change.
+say "5. release again (backup, snapshot, replace)"
 : >"$calls"
 release
 check_version "$sha"
 if grep -q 'network definition changed' "$release_out"; then fail "a release without network changes stopped the stack"; fi
-ls "$host/backups/steadum_v2-"*.sql.gz >/dev/null 2>&1 || fail "no backup of steadum_v2"
-if ls "$host/backups/steadum-"* >/dev/null 2>&1; then fail "a backup of the legacy database was taken"; fi
-grep -q "^aws s3 cp .*steadum_v2-.*\.sql\.gz s3://rehearsal-bucket/postgres/" "$calls" || fail "backup of steadum_v2 was not uploaded"
+ls "$host/backups/steadum_v1-"*.sql.gz >/dev/null 2>&1 || fail "no backup of steadum_v1"
+if find "$host/backups" -type f ! -name 'steadum_v1-*' | grep -q .; then fail "a backup of another database was taken"; fi
+grep -q "^aws s3 cp .*steadum_v1-.*\.sql\.gz s3://rehearsal-bucket/postgres/" "$calls" || fail "backup of steadum_v1 was not uploaded"
 [[ "$(sed -n 's/^STEADUM_IMAGE=//p' "$host/rollback/release.env")" == "$first_image" ]] || fail "rollback snapshot does not record the previous release"
 second_image="$(running_image)"
 check_hardening
 say "ok: release live again after backup ($second_image)"
 
-# 5. An unhealthy release on the new stack is rolled back.
-say "5. deploy an image that never becomes healthy on the new stack"
+# 6. An unhealthy release on the new stack is rolled back.
+say "6. deploy an image that never becomes healthy on the new stack"
 deploy_expect_rollback "$broken" "$work/broken.log"
 [[ "$(running_image)" == "$second_image" ]] || fail "after rollback the app runs $(running_image), expected $second_image"
 check_version "$sha"
 grep -qx "STEADUM_IMAGE=$second_image" "$host/.env" || fail ".env was not restored"
-[[ "$(psql_prod steadum_v2 "$v2_count_query")" == "$v2_before" ]] || fail "steadum_v2 changed"
+[[ "$(psql_prod steadum_v1 "$v1_count_query")" == "$v1_before" ]] || fail "steadum_v1 changed"
 check_hardening
 say "ok: rolled back to $second_image with data intact"
 
-# 6. Restore the backup into a disposable database.
-say "6. restore rehearsal"
+# 7. Restore the backup into a disposable database.
+say "7. restore rehearsal"
 # Stamps sort lexically; the newest backup is the last one.
-file="$(find "$host/backups" -name "steadum_v2-*.sql.gz" | sort | tail -n 1)"
+file="$(find "$host/backups" -name "steadum_v1-*.sql.gz" | sort | tail -n 1)"
 target="steadum_restore_rehearsal_$$"
 restore_dbs+=("$target")
 docker exec "$dev_db_container" psql -U steadum -d postgres -qc "CREATE DATABASE $target" >/dev/null
@@ -385,8 +390,8 @@ BACKUP_FILE="$file" STEADUM_RESTORE_REHEARSAL=1 \
   RESTORE_TARGET_DATABASE_URL="postgres://steadum@127.0.0.1:5432/$target" \
   PSQL="docker exec -i $dev_db_container psql" \
   "$src/deploy/release/restore-backup.sh"
-restored_v2="$(docker exec "$dev_db_container" psql -U steadum -d "$target" -tAc "$v2_count_query")"
-[[ "$restored_v2" == "$v2_before" ]] || fail "restored steadum_v2 has $restored_v2, expected $v2_before"
-say "ok: the backup restores ($restored_v2 exercises/foods)"
+restored_v1="$(docker exec "$dev_db_container" psql -U steadum -d "$target" -tAc "$v1_count_query")"
+[[ "$restored_v1" == "$v1_before" ]] || fail "restored steadum_v1 has $restored_v1, expected $v1_before"
+say "ok: the backup restores ($restored_v1 exercises/foods)"
 
 say "all checks passed"

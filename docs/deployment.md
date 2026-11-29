@@ -9,12 +9,12 @@ In the examples, `$` is your own machine and `host$` is a shell on the server. R
 One host runs three containers from `deploy/production/compose.yaml` (compose project `steadum-production`, files in `/opt/steadum`):
 
 - **caddy**: the only service published on the host (80/tcp, 443/tcp and 443/udp). It obtains TLS certificates from Let's Encrypt for `STEADUM_DOMAIN`, sets the security headers (`deploy/caddy/Caddyfile`) and proxies to the app.
-- **app**: the production image built from `Dockerfile`, a single Next.js standalone process serving the UI and `/api/v1` on port 3000. It runs as a non-root user with a read-only root file system, no capabilities and resource limits. On every start, `bootstrap.mjs` creates the `steadum_v2` database if it is missing, applies the migrations, loads the seed data and creates or repairs the `steadum_app` role, and only then starts the server. If that fails, the server does not start.
+- **app**: the production image built from `Dockerfile`, a single Next.js standalone process serving the UI and `/api/v1` on port 3000. It runs as a non-root user with a read-only root file system, no capabilities and resource limits. On every start, `bootstrap.mjs` creates the `steadum_v1` database if it is missing, applies the migrations, loads the seed data and creates or repairs the `steadum_app` role, and only then starts the server. If that fails, the server does not start.
 - **db**: PostgreSQL 17. It is not published on the host.
 
 Networks: `backend` is internal (Caddy, app and db; Caddy has the fixed address `172.30.0.2`, which the app trusts as its only proxy), `edge` connects Caddy to the outside, and `egress` gives the app outbound access only (it fetches Google's signing keys to verify sign-ins).
 
-The app server connects as `steadum_app`, which is not a superuser and has only data (DML) rights on `steadum_v2`. The superuser `steadum` is used only by the start-up step and by backups.
+The app server connects as `steadum_app`, which is not a superuser and has only data (DML) rights on `steadum_v1`. The superuser `steadum` is used only by the start-up step and by backups.
 
 All base images are pinned by digest. Migrations only move forward and are applied when the app starts.
 
@@ -98,6 +98,50 @@ $ curl -sS https://example.com/api/v1/version          # {"release":"<the releas
 
 Then sign in with Google in a private browser window and check the browser console for Content Security Policy errors.
 
+## Cutover from the pre-rebuild app
+
+A host that still runs the pre-rebuild app (tag `legacy-v1`, database `steadum`) is not upgraded in place: nothing is carried over. The cutover stops that stack, deletes its database volume (**all of its data**), and the first `make release` starts on a new volume with an empty `steadum_v1` (only the shared catalog). There is no rollback to the pre-rebuild app. `make release` refuses while an app container that uses another database than `steadum_v1` exists, and while the db container is gone but its volume is still there.
+
+On the host, from `/opt/steadum` (the site is down from the second command until the release is live):
+
+```sh
+host$ project=steadum-production
+host$ docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}  {{.Image}}  {{.Status}}'
+host$ docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f
+host$ docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm
+host$ docker volume ls --filter "label=com.docker.compose.project=$project"   # the database volume is <project>_postgres-data
+host$ docker volume rm steadum-production_postgres-data                     # IRREVERSIBLE: deletes the old data
+host$ docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep postgres-data || echo db-volume-gone
+```
+
+Keep the Caddy volumes (`caddy-data`, `caddy-config`): they hold the TLS certificates. Write down the old app image from the first command if you want to remove it later (`docker image rm <image>`).
+
+Then release from your machine as usual (`make release`, see above). It finds no containers and no database volume, deploys like a fresh host (no backup, no rollback target, a leftover `/opt/steadum/rollback/` is removed), and the app creates `steadum_v1`. Check it:
+
+```sh
+host$ docker compose exec -T db psql -U steadum -d postgres -tAc \
+  "SELECT string_agg(datname, ',') FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'"   # steadum_v1
+host$ bash /opt/steadum/releases/backup-production.sh       # the first backup of steadum_v1
+```
+
+The old app's backups are not deleted by any script. Delete them by hand once the new app works. On the host:
+
+```sh
+host$ find /opt/steadum/backups -maxdepth 1 -type f ! -name 'steadum_v1-*' -print   # the old backups; check the list
+host$ find /opt/steadum/backups -maxdepth 1 -type f ! -name 'steadum_v1-*' -delete
+```
+
+In S3, with an operator profile (the backup IAM user cannot delete):
+
+```sh
+$ bucket=<AWS_S3_BUCKET>
+$ aws s3 ls "s3://$bucket/postgres/" --profile <operator profile>
+$ aws s3 rm "s3://$bucket/postgres/" --recursive --exclude 'steadum_v1-*' --dryrun --profile <operator profile>
+$ aws s3 rm "s3://$bucket/postgres/" --recursive --exclude 'steadum_v1-*' --profile <operator profile>
+```
+
+The bucket is versioned: the deleted objects stay as noncurrent versions until the lifecycle rule removes them one day later.
+
 ## Rollback
 
 Every release saves the state it replaced (compose file, Caddyfile, `.env`, and the digest-pinned image with its release SHA) in `/opt/steadum/rollback/`. Only one level is kept.
@@ -116,7 +160,7 @@ If a rollback fails, inspect `docker compose ps -a` and `docker compose logs --t
 
 ## Backup
 
-`backup-production.sh` dumps `steadum_v2` from the running db container (`pg_dump --format=plain --no-owner --no-privileges`), writes `steadum_v2-<UTC time>.sql.gz` and a `.sha256` file, checks that the dump is complete and uploads both to `s3://<AWS_S3_BUCKET>/postgres/` with server-side encryption.
+`backup-production.sh` dumps `steadum_v1` from the running db container (`pg_dump --format=plain --no-owner --no-privileges`), writes `steadum_v1-<UTC time>.sql.gz` and a `.sha256` file, checks that the dump is complete and uploads both to `s3://<AWS_S3_BUCKET>/postgres/` with server-side encryption.
 
 - Backups run daily from `steadum-backup.timer` (03:00 UTC, with up to 15 minutes of random delay; missed runs are caught up after boot), and before every release.
 - Local copies in `/opt/steadum/backups/` are kept for 7 days (`BACKUP_KEEP_DAYS`). In S3, backups expire after `backup_retention_days` (35 by default), and deleted or expired versions are removed one day later.
@@ -140,7 +184,7 @@ host$ systemctl list-timers steadum-backup.timer             # check the timer
 $ work="$(mktemp -d)"                                        # put the .sql.gz and its .sha256 here (e.g. aws s3 cp)
 $ make db
 $ docker exec steadum-db-1 psql -U steadum -d postgres -c "CREATE DATABASE steadum_restore_check"
-$ BACKUP_FILE="$work/steadum_v2-<stamp>.sql.gz" STEADUM_RESTORE_REHEARSAL=1 \
+$ BACKUP_FILE="$work/steadum_v1-<stamp>.sql.gz" STEADUM_RESTORE_REHEARSAL=1 \
   RESTORE_TARGET_DATABASE_URL=postgres://steadum@127.0.0.1:5432/steadum_restore_check \
   PSQL="docker exec -i steadum-db-1 psql" \
   deploy/release/restore-backup.sh
@@ -150,23 +194,23 @@ $ rm -rf "$work"
 
 ### Restore production
 
-Keep the current database under another name, load the backup into a new empty `steadum_v2`, and start the app. If anything fails, renaming the old database back undoes the restore.
+Keep the current database under another name, load the backup into a new empty `steadum_v1`, and start the app. If anything fails, renaming the old database back undoes the restore.
 
 ```sh
 host$ cd /opt/steadum
-host$ file=backups/steadum_v2-<stamp>.sql.gz                 # or download it and its .sha256 from S3
+host$ file=backups/steadum_v1-<stamp>.sql.gz                 # or download it and its .sha256 from S3
 host$ (cd backups && sha256sum -c "$(basename "$file").sha256")
 host$ bash /opt/steadum/releases/backup-production.sh        # keep the broken state too
 host$ docker compose stop caddy app                          # db keeps running
-host$ old="steadum_v2_broken_$(date -u +%Y%m%dt%H%M%Sz)"
+host$ old="steadum_v1_broken_$(date -u +%Y%m%dt%H%M%Sz)"
 host$ docker compose exec -T db psql -U steadum -d postgres -v ON_ERROR_STOP=1 \
-  -c "ALTER DATABASE steadum_v2 RENAME TO $old" -c "CREATE DATABASE steadum_v2"
-host$ gzip -dc "$file" | docker compose exec -T db psql -U steadum -d steadum_v2 \
+  -c "ALTER DATABASE steadum_v1 RENAME TO $old" -c "CREATE DATABASE steadum_v1"
+host$ gzip -dc "$file" | docker compose exec -T db psql -U steadum -d steadum_v1 \
   -v ON_ERROR_STOP=1 --single-transaction --quiet >/dev/null && echo restore-ok
 host$ docker compose up -d --wait                            # migrations, seed and grants are reapplied
 ```
 
-If `restore-ok` is not printed, undo it with `DROP DATABASE steadum_v2` and `ALTER DATABASE $old RENAME TO steadum_v2`, then start again. Data entered after the backup's time is lost. Drop the renamed database once you are sure you no longer need it; it is not backed up.
+If `restore-ok` is not printed, undo it with `DROP DATABASE steadum_v1` and `ALTER DATABASE $old RENAME TO steadum_v1`, then start again. Data entered after the backup's time is lost. Drop the renamed database once you are sure you no longer need it; it is not backed up.
 
 `make prod-local` runs this same restore procedure locally on every run, and `make release-rehearsal` restores a backup taken by the release scripts.
 

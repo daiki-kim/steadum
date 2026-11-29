@@ -15,13 +15,10 @@
 #   FAKE_PREV_IMAGE        image of the running app container
 #   FAKE_PREV_RELEASE      RELEASE env of the running app container
 #   FAKE_PREV_DATABASE     database in the running app container's DATABASE_URL
-#                          (default steadum_v2; "steadum" = the pre-rebuild app)
+#                          (default steadum_v1; "steadum" = the pre-rebuild app)
 #   FAKE_PREV_DATABASE_URL the whole DATABASE_URL (overrides FAKE_PREV_DATABASE)
-#   FAKE_DBS               databases listed by psql (newline separated)
-#   FAKE_CONNECTIONS       count answered for pg_stat_activity (default 0)
-#   FAKE_DROP_STATUS       exit status of `DROP DATABASE` (default 0)
-#   FAKE_DROP_IGNORED      1: `DROP DATABASE` succeeds but the database stays listed
-#   FAKE_APP_READY_STATUS  exit status of `docker exec cid-app node ...` (default 0)
+#   FAKE_DBS               databases listed by psql (newline separated,
+#                          default steadum_v1)
 #   FAKE_DUMP_FAIL         database names whose pg_dump fails
 #   FAKE_DUMP_INCOMPLETE   database names whose dump lacks the end marker
 #   FAKE_BUILD_STATUS      exit status of `docker buildx build`
@@ -79,7 +76,7 @@ case "${1:-}" in
     if [[ " $* " == *"Config.Image"* ]]; then
       printf '%s\n' "${FAKE_PREV_IMAGE:-}"
     else
-      url="${FAKE_PREV_DATABASE_URL:-postgres://steadum:pw@db:5432/${FAKE_PREV_DATABASE:-steadum_v2}?sslmode=disable}"
+      url="${FAKE_PREV_DATABASE_URL:-postgres://steadum:pw@db:5432/${FAKE_PREV_DATABASE:-steadum_v1}?sslmode=disable}"
       printf 'PATH=/usr/bin\nDATABASE_URL=%s\nRELEASE=%s\n\n' "$url" "${FAKE_PREV_RELEASE:-}"
     fi
     ;;
@@ -100,24 +97,9 @@ case "${1:-}" in
     ;;
   exec)
     shift
-    if [[ "${1:-}" == cid-app && " $* " == *" node "* ]]; then
-      exit "${FAKE_APP_READY_STATUS:-0}"
-    fi
     [[ "${1:-}" == cid-db ]] || exit 1
-    if [[ " $* " == *" psql "* && "$*" == *"pg_stat_activity"* ]]; then
-      printf '%s\n' "${FAKE_CONNECTIONS:-0}"
-      exit 0
-    fi
-    # Dropped databases are remembered next to the call log.
-    dropped="$FAKE_LOG.dropped"
-    if [[ " $* " == *" psql "* && "$*" == *"DROP DATABASE"* ]]; then
-      [[ "${FAKE_DROP_STATUS:-0}" == 0 ]] || exit "$FAKE_DROP_STATUS"
-      [[ "${FAKE_DROP_IGNORED:-0}" == 1 ]] || { sql="${*: -1}"; printf '%s\n' "${sql#DROP DATABASE }" >>"$dropped"; }
-      exit 0
-    fi
     if [[ " $* " == *" psql "* ]]; then
-      printf '%s\n' "${FAKE_DBS-steadum_v2
-steadum}" | grep -vxF -f <(cat "$dropped" 2>/dev/null || true) || true
+      printf '%s\n' "${FAKE_DBS-steadum_v1}"
       exit 0
     fi
     if [[ " $* " == *" pg_dump "* ]]; then

@@ -98,12 +98,13 @@ compose_project() {
 }
 
 # The app's database (DATABASE_URL in deploy/production/compose.yaml).
-# Production started on an empty one; nothing is imported from the legacy app.
+# Production starts on an empty one on a new db volume; nothing is imported
+# from the legacy app.
 # shellcheck disable=SC2034 # used by the scripts that source this file
-APP_DATABASE="steadum_v2"
+APP_DATABASE="steadum_v1"
 
 # container_database CONTAINER — the database named by the DATABASE_URL of a
-# container ("steadum_v2" for the new app, "steadum" for the legacy one). The
+# container ("steadum_v1" for the new app, "steadum" for the legacy one). The
 # name is read after `@db:5432/` (both compose files use that host), so a
 # password containing `/` does not matter. Prints only a plain identifier
 # ([a-z_][a-z0-9_]*) and nothing otherwise, so no other part of the URL
@@ -210,6 +211,5 @@ release_bundle_files() {
     "$root/deploy/release/remote-deploy.sh" \
     "$root/deploy/release/backup-production.sh" \
     "$root/deploy/release/restore-backup.sh" \
-    "$root/deploy/release/rollback-production.sh" \
-    "$root/deploy/release/drop-legacy-database.sh"
+    "$root/deploy/release/rollback-production.sh"
 }

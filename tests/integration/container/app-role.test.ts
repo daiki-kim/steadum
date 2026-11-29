@@ -96,8 +96,8 @@ afterAll(async () => {
 });
 
 describe("appPasswordProblem / appRoleProblems (checked before the database is touched)", () => {
-  const admin = `postgres://steadum:${randomBytes(12).toString("hex")}@db:5432/steadum_v2`;
-  const app = (password: string, role = "steadum_app", database = "steadum_v2") =>
+  const admin = `postgres://steadum:${randomBytes(12).toString("hex")}@db:5432/steadum_v1`;
+  const app = (password: string, role = "steadum_app", database = "steadum_v1") =>
     `postgres://${role}:${encodeURIComponent(password)}@db:5432/${database}`;
 
   it("accepts 32 random bytes as hex or base64url", () => {
@@ -122,7 +122,7 @@ describe("appPasswordProblem / appRoleProblems (checked before the database is t
 
   it("rejects the superuser's password", () => {
     const password = randomBytes(32).toString("hex");
-    expect(appRoleProblems(`postgres://steadum:${password}@db:5432/steadum_v2`, app(password))).toEqual([
+    expect(appRoleProblems(`postgres://steadum:${password}@db:5432/steadum_v1`, app(password))).toEqual([
       "POSTGRES_APP_PASSWORD must differ from POSTGRES_PASSWORD",
     ]);
   });
