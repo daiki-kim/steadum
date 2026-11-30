@@ -1,5 +1,9 @@
 {
   "title": "今日",
+  "groups": {
+    "records": "今日の記録",
+    "goal": "目標"
+  },
   "actions": {
     "label": "今日の操作",
     "recordMeal": "食事を記録"

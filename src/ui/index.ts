@@ -21,6 +21,7 @@ export {
   type FormSubmitBarProps,
   type NoticeProps,
 } from "./parts";
+export { Section, type SectionProps } from "./section";
 export { SegmentedControl, type SegmentOption, type SegmentedControlProps } from "./segmented-control";
 export { EmptyState, Loading, NotFound, Unavailable, type EmptyStateProps, type NotFoundProps, type UnavailableProps } from "./states";
 export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";

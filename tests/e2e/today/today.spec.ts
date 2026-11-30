@@ -21,6 +21,8 @@ const workout = (page: Page) => page.getByTestId("today-workout");
 const body = (page: Page) => page.getByTestId("today-body");
 const bodyForm = (page: Page) => page.getByTestId("body-record-form");
 const goal = (page: Page) => page.getByTestId("body-goal-panel");
+/** The 目標 group (UI-8): its h2 and the goal panel, placed as one (UX-5). */
+const goalGroup = (page: Page) => page.getByRole("region", { name: "目標", exact: true });
 const actions = (page: Page) => page.getByRole("group", { name: "今日の操作" });
 const headerDate = (page: Page) => page.locator(".td-date time");
 const unsent = (page: Page) => page.getByRole("region", { name: /未送信の変更が \d+ 件あります/ });
@@ -491,7 +493,7 @@ test.describe("mobile (390px)", () => {
       expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
       await expectTapTarget(action);
     }
-    for (const secondary of [goal(page), page.locator(".td-maps")]) {
+    for (const secondary of [goalGroup(page), page.locator(".td-maps")]) {
       expect((await secondary.boundingBox())!.y).toBeGreaterThanOrEqual(844);
     }
     // Today's nutrition (the day at a glance) starts on the first screen.
@@ -563,7 +565,8 @@ test.describe("desktop (1280px)", () => {
         await page.waitForTimeout(300); // the placement follows the ResizeObserver
         const main = await box(page.locator(".td-column--main"));
         const side = await box(body(page));
-        const panel = await box(goal(page));
+        // The goal group (its heading and panel) is what is placed (UI-8).
+        const panel = await box(goalGroup(page));
         const maps = await box(page.locator(".td-maps"));
         expect(maps.y).toBeGreaterThan(Math.max(bottom(main), bottom(side), bottom(panel)));
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -625,7 +628,7 @@ test.describe("desktop (1280px)", () => {
       await page.waitForTimeout(300);
       const main = (await page.locator(".td-column--main").boundingBox())!;
       const side = (await body(page).boundingBox())!;
-      const panel = (await goal(page).boundingBox())!;
+      const panel = (await goalGroup(page).boundingBox())!;
       const maps = (await page.locator(".td-maps").boundingBox())!;
       expect(panel.x).toBeCloseTo(maps.x, 0);
       expect(panel.width).toBeCloseTo(maps.width, 0);
@@ -770,7 +773,7 @@ for (const width of [390, 1280]) {
       expect(gaps).toEqual(gaps.map(() => 16));
     }
 
-    const title = (page: Page) => meals(page).getByRole("heading", { level: 2 });
+    const title = (page: Page) => meals(page).getByRole("heading", { level: 3 });
     const statusList = (page: Page) => meals(page).getByRole("list", { name: "食事区分ごとの記録状態" });
     const buttons = (page: Page) => meals(page).locator(".td-card-actions");
 

@@ -45,15 +45,16 @@ export function TotalValue({ total, nutrient }: { total: NutrientTotal; nutrient
  * day and a progress bar (number and percent in words too, spec 14); sugar,
  * fiber and salt as intake only. Without a target, a way to set one.
  */
-export function DaySummary({ day, title }: { day: FoodDay; title: string }) {
+export function DaySummary({ day, title, headingLevel = 2, feature = true }: { day: FoodDay; title: string; headingLevel?: 2 | 3; feature?: boolean }) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const locale = useLocale();
   const target = day.target;
+  const Subtitle = headingLevel === 3 ? "h4" : "h3";
   const anyPartial = NUTRIENT_KEYS.some((key) => !day.totals[key].complete);
 
   return (
-    <Card title={title} region feature className="ml-summary">
+    <Card title={title} region feature={feature} headingLevel={headingLevel} className="ml-summary">
       {target ? (
         <p className="ml-summary__from">{t("summary.targetFrom", { date: formatDay(target.effectiveFrom) })}</p>
       ) : (
@@ -96,7 +97,7 @@ export function DaySummary({ day, title }: { day: FoodDay; title: string }) {
           );
         })}
       </ul>
-      <h3 className="ml-subtitle">{t("summary.intakeOnly")}</h3>
+      <Subtitle className="ml-subtitle">{t("summary.intakeOnly")}</Subtitle>
       <dl className="ml-intake">
         {INTAKE_ONLY.map((key) => (
           <div key={key} className="ml-intake__item" data-nutrient={key}>

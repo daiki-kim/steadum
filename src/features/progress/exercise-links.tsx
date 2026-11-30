@@ -40,7 +40,7 @@ export function ExerciseProgressLinks() {
   const history = useWorkoutHistory();
   const recent = recentExercises(history.data?.pages[0]?.items ?? []);
   return (
-    <Card title={t("title")} region className="pg-card" data-testid="exercise-progress-links">
+    <Card title={t("title")} headingLevel={3} region className="pg-card" data-testid="exercise-progress-links">
       {history.isPending ? (
         <Loading />
       ) : history.isError && !history.data ? (

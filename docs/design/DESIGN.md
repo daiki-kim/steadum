@@ -31,6 +31,7 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 
 - Mobile is the primary interaction surface. Use bottom navigation for Today, Workout, Meals, Progress, and Settings; keep the current task action within thumb reach.
 - At 1024px and above, use the reference sidebar and multi-column card layout. Do not preserve desktop columns by shrinking them onto mobile.
+- Today and Progress share one structure (UI-8): cards are grouped under short h2 headings (`Section`, `src/ui`) — Today: 今日の記録 / 目標 / 継続マップ; Progress: 継続マップ / 推移 / 目標 / 種目別 — and every card is the shared card with an h3 title (no feature panel on either). A control for a whole group (the period) sits in the group's header row; below 1024px it takes its own row under the title.
 - Tap targets are at least 44px (except the 継続マップ grid of small squares, reached by keyboard and by its table instead, UX-7). Forms keep labels visible, support keyboard navigation, and never communicate state by color alone.
 
 ## Navigation and URLs
