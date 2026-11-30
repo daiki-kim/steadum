@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { fetchGoals, goalsKey } from "@/features/goals";
 import type { BodyTrend, TrendSummary } from "@/shared/body";
+import { formatDay } from "@/shared/time";
 import type { ProgressRange } from "@/shared/workouts/progress";
 import { Card, EmptyState, Loading, Unavailable } from "@/ui";
 
@@ -122,7 +123,6 @@ function SeriesChart({
 
 function NumbersTable({ trend }: { trend: BodyTrend }) {
   const t = useTranslations("progressScreen.body");
-  const { numericDay } = useProgressFormat();
   const fmt = useBodyValue();
   const rows = [...trend.points].reverse();
   return (
@@ -141,7 +141,7 @@ function NumbersTable({ trend }: { trend: BodyTrend }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.date} data-date={row.date}>
-                <th scope="row">{numericDay(row.date)}</th>
+                <th scope="row">{formatDay(row.date)}</th>
                 <td>{fmt.value("weight", row.weightKg)}</td>
                 <td>{row.bodyFatPercent === null ? t("table.none") : fmt.value("bodyFat", row.bodyFatPercent)}</td>
               </tr>

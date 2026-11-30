@@ -3,13 +3,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useMutationQueue } from "@/client/provider";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
-import { toLocalDate } from "@/shared/time";
+import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
 import { Button, Card, Dialog, EmptyState, Loading, NotFound, TextField, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
@@ -127,14 +127,17 @@ function SessionInfo({ session }: { session: WorkoutSession }) {
 function Summary({ session }: { session: WorkoutSession }) {
   const t = useTranslations("workouts.session");
   const format = useFormatter();
+  const locale = useLocale();
+  const timeZone = useUserTimeZone();
   const stats = sessionStats(session);
   const started = new Date(session.startedAt);
   const items: Array<[string, ReactNode]> = [
     [
       t("summary.started"),
       // Date and time apart, each kept whole: at 390px "Jun 15, / 2026, 6:40 / PM" broke inside both (FIX-7).
+      // The day is the owner's, with its weekday (UI-1).
       <time key="started" className="wk-summary__started" dateTime={session.startedAt} data-testid="session-started">
-        <span className="wk-summary__part">{format.dateTime(started, { dateStyle: "medium" })}</span>{" "}
+        <span className="wk-summary__part">{formatDayWithWeekday(toLocalDate(started, timeZone), locale)}</span>{" "}
         <span className="wk-summary__part">{format.dateTime(started, { timeStyle: "short" })}</span>
       </time>,
     ],
