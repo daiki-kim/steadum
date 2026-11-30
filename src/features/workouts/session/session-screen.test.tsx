@@ -25,6 +25,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }), 
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
+/** The host's zone when this file loaded: every test that changes it must hand it back unchanged. */
+const HOST_TZ_SET = "TZ" in process.env;
+const HOST_TZ = process.env.TZ;
+const PROBE = "2026-07-01T00:00:00Z";
+const HOST_OFFSET = new Date(PROBE).getTimezoneOffset();
+
 function sessionOf(overrides: Partial<WorkoutSession> = {}, sets: Partial<WorkoutSession["exercises"][number]["sets"][number]>[] = [{}]): WorkoutSession {
   return {
     id: SESSION_ID,
@@ -112,12 +118,11 @@ describe("SessionScreen: the start and last time's day are the owner's days (UI-
   // 15:30 UTC on 11-28 is 00:30 on 11-29 in the owner's Asia/Tokyo, while it is still 11-28 in UTC and in the
   // host's zone (America/Los_Angeles, 07:30): a day taken from UTC or from the device would read 11-28.
   const STARTED = "2026-11-28T15:30:00.000Z";
-  const hostZone = process.env.TZ;
   beforeEach(() => {
-    process.env.TZ = "America/Los_Angeles";
+    vi.stubEnv("TZ", "America/Los_Angeles");
   });
   afterEach(() => {
-    process.env.TZ = hostZone;
+    vi.unstubAllEnvs();
   });
 
   const late = sessionOf({ startedAt: STARTED, templateId: "22222222-2222-4222-8222-222222222222" });
@@ -138,6 +143,14 @@ describe("SessionScreen: the start and last time's day are the owner's days (UI-
     setup(late, () => late, { locale: "en", timeZone: "Asia/Tokyo", targets });
     expect(await parts()).toEqual(["2026/11/29 (Sun)", "12:30 AM"]);
     expect(await source()).toBe("from 2026/11/29");
+  });
+});
+
+describe("after the owner-zone tests above", () => {
+  it("leaves the system time zone as it found it (unset stays unset, not the string \"undefined\")", () => {
+    expect("TZ" in process.env).toBe(HOST_TZ_SET);
+    expect(process.env.TZ).toBe(HOST_TZ);
+    expect(new Date(PROBE).getTimezoneOffset()).toBe(HOST_OFFSET);
   });
 });
 
