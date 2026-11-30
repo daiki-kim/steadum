@@ -226,8 +226,7 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   readState: word("unavailable|loading|not-?found"),
   archiveSection: word("archive|archive-?section|archive-?controls"),
 };
-/** The sheets of the screens that keep their own layout (UX-1): Today, Progress, the session. Their own headers are not the frame. */
-const PAGE_OPT_OUT_SHEETS = ["src/features/today/today.css", "src/features/progress/progress.css", "src/features/workouts/session/session.css"];
+
 /** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
 function insetSides(value: string): [string, string, string, string] {
   const parts: string[] = [];
@@ -267,10 +266,11 @@ const NOT_PARTS: Record<string, string> = {
   "src/features/settings/metabolism.css .settings-metabolism__basis,\n.settings-metabolism__notice": "the calculator's result and status lines",
   "src/features/settings/settings.css .settings-account__unavailable": "the Google account line's error text, not a read state",
   "src/features/meals/meals.css .ml-header": "the Meals day screen's own header (a day screen keeps its layout, UX-1)",
+  "src/features/today/today.css .td-header": "the Today screen's own header (a dashboard keeps its layout, UX-5)",
 };
 
 /** Rules of feature sheets that draw one of the shared parts again (by name or by look), or restyle a shared one. */
-function redefinedParts(list: { file: string; css: string }[]): Array<{ file: string; part: SharedPart; why: string }> {
+function redefinedParts(list: { file: string; css: string }[], exceptions: Record<string, string> = NOT_PARTS): Array<{ file: string; part: SharedPart; why: string }> {
   const bad: Array<{ file: string; part: SharedPart; why: string }> = [];
   for (const { file, css } of list) {
     for (const [, rawSelector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -304,17 +304,16 @@ function redefinedParts(list: { file: string; css: string }[]): Array<{ file: st
         archiveSection: false,
       };
       for (const part of SHARED_PARTS) {
-        const optedOut = part === "page" && PAGE_OPT_OUT_SHEETS.includes(file);
         // The frame's spacing is what keeps every title at one place: no feature rule changes it, placement included.
         const restyles = part === "page" ? found.length > 0 : visual.length > 0;
         const why = UI_CLASSES[part].test(selector) && restyles
           ? "restyles the shared part"
-          : !optedOut && own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
+          : own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
             ? "named as the part"
             : looks[part]
               ? "drawn like the part"
               : null;
-        if (why && !(`${file} ${selector}` in NOT_PARTS)) bad.push({ file: `${file} ${selector}`, part, why });
+        if (why && !(`${file} ${selector}` in exceptions)) bad.push({ file: `${file} ${selector}`, part, why });
       }
     }
   }
@@ -597,6 +596,8 @@ describe("style contract", () => {
     const featureSheets = sheets.filter((s) => s.file.startsWith("src/features/"));
     expect(featureSheets.length).toBeGreaterThan(8);
     expect(redefinedParts(featureSheets)).toEqual([]);
+    // Every exception is needed: without the list, the real sheets flag exactly those selectors.
+    expect([...new Set(redefinedParts(featureSheets, {}).map((d) => d.file))].sort()).toEqual(Object.keys(NOT_PARTS).sort());
     // Every exception still names a rule that exists (no stale entry hides a later copy).
     for (const where of Object.keys(NOT_PARTS)) {
       const [file, ...selector] = where.split(" ");
@@ -672,8 +673,6 @@ describe("style contract", () => {
     for (const part of [".ui-page", ".ui-page__header", ".ui-page__body", ".ui-archive-section__body", ".ui-loading", ".ui-unavailable", ".ui-empty"]) {
       expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
     }
-    // The opted-out screens (UX-1) are real sheets, so the exemption cannot outlive them silently.
-    for (const file of PAGE_OPT_OUT_SHEETS) expect(files, file).toContain(file);
   });
 
   it("catches a feature page header, title row, body stack, read state or archive section: legacy, renamed or restyled (UI-4)", () => {
@@ -705,10 +704,9 @@ describe("style contract", () => {
     // Placing them, a row header inside a list and the page error (a save part) are fine.
     expect(partsOf(".wh-session__header { display: flex; justify-content: space-between; } .x .ui-badge { margin: 0; }")).toEqual([]);
     expect(partsOf(".ui-page-error { margin: 0; } .goal-past__empty { color: red; } .x .ui-archive-section { grid-column: 2; }")).toEqual([]);
-    // The opted-out screens keep their own headers; the frame's own classes stay off limits there too.
-    for (const file of PAGE_OPT_OUT_SHEETS) {
-      expect(partsOf(".td-header { display: flex; }", file), file).toEqual([]);
-      expect(partsOf(".x .ui-page__header { gap: 0; }", file), file).toEqual(["page"]);
-    }
+    // An exception is one selector of one sheet: the same header in another sheet, or another rule, is still caught.
+    expect(partsOf(".td-header { display: flex; }", "src/features/today/today.css")).toEqual([]);
+    expect(partsOf(".td-header { display: flex; }", "src/features/meals/meals.css")).toEqual(["page"]);
+    expect(partsOf(".x .ui-page__header { gap: 0; }", "src/features/today/today.css")).toEqual(["page"]);
   });
 });

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { useRefusedChanges, useSaveField, type SaveField } from "@/client/use-save-field";
-import { ArchiveSection, Button, Card, FormSubmitBar, Notice, TextField } from "@/ui";
+import { ArchiveSection, Button, Card, FormSubmitBar, Notice, PageNotices, TextField } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { addExercise, nameError, noteTooLong, sameExercises, TEMPLATE_EXERCISES_MAX, TEMPLATE_NAME_MAX, TEMPLATE_NOTE_MAX, templatePath, exerciseIdsOf, type Template, type TemplateExercise } from "./model";
@@ -118,7 +118,7 @@ function TemplateArchive({ template }: { template: Template }) {
 /**
  * Edit one template (spec 6.3): name and note save as typed, the exercise
  * list on every add / remove / move, and the archive card last. Refusals
- * no input can show (404...) are reported once at the top; a refused
+ * no input can show (404...) go to the frame's notices, once; a refused
  * exercise list is then re-read from the server.
  */
 export function TemplateEditor({ template }: { template: Template }) {
@@ -144,9 +144,11 @@ export function TemplateEditor({ template }: { template: Template }) {
 
   return (
     <>
-      {refused.map((change) => (
-        <PageError key={change.slot} kind={change.kind} onDismiss={change.slot === exercisesSlot ? exercises.discard : change.discard} />
-      ))}
+      <PageNotices>
+        {refused.map((change) => (
+          <PageError key={change.slot} kind={change.kind} onDismiss={change.slot === exercisesSlot ? exercises.discard : change.discard} />
+        ))}
+      </PageNotices>
       <Card title={t("detail.basicsTitle")} region>
         <div className="tp-fields">
           <Notice plain>{t("detail.basicsHint")}</Notice>

@@ -202,7 +202,7 @@ export function NutritionTargetsScreen() {
           </div>
         )}
       </ResourceView>
-      <p className="ml-disclaimer" role="note">
+      <p className="ml-disclaimer ml-disclaimer--page" role="note">
         {t("disclaimerNote")}
       </p>
     </Page>

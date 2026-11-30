@@ -72,14 +72,17 @@ export type UnavailableProps = {
   /** Shown as a retry button when given. */
   onRetry?: () => void;
   retryLabel?: ReactNode;
+  /** The heading's level: 2 under the page title, 3 or 4 inside a card. */
+  headingLevel?: 2 | 3 | 4;
 };
 
 /** A read surface that could not be loaded; a page-level error distinct from field errors (spec 13). */
-export function Unavailable({ title, description, onRetry, retryLabel }: UnavailableProps) {
+export function Unavailable({ title, description, onRetry, retryLabel, headingLevel = 2 }: UnavailableProps) {
   const t = useTranslations("ui");
+  const Heading = `h${headingLevel}` as const;
   return (
     <div className="ui-unavailable" role="alert">
-      <h2 className="ui-unavailable__title">{title ?? t("unavailableTitle")}</h2>
+      <Heading className="ui-unavailable__title">{title ?? t("unavailableTitle")}</Heading>
       <p className="ui-unavailable__description">{description ?? t("unavailableBody")}</p>
       {onRetry ? (
         <div className="ui-unavailable__action">

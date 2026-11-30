@@ -13,38 +13,69 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(`${root}/${file}`, "utf8");
 
-/** The screen components the frame draws, by file. */
-const FRAMED: Record<string, string[]> = {
-  "src/features/exercises/screens.tsx": ["ExerciseCatalogScreen", "NewExerciseScreen", "ExerciseDetailScreen"],
-  "src/features/foods/screens.tsx": ["FoodCatalogScreen", "NewFoodScreen", "FoodDetailScreen"],
-  "src/features/menus/screens.tsx": ["MenuListScreen", "NewMenuScreen", "MenuDetailScreen"],
-  "src/features/templates/screens.tsx": ["TemplateListScreen", "NewTemplateScreen", "TemplateDetailScreen"],
-  "src/features/goals/goals-screen.tsx": ["GoalsScreen"],
-  "src/features/body/body-records-screen.tsx": ["BodyRecordsScreen"],
-  "src/features/workouts/history/history-screen.tsx": ["WorkoutHistoryScreen"],
-  "src/features/workouts/progress/progress-screen.tsx": ["ExerciseProgressScreen"],
-  "src/features/meals/targets-screen.tsx": ["NutritionTargetsScreen"],
-};
-/** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
-const OWN_LAYOUT = [
-  "src/features/workouts/session/session-screen.tsx",
-  "src/features/workouts/session/day-screen.tsx",
-  "src/features/meals/day-screen.tsx",
-  "src/features/today/today-screen.tsx",
-  "src/features/progress/progress-screen.tsx",
-  "src/features/settings/settings-screen.tsx",
+/** The screen components the frame draws. */
+const FRAMED = [
+  "ExerciseCatalogScreen",
+  "NewExerciseScreen",
+  "ExerciseDetailScreen",
+  "FoodCatalogScreen",
+  "NewFoodScreen",
+  "FoodDetailScreen",
+  "MenuListScreen",
+  "NewMenuScreen",
+  "MenuDetailScreen",
+  "TemplateListScreen",
+  "NewTemplateScreen",
+  "TemplateDetailScreen",
+  "GoalsScreen",
+  "BodyRecordsScreen",
+  "WorkoutHistoryScreen",
+  "ExerciseProgressScreen",
+  "NutritionTargetsScreen",
 ];
-/** The detail screens whose read states come from ResourceView (P5). */
+/** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
+const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen", "SettingsScreen"];
+/** Routes of the signed-in app that draw no feature screen. */
+const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
+/** The screens whose read states come from ResourceView (P5). */
 const RESOURCE_VIEWS = [
-  "src/features/exercises/screens.tsx",
-  "src/features/foods/screens.tsx",
-  "src/features/menus/screens.tsx",
-  "src/features/templates/screens.tsx",
-  "src/features/workouts/session/session-screen.tsx",
-  "src/features/workouts/progress/progress-screen.tsx",
+  "ExerciseDetailScreen",
+  "FoodDetailScreen",
+  "MenuDetailScreen",
+  "MenuListScreen",
+  "TemplateDetailScreen",
+  "TemplateListScreen",
+  "SessionScreen",
+  "ExerciseProgressScreen",
+  "GoalsScreen",
+  "BodyRecordsScreen",
+  "NutritionTargetsScreen",
 ];
 /** The detail screens whose archive card is the shared ArchiveSection (G3). */
 const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/template-editor.tsx"];
+
+const tracked = (...patterns: string[]) =>
+  execFileSync("git", ["ls-files", ...patterns], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter(Boolean);
+const featureFiles = tracked("src/features/").filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"));
+
+/** The file under src/features that defines `export function <name>(`. */
+function definitionOf(name: string): string {
+  const files = featureFiles.filter((file) => read(file).includes(`export function ${name}(`));
+  expect(files, name).toHaveLength(1);
+  return files[0]!;
+}
+
+/** Every route of the signed-in app with the feature screens its page renders. */
+function routes(): Array<{ page: string; screens: string[] }> {
+  return tracked("src/app/(app)/").filter((file) => file.endsWith("/page.tsx")).map((page) => {
+    const source = read(page);
+    const imported = [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/features\/[^"]+"/g)].flatMap(([, names]) => names!.split(",").map((name) => name.trim().split(/\s+as\s+/).at(-1)!));
+    const screens = [...new Set([...source.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(([, name]) => name!))].filter((name) => imported.includes(name));
+    return { page, screens };
+  });
+}
 
 /** The body of `export function <name>(…) { … }` in `source`, braces balanced. */
 function functionBody(source: string, name: string): string {
@@ -62,41 +93,58 @@ function functionBody(source: string, name: string): string {
 const count = (source: string, pattern: RegExp) => source.match(pattern)?.length ?? 0;
 
 describe("the page frame (UI-4)", () => {
-  it("draws every list, detail and edit screen: one <Page>, no title, back link or read state of its own", () => {
-    for (const [file, screens] of Object.entries(FRAMED)) {
-      const source = read(file);
-      for (const screen of screens) {
-        const body = functionBody(source, screen);
-        expect(body, `${file} ${screen}`).not.toBe("");
-        // One frame per screen: each opening tag is the one closing `</Page>`.
-        expect(count(body, /<Page\b/g), `${file} ${screen}`).toBe(1);
-        expect(count(body, /<\/Page>/g), `${file} ${screen}`).toBe(1);
+  it("places every route's screen on one side: framed or with its own layout", () => {
+    const all = routes();
+    expect(all.length).toBeGreaterThan(20);
+    const listed = new Set([...FRAMED, ...OWN_LAYOUT]);
+    for (const { page, screens } of all) {
+      if (NOT_SCREENS.includes(page)) {
+        expect(screens, page).toEqual([]);
+        continue;
       }
+      expect(screens.length, page).toBeGreaterThan(0);
+      for (const screen of screens) expect(listed.has(screen), `${page} renders ${screen}`).toBe(true);
+    }
+    // And every listed screen is still a route's screen (no stale entry).
+    const rendered = new Set(all.flatMap((route) => route.screens));
+    for (const screen of listed) expect(rendered.has(screen), screen).toBe(true);
+  });
+
+  it("draws every framed screen in one <Page>, with no title, back link or not-found of its own", () => {
+    for (const screen of FRAMED) {
+      const file = definitionOf(screen);
+      const body = functionBody(read(file), screen);
+      expect(body, `${file} ${screen}`).not.toBe("");
+      // One frame per screen: each opening tag is the one closing `</Page>`.
+      expect(count(body, /<Page\b/g), `${file} ${screen}`).toBe(1);
+      expect(count(body, /<\/Page>/g), `${file} ${screen}`).toBe(1);
       // The frame owns the title, the back link and the header row.
-      expect(count(source, /<h1\b/g), file).toBe(0);
-      expect(count(source, /ui-page-title/g), file).toBe(0);
-      expect(count(source, /<BackLink\b/g), file).toBe(0);
-      expect(count(source, /-header\b/g), file).toBe(0);
-      // Read states come from ResourceView or a part of the body, never drawn beside the frame.
-      expect(count(source, /<NotFound\b/g), file).toBe(0);
+      for (const [what, pattern] of [
+        ["h1", /<h1\b/g],
+        ["page title", /ui-page-title/g],
+        ["back link", /<BackLink\b/g],
+        ["header", /-header\b/g],
+        ["not found", /<NotFound\b/g],
+      ] as const) {
+        expect(count(read(file), pattern), `${file}: ${what}`).toBe(0);
+      }
     }
   });
 
-  it("names every other screen with its own layout, and those leave the frame out", () => {
-    const screens = execFileSync("git", ["ls-files", "src/features/**/*screen*.tsx", "src/features/**/screens.tsx"], { cwd: root, encoding: "utf8" })
-      .split("\n")
-      .filter((file) => file && !file.endsWith(".test.tsx"));
-    expect(screens.length).toBeGreaterThan(10);
-    expect(screens.sort()).toEqual([...Object.keys(FRAMED), ...OWN_LAYOUT].sort());
-    for (const file of OWN_LAYOUT) expect(count(read(file), /<Page\b/g), file).toBe(0);
+  it("leaves the frame out of the screens with their own layout", () => {
+    for (const screen of OWN_LAYOUT) {
+      const file = definitionOf(screen);
+      expect(count(functionBody(read(file), screen), /<Page\b/g), `${file} ${screen}`).toBe(0);
+    }
   });
 
-  it("reads detail resources through ResourceView (loading, unavailable, not found, kept data)", () => {
-    for (const file of RESOURCE_VIEWS) {
-      const source = read(file);
-      expect(count(source, /<ResourceView\b/g), file).toBeGreaterThan(0);
-      expect(count(source, /<Loading\b/g), file).toBe(0);
-      expect(count(source, /<Unavailable\b/g), file).toBe(0);
+  it("reads through ResourceView (loading, unavailable, not found, kept data), never its own read states", () => {
+    for (const screen of RESOURCE_VIEWS) {
+      const file = definitionOf(screen);
+      const body = functionBody(read(file), screen);
+      expect(count(body, /<ResourceView\b/g), `${file} ${screen}`).toBe(1);
+      expect(count(body, /<Loading\b/g), `${file} ${screen}`).toBe(0);
+      expect(count(body, /<Unavailable\b/g), `${file} ${screen}`).toBe(0);
     }
   });
 

@@ -240,8 +240,65 @@ test.describe("read states in the frame (ResourceView)", () => {
     }
   });
 
+  /** The short notice a failed re-fetch puts under the title (UI-4 round 1), with its retry. */
+  const staleNotice = (page: Page) => page.locator("#main .ui-resource-stale");
+  const STALE = "表示中の内容は最新でない可能性があります";
+
+  async function expectStaleInView(page: Page) {
+    const notice = staleNotice(page);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(STALE);
+    // Announced through a live region that was there before the failure.
+    await expect(page.getByRole("status").filter({ hasText: STALE })).toHaveCount(1);
+    // Under the title, above the body: in view once the page is at its top.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(notice).toBeInViewport();
+    const frame = page.locator("#main .ui-page");
+    if ((await frame.count()) > 0) {
+      await expect(frame.locator("> .ui-page__notices .ui-resource-stale")).toHaveCount(1);
+      expect((await box(notice)).bottom).toBeLessThan((await box(frame.locator("> .ui-page__body"))).top);
+    }
+    // The old end-of-page Unavailable is not drawn for a kept screen.
+    await expect(page.locator("#main .ui-unavailable")).toHaveCount(0);
+  }
+
+  /**
+   * Fails every GET of `pattern` while `on`. `settle()` waits until no read is
+   * left half-way (each failed read is tried twice, a second later: the query
+   * retry), so turning the failure off never lets a pending retry succeed on
+   * its own before the user's retry is tested.
+   */
+  async function failReads(page: Page, pattern: string) {
+    const state = { on: true, failed: 0, open: 0 };
+    await page.route(pattern, async (route) => {
+      if (!state.on || route.request().method() !== "GET") return route.fallback();
+      state.open += 1;
+      await route.fulfill({ status: 500, body: "{}" });
+      state.failed += 1;
+      state.open -= 1;
+    });
+    return {
+      set on(value: boolean) {
+        state.on = value;
+      },
+      async settle() {
+        await expect.poll(() => state.open === 0 && state.failed % 2 === 0 && state.failed > 0).toBe(true);
+        await expect(staleNotice(page)).toBeVisible();
+        state.on = false;
+      },
+    };
+  }
+
+  /** Retries once the failed read has settled (the notice shows only after the read's own retry is spent). */
+  async function retryStale(page: Page) {
+    await expect(staleNotice(page)).toBeVisible();
+    await staleNotice(page).getByRole("button", { name: "再試行" }).click();
+    await expect(staleNotice(page)).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: STALE })).toHaveCount(0);
+  }
+
   for (const kind of ["exercise", "food", "menu"] as const) {
-    test(`a failed re-fetch keeps the shown ${kind} detail and its input, with the shared Unavailable and a retry below`, async ({ page, context }) => {
+    test(`a failed re-fetch keeps the ${kind} detail: unsaved input stays, the next save chains, a newer server version is a conflict, retry recovers`, async ({ page, context }) => {
       await signIn(context);
       const fixture = await seed(page);
       const { path, api, name } = {
@@ -249,29 +306,149 @@ test.describe("read states in the frame (ResourceView)", () => {
         food: { path: `/meals/foods/${fixture.food}`, api: `/api/v1/foods/${fixture.food}`, name: "自作グラノーラ" },
         menu: { path: `/meals/menus/${fixture.menu}`, api: `/api/v1/custom-menus/${fixture.menu}`, name: "朝定食" },
       }[kind];
+      const read = async () => (await (await page.request.get(api)).json()) as { name: string; archived: boolean; version: number };
       await page.goto(path);
       const field = page.locator("#main form").getByLabel("名称", { exact: true });
       await expect(field).toHaveValue(name);
       await waitForLayoutSettled(page);
 
-      // Every later read of the item fails; saving the name makes the screen read it again.
-      let failing = true;
-      await page.route(`**${api}`, (route) => (failing && route.request().method() === "GET" ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
-      await field.fill(`${name}(改)`);
+      // Every later read of the item fails.
+      const reads = await failReads(page, `**${api}`);
+
+      // (a) Typed, not saved; another change of the item (archive) makes the screen read it again, which fails.
+      await field.fill(`${name}(下書き)`);
+      const archive = page.locator("#main .ui-archive-section");
+      await archive.getByRole("button", { name: "アーカイブ", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "アーカイブする" }).click();
+      await expect.poll(async () => (await read()).archived).toBe(true);
+      await expectStaleInView(page);
+      await expect(field).toHaveValue(`${name}(下書き)`);
+
+      // (b) Saving from the kept screen builds on the archive's version: no conflict with itself.
       await page.getByRole("button", { name: "変更を保存", exact: true }).click();
+      await expect.poll(async () => (await read()).name).toBe(`${name}(下書き)`);
+      expect(await read()).toMatchObject({ archived: true });
+      await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toHaveCount(0);
 
-      const unavailable = page.locator("#main .ui-page__body > .ui-unavailable");
-      await expect(unavailable).toBeVisible();
-      await expect(unavailable).toContainText("通信できなかったため、内容を表示できませんでした。");
-      // The detail stays above it, with what was typed, and the archive card is still the last card.
-      await expect(field).toBeVisible();
-      await expect(field).toHaveValue(`${name}(改)`);
-      expect((await box(unavailable)).top).toBeGreaterThan((await box(page.locator("#main .ui-archive-section"))).bottom);
+      // (c) Changed elsewhere since: the next save is a conflict and does not overwrite it.
+      const current = await read();
+      const elsewhere = await page.request.patch(api, { headers: headers(), data: { version: current.version, name: "別端末の名前" } });
+      expect(elsewhere.status()).toBe(200);
+      await field.fill(`${name}(自分)`);
+      await page.getByRole("button", { name: "変更を保存", exact: true }).click();
+      await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toBeVisible();
+      expect((await read()).name).toBe("別端末の名前");
 
-      failing = false;
-      await unavailable.getByRole("button", { name: "再試行" }).click();
-      await expect(unavailable).toHaveCount(0);
-      await expect(page.getByRole("heading", { level: 1, name: `${name}(改)` })).toBeVisible();
+      await reads.settle();
+      await retryStale(page);
+      await expect(page.locator("#main .ui-page__header h1")).toHaveText("別端末の名前");
     });
   }
+
+  test("a failed re-fetch keeps the template detail (autosaved name): the next change chains, a newer server version is a conflict, retry recovers", async ({ page, context }) => {
+    await signIn(context);
+    const fixture = await seed(page);
+    const api = `/api/v1/workout-templates/${fixture.template}`;
+    const read = async () => (await (await page.request.get(api)).json()) as { name: string; note: string; version: number };
+    await page.goto(`/workouts/templates/${fixture.template}`);
+    const name = page.getByLabel("名称", { exact: true });
+    const note = page.getByLabel("メモ(任意)", { exact: true });
+    await expect(name).toHaveValue("胸の日");
+    await waitForLayoutSettled(page);
+
+    const reads = await failReads(page, `**${api}`);
+    await name.fill("胸の日A");
+    await name.blur();
+    await expect.poll(async () => (await read()).name).toBe("胸の日A");
+    await expectStaleInView(page);
+    await expect(name).toHaveValue("胸の日A");
+
+    // The next change builds on the name's version.
+    await note.fill("重め");
+    await note.blur();
+    await expect.poll(async () => (await read()).note).toBe("重め");
+    await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toHaveCount(0);
+
+    // Changed elsewhere: a conflict, not an overwrite.
+    const current = await read();
+    expect((await page.request.patch(api, { headers: headers(), data: { version: current.version, name: "別端末" } })).status()).toBe(200);
+    await name.fill("胸の日B");
+    await name.blur();
+    await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toBeVisible();
+    expect((await read()).name).toBe("別端末");
+
+    await reads.settle();
+    await retryStale(page);
+    await expect(page.locator("#main .ui-page__header h1")).toHaveText("別端末");
+  });
+
+  test("a failed re-fetch keeps the exercise progress chart, and retry recovers", async ({ page, context }) => {
+    await signIn(context);
+    const fixture = await seed(page);
+    const progress = `/workouts/exercises/${fixture.bench}/progress`;
+    await page.goto(progress);
+    const card = page.locator("#main .wp-card");
+    await expect(card).toBeVisible();
+    await waitForLayoutSettled(page);
+
+    // Back to the exercise and in again by its link: the cached progress is shown and read again, which fails.
+    const reads = await failReads(page, "**/api/v1/exercises/*/progress*");
+    await page.locator("#main .ui-back-link").click();
+    await page.getByRole("link", { name: "プログレスを見る" }).click();
+    await expect(page).toHaveURL(new RegExp(`${progress}`));
+    await expectStaleInView(page);
+    await expect(card).toBeVisible();
+    await expect(page.locator("#main .ui-page__header h1")).toHaveText("Barbell Bench Press のプログレス");
+
+    await reads.settle();
+    await retryStale(page);
+    await expect(card).toBeVisible();
+  });
+
+  test("a failed re-fetch keeps the session: a set saved afterwards persists, the action bar works, retry recovers", async ({ page, context }) => {
+    await signIn(context);
+    const session = await post<{ id: string; version: number }>(page, "/api/v1/workout-sessions", {});
+    const entry = await post<{ id: string }>(page, `/api/v1/workout-sessions/${session.id}/exercises`, { exerciseId: await exerciseId(page, "Barbell Bench Press") });
+    await post(page, `/api/v1/workout-sessions/${session.id}/exercises/${entry.id}/sets`, { kind: "working", weightKg: 60, reps: 8 });
+    const api = `/api/v1/workout-sessions/${session.id}`;
+    const read = async () => (await (await page.request.get(api)).json()) as { status: string; exercises: { sets: { weightKg: number; reps: number }[] }[] };
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const weight = page.getByLabel("Barbell Bench Press セット1の重量");
+    const reps = page.getByLabel("Barbell Bench Press セット1の回数");
+    await expect(weight).toHaveValue("60");
+
+    const reads = await failReads(page, `**${api}`);
+    await weight.fill("62.5");
+    await weight.blur();
+    await expect.poll(async () => (await read()).exercises[0]!.sets[0]!.weightKg).toBe(62.5);
+    await expect(staleNotice(page)).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: STALE })).toHaveCount(1);
+    // Above the kept session, not at its end.
+    expect((await box(staleNotice(page))).bottom).toBeLessThan((await box(page.getByRole("article", { name: "Barbell Bench Press" }))).top);
+    await expect(weight).toHaveValue("62.5");
+
+    // A set saved afterwards persists.
+    await reps.fill("6");
+    await reps.blur();
+    await expect.poll(async () => (await read()).exercises[0]!.sets[0]).toMatchObject({ weightKg: 62.5, reps: 6 });
+    // Its own re-read fails as well: the notice stays up (an error shows once the read's retry is spent).
+    await expect(staleNotice(page)).toBeVisible();
+
+    await reads.settle();
+    await retryStale(page);
+    await expect(weight).toHaveValue("62.5");
+
+    // Failing again, the action bar still completes the session.
+    reads.on = true;
+    await weight.fill("65");
+    await weight.blur();
+    await expect(staleNotice(page)).toBeVisible();
+    const finish = page.locator(".wk-actionbar").getByRole("button", { name: "完了する" });
+    await expect(finish).toBeEnabled();
+    await finish.click();
+    await expect(page).toHaveURL(/\/workouts\/\d{4}-\d{2}-\d{2}$/);
+    reads.on = false;
+    expect(await read()).toMatchObject({ status: "completed" });
+    expect((await read()).exercises[0]!.sets[0]).toMatchObject({ weightKg: 65, reps: 6 });
+  });
 });

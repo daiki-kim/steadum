@@ -355,6 +355,11 @@
   font-size: 0.8125rem;
 }
 
+/* In the page frame (Targets) the body's gap spaces it. */
+.ml-disclaimer--page {
+  margin: 0;
+}
+
 .ml-add,
 .ml-edit {
   display: grid;

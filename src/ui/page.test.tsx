@@ -90,19 +90,51 @@ describe("ResourceView", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("renders the data, and keeps it with an Unavailable below when a re-fetch fails (B-040)", async () => {
+  it("renders the data; a failed re-fetch keeps it and puts a short notice with the retry in the frame's notices (B-040)", async () => {
     const refetch = vi.fn();
-    const { container, rerender } = renderWithIntl(<ResourceView query={query({ data: "ごはん", refetch })}>{(data) => <p>{data}</p>}</ResourceView>);
-    expect(screen.getByText("ごはん")).toBeVisible();
-    expect(screen.queryByRole("alert")).toBeNull();
+    const view = (isError: boolean) => (
+      <Page title="朝定食" notices={<p>拒否された変更</p>}>
+        <ResourceView query={query({ data: "朝定食のデータ", isError, refetch })}>{(data) => <p>{data}</p>}</ResourceView>
+      </Page>
+    );
+    const { container, rerender } = renderWithIntl(view(false));
+    expect(screen.getByText("朝定食のデータ")).toBeVisible();
+    // The live region is there, empty, before anything fails (so the change is announced).
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    expect(container.querySelector(".ui-resource-stale")).toBeNull();
 
-    rerender(<ResourceView query={query({ data: "ごはん", isError: true, refetch })}>{(data) => <p>{data}</p>}</ResourceView>);
-    expect(screen.getByText("ごはん")).toBeVisible();
-    const alert = screen.getByRole("alert");
-    // Below the shown data, not instead of it.
-    expect([...container.children].map((el) => el.tagName)).toEqual(["P", "DIV"]);
-    expect(container.lastElementChild).toBe(alert);
-    await userEvent.click(within(alert).getByRole("button", { name: "再試行" }));
+    rerender(view(true));
+    expect(screen.getByText("朝定食のデータ")).toBeVisible();
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("表示中の内容は最新でない可能性があります");
+    // In view: in the notices slot under the title, after the screen's own notices; nothing at the end of the body.
+    const notices = container.querySelector(".ui-page__notices")!;
+    const stale = notices.querySelector(".ui-resource-stale")!;
+    expect(stale).not.toBeNull();
+    expect(notices.lastElementChild).toBe(stale);
+    expect(stale).toHaveTextContent("表示中の内容は最新でない可能性があります");
+    expect(container.querySelector(".ui-page__body .ui-unavailable")).toBeNull();
+    await userEvent.click(within(stale as HTMLElement).getByRole("button", { name: "再試行" }));
     expect(refetch).toHaveBeenCalledTimes(1);
+
+    rerender(view(false));
+    expect(container.querySelector(".ui-resource-stale")).toBeNull();
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it("outside a page frame (the session) the notice comes above the kept data", () => {
+    const { container } = renderWithIntl(<ResourceView query={query({ data: "セッション", isError: true })}>{(data) => <p>{data}</p>}</ResourceView>);
+    const children = [...container.children];
+    const stale = container.querySelector(".ui-resource-stale")!;
+    expect(children.indexOf(stale)).toBeLessThan(children.indexOf(screen.getByText("セッション")));
+  });
+
+  it("passes its heading level to the Unavailable and the NotFound", () => {
+    const { unmount } = renderWithIntl(<ResourceView query={query<string>({ isError: true })} headingLevel={3}>{(data) => <p>{data}</p>}</ResourceView>);
+    expect(screen.getByRole("heading", { level: 3, name: /表示できません|読み込めません|.+/ })).toHaveClass("ui-unavailable__title");
+    unmount();
+    renderWithIntl(<ResourceView query={query<string>({ data: null })} notFound={notFound} headingLevel={3}>{(data) => <p>{data}</p>}</ResourceView>);
+    expect(screen.getByRole("heading", { level: 3, name: "食品が見つかりません" })).toBeVisible();
   });
 });

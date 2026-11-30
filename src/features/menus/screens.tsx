@@ -77,7 +77,7 @@ export function MenuListScreen() {
           </Button>
           <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
-        <ResourceView query={menus}>
+        <ResourceView query={menus} headingLevel={3}>
           {(list) =>
             list.length === 0 ? (
               <EmptyState

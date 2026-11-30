@@ -1,9 +1,28 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
-import { BackLink } from "./parts";
+import { Button } from "./button";
+import { BackLink, Notice } from "./parts";
 import { Loading, NotFound, Unavailable, type NotFoundProps } from "./states";
+
+/**
+ * The frame's notices slot, for parts deep in the body that report above it.
+ * `undefined` outside a Page; `null` while the slot is not mounted yet.
+ */
+const NoticesSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * Renders its children in the enclosing Page's notices slot (above the
+ * body, in view under the title), or in place outside a Page.
+ */
+export function PageNotices({ children }: { children: ReactNode }) {
+  const slot = useContext(NoticesSlot);
+  if (slot === undefined) return <>{children}</>;
+  return slot ? createPortal(children, slot) : null;
+}
 
 export type PageProps = {
   /** The way back to the page above (UI-3 wording): a detail, edit or new page has one, a top page does not. */
@@ -32,7 +51,9 @@ export type PageProps = {
  * it out.
  */
 export function Page({ back, title, meta, primary, secondary, notices, bar, children }: PageProps) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
+    <NoticesSlot.Provider value={slot}>
     <div className="ui-page">
       {back ? <BackLink href={back.href}>{back.label}</BackLink> : null}
       <header className="ui-page__header">
@@ -47,10 +68,13 @@ export function Page({ back, title, meta, primary, secondary, notices, bar, chil
           </div>
         ) : null}
       </header>
-      <div className="ui-page__notices">{notices}</div>
+      <div className="ui-page__notices" ref={setSlot}>
+        {notices}
+      </div>
       <div className="ui-page__body">{children}</div>
       {bar ? <div className="ui-page__bar">{bar}</div> : null}
     </div>
+    </NoticesSlot.Provider>
   );
 }
 
@@ -67,6 +91,8 @@ export type ResourceViewProps<T> = {
   /** What a `null` answer shows: the standard not-found with the way back to the list. */
   notFound?: NotFoundProps;
   loadingLabel?: ReactNode;
+  /** The level of the Unavailable / NotFound heading: under the page title (2) or inside a card (3). */
+  headingLevel?: 2 | 3 | 4;
   children: (data: T) => ReactNode;
 };
 
@@ -75,17 +101,40 @@ export type ResourceViewProps<T> = {
  * its way; the shared Unavailable with a retry when it failed; the standard
  * not-found for a 404 (unknown and other users' ids alike, spec 4.2); else
  * the data. A failed re-fetch never takes away what is shown (input on the
- * screen stays, spec 13): the data stays and the Unavailable with its retry
- * comes below it (B-040).
+ * screen stays, spec 13): the data stays, a short notice with the retry goes
+ * to the frame's notices slot, in view under the title, and a live region
+ * mounted with the data announces it.
  */
-export function ResourceView<T>({ query, notFound, loadingLabel, children }: ResourceViewProps<T>) {
+export function ResourceView<T>({ query, notFound, loadingLabel, headingLevel, children }: ResourceViewProps<T>) {
+  const t = useTranslations("resourceView");
+  const tUi = useTranslations("ui");
   const retry = () => void query.refetch();
   if (query.isPending) return <Loading label={loadingLabel} />;
-  if (query.data === undefined) return <Unavailable onRetry={retry} />;
+  if (query.data === undefined) return <Unavailable onRetry={retry} headingLevel={headingLevel} />;
+  const stale = query.isError;
   return (
     <>
-      {query.data === null ? notFound ? <NotFound {...notFound} /> : <Unavailable onRetry={retry} /> : children(query.data)}
-      {query.isError ? <Unavailable onRetry={retry} /> : null}
+      {/* Mounted with the data and empty until a re-fetch fails, so the change is announced (lessons). */}
+      <p className="sr-only" role="status">
+        {stale ? t("staleTitle") : ""}
+      </p>
+      {stale ? (
+        <PageNotices>
+          <Notice
+            tone="alert"
+            title={t("staleTitle")}
+            className="ui-resource-stale"
+            action={
+              <Button variant="secondary" onClick={retry}>
+                {tUi("retry")}
+              </Button>
+            }
+          >
+            {t("staleBody")}
+          </Notice>
+        </PageNotices>
+      ) : null}
+      {query.data === null ? notFound ? <NotFound {...notFound} headingLevel={notFound.headingLevel ?? headingLevel} /> : <Unavailable onRetry={retry} headingLevel={headingLevel} /> : children(query.data)}
     </>
   );
 }
