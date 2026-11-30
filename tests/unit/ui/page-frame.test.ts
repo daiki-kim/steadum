@@ -52,7 +52,7 @@ const RESOURCE_VIEWS = [
   "NutritionTargetsScreen",
 ];
 /** The detail screens whose archive card is the shared ArchiveSection (G3). */
-const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/template-editor.tsx"];
+const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/screens.tsx"];
 
 const tracked = (...patterns: string[]) =>
   execFileSync("git", ["ls-files", ...patterns], { cwd: root, encoding: "utf8" })

@@ -39,7 +39,7 @@
   font-size: 0.875rem;
 }
 
-/* The records are shared list rows (UI-5); only their values and the inline correction are drawn here. */
+/* The records are shared list rows (UI-5); only their values are drawn here (the correction is a dialog, UI-6). */
 .body-records {
   margin-bottom: 16px;
 }
@@ -58,8 +58,9 @@
   font-weight: var(--weight-strong);
 }
 
-.body-edit__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* The correction waiting to be saved, under the row's values (as a meal entry's). */
+.body-pending-edit {
+  margin: 0;
+  color: var(--color-tertiary);
+  font-size: 0.8125rem;
 }

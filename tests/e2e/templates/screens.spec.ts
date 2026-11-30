@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
+import { settledBox, waitForLayoutSettled } from "../support/layout";
 import { signIn } from "../support/login";
 
 /**
@@ -47,7 +48,8 @@ async function openTemplate(page: Page, id: string) {
 }
 
 const items = (page: Page) => page.getByRole("list", { name: "テンプレートの種目" }).getByRole("listitem");
-const exercisesRegion = (page: Page) => page.getByRole("region", { name: "種目", exact: true });
+/** The detail's edit form, named by the template's saved name. */
+const form = (page: Page, name: string) => page.getByRole("form", { name: `テンプレート「${name}」` });
 
 async function pick(page: Page, scope: Page | Locator, name: string) {
   await scope.getByRole("button", { name: "種目を追加" }).click();
@@ -144,40 +146,61 @@ test.describe("template detail", () => {
     await expect(items(page)).toHaveCount(2);
   });
 
-  test("name and note save as typed; adding, removing and moving an exercise each save the list", async ({ page, context }) => {
+  test("name, note and exercises are edited on the page and sent together by 「変更を保存」 in the bar; nothing autosaves", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const template = await createTemplate(page);
     await openTemplate(page, template.id);
     await expect(items(page)).toHaveCount(2);
+    const patches: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH" && new URL(request.url()).pathname === `/api/v1/workout-templates/${template.id}`) patches.push(request.postData() ?? "");
+    });
+    // No autosave hint anywhere on the screen.
+    await expect(page.locator("#main")).not.toContainText("自動");
 
-    await page.getByLabel("名称", { exact: true }).fill("Push A");
-    await page.getByLabel("メモ(任意)").fill("胸と肩");
-    await expect.poll(async () => (await readTemplate(page, template.id)).note).toBe("胸と肩");
-    expect((await readTemplate(page, template.id)).name).toBe("Push A");
+    const f = form(page, "Push");
+    await f.getByLabel("名称", { exact: true }).fill("Push A");
+    await f.getByLabel("名称", { exact: true }).blur();
+    await f.getByLabel("メモ(任意)").fill("胸と肩");
+    await f.getByLabel("メモ(任意)").blur();
+    await pick(page, f, DUMBBELL);
+    await f.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
+    await f.getByRole("button", { name: `「${BENCH}」をテンプレートから外す` }).click();
+    await expect(items(page)).toHaveText([new RegExp(DUMBBELL), new RegExp(CROSS)]);
+    // Longer than the old typing pause (800ms): still nothing sent, the bar says it is not saved yet.
+    await page.waitForTimeout(1_500);
+    expect(patches).toEqual([]);
+    expect(await readTemplate(page, template.id)).toMatchObject({ name: "Push", note: "", version: 1 });
+    await expect(page.locator(".ui-submit-bar__state")).toHaveAttribute("data-state", "editing");
+
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    // Saved: the title and the form take the new name.
+    await expect(page.getByRole("heading", { level: 1, name: "Push A" })).toBeVisible();
+    await expect(form(page, "Push A").getByRole("status").first()).toContainText("保存しました");
+    const saved = await readTemplate(page, template.id);
+    expect(saved).toMatchObject({ name: "Push A", note: "胸と肩", version: 2 });
+    expect(saved.exercises.map((exercise) => exercise.name)).toEqual([DUMBBELL, CROSS]);
+    expect(patches).toHaveLength(1);
     await expect(page.getByRole("heading", { level: 1, name: "Push A" })).toBeVisible();
 
-    await pick(page, exercisesRegion(page), DUMBBELL);
-    await expect.poll(() => namesOf(page, template.id)).toEqual([BENCH, CROSS, DUMBBELL]);
-    await page.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
-    await expect.poll(() => namesOf(page, template.id)).toEqual([BENCH, DUMBBELL, CROSS]);
-    await page.getByRole("button", { name: `「${BENCH}」をテンプレートから外す` }).click();
-    await expect.poll(() => namesOf(page, template.id)).toEqual([DUMBBELL, CROSS]);
-    await expect(exercisesRegion(page).getByRole("status").first()).toContainText("保存しました");
-
-    // Emptying the name is refused next to it and not sent.
-    await page.getByLabel("名称", { exact: true }).fill(" ");
-    await page.getByLabel("名称", { exact: true }).blur();
-    await expect(page.getByText("名称を入力してください。")).toBeVisible();
+    // Emptying the name is refused next to it, focused, and not sent.
+    const g = form(page, "Push A");
+    await g.getByLabel("名称", { exact: true }).fill(" ");
+    await g.getByRole("button", { name: "変更を保存", exact: true }).click();
+    await expect(g.getByText("名称を入力してください。")).toBeVisible();
+    await expect(g.getByLabel("名称", { exact: true })).toBeFocused();
+    expect(patches).toHaveLength(1);
     expect((await readTemplate(page, template.id)).name).toBe("Push A");
 
     // A reload shows what the server holds.
     await page.reload();
     await expect(items(page).first()).toContainText(DUMBBELL);
     await expect(page.getByLabel("名称", { exact: true })).toHaveValue("Push A");
+    await expect(page.getByLabel("メモ(任意)")).toHaveValue("胸と肩");
   });
 
-  test("offline: an add and then a move are both saved in order after reconnecting", async ({ page, context }) => {
+  test("offline: the save keeps the input with its state, and is sent once after reconnecting", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const template = await createTemplate(page);
@@ -185,45 +208,24 @@ test.describe("template detail", () => {
     await expect(items(page)).toHaveCount(2);
 
     await context.setOffline(true);
-    await pick(page, exercisesRegion(page), DUMBBELL);
-    await expect(items(page)).toHaveCount(3);
-    await expect(exercisesRegion(page).getByRole("status").first()).toHaveAttribute("data-state", "networkError");
-    // The move is built on the list that already holds the unsent exercise.
-    await page.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
-    await expect(items(page).nth(1)).toContainText(DUMBBELL);
+    const f = form(page, "Push");
+    await f.getByLabel("名称", { exact: true }).fill("Push B");
+    await pick(page, f, DUMBBELL);
+    await f.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    await expect(f.getByRole("status").first()).toHaveAttribute("data-state", "networkError");
+    await expect(f.getByLabel("名称", { exact: true })).toHaveValue("Push B");
+    await expect(items(page)).toHaveText([new RegExp(BENCH), new RegExp(DUMBBELL), new RegExp(CROSS)]);
 
     await context.setOffline(false);
-    await expect.poll(() => namesOf(page, template.id)).toEqual([BENCH, DUMBBELL, CROSS]);
-    await expect(exercisesRegion(page).getByRole("status").first()).toContainText("保存しました");
-    expect((await readTemplate(page, template.id)).version).toBe(3);
-    await expect(page.getByText("ほかの操作で更新")).toHaveCount(0);
-  });
-
-  test("offline: the name, the note and the exercises edited in a row are all saved after reconnecting, without conflicting with each other", async ({ page, context }) => {
-    await signIn(context);
-    await page.goto("/workouts");
-    const template = await createTemplate(page);
-    await openTemplate(page, template.id);
-    await expect(items(page)).toHaveCount(2);
-
-    await context.setOffline(true);
-    await page.getByLabel("名称", { exact: true }).fill("Push B");
-    await page.getByLabel("名称", { exact: true }).blur();
-    await page.getByLabel("メモ(任意)").fill("軽め");
-    await page.getByLabel("メモ(任意)").blur();
-    await page.getByRole("button", { name: `「${CROSS}」を上へ` }).click();
-    await page.getByRole("button", { name: `「${BENCH}」をテンプレートから外す` }).click();
-    await expect(page.getByRole("region", { name: "名称とメモ" }).getByRole("status").first()).toHaveAttribute("data-state", "networkError");
-
-    await context.setOffline(false);
-    await expect.poll(async () => (await readTemplate(page, template.id)).exercises.map((exercise) => exercise.name)).toEqual([CROSS]);
+    await expect.poll(async () => (await readTemplate(page, template.id)).version).toBe(2);
     const saved = await readTemplate(page, template.id);
-    expect(saved).toMatchObject({ name: "Push B", note: "軽め" });
+    expect(saved.name).toBe("Push B");
+    expect(saved.exercises.map((exercise) => exercise.name)).toEqual([BENCH, DUMBBELL, CROSS]);
     await expect(page.getByRole("button", { name: /自分の入力で上書き/ })).toHaveCount(0);
-    await expect(page.getByText("保存できませんでした")).toHaveCount(0);
   });
 
-  test("a move over a list changed elsewhere is a conflict: keeping mine saves my order, using the latest shows theirs", async ({ page, context }) => {
+  test("a save over a change made elsewhere is a conflict: keeping mine saves my input, using the latest shows theirs", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const template = await createTemplate(page, [BENCH, CROSS, DUMBBELL]);
@@ -233,21 +235,127 @@ test.describe("template detail", () => {
     const ids = template.exercises.map((exercise) => exercise.exerciseId);
     expect((await page.request.patch(`/api/v1/workout-templates/${template.id}`, { headers: headers(), data: { version: 1, exerciseIds: ids.slice(0, 2) } })).status()).toBe(200);
 
-    await page.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
-    const region = exercisesRegion(page);
-    await expect(region).toContainText(`${BENCH} · ${CROSS}`);
-    await expect(region).toContainText(`${BENCH} · ${DUMBBELL} · ${CROSS}`);
-    await region.getByRole("button", { name: /自分の入力で上書き/ }).click();
+    const f = form(page, "Push");
+    await f.getByRole("button", { name: `「${DUMBBELL}」を上へ` }).click();
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    const conflict = page.getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toContainText(`Push / ${BENCH} · ${CROSS}`);
+    await expect(conflict).toContainText(`Push / ${BENCH} · ${DUMBBELL} · ${CROSS}`);
+    expect(await namesOf(page, template.id)).toEqual([BENCH, CROSS]);
+    await conflict.getByRole("button", { name: /自分の入力で上書き/ }).click();
     await expect.poll(() => namesOf(page, template.id)).toEqual([BENCH, DUMBBELL, CROSS]);
+    await expect(conflict).toHaveCount(0);
 
     // Again from another tab, then the latest is taken.
     const latest = await readTemplate(page, template.id);
     expect((await page.request.patch(`/api/v1/workout-templates/${template.id}`, { headers: headers(), data: { version: latest.version, exerciseIds: [ids[1]] } })).status()).toBe(200);
-    await page.getByRole("button", { name: `「${CROSS}」を上へ` }).click();
-    await region.getByRole("button", { name: /最新の値を使う/ }).click();
+    await f.getByRole("button", { name: `「${CROSS}」を上へ` }).click();
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    await conflict.getByRole("button", { name: /最新の値を使う/ }).click();
     await expect(items(page)).toHaveCount(1);
     await expect(items(page).first()).toContainText(CROSS);
     expect(await namesOf(page, template.id)).toEqual([CROSS]);
+  });
+
+  test("a template changed elsewhere and read again while editing is a conflict on save, never an overwrite of their change", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const template = await createTemplate(page);
+    await openTemplate(page, template.id);
+    await expect(items(page)).toHaveCount(2);
+    await form(page, "Push").getByLabel("名称", { exact: true }).fill("Mine");
+
+    // Another device renames the template and drops the bench press; this screen then reads it again (reconnect).
+    const ids = template.exercises.map((exercise) => exercise.exerciseId);
+    expect((await page.request.patch(`/api/v1/workout-templates/${template.id}`, { headers: headers(), data: { version: 1, name: "Theirs", exerciseIds: [ids[1]] } })).status()).toBe(200);
+    const reread = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/workout-templates/${template.id}` && response.request().method() === "GET" && response.ok());
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await reread;
+    await expect(page.getByRole("heading", { level: 1, name: "Theirs" })).toBeVisible();
+    const f = form(page, "Theirs");
+    // The input typed before the re-read stays.
+    await expect(f.getByLabel("名称", { exact: true })).toHaveValue("Mine");
+
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    const conflict = page.getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toBeVisible();
+    await expect(conflict).toContainText(`Theirs / ${CROSS}`);
+    await expect(conflict).toContainText("名称・メモだけを上書き(Mine / メモ: —)、種目は最新のまま");
+    const saved = await readTemplate(page, template.id);
+    expect(saved).toMatchObject({ name: "Theirs", version: 2 });
+    expect(saved.exercises.map((exercise) => exercise.name)).toEqual([CROSS]);
+  });
+
+  test("a name saved over another tab's change of the exercises says it overwrites the name and note only, and keeps their exercises", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const template = await createTemplate(page);
+    await openTemplate(page, template.id);
+    await expect(items(page)).toHaveCount(2);
+    const ids = template.exercises.map((exercise) => exercise.exerciseId);
+    expect((await page.request.patch(`/api/v1/workout-templates/${template.id}`, { headers: headers(), data: { version: 1, exerciseIds: [ids[1]] } })).status()).toBe(200);
+
+    const f = form(page, "Push");
+    await f.getByLabel("名称", { exact: true }).fill("Push C");
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    const conflict = page.getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toContainText("名称・メモだけを上書き(Push C / メモ: —)、種目は最新のまま");
+    await expect(conflict).toContainText(`Push / ${CROSS}`);
+    await conflict.getByRole("button", { name: /自分の入力で上書き/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Push C" })).toBeVisible();
+    const saved = await readTemplate(page, template.id);
+    expect(saved.name).toBe("Push C");
+    expect(saved.exercises.map((exercise) => exercise.name)).toEqual([CROSS]);
+  });
+
+  test("leaving with changes not saved asks nothing and sends nothing; a saved but unsent change stays, comes back with the screen, and asks before the tab is left", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const template = await createTemplate(page);
+    await openTemplate(page, template.id);
+    await expect(items(page)).toHaveCount(2);
+    const prompts: string[] = [];
+    page.on("dialog", (dialog) => {
+      prompts.push(dialog.type());
+      void dialog.accept();
+    });
+
+    // (a) Typed, not saved: the back link leaves without a question, nothing is sent, and the screen shows the server's values again.
+    const f = form(page, "Push");
+    await f.getByLabel("名称", { exact: true }).fill("下書き");
+    await f.getByRole("button", { name: `「${BENCH}」をテンプレートから外す` }).click();
+    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
+    await expect(page).toHaveURL(/\/workouts\/templates$/);
+    await expect(page.getByRole("list", { name: "テンプレート一覧" })).toContainText("Push");
+    expect(prompts).toEqual([]);
+    expect(await readTemplate(page, template.id)).toMatchObject({ name: "Push", version: 1 });
+    await page.getByRole("list", { name: "テンプレート一覧" }).getByRole("link", { name: /Push/ }).click();
+    await expect(form(page, "Push").getByLabel("名称", { exact: true })).toHaveValue("Push");
+    await expect(items(page)).toHaveCount(2);
+    await page.reload();
+    expect(prompts).toEqual([]);
+
+    // (b) Saved but not sent (the network fails): the change is kept when leaving and shown again on return; leaving the tab asks first.
+    await expect(items(page)).toHaveCount(2);
+    const api = `**/api/v1/workout-templates/${template.id}`;
+    await page.route(api, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.continue()));
+    await form(page, "Push").getByLabel("名称", { exact: true }).fill("Push D");
+    await form(page, "Push").getByRole("button", { name: "変更を保存", exact: true }).click();
+    await expect(form(page, "Push").getByRole("status").first()).toHaveAttribute("data-state", "networkError");
+    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
+    await expect(page).toHaveURL(/\/workouts\/templates$/);
+    expect(prompts).toEqual([]);
+    await expect(page.getByRole("region", { name: /未送信の変更が \d+ 件あります/ })).toContainText("テンプレート「Push」");
+    await page.goBack();
+    await expect(form(page, "Push").getByLabel("名称", { exact: true })).toHaveValue("Push D");
+    await expect(form(page, "Push").getByRole("status").first()).toHaveAttribute("data-state", "networkError");
+    expect((await readTemplate(page, template.id)).name).toBe("Push");
+    await page.unroute(api);
+    // Reloading asks first; the kept change is sent again after the reload.
+    await page.reload();
+    expect(prompts).toEqual(["beforeunload"]);
+    await expect.poll(async () => (await readTemplate(page, template.id)).name).toBe("Push D");
   });
 
   test("archives after confirming (leaving the list) and restores", async ({ page, context }) => {
@@ -328,10 +436,11 @@ test.describe("template detail", () => {
     const archivedRow = items(page).filter({ hasText: "自作ロウ" });
     await expect(archivedRow).toContainText("アーカイブ済み");
     await page.getByRole("button", { name: "「自作ロウ」を上へ" }).click();
+    await page.getByRole("button", { name: "変更を保存", exact: true }).click();
     await expect.poll(() => namesOf(page, template.id)).toEqual(["自作ロウ", BENCH]);
   });
 
-  test("a refused list is reported once at the top and the template is re-read; discarding it shows the list the server holds", async ({ page, context }) => {
+  test("a refused save is reported once at the top and the template is re-read; discarding it shows what the server holds", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const template = await createTemplate(page);
@@ -345,7 +454,8 @@ test.describe("template detail", () => {
     });
     await page.route(`**/api/v1/workout-templates/${template.id}`, (route) => (route.request().method() === "PATCH" ? route.fulfill(notFound) : route.continue()));
 
-    await page.getByRole("button", { name: `「${CROSS}」を上へ` }).click();
+    await form(page, "Push").getByRole("button", { name: `「${CROSS}」を上へ` }).click();
+    await form(page, "Push").getByRole("button", { name: "変更を保存", exact: true }).click();
     const alert = page.getByRole("alert").filter({ hasText: "対象の記録が見つかりません" });
     await expect(alert).toHaveCount(1);
     await expect.poll(() => reads).toBeGreaterThan(0);
@@ -364,7 +474,7 @@ test.describe("template detail", () => {
     const full = (await response.json()) as Template;
     await openTemplate(page, full.id);
     await expect(items(page)).toHaveCount(50);
-    await expect(exercisesRegion(page).getByRole("button", { name: "種目を追加" })).toBeDisabled();
+    await expect(form(page, "Full").getByRole("button", { name: "種目を追加" })).toBeDisabled();
     await expect(page.getByText("種目は 50 個まで")).toBeVisible();
   });
 
@@ -387,7 +497,7 @@ test.describe("template detail", () => {
 test.describe("mobile (390px)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("create floats above the bottom navigation; the create button and 「種目を追加」 stick at the bottom; nothing scrolls sideways", async ({ page, context }) => {
+  test("create floats above the bottom navigation; the create and save buttons stick at the bottom; nothing scrolls sideways", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const template = await createTemplate(page, [BENCH, CROSS, DUMBBELL]);
@@ -406,12 +516,15 @@ test.describe("mobile (390px)", () => {
     expect(bar.y).toBeGreaterThan(844 - 220);
 
     await openTemplate(page, template.id);
-    await items(page).first().scrollIntoViewIfNeeded();
-    const add = exercisesRegion(page).getByRole("button", { name: "種目を追加" });
-    const addBox = (await add.boundingBox())!;
-    expect(addBox.y + addBox.height).toBeLessThanOrEqual(844);
-    expect(addBox.y).toBeGreaterThan(844 - 220);
-    expect(addBox.height).toBeGreaterThanOrEqual(44);
+    await waitForLayoutSettled(page);
+    // Once the edit form is reached, its save button sticks at the bottom of the screen; 「種目を追加」 is an outlined button in the form.
+    await form(page, "Push").getByLabel("名称", { exact: true }).scrollIntoViewIfNeeded();
+    const save = page.getByRole("button", { name: "変更を保存", exact: true });
+    const saveBox = await settledBox(save);
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(844);
+    expect(saveBox.y).toBeGreaterThan(844 - 220);
+    expect(saveBox.height).toBeGreaterThanOrEqual(44);
+    await expect(form(page, "Push").getByRole("button", { name: "種目を追加" })).toHaveClass(/ui-button--secondary/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
@@ -426,6 +539,12 @@ test.describe("English", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Workout templates" })).toBeVisible();
     await expect(page.getByText("2 exercises")).toBeVisible();
     await openTemplate(page, template.id);
-    await expect(page.getByRole("button", { name: "Move “Cable Crossover” up" })).toBeVisible();
+    const f = page.getByRole("form", { name: "Template “Push”" });
+    await expect(f.getByRole("button", { name: "Move “Cable Crossover” up" })).toBeVisible();
+    await expect(page.locator("#main")).not.toContainText("automatically");
+    await f.getByLabel("Name", { exact: true }).fill("Push E");
+    await f.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Push E" })).toBeVisible();
+    await expect(page.getByRole("form", { name: "Template “Push E”" }).getByRole("status").first()).toContainText("Saved");
   });
 });

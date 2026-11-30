@@ -13,17 +13,20 @@
   },
   "detail": {
     "title": "テンプレートの詳細",
-    "basicsTitle": "名称とメモ",
-    "basicsHint": "入力は自動で保存されます",
+    "editTitle": "テンプレートの編集",
     "notFoundTitle": "テンプレートが見つかりません"
   },
   "form": {
     "createLabel": "新しいテンプレート",
+    "editLabel": "テンプレート「{name}」",
     "name": "名称",
     "nameHint": "{max} 文字まで",
     "note": "メモ(任意)",
     "noteHint": "例: 胸と肩の日",
     "create": "作成する",
+    "save": "変更を保存",
+    "summary": "{name} / {exercises}",
+    "summaryNameOnly": "名称・メモだけを上書き({name} / メモ: {note})、種目は最新のまま",
     "errors": {
       "name": {
         "required": "名称を入力してください。",
@@ -37,7 +40,6 @@
     "title": "種目",
     "label": "テンプレートの種目",
     "hint": "上から順にセッションへ並びます(最大 {max} 種目)",
-    "hintAutosave": "上から順にセッションへ並びます(最大 {max} 種目・自動保存)",
     "empty": "まだ種目がありません",
     "add": "種目を追加",
     "full": "種目は {max} 個まで",
