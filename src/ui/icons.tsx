@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-export type IconName = "today" | "workouts" | "meals" | "progress" | "settings" | "close";
+export type IconName = "today" | "workouts" | "meals" | "progress" | "settings" | "close" | "chevron";
 
 /** 24px stroke icons drawn in-house (no icon font); always decorative next to a text label. */
 const paths: Record<IconName, string[]> = {
@@ -10,6 +10,7 @@ const paths: Record<IconName, string[]> = {
   progress: ["M3 17l6-6 4 4 8-8", "M15 7h6v6"],
   settings: ["M4 6h10", "M18 6h2", "M4 12h4", "M12 12h8", "M4 18h12", "M20 18h0", "M16 4v4", "M10 10v4", "M18 16v4"],
   close: ["M6 6l12 12", "M18 6 6 18"],
+  chevron: ["M9 6l6 6-6 6"],
 };
 
 export function Icon({ name, ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {

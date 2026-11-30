@@ -228,8 +228,68 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   readState: word("unavailable|loading|not-?found"),
   archiveSection: word("archive|archive-?section|archive-?controls"),
   // A block named as a row (`.ex-row`, `.wk-day-row__name`, `.x-list-item`), or one of the record blocks the rows replaced.
-  listRow: /^(?:[a-z0-9-]*-)?(?:rows?|list-?rows?|list-?items?)(?=$|__|--)|^(?:ml-entry|body-record|wh-session)(?=$|__|--)/,
+  // UI-9: and a list container named as the ones the rows replaced (`.ex-list`, `.ml-entries`, `.wk-day-list`), a whole block only:
+  // a two-word block (`.wk-entry-list`, `.fd-serving-list`) is a list of another kind.
+  listRow:
+    /^(?:[a-z0-9-]*-)?(?:rows?|list-?rows?|list-?items?)(?=$|__|--)|^(?:ml-entry|body-record|wh-session)(?=$|__|--)|^[a-z0-9]+-(?:day-|template-)?(?:list|entries|records|sessions)$/,
 };
+
+/** Declarations that draw a row or a list's surface: padding, a radius or a background. */
+const rowSurface = /^(?:padding(?:-[a-z]+)*|border(?:-[a-z]+)*-radius|background(?:-[a-z]+)*)$/;
+
+/**
+ * The opening tags of `<List` and `<ListRow` in a source, each bounded to its own element: the tag ends at the
+ * first `>` outside strings, comments and braces, so a prop holding JSX or an arrow (`actions={<Button …>}`)
+ * stays inside it. `classNames` are the tag's own `className=` values (a nested element's are left out).
+ */
+function listTags(source: string): Array<{ tag: string; classNames: string[] }> {
+  const out: Array<{ tag: string; classNames: string[] }> = [];
+  for (const match of source.matchAll(/<(List(?:Row)?)\b/g)) {
+    let depth = 0;
+    const classNames: string[] = [];
+    for (let i = match.index! + match[0].length; i < source.length; i++) {
+      const char = source[i]!;
+      if (char === '"' || char === "'" || char === "`") {
+        i = source.indexOf(char, i + 1);
+        if (i < 0) break;
+      } else if (depth > 0 && source.startsWith("//", i)) i = source.indexOf("\n", i);
+      else if (depth > 0 && source.startsWith("/*", i)) i = source.indexOf("*/", i) + 1;
+      else if (char === "{") depth += 1;
+      else if (char === "}") depth -= 1;
+      else if (char === ">" && depth === 0) {
+        out.push({ tag: match[1]!, classNames });
+        break;
+      } else if (depth === 0 && source.startsWith("className=", i) && /\s/.test(source[i - 1]!)) {
+        const value = /^className=(?:"([^"]*)"|\{\s*"([^"]*)"\s*\}|\{\s*`([^`]*)`\s*\})/.exec(source.slice(i));
+        if (value) classNames.push((value[1] ?? value[2] ?? value[3] ?? "").replace(/\$\{[^}]*\}/g, " "));
+      }
+      if (i < 0) break;
+    }
+  }
+  return out;
+}
+
+/** Feature classes handed to the shared list or row (`className="…"`, `{"…"}` or a template's static words). */
+function classNamesPassedToLists(sources: Array<{ file: string; source: string }>): Set<string> {
+  const out = new Set<string>();
+  for (const { source } of sources) {
+    for (const { classNames } of listTags(source)) {
+      for (const name of classNames.join(" ").split(/\s+/)) if (/^[a-z][a-z0-9_-]*$/.test(name) && !name.startsWith("ui-")) out.add(name);
+    }
+  }
+  return out;
+}
+
+const PASSED_CLASSES = classNamesPassedToLists(
+  execFileSync("git", ["ls-files", "src/*.tsx"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file && !file.endsWith(".test.tsx"))
+    .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") })),
+);
+
+/** The classes of each selector's subject (its last compound), the element the rule draws. */
+const subjectClasses = (selector: string) =>
+  selector.split(",").flatMap((part) => [...(part.trim().split(/\s*[\s>+~]\s*/).at(-1) ?? "").matchAll(/\.([a-z][a-z0-9_-]*)/g)].map((m) => m[1]!));
 
 /** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
 function insetSides(value: string): [string, string, string, string] {
@@ -271,10 +331,16 @@ const NOT_PARTS: Record<string, string> = {
   "src/features/settings/settings.css .settings-account__unavailable": "the Google account line's error text, not a read state",
   "src/features/meals/meals.css .ml-header": "the Meals day screen's own header (a day screen keeps its layout, UX-1)",
   "src/features/today/today.css .td-header": "the Today screen's own header (a dashboard keeps its layout, UX-5)",
+  "src/features/today/today.css .td-grid > .td-records": "Today's records group (a Section lending its grid to the page, UX-5), not a list",
+  "src/features/workouts/history/history.css .wh-list": "the history's wrapper around the shared list and its load-more button, not the list",
 };
 
 /** Rules of feature sheets that draw one of the shared parts again (by name or by look), or restyle a shared one. */
-function redefinedParts(list: { file: string; css: string }[], exceptions: Record<string, string> = NOT_PARTS): Array<{ file: string; part: SharedPart; why: string }> {
+function redefinedParts(
+  list: { file: string; css: string }[],
+  exceptions: Record<string, string> = NOT_PARTS,
+  passed: Set<string> = PASSED_CLASSES,
+): Array<{ file: string; part: SharedPart; why: string }> {
   const bad: Array<{ file: string; part: SharedPart; why: string }> = [];
   for (const { file, css } of list) {
     for (const [, rawSelector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -313,9 +379,13 @@ function redefinedParts(list: { file: string; css: string }[], exceptions: Recor
         // The frame's spacing is what keeps every title at one place: no feature rule changes it, placement included.
         // The gap between rows is the list's own spacing (one for every list), not a placement.
         const restyles = part === "page" ? found.length > 0 : part === "listRow" ? visual.length > 0 || found.some((d) => d.property === "gap") : visual.length > 0;
-        const why = UI_CLASSES[part].test(selector) && restyles
+        // A container named as a list draws the list's spacing too (its gap is the list's own, as for `.ui-list`).
+        const named = part === "listRow" ? restyles : visual.length > 0;
+        // UI-9: a class passed into List or ListRow (className) draws the shared list or row when it paints its surface.
+        const passedRestyle = part === "listRow" && subjectClasses(selector).some((name) => passed.has(name)) && found.some((d) => rowSurface.test(d.property));
+        const why = (UI_CLASSES[part].test(selector) && restyles) || passedRestyle
           ? "restyles the shared part"
-          : own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
+          : own.some((name) => PART_NAMES[part].test(name)) && named
             ? "named as the part"
             : looks[part]
               ? "drawn like the part"
@@ -768,5 +838,63 @@ describe("style contract", () => {
     expect(partsOf(".ex-filters__row { display: flex; } .body-value { font-size: 1.125rem; } .wh-exercise { padding: 0 12px; }")).toEqual([]);
     expect(partsOf(".mn-totals__item { padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-surface-high); }")).toEqual([]);
     expect(partsOf(".ui-listbox { color: red; } .wk-set { padding: 8px; border-radius: var(--radius-card); background: var(--color-surface); }")).toEqual([]);
+  });
+
+  it("catches the list containers the rows replaced: legacy or renamed (UI-9)", () => {
+    const partsOf = (css: string) => [...new Set(redefinedParts(one(css)).map((d) => d.part))];
+    const cases: string[] = [
+      // Every container UI-5 removed, as it was written.
+      ".ex-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }",
+      ".fd-list[aria-busy=\"true\"] { opacity: 0.7; }",
+      ".tp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
+      ".mn-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }",
+      ".ml-entries { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }",
+      ".wh-sessions { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }",
+      ".wk-day-list { display: grid; gap: 8px; }",
+      ".wk-template-list { display: grid; gap: 8px; list-style: none; }",
+      // Renamed copies, the list's own spacing included.
+      ".body-records { padding: 0; }",
+      ".x-list { gap: 0; }",
+      ".goal-entries { list-style: none; }",
+      ".x-sessions { grid-template-columns: 1fr; }",
+    ];
+    for (const css of cases) expect(partsOf(css), css).toContain("listRow");
+    // Placing a container, and lists of another kind (a two-word block: the session's entries, a food's servings), are fine.
+    expect(partsOf(".body-records { margin-bottom: 16px; } .x > .ex-list { grid-column: 1 / -1; }")).toEqual([]);
+    expect(partsOf(".wk-entry-list { display: grid; gap: 16px; list-style: none; } .fd-serving-list { display: grid; }")).toEqual([]);
+  });
+
+  it("catches a feature class passed to List or ListRow that draws the row or list again (UI-9)", () => {
+    const passed = classNamesPassedToLists([
+      { file: "a.tsx", source: `<List className="x-rows" aria-label={t("a")}>\n  <ListRow\n    title="a"\n    className={"x-tile x-tile--wide"}\n    actions={<Button className="x-button" onClick={() => go(a > b)}>a</Button>}\n  />\n</List>` },
+      { file: "b.tsx", source: "<ListRow className={`x-entry ${tone}`} title={name} />\n<Listing className=\"x-other\" />" },
+    ]);
+    expect([...passed].sort()).toEqual(["x-entry", "x-rows", "x-tile", "x-tile--wide"]);
+    const partsOf = (css: string) => [...new Set(redefinedParts(one(css), NOT_PARTS, passed).map((d) => d.part))];
+    for (const css of [
+      ".x-tile { padding: 0; }",
+      ".x .x-tile:hover { background: none; }",
+      ".x-tile--wide { border-radius: 0; }",
+      ".x-entry { background-color: transparent; }",
+      ".x-rows { padding-inline: 8px; }",
+      ".x-other, .x-tile { border-top-left-radius: 0; }",
+    ]) {
+      expect(partsOf(css), css).toContain("listRow");
+    }
+    // Placing it, content inside it, and a class passed elsewhere are fine.
+    expect(partsOf(".x-tile { margin-top: 8px; grid-column: 1 / -1; } .x-tile .x-value { padding: 4px; background: none; } .x-button { padding: 0; }")).toEqual([]);
+  });
+
+  it("reads every className passed to List and ListRow in the app's components (UI-9)", () => {
+    const sources = execFileSync("git", ["ls-files", "src/*.tsx"], { cwd: root, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && !file.endsWith(".test.tsx"))
+      .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+    expect(sources.length).toBeGreaterThan(50);
+    for (const { file, source } of sources) {
+      // One parsed opening tag per raw `<List` / `<ListRow`, each bounded to its own element.
+      expect(listTags(source).length, file).toBe(source.match(/<List(?:Row)?\b/g)?.length ?? 0);
+    }
+    expect(PASSED_CLASSES.size).toBeGreaterThan(0);
   });
 });

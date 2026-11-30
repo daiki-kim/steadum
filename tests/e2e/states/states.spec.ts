@@ -276,7 +276,7 @@ const broken = (page: Page, selector: string) =>
       const content = el.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
       const overflow = el.scrollWidth > el.clientWidth;
       // Its box also stays inside the card around it.
-      const card = el.closest(".ml-macro, .ml-intake__item, .ml-meal, .wk-template, .ui-card")?.getBoundingClientRect();
+      const card = el.closest(".ml-macro, .ml-intake__item, .ml-meal, .ui-list-row, .ui-card")?.getBoundingClientRect();
       const box = el.getBoundingClientRect();
       const outside = card ? box.right > card.right + 0.5 || box.left < card.left - 0.5 : false;
       return overflow || content > line * 1.5 || outside ? [`${el.className} "${el.textContent?.trim()}" ${Math.round(content)}px/${line}px overflow=${overflow} outside=${outside}`] : [];

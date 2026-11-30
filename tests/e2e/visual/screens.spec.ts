@@ -144,7 +144,7 @@ for (const size of WIDTHS) {
         // The area nav (UX-1) above the day, the seeded session and template on the fixed day.
         await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "筋トレのメニュー" })).toBeVisible();
         await expect(page.locator(".wk-day__list .ui-list-row").first()).toBeVisible();
-        await expect(page.locator(".wk-template").first()).toBeVisible();
+        await expect(page.locator(".wk-day__start .ui-list-row").first()).toBeVisible();
         // The shared day navigation (UX-11) on the fixed day, as today.
         await expect(page.locator(".ui-daynav time")).toHaveText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
         await expect(page.locator(".ui-daynav__badge")).toBeVisible();

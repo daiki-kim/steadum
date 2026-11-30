@@ -9,7 +9,7 @@ import { useSaveAction } from "@/client/use-save-field";
 import { NEW_TEMPLATE_HREF } from "@/features/templates";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
 import { formatDay, toLocalDate } from "@/shared/time";
-import { Button, Dialog, Loading, Unavailable } from "@/ui";
+import { Button, Dialog, List, ListRow, Loading, Unavailable } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { DISCARD_ACTIVE_SLOT, START_SLOT, useJobs } from "./jobs";
@@ -191,12 +191,17 @@ export function StartConflict({
   );
 }
 
-export function TemplateList({ onStart, busy }: { onStart: (template: Template) => void; busy: boolean }) {
+/**
+ * The templates to start a session from: one shared row each (UI-9), the start as the row's action.
+ * `headingLevel` is its read failure's title level, one below the subtitle above the list (h4 on the
+ * Workouts day under its h3, h5 on Today under its h4).
+ */
+export function TemplateList({ onStart, busy, headingLevel }: { onStart: (template: Template) => void; busy: boolean; headingLevel: 4 | 5 }) {
   const t = useTranslations("workouts.start");
   const templates = useTemplates();
   const summary = useTemplateExercisesSummary();
   if (templates.isPending) return <Loading />;
-  if (templates.isError) return <Unavailable headingLevel={4} onRetry={() => void templates.refetch()} />;
+  if (templates.isError) return <Unavailable headingLevel={headingLevel} onRetry={() => void templates.refetch()} />;
   const live = templates.data.filter((template) => !template.archived);
   if (live.length === 0) {
     return (
@@ -209,28 +214,25 @@ export function TemplateList({ onStart, busy }: { onStart: (template: Template) 
     );
   }
   return (
-    <ul className="wk-template-list" aria-label={t("templatesTitle")}>
+    <List aria-label={t("templatesTitle")}>
       {live.map((template) => (
-        <li key={template.id} className="wk-template">
-          <div className="wk-template__body">
-            <span className="wk-template__name">{template.name}</span>
-            <span className="wk-template__meta">
-              {template.exercises.length === 0
-                ? t("templateEmpty")
-                : summary(template.exercises.map((exercise) => exercise.name))}
-            </span>
-          </div>
-          <Button
-            variant="secondary"
-            aria-label={t("fromTemplate", { name: template.name })}
-            disabled={busy}
-            data-start-trigger={startTrigger(template.id)}
-            onClick={() => onStart(template)}
-          >
-            {t("fromTemplateShort")}
-          </Button>
-        </li>
+        <ListRow
+          key={template.id}
+          title={template.name}
+          meta={template.exercises.length === 0 ? t("templateEmpty") : summary(template.exercises.map((exercise) => exercise.name))}
+          actions={
+            <Button
+              variant="secondary"
+              aria-label={t("fromTemplate", { name: template.name })}
+              disabled={busy}
+              data-start-trigger={startTrigger(template.id)}
+              onClick={() => onStart(template)}
+            >
+              {t("fromTemplateShort")}
+            </Button>
+          }
+        />
       ))}
-    </ul>
+    </List>
   );
 }

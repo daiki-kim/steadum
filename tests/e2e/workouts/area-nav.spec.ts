@@ -168,7 +168,7 @@ test.describe("short copy (copy rules)", () => {
     await page.goto("/workouts");
     const start = page.getByRole("list", { name: "テンプレートから開始" });
     await expect(start.getByText("全身")).toBeVisible();
-    const startMeta = start.locator(".wk-template__meta");
+    const startMeta = start.locator(".ui-list-row__meta");
     await expect(startMeta).toBeVisible();
     await expect(startMeta).toHaveText(/^5 種目 · .+ · .+ · .+ ほか 2 件$/);
     await expect(page.getByText("画面を閉じても")).toHaveCount(0);

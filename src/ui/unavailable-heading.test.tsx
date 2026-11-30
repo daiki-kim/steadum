@@ -12,7 +12,7 @@ describe("Unavailable headingLevel", () => {
     expect(screen.getByRole("alert").querySelector(".ui-unavailable__title")!.tagName).toBe("H2");
   });
 
-  it.each([3, 4] as const)("takes level %i inside a group or a card", (level) => {
+  it.each([3, 4, 5] as const)("takes level %i inside a group, a card or under a card's subtitle (UI-9)", (level) => {
     renderWithIntl(<Unavailable headingLevel={level} />);
     const title = screen.getByRole("heading", { level });
     expect(title).toHaveClass("ui-unavailable__title");

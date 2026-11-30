@@ -70,7 +70,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
       )}
       {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
       <h4 className="td-subtitle">{ts("templatesTitle")}</h4>
-      <TemplateList onStart={(template) => onStart(template.id)} busy={busy} />
+      <TemplateList onStart={(template) => onStart(template.id)} busy={busy} headingLevel={5} />
       {session ? (
         // Starting while one is in progress asks first (resume, or discard it and start).
         <Button variant="secondary" className="td-workout__empty" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => onStart(null)}>

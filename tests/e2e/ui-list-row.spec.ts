@@ -57,6 +57,8 @@ type ListCase = {
   link: boolean;
   /** The row carries secondary actions. */
   actions: boolean;
+  /** The card is the start panel of the Workouts day (the feature panel, its own 10px radius) rather than a plain card. */
+  featureCard?: boolean;
 };
 
 const LISTS: ListCase[] = [
@@ -68,6 +70,9 @@ const LISTS: ListCase[] = [
   { name: "workout day", path: "/workouts", list: (p) => p.locator(".wk-day__list .ui-list"), link: true, actions: false },
   { name: "meal entries", path: "/meals", list: (p) => p.locator('[data-meal="breakfast"] .ui-list'), link: false, actions: true },
   { name: "body records", path: "/progress/body", list: (p) => p.locator(".body-screen__list .ui-list"), link: false, actions: true },
+  // UI-9: the templates to start from, beside the workout day's sessions and on Today; the start is the row's action.
+  { name: "start from a template (workouts day)", path: "/workouts", list: (p) => p.locator(".wk-day__start .ui-list"), link: false, actions: true, featureCard: true },
+  { name: "start from a template (today)", path: "/today", list: (p) => p.getByTestId("today-workout").locator(".ui-list"), link: false, actions: true },
 ];
 
 /** The computed look and box of a row and its parts, and the surface it sits on. */
@@ -117,7 +122,7 @@ for (const viewport of [
     test.describe(`${viewport.width}px ${locale}`, () => {
       test.use({ viewport });
 
-      test("the eight lists draw one row: padding, radius, surface, inside a card, name line, meta, actions at the end (UI-5)", async ({ page, context }) => {
+      test("the lists draw one row: padding, radius, surface, inside a card, name line, meta, actions at the end (UI-5)", async ({ page, context }) => {
         await signIn(context);
         await useLocale(page, locale);
         await seed(page);
@@ -135,7 +140,7 @@ for (const viewport of [
           expect(m.background, list.name).toBe(SURFACE);
           expect(m.overflow, `${list.name} does not scroll sideways`).toBeLessThanOrEqual(0);
           // Always inside a card: the card surface, its 1px line and radius.
-          expect(m.card, list.name).toMatchObject({ background: CARD, border: "1px solid", radius: "8px", isBody: false });
+          expect(m.card, list.name).toMatchObject({ background: CARD, border: "1px solid", radius: list.featureCard ? "10px" : "8px", isBody: false });
           // The name line starts at the row's padding, in one size and weight.
           expect(m.title!.box!.x - m.row!.x, `${list.name} title x`).toBeCloseTo(16, 0);
           expect(m.title!.box!.y - m.row!.y, `${list.name} title y`).toBeGreaterThanOrEqual(13.5);
@@ -175,6 +180,99 @@ for (const viewport of [
           expect(new Set(widths).size, `row widths ${widths.join(", ")}`).toBe(1);
         }
       });
+
+      test("a template row starts its session from the row's action, named with the template (UI-9)", async ({ page, context }) => {
+        await signIn(context);
+        await useLocale(page, locale);
+        await seed(page);
+        const name = locale === "en" ? 'Start with template "胸の日"' : "テンプレート「胸の日」で開始";
+        const short = locale === "en" ? "Start" : "開始";
+        for (const path of ["/workouts", "/today"]) {
+          await page.goto(path);
+          const list = page.getByRole("list", { name: locale === "en" ? "Start from a template" : "テンプレートから開始" });
+          const row = list.locator(":scope > .ui-list-row").filter({ hasText: "胸の日" });
+          await expect(row, path).toBeVisible();
+          // The main part is not a link or button: the start is the one action, at the end of the row's actions.
+          await expect(row.locator(":scope > .ui-list-row__main")).toHaveJSProperty("tagName", "DIV");
+          const start = row.locator(":scope > .ui-list-row__actions").getByRole("button", { name });
+          await expect(start).toBeVisible();
+          await expect(start).toHaveText(short);
+          await expect(row.locator(".ui-list-row__meta")).toHaveText(/ · Barbell Bench Press$/);
+          // One line inside the row (B-062: the ja label broke mid-word at 390px).
+          const fits = await start.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height < 56);
+          expect(fits, path).toBe(true);
+        }
+        // It starts the session from the template.
+        await page.goto("/workouts");
+        await page.getByRole("button", { name }).click();
+        await expect(page).toHaveURL(/\/workouts\/sessions\//);
+      });
+
+      test("the workout day's 「開く」/「再開する」 reads as an action: a trailing chevron, not a figure (UI-9)", async ({ page, context }) => {
+        await signIn(context);
+        await useLocale(page, locale);
+        await seed(page);
+        await page.goto("/workouts");
+        const row = page.locator(".wk-day__list .ui-list > .ui-list-row").first();
+        await expect(row).toBeVisible();
+        const aside = row.locator(".ui-list-row__aside");
+        await expect(aside).toHaveText(locale === "en" ? "Open" : "開く");
+        await expect(aside).toHaveClass(/ui-list-row__aside--action/);
+        const chevron = aside.locator("svg");
+        await expect(chevron).toBeVisible();
+        await expect(chevron).toHaveAttribute("aria-hidden", "true");
+        const look = await aside.evaluate((el) => {
+          const icon = el.querySelector("svg")!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(el.firstChild!);
+          const words = text.getBoundingClientRect();
+          return { iconLeft: icon.left, wordsRight: words.right, iconWidth: icon.width, color: getComputedStyle(el).color, weight: getComputedStyle(el).fontWeight };
+        });
+        // After the word, small, in the muted text color at body weight (subtle, not a bold figure).
+        expect(look.iconLeft).toBeGreaterThanOrEqual(look.wordsRight);
+        expect(look.iconWidth).toBeLessThanOrEqual(18);
+        expect(look.color).toBe(MUTED);
+        expect(Number(look.weight)).toBeLessThan(590);
+        // The link's name stays its text (the chevron is decoration).
+        await expect(row.getByRole("link")).toHaveAccessibleName(/^胸トレ/);
+        // A figure (the history's duration) keeps its plain look: no chevron.
+        await page.goto("/workouts/history");
+        const figure = page.locator(".ui-list > .ui-list-row .ui-list-row__aside").first();
+        await expect(figure).toBeVisible();
+        await expect(figure.locator("svg")).toHaveCount(0);
+        await expect(figure).not.toHaveClass(/ui-list-row__aside--action/);
+      });
+
     });
   }
 }
+
+test("hover lights only the part that opens: the whole row when it is the link, only the main part when actions follow (UI-9)", async ({ page }) => {
+  await page.goto("/ui-fixtures");
+  const HIGH = "rgb(29, 32, 36)";
+  const NONE = "rgba(0, 0, 0, 0)";
+  const list = page.getByRole("list", { name: "行の一覧" });
+  const alone = list.locator(":scope > .ui-list-row").filter({ hasText: "行のリンク" });
+  const split = list.locator(":scope > .ui-list-row").filter({ hasText: "行のボタン" });
+  const background = (locator: typeof alone) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const target = split.locator(":scope > .ui-list-row__target");
+  const action = split.getByRole("button", { name: "行の操作" });
+  await expect(action).toBeVisible();
+
+  // A row that only opens something: the whole row lights up.
+  await alone.locator(".ui-list-row__target").hover();
+  await expect.poll(() => background(alone)).toBe(HIGH);
+
+  // A row with actions: hovering its main part lights that part only, its actions stay on the row's surface.
+  await target.hover();
+  await expect.poll(() => background(target)).toBe(HIGH);
+  expect(await background(split)).toBe(SURFACE);
+  const lit = (await target.boundingBox())!;
+  const actions = (await split.locator(":scope > .ui-list-row__actions").boundingBox())!;
+  expect(lit.y + lit.height).toBeLessThanOrEqual(actions.y + 0.5);
+
+  // Hovering an action lights neither the row nor its main part.
+  await action.hover();
+  await expect.poll(() => background(target)).toBe(NONE);
+  expect(await background(split)).toBe(SURFACE);
+});
