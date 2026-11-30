@@ -1,12 +1,6 @@
 {
   "day": {
     "title": "筋トレ",
-    "today": "今日",
-    "otherDay": "日付",
-    "dayNav": "日付の移動",
-    "previous": "前の日",
-    "next": "次の日",
-    "backToToday": "今日へ",
     "resumeActive": "セッションを再開",
     "activeLabel": "進行中のセッション",
     "listTitle": "この日のセッション",

@@ -1,6 +1,7 @@
 export { AreaNav, areaSectionOf, type AreaSection } from "./area-nav";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Card, type CardProps } from "./card";
+export { DayNav, type DayNavProps } from "./day-nav";
 export { Dialog, type DialogProps } from "./dialog";
 export { NumberField, TextField, type NumberFieldProps, type TextFieldProps } from "./field";
 export { Icon, type IconName } from "./icons";

@@ -20,41 +20,6 @@
   margin: 0;
 }
 
-.ml-daynav {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-low);
-}
-
-.ml-daynav__date {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--font-display-stack);
-  font-weight: var(--weight-strong);
-  text-align: center;
-}
-
-.ml-daynav__step {
-  white-space: nowrap;
-}
-
-/* "Go to today" is a move between days, so it is a button-shaped link (copy guidelines 4), with the reason for holding the day beside it. */
-.ml-today-link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  margin: 0;
-}
-
 .ml-badge {
   display: inline-flex;
   align-items: center;
@@ -578,10 +543,6 @@
   .ml-page {
     padding-bottom: calc(var(--tap-target) + 32px);
   }
-
-  .ml-daynav__step {
-    padding-inline: 10px;
-  }
 }
 
 /* PC: the adds stay in the page, right-aligned above the summary and the meals (QA-3). A fixed bar in the
@@ -601,10 +562,6 @@
 .ml-other-days__item {
   display: grid;
   gap: 4px;
-}
-
-.ml-today-link__why {
-  color: var(--color-text-muted);
 }
 
 /* Records left on a future day by a time zone change (spec 7.4, GAP-5): why the day has records and no add. */

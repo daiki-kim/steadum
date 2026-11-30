@@ -195,7 +195,7 @@ test.describe("an expansion across midnight on /meals", () => {
     await dialog.getByRole("button", { name: "閉じる" }).click();
     await page.clock.fastForward(60_000);
     await expect(dayNav(page).locator("time")).toHaveAttribute("datetime", first);
-    await expect(page.locator(".ml-today-link")).toContainText("未保存の変更があるため、この日を表示しています。");
+    await expect(page.locator(".ui-daynav-today")).toContainText("未保存の変更があるため、この日を表示しています。");
     const pending = meal(page, "夕食").getByRole("listitem").filter({ hasText: "メニュー「朝定食」の追加(未保存)" });
     await expect(pending).toBeVisible();
     await pending.getByRole("button", { name: /再試行/ }).click();

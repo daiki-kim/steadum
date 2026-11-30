@@ -1,0 +1,10 @@
+{
+  "label": "Change day",
+  "previous": "Previous day",
+  "previousLabel": "Previous day ({date})",
+  "next": "Next day",
+  "nextLabel": "Next day ({date})",
+  "noFuture": "You cannot move past today.",
+  "today": "Today",
+  "toToday": "Go to today"
+}

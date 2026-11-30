@@ -729,7 +729,7 @@ test.describe("across midnight on /meals", () => {
         await dialog.getByRole("button", { name: "閉じる" }).click();
         // Still unsent: the screen stays on the day it was made on, says why, links to today's own URL, and keeps the row and its retry.
         await expect(dayNav(page).locator("time")).toHaveAttribute("datetime", today);
-        await expect(page.locator(".ml-today-link")).toContainText("未保存の変更があるため、この日を表示しています。");
+        await expect(page.locator(".ui-daynav-today")).toContainText("未保存の変更があるため、この日を表示しています。");
         await expect(page.getByRole("link", { name: "今日へ", exact: true })).toHaveAttribute("href", `/meals/${addDays(today, 1)}`);
         const pending = meal(page, "夕食").getByRole("listitem").filter({ hasText: "(未保存)" });
         await pending.getByRole("button", { name: /再試行/ }).click();
@@ -831,7 +831,7 @@ for (const width of [1024, 1280]) {
         const overlaps = await page.evaluate(() => {
           const bar = Array.from(document.querySelectorAll(".ml-add-bar")).find((el) => el.checkVisibility())!.getBoundingClientRect();
           const hits = (r: DOMRect) => r.width > 0 && r.height > 0 && r.left < bar.right && bar.left < r.right && r.top < bar.bottom && bar.top < r.bottom;
-          return Array.from(document.querySelectorAll("#main .ml-meal, #main .ml-layout > *, #main .ml-disclaimer, #main .ml-daynav, #main .ml-header"))
+          return Array.from(document.querySelectorAll("#main .ml-meal, #main .ml-layout > *, #main .ml-disclaimer, #main .ui-daynav, #main .ml-header"))
             .filter((el) => hits(el.getBoundingClientRect()))
             .map((el) => el.className);
         });

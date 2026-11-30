@@ -11,7 +11,8 @@ import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
-import { Button, EmptyState, Loading, Unavailable } from "@/ui";
+import { dayNavigation } from "@/shared/time";
+import { Button, DayNav, EmptyState, Loading, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -21,7 +22,7 @@ import { DayHoldContext } from "./day-hold";
 import { DaySummary, TotalValue } from "./day-summary";
 import { EntryRow } from "./entry-row";
 import { MenuAddDialog, PendingExpansionRow, usePendingExpansions, type PendingExpansion } from "./menu-add";
-import { dayNavigation, mealsHref } from "./model";
+import { mealsHref } from "./model";
 import { FOOD_DAYS_KEY, useFoodDay } from "./queries";
 
 import "./meals.css";
@@ -165,7 +166,7 @@ export function MealDayScreen({
   const timeZone = useUserTimeZone();
   // The live today (the next-day link, the future check); the shown day below may be held on the old one.
   const today = useOwnerToday(initialToday);
-  const noFutureId = useId();
+  const otherDaysId = useId();
   const [adding, setAdding] = useState<{ key: number; meal: Meal; foodId?: string } | null>(null);
   // "Add from a menu": `meal` is the section that opened it (none from the bottom button on today: the adder picks one by the hour).
   const [addingMenu, setAddingMenu] = useState<{ key: number; meal?: Meal } | null>(null);
@@ -278,38 +279,16 @@ export function MealDayScreen({
         <div className="ml-header">
           <h1 className="ui-page-title ml-header__title">{t("title")}</h1>
         </div>
-        <div className="ml-daynav" role="navigation" aria-label={t("dayNav.label")}>
-          <Link className="ui-button ui-button--secondary ml-daynav__step" href={mealsHref(nav.previous)} aria-label={t("dayNav.previousLabel", { date: dateText(nav.previous) })}>
-            <span aria-hidden="true">←</span> {t("dayNav.previous")}
-          </Link>
-          <p className="ml-daynav__date">
-            <time dateTime={date}>{dateText(date)}</time>
-            {nav.isToday ? <span className="ml-badge">{t("todayBadge")}</span> : null}
-          </p>
-          {nav.next ? (
-            <Link className="ui-button ui-button--secondary ml-daynav__step" href={mealsHref(nav.next)} aria-label={t("dayNav.nextLabel", { date: dateText(nav.next) })}>
-              {t("dayNav.next")} <span aria-hidden="true">→</span>
-            </Link>
-          ) : (
-            <>
-              <Button variant="secondary" className="ml-daynav__step" disabled aria-describedby={noFutureId}>
-                {t("dayNav.next")} <span aria-hidden="true">→</span>
-              </Button>
-              <span className="sr-only" id={noFutureId}>
-                {t("dayNav.noFuture")}
-              </span>
-            </>
-          )}
-        </div>
-        {!nav.isToday ? (
-          <p className="ml-today-link">
-            {/* `/meals` kept on an earlier day (a dialog or unsent change holds it): say why, and link to today's own URL. */}
-            {dated === undefined ? <span className="ml-today-link__why">{t("dayNav.held")}</span> : null}
-            <Link className="ui-button ui-button--secondary" href={mealsHref(dated === undefined ? today : undefined)}>
-              {t("dayNav.toToday")}
-            </Link>
-          </p>
-        ) : null}
+        <DayNav
+          date={date}
+          previous={nav.previous}
+          next={nav.next}
+          isToday={nav.isToday}
+          href={mealsHref}
+          // A past or future day leads to today's own URL; `/meals` kept on an earlier day (a dialog or unsent change holds it) says why.
+          todayHref={nav.isToday ? null : mealsHref(dated === undefined ? today : undefined)}
+          note={dated === undefined ? t("dayNav.held") : undefined}
+        />
         {/* The adds, where they are seen in the order of the page (QA-5): on a PC in the page right after the day
             navigation (a fixed bar would cover the meal cards on the right, QA-3); on a phone fixed above the bottom
             navigation (thumb reach), so placed after the day's content below. CSS shows one of the two, and the hidden
@@ -317,8 +296,8 @@ export function MealDayScreen({
         {canAdd ? <AddBar place="page" onMenu={addMenuFromBar} onFood={addFoodFromBar} /> : null}
         <RefusedChanges />
         {otherDays.length + otherDayExpansions.length > 0 ? (
-          <section className="ml-meal ml-other-days" aria-labelledby={`${noFutureId}-other`}>
-            <h2 className="ml-meal__title" id={`${noFutureId}-other`}>
+          <section className="ml-meal ml-other-days" aria-labelledby={`${otherDaysId}-other`}>
+            <h2 className="ml-meal__title" id={`${otherDaysId}-other`}>
               {t("otherDays.title")}
             </h2>
             <ul className="ml-entries">

@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
-import { useDayText } from "@/client/use-day-text";
-
-import { addDays } from "@/shared/time";
-import { Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { dayNavigation } from "@/shared/time";
+import { Button, Card, DayNav, EmptyState, Loading, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { START_SLOT, useJobs } from "./jobs";
@@ -61,11 +59,11 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
   const t = useTranslations("workouts.day");
   const ts = useTranslations("workouts.start");
   const format = useFormatter();
-  const dayText = useDayText();
   const startJobs = useJobs(START_SLOT);
   const today = useToday(serverToday, startJobs.length > 0);
   const date = fixedDate ?? today;
-  const isToday = date === today;
+  const nav = dayNavigation(date, today);
+  const isToday = nav.isToday;
   const sessions = useDaySessions(date);
   const active = useActiveSession();
   const { start, run, returnFocus } = useStart();
@@ -76,7 +74,6 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
   };
   const conflict = startConflictOf(startJobs, START_SLOT);
   const busy = start.state === "saving" || start.state === "retrying";
-  const dateLabel = dayText(date);
   const activeSession = active.data ?? null;
 
   const primary = !isToday ? null : activeSession ? (
@@ -91,30 +88,14 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
 
   return (
     <div className={["wk-page", isToday && "wk-page--floating-action"].filter(Boolean).join(" ")}>
-      <div className="wk-header">
-        <div>
-          <h1 className="ui-page-title wk-title">{t("title")}</h1>
-          <p className="wk-date">
-            <span className="wk-eyebrow">{isToday ? t("today") : t("otherDay")}</span> {dateLabel}
-          </p>
-          <nav className="wk-day-nav" aria-label={t("dayNav")}>
-            <Link className="wk-day-nav__link" href={workoutDayHref(addDays(date, -1))}>
-              <span aria-hidden="true">←</span> {t("previous")}
-            </Link>
-            {isToday ? null : (
-              <Link className="wk-day-nav__link" href={WORKOUTS_HREF}>
-                {t("backToToday")}
-              </Link>
-            )}
-            {isToday ? null : (
-              <Link className="wk-day-nav__link" href={workoutDayHref(addDays(date, 1))}>
-                {t("next")} <span aria-hidden="true">→</span>
-              </Link>
-            )}
-          </nav>
-        </div>
-        {primary}
+      <div className="wk-day-head">
+        <h1 className="ui-page-title wk-title">{t("title")}</h1>
+        {/* The Meals form of the day navigation (UX-11); `/workouts` is today's own URL. */}
+        <DayNav date={date} previous={nav.previous} next={nav.next} isToday={isToday} href={workoutDayHref} todayHref={isToday ? null : WORKOUTS_HREF} />
       </div>
+      {/* As the adds of the Meals day: on a PC right below the day navigation, right-aligned (a taller button beside
+          the heading would push the navigation down from where Meals has it); on a phone fixed at the bottom. */}
+      {primary ? <div className="wk-day-actions">{primary}</div> : null}
 
       {start.pageError && !conflict ? <PageError kind={start.pageError} onDismiss={start.discard} /> : null}
 
