@@ -56,6 +56,32 @@ const dot = (page: Page, date: string) => chart(page).locator(`a[data-date="${da
 const progressUrl = (id: string) => `/workouts/exercises/${id}/progress`;
 
 test.describe("種目別プログレス", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: each day of the numbers table is written 2026/06/05 and its link's name contains that visible text (UI-1, WCAG 2.5.3)`, async ({ page }) => {
+      await signIn(page.context());
+      if (locale === "en") {
+        const { version } = (await (await page.request.get("/api/v1/profile")).json()) as { version: number };
+        await send(page, "patch", "/api/v1/profile", { version, locale: "en" });
+      }
+      const day = await today(page);
+      const bench = await exerciseId(page, "Barbell Bench Press");
+      const days = [shift(day, -1), shift(day, -12)];
+      for (const date of days) await recordSession(page, date, bench, [{ weightKg: 60, reps: 8 }]);
+
+      await page.goto(progressUrl(bench));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(locale === "en" ? "Barbell Bench Press progress" : "Barbell Bench Press のプログレス");
+      await page.getByText(locale === "en" ? "Show the numbers (2 days)" : "数値で見る(2 日)").click();
+      for (const date of days) {
+        const link = page.locator(`.wp-table tbody tr[data-date="${date}"] th a`);
+        await expect(link).toBeVisible();
+        await expect(link).toHaveText(date.replaceAll("-", "/"));
+        const name = (await link.getAttribute("aria-label")) ?? "";
+        expect(name, `the name "${name}" holds the visible "${await link.innerText()}"`).toContain(await link.innerText());
+        await expect(link).toHaveAccessibleName(name);
+      }
+    });
+  }
+
   test("weighted: one point per day from two sessions, values on the axis, numbers table, metric and range switches kept in the URL", async ({
     page,
   }) => {

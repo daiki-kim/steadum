@@ -11,7 +11,7 @@ import { useWorkoutFormat } from "@/features/workouts/history";
  */
 export function useProgressFormat() {
   const format = useFormatter();
-  const { day, shortDay, numericDay } = useWorkoutFormat();
+  const { day, shortDay } = useWorkoutFormat();
   /** Up to 2 decimals: kcal and grams are kept to 2–3 places, more is noise on a chart. */
   const number = useCallback((value: number) => format.number(value, { maximumFractionDigits: 2 }), [format]);
   /** A change with its sign (+1.2, −0.5, ±0). */
@@ -19,5 +19,5 @@ export function useProgressFormat() {
     (value: number) => (value === 0 ? "±0" : format.number(value, { maximumFractionDigits: 2, signDisplay: "always" })),
     [format],
   );
-  return { day, shortDay, numericDay, number, signed };
+  return { day, shortDay, number, signed };
 }

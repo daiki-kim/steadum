@@ -129,18 +129,22 @@ for (const width of [390, 1280]) {
 for (const locale of ["ja", "en"] as const) {
   const en = locale === "en";
 
-  test(`${locale}: an unnamed session in progress, and the question about it, say when it started as 2026/03/05 and the time`, async ({ page }) => {
+  test(`${locale}: an unnamed session in progress, and the question about it, say when it started as the owner's day 2026/03/05 and the time`, async ({ page }) => {
     await signIn(page.context());
     const profile = await page.request.get("/api/v1/profile");
     const { version } = (await profile.json()) as { version: number };
     expect((await page.request.patch("/api/v1/profile", { headers: headers(), data: { version, locale } })).status()).toBe(200);
     const created = await page.request.post("/api/v1/workout-sessions", { headers: headers(), data: {} });
     expect(created.status(), await created.text()).toBe(201);
-    const started = new Date(((await created.json()) as { startedAt: string }).startedAt);
-    // The owner's zone (Asia/Tokyo by default), written by the test on its own.
-    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(started).replaceAll("-", "/");
-    const time = new Intl.DateTimeFormat(en ? "en-US" : "ja-JP", { timeZone: "Asia/Tokyo", timeStyle: "short" }).format(started);
-    const text = `${day} ${time}`;
+    // The start moved to a fixed instant (not the run date): 15:30 UTC on 03-04 is 00:30 on 03-05 in the
+    // owner's Asia/Tokyo, so a day taken from UTC would read 03-04.
+    const { id, version: sessionVersion } = (await created.json()) as { id: string; version: number };
+    const moved = await page.request.patch(`/api/v1/workout-sessions/${id}`, {
+      headers: headers(),
+      data: { version: sessionVersion, startedAt: "2026-03-04T15:30:00.000Z" },
+    });
+    expect(moved.status(), await moved.text()).toBe(200);
+    const text = en ? "2026/03/05 12:30 AM" : "2026/03/05 0:30";
 
     await page.goto("/workouts");
     const name = page.locator(".wk-active__name");

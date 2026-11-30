@@ -10,7 +10,7 @@ import { MutationQueueProvider } from "@/client/provider";
 import { ToastProvider } from "@/ui";
 
 import { renderWithIntl } from "../../../../tests/support/render";
-import type { WorkoutSession } from "./model";
+import type { ExerciseTarget, WorkoutSession } from "./model";
 import { SessionScreen } from "./session-screen";
 
 /**
@@ -53,7 +53,11 @@ function sessionOf(overrides: Partial<WorkoutSession> = {}, sets: Partial<Workou
 
 type Sent = { job: QueueJob };
 
-function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () => session, locale: "ja" | "en" = "ja") {
+function setup(
+  session: WorkoutSession,
+  answer: (job: QueueJob) => unknown = () => session,
+  { locale = "ja", timeZone, targets = [] }: { locale?: "ja" | "en"; timeZone?: string; targets?: ExerciseTarget[] } = {},
+) {
   const sent: Sent[] = [];
   const send: QueueSender = async (job) => {
     sent.push({ job: structuredClone(job) });
@@ -69,7 +73,10 @@ function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () 
   client.setQueryData(["workout-progress", "x1", "90d"], { points: [] });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify(session), { status: 200, headers: { "content-type": "application/json" } })),
+    vi.fn(
+      async (input: RequestInfo | URL) =>
+        new Response(JSON.stringify(String(input).endsWith("/targets") ? { items: targets } : session), { status: 200, headers: { "content-type": "application/json" } }),
+    ),
   );
   const rendered = renderWithIntl(
     <QueryClientProvider client={client}>
@@ -79,7 +86,7 @@ function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () 
         </ToastProvider>
       </MutationQueueProvider>
     </QueryClientProvider>,
-    { locale },
+    { locale, timeZone },
   );
   const invalidated = (key: unknown[]) => client.getQueryState(key)?.isInvalidated === true;
   /** Every recount a change of a session must trigger, by name (so a failure says which one was left stale). */
@@ -101,16 +108,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("SessionScreen: the start (UI-1)", () => {
-  it("writes the owner's day of the start with its weekday, and the time apart (ja and en)", async () => {
-    // 15:30 UTC is 00:30 of the next day in the owner's Asia/Tokyo: the day is the owner's, not UTC's.
-    const late = sessionOf({ startedAt: "2026-11-28T15:30:00.000Z" });
-    const ja = setup(late, () => late);
-    const parts = async () => Array.from((await screen.findByTestId("session-started")).querySelectorAll(".wk-summary__part"), (el) => el.textContent);
+describe("SessionScreen: the start and last time's day are the owner's days (UI-1)", () => {
+  // 15:30 UTC on 11-28 is 00:30 on 11-29 in the owner's Asia/Tokyo, while it is still 11-28 in UTC and in the
+  // host's zone (America/Los_Angeles, 07:30): a day taken from UTC or from the device would read 11-28.
+  const STARTED = "2026-11-28T15:30:00.000Z";
+  const hostZone = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = "America/Los_Angeles";
+  });
+  afterEach(() => {
+    process.env.TZ = hostZone;
+  });
+
+  const late = sessionOf({ startedAt: STARTED, templateId: "22222222-2222-4222-8222-222222222222" });
+  const targets: ExerciseTarget[] = [
+    { sessionExerciseId: "e1", exerciseId: "x1", source: { sessionId: "33333333-3333-4333-8333-333333333333", startedAt: STARTED }, sets: [{ weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null }] },
+  ];
+  const parts = async () => Array.from((await screen.findByTestId("session-started")).querySelectorAll(".wk-summary__part"), (el) => el.textContent);
+  const source = async () => (await screen.findByText(/2026\/11\/\d\d/, { selector: ".wk-targets__source" })).textContent;
+
+  it("ja: 2026/11/29(日) 0:30, and last time 「2026/11/29 の記録」", async () => {
+    expect(new Date(STARTED).getDate()).toBe(28); // the host zone really is behind the owner's
+    setup(late, () => late, { timeZone: "Asia/Tokyo", targets });
     expect(await parts()).toEqual(["2026/11/29(日)", "0:30"]);
-    ja.unmount();
-    setup(late, () => late, "en");
+    expect(await source()).toBe("2026/11/29 の記録");
+  });
+
+  it("en: 2026/11/29 (Sun) 12:30 AM, and last time \"from 2026/11/29\"", async () => {
+    setup(late, () => late, { locale: "en", timeZone: "Asia/Tokyo", targets });
     expect(await parts()).toEqual(["2026/11/29 (Sun)", "12:30 AM"]);
+    expect(await source()).toBe("from 2026/11/29");
   });
 });
 

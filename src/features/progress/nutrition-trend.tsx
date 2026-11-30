@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { formatNutrient } from "@/features/foods";
 import { TREND_NUTRIENTS, type NutritionTrend, type TrendNutrient } from "@/shared/nutrition-trend";
+import { formatDay } from "@/shared/time";
 import type { ProgressRange } from "@/shared/workouts/progress";
 import { Card, EmptyState, Loading, SegmentedControl, Unavailable } from "@/ui";
 
@@ -26,7 +27,6 @@ function useNutrientValue() {
 
 function NumbersTable({ trend }: { trend: NutritionTrend }) {
   const t = useTranslations("progressScreen.nutrition");
-  const { numericDay } = useProgressFormat();
   const valueOf = useNutrientValue();
   const rows = [...trend.days].reverse();
   return (
@@ -50,7 +50,7 @@ function NumbersTable({ trend }: { trend: NutritionTrend }) {
               <tr key={row.date} data-date={row.date}>
                 <th scope="row">
                   <Link href={MEALS_DAY_HREF(row.date)} prefetch={false}>
-                    {numericDay(row.date)}
+                    {formatDay(row.date)}
                   </Link>
                 </th>
                 {TREND_NUTRIENTS.map((nutrient) => {

@@ -3,7 +3,7 @@
 import { useFormatter, useLocale } from "next-intl";
 import { useCallback } from "react";
 
-import { formatDay, formatDayWithWeekday } from "@/shared/time";
+import { formatDayWithWeekday } from "@/shared/time";
 
 /** Display helpers of the workout history and progress screens. */
 export function useWorkoutFormat() {
@@ -16,9 +16,7 @@ export function useWorkoutFormat() {
     (date: string) => format.dateTime(new Date(`${date}T00:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" }),
     [format],
   );
-  /** The full date without its weekday ("2026/11/18" in ja and en, UI-1), for table columns. */
-  const numericDay = formatDay;
   /** kg are stored to the gram: up to 3 decimals, grouped. */
   const number = useCallback((value: number) => format.number(value, { maximumFractionDigits: 3 }), [format]);
-  return { day, shortDay, numericDay, number };
+  return { day, shortDay, number };
 }
