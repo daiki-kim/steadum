@@ -227,9 +227,9 @@ test.describe("recording (spec 6.4)", () => {
 
     // Delete shows the values first.
     await page.getByRole("button", { name: "Barbell Bench Press セット1を削除" }).click();
-    const confirm = page.getByRole("dialog", { name: "Barbell Bench Press セット1を削除しますか?" });
+    const confirm = page.getByRole("dialog", { name: "Barbell Bench Press セット1を削除しますか", exact: true });
     await expect(confirm).toContainText("ウォームアップ · 40 kg × —");
-    await confirm.getByRole("button", { name: "セットを削除" }).click();
+    await confirm.getByRole("button", { name: "削除する" }).click();
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets.map((set) => set.weightKg)).toEqual([60]);
 
     await page.getByLabel("名称").fill("胸の日");
@@ -338,7 +338,7 @@ test.describe("recording (spec 6.4)", () => {
     await page.getByLabel("Barbell Bench Press セット2の重量").fill("55");
     await page.getByLabel("Barbell Bench Press セット2の重量").blur();
     await page.getByRole("button", { name: "Barbell Bench Press セット2を削除" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "セットを削除" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "削除する" }).click();
     await context.setOffline(false);
 
     await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets.map((set) => set.weightKg)).toEqual([60]);
@@ -360,7 +360,7 @@ test.describe("recording (spec 6.4)", () => {
     const remove = page.getByRole("button", { name: "Barbell Bench Press セット1を削除" });
     const conflict = page.getByRole("group", { name: "Barbell Bench Press セット1の削除はほかの操作で更新されました" });
     await remove.click();
-    await page.getByRole("dialog").getByRole("button", { name: "セットを削除" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "削除する" }).click();
     await expect(conflict).toContainText("ほかの操作でこのセットが変更されています");
     await conflict.getByRole("button", { name: "最新の値を使う" }).click();
     await expect(conflict).toHaveCount(0);
@@ -369,7 +369,7 @@ test.describe("recording (spec 6.4)", () => {
 
     await patch(page, setUrl, { version: 2, reps: 10 });
     await remove.click();
-    await page.getByRole("dialog").getByRole("button", { name: "セットを削除" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "削除する" }).click();
     await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
     await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets).toHaveLength(0);
     await expect(conflict).toHaveCount(0);
@@ -437,7 +437,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     expect(await historyIds()).toEqual([session.id]);
 
     await page.getByRole("button", { name: "Barbell Bench Press セット1を削除" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "セットを削除" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "削除する" }).click();
     const notice = page.locator(".wk-notice").filter({ hasText: "記録された本番セットがありません" });
     await expect(notice).toBeVisible();
     // Without one it is no longer listed as history (spec 6.6, QA-4), as the notice says.
@@ -449,7 +449,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
       if (response.request().method() === "GET" && response.status() === 404 && new URL(response.url()).pathname.startsWith(`${API}/${session.id}`)) rereads.push(`${response.status()} ${response.url()}`);
     });
     await notice.getByRole("button", { name: "セッションを削除" }).click();
-    const confirm = page.getByRole("dialog", { name: "このセッションを削除しますか?" });
+    const confirm = page.getByRole("dialog", { name: "このセッションを削除しますか", exact: true });
     await expect(confirm).toContainText("本番セット 0 件");
     await confirm.getByRole("button", { name: "削除する" }).click();
     await expect(page).toHaveURL(/\/workouts\/\d{4}-\d{2}-\d{2}$/);
@@ -501,7 +501,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     const { session } = await sessionWith(page, "Barbell Bench Press", []);
     await page.route(`**${API}/${session.id}`, (route) => route.abort("internetdisconnected"));
     await page.goto(`/workouts/sessions/${session.id}`);
-    const unavailable = page.getByRole("alert").filter({ hasText: "セッションを表示できませんでした" });
+    const unavailable = page.getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
     await expect(unavailable).toBeVisible();
     await page.unrouteAll();
     await unavailable.getByRole("button", { name: "再試行" }).click();
@@ -684,9 +684,9 @@ test.describe("exercises of a session (spec 6.4)", () => {
     await expect(exerciseCard(page, "Dumbbell Biceps Curl")).toBeVisible();
 
     await page.getByRole("button", { name: "Dumbbell Biceps Curlを削除" }).click();
-    const confirm = page.getByRole("dialog", { name: "Dumbbell Biceps Curlを削除しますか?" });
+    const confirm = page.getByRole("dialog", { name: "Dumbbell Biceps Curlを削除しますか", exact: true });
     await expect(confirm).toContainText("記録したセット 0 件");
-    await confirm.getByRole("button", { name: "種目を削除" }).click();
+    await confirm.getByRole("button", { name: "削除する" }).click();
     await expect(exerciseCard(page, "Dumbbell Biceps Curl")).toHaveCount(0);
     await expect.poll(async () => (await readSession(page, session.id)).exercises.map((e) => e.id)).toEqual([entry.id]);
 
@@ -694,7 +694,7 @@ test.describe("exercises of a session (spec 6.4)", () => {
     const sets = (await readSession(page, session.id)).exercises[0]!.sets;
     await patch(page, `${API}/${session.id}/exercises/${entry.id}`, { version: entry.version, setOrder: [sets[1]!.id, sets[0]!.id] });
     await page.getByRole("button", { name: "Barbell Bench Pressを削除" }).click();
-    await page.getByRole("dialog", { name: "Barbell Bench Pressを削除しますか?" }).getByRole("button", { name: "種目を削除" }).click();
+    await page.getByRole("dialog", { name: "Barbell Bench Pressを削除しますか", exact: true }).getByRole("button", { name: "削除する" }).click();
     const conflict = page.getByRole("group", { name: "Barbell Bench Pressの削除はほかの操作で更新されました" });
     await expect(conflict).toBeVisible();
     expect((await readSession(page, session.id)).exercises).toHaveLength(1);

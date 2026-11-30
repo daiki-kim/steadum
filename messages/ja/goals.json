@@ -60,10 +60,10 @@
     "weightRequired": "目標体重を入力してください。",
     "weightNumber": "目標体重は数値で入力してください。",
     "weightRange": "目標体重は 1〜500 kg の範囲で入力してください。",
-    "weightDecimals": "目標体重は小数第 2 位まで入力できます。",
+    "weightDecimals": "小数は 2 桁までです。",
     "bodyFatNumber": "目標体脂肪率は数値で入力してください。",
     "bodyFatRange": "目標体脂肪率は 1〜80 % の範囲で入力してください。",
-    "bodyFatDecimals": "目標体脂肪率は小数第 1 位まで入力できます。",
+    "bodyFatDecimals": "小数は 1 桁までです。",
     "deadlinePast": "達成期限は今日以降の日付にしてください。",
     "server": "保存できない値です(入力を見直してください)。"
   },

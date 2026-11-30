@@ -75,7 +75,7 @@
   },
   "delete": {
     "title": "Delete \"{name}\"?",
-    "description": "Deletes {summary} · {calories} (cannot be undone).",
+    "description": "Deletes {summary} · {calories} (this can't be undone).",
     "confirm": "Delete",
     "label": "Deletion of {name}",
     "done": "Deleted \"{name}\"",
@@ -103,7 +103,7 @@
       "invalid": "Enter a number of 0 or more.",
       "min": "Enter {min} or more.",
       "max": "Enter {max} or less.",
-      "decimals": "Up to {places} decimal place.",
+      "decimals": "Use at most {places, plural, one {# decimal place} other {# decimal places}}.",
       "decimalsNone": "Enter a whole number.",
       "server": "Some values can't be saved (check your input)."
     },

@@ -4,10 +4,8 @@
   "backToExercise": "種目の詳細へ戻る",
   "archived": "アーカイブ済みの種目",
   "loading": "プログレスを読み込み中",
-  "unavailableBody": "プログレスを表示できませんでした",
   "notFoundTitle": "種目が見つかりません",
-  "notFoundBody": "削除されたか、アクセスできない種目です",
-  "catalogLink": "種目カタログへ",
+  "catalogLink": "種目カタログへ戻る",
   "rangeLabel": "期間",
   "range": {
     "30d": "30日",

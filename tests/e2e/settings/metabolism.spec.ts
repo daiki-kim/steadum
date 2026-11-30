@@ -50,9 +50,9 @@ test("without the required inputs nothing is calculated; each missing item leads
 
   // Each link puts focus on the input it names.
   await missing(page).getByRole("link", { name: "身長を入力する" }).click();
-  await expect(page.getByLabel("身長", { exact: true })).toBeFocused();
-  await page.getByLabel("身長", { exact: true }).fill("175");
-  await page.getByLabel("身長", { exact: true }).blur();
+  await expect(page.getByLabel("身長(任意)", { exact: true })).toBeFocused();
+  await page.getByLabel("身長(任意)", { exact: true }).fill("175");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
   await expect(missing(page).getByRole("link", { name: "身長を入力する" })).toHaveCount(0);
 
   await missing(page).getByRole("link", { name: "BMR 計算用の性別を選ぶ" }).click();
@@ -61,9 +61,9 @@ test("without the required inputs nothing is calculated; each missing item leads
   await expect(missing(page).getByRole("link", { name: "BMR 計算用の性別を選ぶ" })).toHaveCount(0);
 
   await missing(page).getByRole("link", { name: "生年月日を入力する" }).click();
-  await expect(page.getByLabel("生年月日", { exact: true })).toBeFocused();
-  await page.getByLabel("生年月日", { exact: true }).fill(thirtyOn(today));
-  await page.getByLabel("生年月日", { exact: true }).blur();
+  await expect(page.getByLabel("生年月日(任意)", { exact: true })).toBeFocused();
+  await page.getByLabel("生年月日(任意)", { exact: true }).fill(thirtyOn(today));
+  await page.getByLabel("生年月日(任意)", { exact: true }).blur();
   await expect(missing(page).getByRole("link", { name: "生年月日を入力する" })).toHaveCount(0);
 
   // Still no BMR: the weight is missing, and it is recorded elsewhere.
@@ -81,9 +81,9 @@ test("without the required inputs nothing is calculated; each missing item leads
   await expect(missing(page).getByRole("link")).toHaveText(["活動係数を入力する"]);
 
   await missing(page).getByRole("link", { name: "活動係数を入力する" }).click();
-  await expect(page.getByLabel("活動係数", { exact: true })).toBeFocused();
-  await page.getByLabel("活動係数", { exact: true }).fill("1.55");
-  await page.getByLabel("活動係数", { exact: true }).blur();
+  await expect(page.getByLabel("活動係数(任意)", { exact: true })).toBeFocused();
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("1.55");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
   // 1648.75 × 1.55 = 2555.5625 → 2,556
   await expect(section(page).getByTestId("metabolism-tdee")).toHaveText("2,556 kcal/日");
   await expect(missing(page)).toHaveCount(0);
@@ -91,8 +91,8 @@ test("without the required inputs nothing is calculated; each missing item leads
   await expect(section(page).getByTestId("metabolism-basis")).toContainText("30 歳・男性・活動係数 1.55");
 
   // Clearing one again (height) hides both values and names it.
-  await page.getByLabel("身長", { exact: true }).fill("");
-  await page.getByLabel("身長", { exact: true }).blur();
+  await page.getByLabel("身長(任意)", { exact: true }).fill("");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
   await expect(missing(page).getByRole("link")).toHaveText(["身長を入力する"]);
   await expect(section(page).getByTestId("metabolism-bmr")).toHaveCount(0);
   await expect(section(page).getByTestId("metabolism-tdee")).toHaveCount(0);

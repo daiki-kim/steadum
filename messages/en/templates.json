@@ -9,16 +9,13 @@
   "list": {
     "label": "Templates",
     "showArchived": "Show archived",
-    "emptyTitle": "No templates yet",
-    "unavailableBody": "The templates could not be shown"
+    "emptyTitle": "No templates yet"
   },
   "detail": {
     "title": "Template details",
     "basicsTitle": "Name and note",
     "basicsHint": "Changes save automatically",
-    "notFoundTitle": "Template not found",
-    "notFoundBody": "The URL may be wrong",
-    "unavailableBody": "The template could not be shown"
+    "notFoundTitle": "Template not found"
   },
   "form": {
     "createLabel": "New template",
@@ -33,7 +30,7 @@
         "tooLong": "Use {max} characters or fewer for the name."
       },
       "note": "Use {max} characters or fewer for the note.",
-      "server": "Some values can’t be saved"
+      "server": "Some values can't be saved (check your input)."
     }
   },
   "exercises": {

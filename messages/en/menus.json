@@ -25,8 +25,7 @@
     "editTitle": "Edit menu",
     "addTitle": "Add to meals",
     "addHint": "Logging to: {date}",
-    "notFoundTitle": "Menu not found",
-    "notFoundBody": "It may have been removed, or the URL is wrong."
+    "notFoundTitle": "Menu not found"
   },
   "form": {
     "createLabel": "New menu",

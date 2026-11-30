@@ -17,7 +17,7 @@
     "refused": "This change can't be saved (discard it).",
     "stale": "Sent a while ago: check it wasn't already saved before resending."
   },
-  "fieldError": "This value couldn't be saved (check your input).",
+  "fieldError": "This value can't be saved (check your input).",
   "retry": "Retry",
   "retryField": "Retry {field}",
   "discard": "Discard",

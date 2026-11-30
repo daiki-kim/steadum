@@ -275,11 +275,7 @@ export function FoodForm(props: FoodFormProps) {
           {NUTRIENT_KEYS.map((key) => (
             <NumberField
               key={key}
-              label={
-                <>
-                  {t(`nutrient.${key}`)} <span className={`fd-mark${REQUIRED.has(key) ? " fd-mark--required" : ""}`}>({REQUIRED.has(key) ? t("form.required") : t("form.optional")})</span>
-                </>
-              }
+              label={REQUIRED.has(key) ? t(`nutrient.${key}`) : t("form.optionalField", { name: t(`nutrient.${key}`) })}
               unit={t(`nutrientUnit.${nutrientUnitKey(key)}`)}
               value={draft.nutrients[key]}
               error={amountError(key, errors[key])}

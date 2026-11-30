@@ -48,7 +48,7 @@
     "title": "Exercise catalog",
     "backToCatalog": "Back to the exercise catalog",
     "create": "Create exercise",
-    "newTitle": "Create exercise",
+    "newTitle": "New exercise",
     "editTitle": "Edit exercise",
     "detailTitle": "Exercise details",
     "category": {
@@ -126,7 +126,6 @@
       "noMatchTitle": "No exercises match",
       "noMatchBody": "Change the search or filters",
       "clearFilters": "Clear filters",
-      "unavailableBody": "The exercises could not be loaded because the connection failed.",
       "filtersLabel": "Search and filter exercises",
       "filtersToggle": "Filters",
       "filtersToggleCount": "Filters ({count})"
@@ -160,15 +159,13 @@
         "categoryRequired": "Choose a category.",
         "equipmentRequired": "Choose the equipment.",
         "inUse": "Cannot change: the exercise has been recorded.",
-        "server": "This value couldn't be saved (check your input)."
+        "server": "Some values can't be saved (check your input)."
       }
     },
     "detail": {
       "commonNote": "Shared exercises cannot be edited",
       "archivedNote": "Archived (past records still show it)",
-      "notFoundTitle": "Exercise not found",
-      "notFoundBody": "It was removed or is not available to you",
-      "unavailableBody": "The exercise could not be loaded because the connection failed."
+      "notFoundTitle": "Exercise not found"
     },
     "archive": {
       "action": "Archive",

@@ -8,7 +8,6 @@
     "all": "全期間"
   },
   "loading": "推移を読み込み中",
-  "unavailableBody": "推移を表示できませんでした",
   "nutrition": {
     "title": "カロリー・PFC",
     "nutrientLabel": "表示する項目",
@@ -73,7 +72,6 @@
     "empty": "完了したセッションはまだありません",
     "emptyAction": "筋トレを記録する",
     "open": "{name} のプログレス",
-    "catalog": "すべての種目",
-    "unavailable": "最近の種目を読み込めませんでした。"
+    "catalog": "すべての種目"
   }
 }

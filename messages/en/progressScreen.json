@@ -8,7 +8,6 @@
     "all": "All time"
   },
   "loading": "Loading trends",
-  "unavailableBody": "Could not show the trends",
   "nutrition": {
     "title": "Calories and PFC",
     "nutrientLabel": "Value shown",
@@ -73,7 +72,6 @@
     "empty": "No completed sessions yet",
     "emptyAction": "Log a workout",
     "open": "{name} progress",
-    "catalog": "All exercises",
-    "unavailable": "Recent exercises could not be loaded."
+    "catalog": "All exercises"
   }
 }

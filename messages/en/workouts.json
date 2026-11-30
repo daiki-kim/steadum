@@ -4,9 +4,8 @@
     "resumeActive": "Resume session",
     "activeLabel": "Session in progress",
     "listTitle": "Sessions on this day",
-    "unavailableBody": "The sessions could not be shown",
     "emptyTitle": "No workouts on this day",
-    "rowStats": "{exercises} exercises · {sets} working sets",
+    "rowStats": "{exercises, plural, one {# exercise} other {# exercises}} · {sets, plural, one {# working set} other {# working sets}}",
     "resume": "Resume",
     "open": "Open"
   },
@@ -15,7 +14,6 @@
     "title": "Start a session",
     "empty": "Start an empty session",
     "templatesTitle": "Start from a template",
-    "templatesUnavailable": "The templates could not be shown",
     "noTemplates": "No templates yet",
     "templateEmpty": "No exercises",
     "fromTemplate": "Start with template \"{name}\"",
@@ -27,7 +25,7 @@
     "resume": "Resume the session in progress",
     "discardAndStart": "Discard and start new",
     "cancel": "Cancel",
-    "discardHint": "Its {count} working sets are deleted too (cannot be undone)",
+    "discardHint": "Its {count, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
     "discardLabel": "Discarding the session in progress",
     "discardMine": "Discard",
     "createTemplate": "Create template"
@@ -39,8 +37,6 @@
     "backToDay": "Sessions of this day",
     "backToWorkouts": "Back to workouts",
     "notFoundTitle": "Session not found",
-    "notFoundBody": "It was deleted, or the URL is wrong",
-    "unavailableBody": "The session could not be shown",
     "status": {
       "active": "In progress",
       "completed": "Completed"
@@ -64,9 +60,9 @@
       "min": "Enter 0 or more",
       "max": "Enter 1000 or less",
       "positive": "Enter a value greater than 0",
-      "precision": "Use at most three decimal places",
+      "precision": "Use at most 3 decimal places.",
       "integer": "Enter a whole number",
-      "server": "This value could not be saved",
+      "server": "This value can't be saved (check your input).",
       "nameMax": "Use at most {max} characters",
       "noteMax": "Use at most {max} characters"
     },
@@ -97,8 +93,8 @@
       "changedElsewhere": "This set was changed elsewhere",
       "mineDelete": "Delete",
       "deleteTitle": "Delete {exercise} set {number}?",
-      "deleteBody": "Set to delete: {values}",
-      "deleteConfirm": "Delete set"
+      "deleteBody": "Set to delete: {values} (this can't be undone)",
+      "deleteConfirm": "Delete"
     },
     "targets": {
       "heading": "Target (last working sets)",
@@ -149,8 +145,8 @@
       "changedElsewhere": "This exercise was changed elsewhere",
       "mineDelete": "Delete",
       "deleteTitle": "Delete {exercise}?",
-      "deleteBody": "Its {count} recorded sets are deleted too",
-      "deleteConfirm": "Delete exercise",
+      "deleteBody": "Its {count, plural, one {# recorded set is} other {# recorded sets are}} deleted too (this can't be undone)",
+      "deleteConfirm": "Delete",
       "orderLabel": "Exercise order",
       "orderChanged": "The exercises were changed elsewhere",
       "orderMine": "Use this order",
@@ -161,7 +157,7 @@
       "label": "Completing the session",
       "action": "Finish",
       "done": "Session completed",
-      "blockedTitle": "{count} unsent changes",
+      "blockedTitle": "{count, plural, one {# unsent change} other {# unsent changes}}",
       "blockedBody": "Resend them, or fix the items that failed, then complete",
       "retryUnsent": "Resend unsent changes",
       "blockedShort": "{count} unsent",
@@ -189,7 +185,7 @@
       "mine": "Delete",
       "title": "Delete this session?",
       "discardTitle": "Discard this session?",
-      "body": "Its {count} working sets are deleted too (cannot be undone)",
+      "body": "Its {count, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
       "confirm": "Delete",
       "discardConfirm": "Discard"
     },
@@ -199,7 +195,7 @@
     },
     "emptyAsk": {
       "title": "No recorded working sets",
-      "body": "Completing it will not keep it in history",
+      "body": "It won't be kept in history, so the session will be deleted (this can't be undone)",
       "confirm": "Delete session"
     }
   }

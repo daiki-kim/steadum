@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDayText } from "@/client/use-day-text";
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
 import { BackLink } from "@/features/foods/parts";
-import { Button, Card, Dialog, EmptyState, Loading, Unavailable, useToast } from "@/ui";
+import { Button, Card, Dialog, EmptyState, Loading, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { MenuAdder } from "./menu-adder";
@@ -225,15 +225,7 @@ export function MenuDetailScreen({ id }: { id: string }) {
     body = <Unavailable onRetry={() => void query.refetch()} />;
   } else if (query.data === null) {
     body = (
-      <EmptyState
-        title={t("detail.notFoundTitle")}
-        description={t("detail.notFoundBody")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={MENUS_HREF}>
-            {t("backToList")}
-          </Link>
-        }
-      />
+      <NotFound title={t("detail.notFoundTitle")} backHref={MENUS_HREF} backLabel={t("backToList")} />
     );
   } else {
     const menu = query.data;

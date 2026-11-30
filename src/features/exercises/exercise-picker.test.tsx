@@ -113,7 +113,7 @@ describe("ExercisePicker", () => {
     renderPicker();
     expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("種目を表示できませんでした");
+    expect(alert).toHaveTextContent("通信できなかったため、内容を表示できませんでした。");
 
     vi.stubGlobal("fetch", respond({ items }));
     await userEvent.click(within(alert).getByRole("button", { name: "再試行" }));

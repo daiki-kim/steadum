@@ -9,8 +9,7 @@
     "activeLabel": "進行中のセッション",
     "activeMeta": "{time} 開始 · 本番 {sets} セット",
     "activeHint": "セットは保存済みです",
-    "none": "進行中のセッションはありません",
-    "unavailable": "進行中のセッションを表示できませんでした"
+    "none": "進行中のセッションはありません"
   },
   "meals": {
     "title": "今日の食事",
@@ -19,7 +18,6 @@
     "notLogged": "未記録",
     "emptyTitle": "今日の食事はまだ記録されていません",
     "open": "食事画面を開く",
-    "unavailable": "今日の食事を表示できませんでした",
     "pendingTitle": "未保存のメニュー追加"
   },
   "nutrition": {
@@ -30,8 +28,7 @@
     "weight": "体重",
     "bodyFat": "体脂肪率",
     "notEntered": "未入力",
-    "emptyTitle": "今日の体組成はまだ記録されていません",
-    "unavailable": "今日の体組成を表示できませんでした"
+    "emptyTitle": "今日の体組成はまだ記録されていません"
   },
   "maps": {
     "title": "継続マップ"

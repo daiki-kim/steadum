@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
-import { Button, Card, EmptyState, Loading, Unavailable, useToast } from "@/ui";
+import { Button, Card, Loading, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { FoodBrowser } from "./food-browser";
@@ -217,15 +217,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
     body = <Unavailable onRetry={() => void query.refetch()} />;
   } else if (query.data === null) {
     body = (
-      <EmptyState
-        title={t("detail.notFoundTitle")}
-        description={t("detail.notFoundBody")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={FOODS_HREF}>
-            {t("backToCatalog")}
-          </Link>
-        }
-      />
+      <NotFound title={t("detail.notFoundTitle")} backHref={FOODS_HREF} backLabel={t("backToCatalog")} />
     );
   } else {
     const food = query.data;

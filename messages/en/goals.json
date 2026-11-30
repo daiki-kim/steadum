@@ -60,10 +60,10 @@
     "weightRequired": "Enter a target weight.",
     "weightNumber": "Enter the target weight as a number.",
     "weightRange": "Enter a target weight between 1 and 500 kg.",
-    "weightDecimals": "The target weight can have up to 2 decimal places.",
+    "weightDecimals": "Use at most 2 decimal places.",
     "bodyFatNumber": "Enter the target body fat as a number.",
     "bodyFatRange": "Enter a target body fat between 1 and 80 %.",
-    "bodyFatDecimals": "The target body fat can have 1 decimal place.",
+    "bodyFatDecimals": "Use at most 1 decimal place.",
     "deadlinePast": "Choose a deadline of today or later.",
     "server": "This value can't be saved (check your input)."
   },

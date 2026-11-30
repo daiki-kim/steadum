@@ -292,7 +292,7 @@ test.describe("/progress/body", () => {
 
     await form(page).getByLabel("体重").fill("70.123");
     await form(page).getByLabel("体脂肪率(任意)").fill("90");
-    await expect(form(page).getByText("体重は小数第 2 位まで入力できます。")).toBeVisible();
+    await expect(form(page).getByText("小数は 2 桁までです。")).toBeVisible();
     await expect(form(page).getByText("体脂肪率は 1〜80 % の範囲で入力してください。")).toBeVisible();
 
     await form(page).getByLabel("体重").fill("70");
