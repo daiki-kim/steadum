@@ -1,0 +1,12 @@
+{
+  "action": "アーカイブ",
+  "restore": "アーカイブを解除",
+  "title": "「{name}」をアーカイブしますか",
+  "confirm": "アーカイブする",
+  "done": "「{name}」をアーカイブしました",
+  "restored": "「{name}」のアーカイブを解除しました",
+  "stateArchived": "アーカイブ済み",
+  "stateActive": "アーカイブされていない",
+  "mineArchive": "アーカイブする",
+  "mineRestore": "アーカイブを解除する"
+}

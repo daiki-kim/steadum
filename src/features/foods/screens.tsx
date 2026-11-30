@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
-import { BackLink, Button, Card, FloatingAction, Loading, Notice, NotFound, Unavailable, useToast } from "@/ui";
-import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { useRefusedChanges } from "@/client/use-save-field";
+import { ArchiveSection, Card, FloatingAction, Notice, Page, ResourceView } from "@/ui";
+import { PageError } from "@/ui/save";
 
 import { FoodBrowser } from "./food-browser";
 import { FoodForm } from "./food-form";
@@ -62,17 +62,11 @@ export function FoodCatalogScreen({ initialFilters }: { initialFilters: FoodFilt
   );
   // On a phone the create action floats above the bottom navigation (thumb reach); from 1024px it sits in the header.
   return (
-    <>
-      <div className="fd-header">
-        <div>
-          <h1 className="ui-page-title fd-header__title">{t("title")}</h1>
-        </div>
-        <FloatingAction href={newFoodHref({ name: "" })}>{t("create")}</FloatingAction>
-      </div>
+    <Page title={t("title")} primary={<FloatingAction href={newFoodHref({ name: "" })}>{t("create")}</FloatingAction>}>
       <Card>
         <FoodBrowser filters={filters} onFiltersChange={onFiltersChange} action={{ kind: "link", href: (food) => foodHref(food.id) }} allowArchived emptyAction={emptyCreate} />
       </Card>
-    </>
+    </Page>
   );
 }
 
@@ -87,72 +81,31 @@ export function NewFoodScreen({ name = "", returnTo = null }: { name?: string; r
   const t = useTranslations("foods");
   const router = useRouter();
   return (
-    <>
-      {returnTo ? <BackLink href={`/meals/${returnTo.date}`}>{t("backToMeals")}</BackLink> : <BackLink href={FOODS_HREF}>{t("backToCatalog")}</BackLink>}
-      <h1 className="ui-page-title">{t("newTitle")}</h1>
-      <RefusedChanges slotPrefix="foods:create" />
+    <Page
+      back={returnTo ? { href: `/meals/${returnTo.date}`, label: t("backToMeals") } : { href: FOODS_HREF, label: t("backToCatalog") }}
+      title={t("newTitle")}
+      notices={<RefusedChanges slotPrefix="foods:create" />}
+    >
       <Card>
         <FoodForm mode="create" initialName={name} onCreated={returnTo ? (created) => router.replace(resumeAddHref(returnTo, created.id)) : undefined} />
       </Card>
-    </>
+    </Page>
   );
 }
 
-function ArchiveControls({ food }: { food: Food }) {
+function FoodArchive({ food }: { food: Food }) {
   const t = useTranslations("foods");
-  const toast = useToast();
-  // The request is built when the action runs, from the version on screen then.
-  const latest = useRef(food);
-  useEffect(() => {
-    latest.current = food;
-  });
-  const archive = useSaveAction({
-    slot: `foods:${food.id}:archive`,
-    label: t("archive.label"),
-    request: () => ({ method: "PATCH", path: foodPath(food.id), body: { version: latest.current.version, archived: true } }),
-    confirm: true,
-    invalidates: [[...FOODS_KEY]],
-    onSaved: () => toast.show(t("archive.done", { name: latest.current.name })),
-  });
-  const restore = useSaveAction({
-    slot: `foods:${food.id}:restore`,
-    label: t("archive.restoreLabel"),
-    request: () => ({ method: "PATCH", path: foodPath(food.id), body: { version: latest.current.version, archived: false } }),
-    invalidates: [[...FOODS_KEY]],
-    onSaved: () => toast.show(t("archive.restored", { name: latest.current.name })),
-  });
-  // While one of them waits for a choice (conflict) or a retry, it stays the one shown.
-  const pending = (action: typeof archive) => action.state !== "idle" && action.state !== "saved";
-  const showRestore = pending(restore) || (!pending(archive) && food.archived);
-  const action = showRestore ? restore : archive;
-  const label = showRestore ? t("archive.restoreLabel") : t("archive.label");
-  const stateText = (current: unknown) => ((current as Partial<Food> | undefined)?.archived ? t("archive.stateArchived") : t("archive.stateActive"));
   return (
-    <div className="fd-archive">
-      <div className="fd-actions">
-        <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
-          {showRestore ? t("archive.restore") : t("archive.action")}
-        </Button>
-        <SaveStatus state={action.state} label={label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
-      </div>
-      {action.conflict ? (
-        <ConflictNotice
-          label={label}
-          latest={stateText(action.conflict.current)}
-          mine={showRestore ? t("archive.mineRestore") : t("archive.mineArchive")}
-          onUseLatest={action.conflict.useLatest}
-          onKeepMine={action.conflict.keepMine ?? undefined}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={archive.confirming}
-        title={t("archive.title", { name: food.name })}
-        description={t("archive.description")}
-        confirmLabel={t("archive.confirm")}
-        onConfirm={archive.confirm}
-        onCancel={archive.cancel}
-      />
-    </div>
+    <ArchiveSection
+      item={food}
+      slot={`foods:${food.id}`}
+      path={foodPath(food.id)}
+      invalidates={[[...FOODS_KEY]]}
+      label={t("archive.label")}
+      restoreLabel={t("archive.restoreLabel")}
+      description={t("archive.description")}
+      archivedNote={t("archive.archivedNote")}
+    />
   );
 }
 
@@ -204,54 +157,39 @@ function CommonFoodDetails({ food }: { food: Food }) {
 
 /**
  * `/meals/foods/[id]`: a common food read-only; an own one editable, with its
- * conversion candidates and archive. Read states: loading, unavailable
- * (retry), not found (404 for unknown and other users' ids alike, spec 4.2).
+ * conversion candidates and the archive card last. Read states come from
+ * `ResourceView`: loading, unavailable (retry), not found (404 for unknown
+ * and other users' ids alike, spec 4.2).
  */
 export function FoodDetailScreen({ id }: { id: string }) {
   const t = useTranslations("foods");
   const locale = useLocale();
   const query = useFood(id);
-  let body: ReactNode;
-  if (query.isPending) {
-    body = <Loading />;
-  } else if (query.isError) {
-    body = <Unavailable onRetry={() => void query.refetch()} />;
-  } else if (query.data === null) {
-    body = (
-      <NotFound title={t("detail.notFoundTitle")} backHref={FOODS_HREF} backLabel={t("backToCatalog")} />
-    );
-  } else {
-    const food = query.data;
-    body = (
-      <>
-        <div className="fd-header">
-          <div>
-            <h1 className="ui-page-title fd-header__title">{foodName(food, locale)}</h1>
-            <FoodBadges food={food} />
-          </div>
-        </div>
-        <RefusedChanges slotPrefix={`foods:${food.id}:`} />
-        <Card title={food.common ? t("detailTitle") : t("editTitle")} region>
-          {food.common ? <CommonFoodDetails food={food} /> : <FoodForm mode="edit" food={food} />}
-        </Card>
-        {food.common ? null : (
+  const food = query.data ?? null;
+  return (
+    <Page
+      back={{ href: FOODS_HREF, label: t("backToCatalog") }}
+      title={food ? foodName(food, locale) : t("detailTitle")}
+      meta={food ? <FoodBadges food={food} /> : null}
+      notices={<RefusedChanges slotPrefix={`foods:${id}:`} />}
+    >
+      <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: FOODS_HREF, backLabel: t("backToCatalog") }}>
+        {(food) => (
           <>
-            <Card title={t("servings.title")} region>
-              <ServingsEditor food={food} />
+            <Card title={food.common ? t("detailTitle") : t("editTitle")} region>
+              {food.common ? <CommonFoodDetails food={food} /> : <FoodForm mode="edit" food={food} />}
             </Card>
-            <Card title={food.archived ? t("archive.restore") : t("archive.action")} region>
-              <ArchiveControls food={food} />
-            </Card>
+            {food.common ? null : (
+              <>
+                <Card title={t("servings.title")} region>
+                  <ServingsEditor food={food} />
+                </Card>
+                <FoodArchive food={food} />
+              </>
+            )}
           </>
         )}
-      </>
-    );
-  }
-  return (
-    <>
-      <BackLink href={FOODS_HREF}>{t("backToCatalog")}</BackLink>
-      {query.isPending || query.isError || query.data === null ? <h1 className="ui-page-title">{t("detailTitle")}</h1> : null}
-      {body}
-    </>
+      </ResourceView>
+    </Page>
   );
 }

@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
+import { useRefusedChanges } from "@/client/use-save-field";
 import type { MuscleTag } from "@/shared/exercises";
-import { BackLink, Button, Card, FloatingAction, Loading, Notice, NotFound, Unavailable, useToast } from "@/ui";
-import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { ArchiveSection, Card, FloatingAction, Notice, Page, ResourceView } from "@/ui";
+import { PageError } from "@/ui/save";
 
 import { ExerciseBadges, ExerciseBrowser } from "./exercise-browser";
 import { ExerciseForm } from "./exercise-form";
@@ -44,11 +44,7 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
     window.history.replaceState(window.history.state, "", query ? `${CATALOG_HREF}?${query}` : CATALOG_HREF);
   };
   return (
-    <>
-      <div className="ex-header">
-        <h1 className="ui-page-title ex-header__title">{t("title")}</h1>
-        <FloatingAction href={NEW_EXERCISE_HREF}>{t("create")}</FloatingAction>
-      </div>
+    <Page title={t("title")} primary={<FloatingAction href={NEW_EXERCISE_HREF}>{t("create")}</FloatingAction>}>
       <Card>
         <ExerciseBrowser
           filters={filters}
@@ -63,7 +59,7 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
           }
         />
       </Card>
-    </>
+    </Page>
   );
 }
 
@@ -71,76 +67,27 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
 export function NewExerciseScreen() {
   const t = useTranslations("exercises");
   return (
-    <>
-      <BackLink href={CATALOG_HREF}>{t("backToCatalog")}</BackLink>
-      <h1 className="ui-page-title">{t("newTitle")}</h1>
-      <RefusedChanges slotPrefix="exercises:create" />
+    <Page back={{ href: CATALOG_HREF, label: t("backToCatalog") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="exercises:create" />}>
       <Card>
         <ExerciseForm mode="create" />
       </Card>
-    </>
+    </Page>
   );
 }
 
-function ArchiveControls({ exercise }: { exercise: Exercise }) {
+function ExerciseArchive({ exercise }: { exercise: Exercise }) {
   const t = useTranslations("exercises");
-  const toast = useToast();
-  // The request is built when the action runs, from the version on screen then.
-  const latest = useRef(exercise);
-  useEffect(() => {
-    latest.current = exercise;
-  });
-  const archive = useSaveAction({
-    slot: `exercises:${exercise.id}:archive`,
-    label: t("archive.label"),
-    request: () => ({ method: "PATCH", path: exercisePath(exercise.id), body: { version: latest.current.version, archived: true } }),
-    confirm: true,
-    invalidates: [[...EXERCISES_KEY]],
-    onSaved: () => toast.show(t("archive.done", { name: latest.current.name })),
-  });
-  const restore = useSaveAction({
-    slot: `exercises:${exercise.id}:restore`,
-    label: t("archive.restoreLabel"),
-    request: () => ({ method: "PATCH", path: exercisePath(exercise.id), body: { version: latest.current.version, archived: false } }),
-    invalidates: [[...EXERCISES_KEY]],
-    onSaved: () => toast.show(t("archive.restored", { name: latest.current.name })),
-  });
-  // While one of them waits for a choice (conflict) or a retry, it stays the one shown.
-  const pending = (action: typeof archive) => action.state !== "idle" && action.state !== "saved";
-  const showRestore = pending(restore) || (!pending(archive) && exercise.archived);
-  const action = showRestore ? restore : archive;
-  const label = showRestore ? t("archive.restoreLabel") : t("archive.label");
-  const stateText = (current: unknown) => {
-    const value = current as Partial<Exercise> | undefined;
-    return value?.archived ? t("archive.stateArchived") : t("archive.stateActive");
-  };
   return (
-    <div className="ex-archive">
-      {exercise.archived ? <Notice>{t("detail.archivedNote")}</Notice> : null}
-      <div className="ex-actions">
-        <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
-          {showRestore ? t("archive.restore") : t("archive.action")}
-        </Button>
-        <SaveStatus state={action.state} label={label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
-      </div>
-      {action.conflict ? (
-        <ConflictNotice
-          label={label}
-          latest={stateText(action.conflict.current)}
-          mine={showRestore ? t("archive.mineRestore") : t("archive.mineArchive")}
-          onUseLatest={action.conflict.useLatest}
-          onKeepMine={action.conflict.keepMine ?? undefined}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={archive.confirming}
-        title={t("archive.title", { name: exercise.name })}
-        description={t("archive.description")}
-        confirmLabel={t("archive.confirm")}
-        onConfirm={archive.confirm}
-        onCancel={archive.cancel}
-      />
-    </div>
+    <ArchiveSection
+      item={exercise}
+      slot={`exercises:${exercise.id}`}
+      path={exercisePath(exercise.id)}
+      invalidates={[[...EXERCISES_KEY]]}
+      label={t("archive.label")}
+      restoreLabel={t("archive.restoreLabel")}
+      description={t("archive.description")}
+      archivedNote={t("archive.archivedNote")}
+    />
   );
 }
 
@@ -171,55 +118,39 @@ function CommonExerciseDetails({ exercise }: { exercise: Exercise }) {
 
 /**
  * `/workouts/exercises/[id]`: a common exercise read-only, an own one editable
- * and archivable. Read states: loading, unavailable (retry), not found (404
- * for unknown and other users' ids alike, spec 4.2).
+ * and archivable (the archive card last). Read states come from
+ * `ResourceView`: loading, unavailable (retry), not found (404 for unknown
+ * and other users' ids alike, spec 4.2).
  */
 export function ExerciseDetailScreen({ id }: { id: string }) {
   const t = useTranslations("exercises");
   const tp = useTranslations("workoutProgress");
   const query = useExercise(id);
-  let body: ReactNode;
-  if (query.isPending) {
-    body = <Loading />;
-  } else if (query.isError) {
-    body = <Unavailable onRetry={() => void query.refetch()} />;
-  } else if (query.data === null) {
-    body = (
-      <NotFound title={t("detail.notFoundTitle")} backHref={CATALOG_HREF} backLabel={t("backToCatalog")} />
-    );
-  } else {
-    const exercise = query.data;
-    body = (
-      <>
-        <div className="ex-header">
-          <div>
-            <h1 className="ui-page-title ex-header__title">{exercise.name}</h1>
-            <ExerciseBadges exercise={exercise} />
-          </div>
+  const exercise = query.data ?? null;
+  return (
+    <Page
+      back={{ href: CATALOG_HREF, label: t("backToCatalog") }}
+      title={exercise ? exercise.name : t("detailTitle")}
+      meta={exercise ? <ExerciseBadges exercise={exercise} /> : null}
+      secondary={
+        exercise ? (
           <Link className="ui-button ui-button--secondary" href={exerciseProgressHref(exercise.id)}>
             {tp("progressLink")}
           </Link>
-        </div>
-        <RefusedChanges slotPrefix={`exercises:${exercise.id}:`} />
-        <div className="ex-stack">
-          {/* Archive sits above the long form so it is reachable without scrolling past every muscle tag. */}
-          {exercise.common ? null : (
-            <Card title={t("archive.heading")} region headingLevel={2}>
-              <ArchiveControls exercise={exercise} />
+        ) : null
+      }
+      notices={<RefusedChanges slotPrefix={`exercises:${id}:`} />}
+    >
+      <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: CATALOG_HREF, backLabel: t("backToCatalog") }}>
+        {(exercise) => (
+          <>
+            <Card title={exercise.common ? t("detailTitle") : t("editTitle")} region>
+              {exercise.common ? <CommonExerciseDetails exercise={exercise} /> : <ExerciseForm mode="edit" exercise={exercise} />}
             </Card>
-          )}
-          <Card title={exercise.common ? t("detailTitle") : t("editTitle")} region>
-            {exercise.common ? <CommonExerciseDetails exercise={exercise} /> : <ExerciseForm mode="edit" exercise={exercise} />}
-          </Card>
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <BackLink href={CATALOG_HREF}>{t("backToCatalog")}</BackLink>
-      {query.isPending || query.isError || query.data === null ? <h1 className="ui-page-title">{t("detailTitle")}</h1> : null}
-      {body}
-    </>
+            {exercise.common ? null : <ExerciseArchive exercise={exercise} />}
+          </>
+        )}
+      </ResourceView>
+    </Page>
   );
 }

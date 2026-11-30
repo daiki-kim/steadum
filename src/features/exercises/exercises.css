@@ -1,19 +1,6 @@
 /* Exercise catalog (B-010U). Tonal surfaces, no decorative borders (DESIGN.md);
    every tap target at least var(--tap-target); state in words and marks, not color alone. */
 
-.ex-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.ex-header__title {
-  margin-bottom: 8px;
-}
-
 .ex-browser,
 .ex-form {
   display: grid;
@@ -241,16 +228,6 @@
 .ex-form__feedback {
   display: grid;
   gap: 8px;
-}
-
-.ex-stack {
-  display: grid;
-  gap: 16px;
-}
-
-.ex-archive {
-  display: grid;
-  gap: 12px;
 }
 
 .ex-details {

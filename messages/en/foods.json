@@ -125,19 +125,10 @@
     "waitPending": "Reordering is available once the added or deleted conversions are saved."
   },
   "archive": {
-    "action": "Archive",
     "label": "Archive food",
-    "restore": "Restore",
     "restoreLabel": "Restore food",
-    "title": "Archive “{name}”?",
-    "description": "It no longer appears when searching for new records (past records stay).",
-    "confirm": "Archive",
-    "done": "Archived “{name}”",
-    "restored": "Restored “{name}”",
-    "stateArchived": "Archived",
-    "stateActive": "Not archived",
-    "mineArchive": "Archive it",
-    "mineRestore": "Restore it"
+    "description": "It no longer appears when searching for new records (past records stay)",
+    "archivedNote": "Not in searches for new records"
   },
   "detail": {
     "commonNote": "Common foods cannot be edited.",

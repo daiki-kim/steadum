@@ -2,11 +2,11 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { useRefusedChanges, useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
-import { Button, Card, FormSubmitBar, Notice, TextField, useToast } from "@/ui";
-import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { useRefusedChanges, useSaveField, type SaveField } from "@/client/use-save-field";
+import { ArchiveSection, Button, Card, FormSubmitBar, Notice, PageNotices, TextField } from "@/ui";
+import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { addExercise, nameError, noteTooLong, sameExercises, TEMPLATE_EXERCISES_MAX, TEMPLATE_NAME_MAX, TEMPLATE_NOTE_MAX, templatePath, exerciseIdsOf, type Template, type TemplateExercise } from "./model";
 import { AddExerciseDialog, ExerciseItems, useExerciseNames } from "./parts";
@@ -99,74 +99,27 @@ function useExercisesField(template: Template) {
   });
 }
 
-function ArchiveControls({ template }: { template: Template }) {
+function TemplateArchive({ template }: { template: Template }) {
   const t = useTranslations("templates");
-  const toast = useToast();
-  const latest = useRef(template);
-  useEffect(() => {
-    latest.current = template;
-  });
-  const archive = useSaveAction({
-    slot: slotOf(template.id, "archive"),
-    label: t("archive.label"),
-    request: () => patch(latest.current, { archived: true }),
-    confirm: true,
-    invalidates: INVALIDATES,
-    onSaved: () => toast.show(t("archive.done", { name: latest.current.name })),
-  });
-  const restore = useSaveAction({
-    slot: slotOf(template.id, "restore"),
-    label: t("archive.restoreLabel"),
-    request: () => patch(latest.current, { archived: false }),
-    invalidates: INVALIDATES,
-    onSaved: () => toast.show(t("archive.restored", { name: latest.current.name })),
-  });
-  // A refused archive or restore (404...) re-reads the template, so the screen shows what the server holds (lessons).
-  const queryClient = useQueryClient();
-  const refused = archive.pageError !== null || restore.pageError !== null;
-  useEffect(() => {
-    if (refused) void queryClient.invalidateQueries({ queryKey: [...TEMPLATES_KEY] });
-  }, [refused, queryClient]);
-  const pending = (action: typeof archive) => action.state !== "idle" && action.state !== "saved";
-  const showRestore = pending(restore) || (!pending(archive) && template.archived);
-  const action = showRestore ? restore : archive;
-  const label = showRestore ? t("archive.restoreLabel") : t("archive.label");
-  const stateText = (current: unknown) => ((current as Partial<Template> | undefined)?.archived ? t("archive.stateArchived") : t("archive.stateActive"));
   return (
-    <div className="tp-archive">
-      {template.archived ? <Notice>{t("archive.archivedNote")}</Notice> : <Notice plain>{t("archive.hint")}</Notice>}
-      <div className="tp-actions">
-        <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
-          {showRestore ? t("archive.restore") : t("archive.action")}
-        </Button>
-        <SaveStatus state={action.state} label={label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
-      </div>
-      {action.conflict ? (
-        <ConflictNotice
-          label={label}
-          latest={stateText(action.conflict.current)}
-          mine={showRestore ? t("archive.mineRestore") : t("archive.mineArchive")}
-          onUseLatest={action.conflict.useLatest}
-          onKeepMine={action.conflict.keepMine ?? undefined}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={archive.confirming}
-        title={t("archive.title", { name: template.name })}
-        description={t("archive.description")}
-        confirmLabel={t("archive.confirm")}
-        onConfirm={archive.confirm}
-        onCancel={archive.cancel}
-      />
-    </div>
+    <ArchiveSection
+      item={template}
+      slot={`templates:${template.id}`}
+      path={templatePath(template.id)}
+      invalidates={INVALIDATES}
+      label={t("archive.label")}
+      restoreLabel={t("archive.restoreLabel")}
+      description={t("archive.description")}
+      archivedNote={t("archive.archivedNote")}
+    />
   );
 }
 
 /**
  * Edit one template (spec 6.3): name and note save as typed, the exercise
- * list on every add / remove / move, archive and restore after the save
- * queue's states. Refusals no input can show (404...) are reported once at
- * the top; a refused exercise list is then re-read from the server.
+ * list on every add / remove / move, and the archive card last. Refusals
+ * no input can show (404...) go to the frame's notices, once; a refused
+ * exercise list is then re-read from the server.
  */
 export function TemplateEditor({ template }: { template: Template }) {
   const t = useTranslations("templates");
@@ -191,9 +144,11 @@ export function TemplateEditor({ template }: { template: Template }) {
 
   return (
     <>
-      {refused.map((change) => (
-        <PageError key={change.slot} kind={change.kind} onDismiss={change.slot === exercisesSlot ? exercises.discard : change.discard} />
-      ))}
+      <PageNotices>
+        {refused.map((change) => (
+          <PageError key={change.slot} kind={change.kind} onDismiss={change.slot === exercisesSlot ? exercises.discard : change.discard} />
+        ))}
+      </PageNotices>
       <Card title={t("detail.basicsTitle")} region>
         <div className="tp-fields">
           <Notice plain>{t("detail.basicsHint")}</Notice>
@@ -248,9 +203,7 @@ export function TemplateEditor({ template }: { template: Template }) {
         </div>
       </Card>
 
-      <Card title={template.archived ? t("archive.restore") : t("archive.action")} region>
-        <ArchiveControls template={template} />
-      </Card>
+      <TemplateArchive template={template} />
 
       <AddExerciseDialog
         open={picking}

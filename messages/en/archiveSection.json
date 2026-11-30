@@ -1,0 +1,12 @@
+{
+  "action": "Archive",
+  "restore": "Restore",
+  "title": "Archive “{name}”?",
+  "confirm": "Archive",
+  "done": "Archived “{name}”",
+  "restored": "Restored “{name}”",
+  "stateArchived": "Archived",
+  "stateActive": "Not archived",
+  "mineArchive": "Archive it",
+  "mineRestore": "Restore it"
+}

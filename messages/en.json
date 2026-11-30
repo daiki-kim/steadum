@@ -164,24 +164,13 @@
     },
     "detail": {
       "commonNote": "Shared exercises cannot be edited",
-      "archivedNote": "Archived (past records still show it)",
       "notFoundTitle": "Exercise not found"
     },
     "archive": {
-      "action": "Archive",
       "label": "Archiving the exercise",
-      "title": "Archive “{name}”?",
       "description": "It leaves the exercise choices (past records keep it; you can restore it)",
-      "confirm": "Archive",
-      "done": "Archived “{name}”",
-      "restore": "Restore",
       "restoreLabel": "Restoring the exercise",
-      "restored": "Restored “{name}”",
-      "stateArchived": "Archived",
-      "stateActive": "Not archived",
-      "mineArchive": "Archive it",
-      "mineRestore": "Restore it",
-      "heading": "Archive"
+      "archivedNote": "Not in the exercise choices"
     },
     "created": "Created “{name}”"
   }

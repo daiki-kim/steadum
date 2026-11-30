@@ -86,17 +86,7 @@
   "archive": {
     "label": "メニューのアーカイブ",
     "restoreLabel": "メニューのアーカイブ解除",
-    "action": "アーカイブ",
-    "restore": "アーカイブを解除",
-    "hint": "一覧と「メニューから追加」に出なくなります。",
-    "title": "「{name}」をアーカイブしますか",
-    "description": "一覧と「メニューから追加」から外れます(過去の記録はそのまま)。",
-    "confirm": "アーカイブする",
-    "done": "「{name}」をアーカイブしました",
-    "restored": "「{name}」のアーカイブを解除しました",
-    "stateArchived": "アーカイブ済み",
-    "stateActive": "アーカイブされていない",
-    "mineArchive": "アーカイブする",
-    "mineRestore": "アーカイブを解除する"
+    "description": "一覧と「メニューから追加」から外れます(過去の記録はそのまま)",
+    "archivedNote": "一覧と「メニューから追加」には出ません"
   }
 }

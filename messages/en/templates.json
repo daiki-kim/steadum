@@ -53,18 +53,7 @@
   "archive": {
     "label": "Archiving the template",
     "restoreLabel": "Restoring the template",
-    "action": "Archive",
-    "restore": "Restore",
-    "hint": "It leaves the list and “Start from a template”",
     "archivedNote": "Not in the list or in “Start from a template”",
-    "title": "Archive “{name}”?",
-    "description": "It leaves the list and “Start from a template” (you can restore it later)",
-    "confirm": "Archive",
-    "done": "Archived “{name}”",
-    "restored": "Restored “{name}”",
-    "stateArchived": "Archived",
-    "stateActive": "Not archived",
-    "mineArchive": "Archive it",
-    "mineRestore": "Restore it"
+    "description": "It leaves the list and “Start from a template” (you can restore it later)"
   }
 }

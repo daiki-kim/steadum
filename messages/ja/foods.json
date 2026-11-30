@@ -125,19 +125,10 @@
     "waitPending": "換算候補の追加・削除の保存が終わるまで、並べ替えはできません。"
   },
   "archive": {
-    "action": "アーカイブ",
     "label": "食品のアーカイブ",
-    "restore": "アーカイブを解除",
     "restoreLabel": "食品のアーカイブ解除",
-    "title": "「{name}」をアーカイブしますか",
-    "description": "新しい記録の検索に出なくなります(過去の記録はそのまま)。",
-    "confirm": "アーカイブする",
-    "done": "「{name}」をアーカイブしました",
-    "restored": "「{name}」のアーカイブを解除しました",
-    "stateArchived": "アーカイブ済み",
-    "stateActive": "アーカイブされていない",
-    "mineArchive": "アーカイブする",
-    "mineRestore": "アーカイブを解除する"
+    "description": "新しい記録の検索に出なくなります(過去の記録はそのまま)",
+    "archivedNote": "新しい記録の検索には出ません"
   },
   "detail": {
     "commonNote": "共通の食品は編集できません。",

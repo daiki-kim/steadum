@@ -8,7 +8,7 @@ import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exe
 import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
 import { formatDay } from "@/shared/time";
 import { PROGRESS_RANGES, type ExerciseProgress, type ProgressRange } from "@/shared/workouts/progress";
-import { BackLink, Card, EmptyState, Loading, Notice, NotFound, SegmentedControl, Unavailable } from "@/ui";
+import { Card, EmptyState, Notice, Page, ResourceView, SegmentedControl } from "@/ui";
 
 import type { ChartValue } from "./chart";
 import { isKgMetric, metricFor, metricValues, METRICS, type ProgressMetric } from "./metrics";
@@ -178,64 +178,39 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
     writeUrl(range, next);
   };
 
-  // Back to the exercise's detail, by its title (the name) once known (UI-3).
-  const loadedName = query.data?.exercise.name;
-  const back = <BackLink href={exerciseHref(exerciseId)}>{loadedName ? t("backToNamed", { name: loadedName }) : t("backToExercise")}</BackLink>;
+  // Back to the exercise's detail, by its title (the name) once known (UI-3). A missing exercise has no detail to go back to.
+  const loadedName = progress?.exercise.name;
+  const back = progress === null ? undefined : { href: exerciseHref(exerciseId), label: loadedName ? t("backToNamed", { name: loadedName }) : t("backToExercise") };
 
-  if (query.isPending) {
-    return (
-      <>
-        {back}
-        <h1 className="ui-page-title">{t("fallbackTitle")}</h1>
-        <Loading label={t("loading")} />
-      </>
-    );
-  }
-  if (progress === null) {
-    return (
-      <>
-        <h1 className="ui-page-title">{t("fallbackTitle")}</h1>
-        <NotFound title={t("notFoundTitle")} backHref={CATALOG_HREF} backLabel={t("catalogLink")} />
-      </>
-    );
-  }
-  if (!progress) {
-    return (
-      <>
-        {back}
-        <h1 className="ui-page-title">{t("fallbackTitle")}</h1>
-        <Unavailable onRetry={() => void query.refetch()} />
-      </>
-    );
-  }
-
-  const name = progress.exercise.name;
-  // While another period loads, the previous one stays on screen (placeholder data).
-  const shownRange = progress.range;
   return (
-    <>
-      {back}
-      <h1 className="ui-page-title">{t("title", { name })}</h1>
-      {progress.exercise.archived ? <Notice className="wp-archived">{t("archived")}</Notice> : null}
-      <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
-        <div className="wp-controls">
-          <SegmentedControl
-            label={t("rangeLabel")}
-            options={PROGRESS_RANGES.map((value) => ({ value, label: t(`range.${value}`) }))}
-            value={range}
-            onChange={onRange}
-          />
-          <SegmentedControl
-            label={t("metricLabel")}
-            options={METRICS[progress.recordMode].map((value) => ({ value, label: t(`metric.${value}`) }))}
-            value={metric!}
-            onChange={onMetric}
-          />
-        </div>
-        <Notice plain className="wp-hint">{t(`metricHint.${metric!}`)}</Notice>
-        <ProgressBody progress={progress} metric={metric!} range={shownRange} />
-      </Card>
-      {query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}
-    </>
+    <Page
+      back={back}
+      title={progress ? t("title", { name: progress.exercise.name }) : t("fallbackTitle")}
+      notices={progress?.exercise.archived ? <Notice>{t("archived")}</Notice> : null}
+    >
+      <ResourceView query={query} loadingLabel={t("loading")} notFound={{ title: t("notFoundTitle"), backHref: CATALOG_HREF, backLabel: t("catalogLink") }}>
+        {(progress) => (
+          <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
+            <div className="wp-controls">
+              <SegmentedControl
+                label={t("rangeLabel")}
+                options={PROGRESS_RANGES.map((value) => ({ value, label: t(`range.${value}`) }))}
+                value={range}
+                onChange={onRange}
+              />
+              <SegmentedControl
+                label={t("metricLabel")}
+                options={METRICS[progress.recordMode].map((value) => ({ value, label: t(`metric.${value}`) }))}
+                value={metric!}
+                onChange={onMetric}
+              />
+            </div>
+            <Notice plain className="wp-hint">{t(`metricHint.${metric!}`)}</Notice>
+            {/* While another period loads, the previous one stays on screen (placeholder data). */}
+            <ProgressBody progress={progress} metric={metric!} range={progress.range} />
+          </Card>
+        )}
+      </ResourceView>
+    </Page>
   );
 }

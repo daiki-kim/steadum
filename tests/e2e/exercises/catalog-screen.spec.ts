@@ -291,7 +291,7 @@ test.describe("own exercises", () => {
 
     await archiveButton.click();
     await dialog.getByRole("button", { name: "アーカイブする" }).click();
-    await expect(page.getByText("アーカイブ済み(過去の記録には表示されます)")).toBeVisible();
+    await expect(page.getByText("種目の選択肢には出ません")).toBeVisible();
     await expect(page.getByText("アーカイブ済み", { exact: true })).toBeVisible();
     expect((await rowOf(mine.id)).archived_at).not.toBeNull();
 
@@ -336,7 +336,7 @@ test.describe("own exercises", () => {
     await page.getByRole("dialog").getByRole("button", { name: "アーカイブする" }).click();
     await expect(conflict).toBeVisible();
     await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
-    await expect(page.getByText("アーカイブ済み(過去の記録には表示されます)")).toBeVisible();
+    await expect(page.getByText("種目の選択肢には出ません")).toBeVisible();
     const archived = await rowOf(mine.id);
     expect(archived.archived_at).not.toBeNull();
     expect(archived).toMatchObject({ name: "競合カール3", version: 4 });
@@ -358,7 +358,7 @@ test.describe("own exercises", () => {
     expect((await rowOf(mine.id)).archived_at).toBeNull();
     await page.unrouteAll();
     await statusOf(archiveCard).getByRole("button", { name: "種目のアーカイブを再試行" }).click();
-    await expect(page.getByText("アーカイブ済み(過去の記録には表示されます)")).toBeVisible();
+    await expect(page.getByText("種目の選択肢には出ません")).toBeVisible();
     expect(await rowOf(mine.id)).toMatchObject({ version: 2 });
     expect((await rowOf(mine.id)).archived_at).not.toBeNull();
 
@@ -488,7 +488,7 @@ test.describe("mobile (390px)", () => {
     expect(after.y).toBeGreaterThanOrEqual(56);
   });
 
-  test("the detail screen puts archive above the muscle tags and keeps save within reach", async ({ page, context }) => {
+  test("the detail screen puts archive last, below the muscle tags (UI-4), and keeps save within reach", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
     const mine = await createExercise(page);
@@ -496,7 +496,7 @@ test.describe("mobile (390px)", () => {
     const archive = page.getByRole("button", { name: "アーカイブ", exact: true });
     const firstTag = page.getByRole("checkbox", { name: "大胸筋", exact: true });
     await expect(archive).toBeVisible();
-    expect((await archive.boundingBox())!.y).toBeLessThan((await page.locator(".ex-tag").filter({ has: firstTag }).boundingBox())!.y);
+    expect((await archive.boundingBox())!.y).toBeGreaterThan((await page.locator(".ex-tag").filter({ has: firstTag }).boundingBox())!.y);
     const save = page.getByRole("button", { name: "変更を保存" });
     await expect(save).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

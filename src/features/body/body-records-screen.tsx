@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { BackLink, Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { Button, Card, EmptyState, Page, ResourceView } from "@/ui";
 
 import { BodyRecordForm } from "./body-record-form";
 import { BodyRecordList } from "./body-record-list";
@@ -26,36 +26,30 @@ export function BodyRecordsScreen() {
   const items = records.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <>
-      <BackLink href="/progress">{t("backToProgress")}</BackLink>
-      <h1 className="ui-page-title">{t("title")}</h1>
-      <BodyRefusedChanges />
-      {records.isPending ? (
-        <Loading />
-      ) : records.isError && !firstPage ? (
-        <Unavailable onRetry={() => void records.refetch()} />
-      ) : (
-        <div className="body-screen">
-          <Card title={t("entry.title")} region feature className="body-screen__entry">
-            <BodyRecordForm today={firstPage!.today} />
-          </Card>
-          <Card title={t("list.title")} region className="body-screen__list">
-            {items.length === 0 ? (
-              <EmptyState title={t("list.emptyTitle")} headingLevel={3} />
-            ) : (
-              <>
-                <BodyRecordList records={items} />
-                {records.hasNextPage ? (
-                  <Button variant="secondary" block busy={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>
-                    {t("list.loadMore")}
-                  </Button>
-                ) : null}
-              </>
-            )}
-            {records.isError ? <Unavailable onRetry={() => void records.refetch()} /> : null}
-          </Card>
-        </div>
-      )}
-    </>
+    <Page back={{ href: "/progress", label: t("backToProgress") }} title={t("title")} notices={<BodyRefusedChanges />}>
+      <ResourceView query={{ data: firstPage, isPending: records.isPending, isError: records.isError, refetch: records.refetch }}>
+        {(first) => (
+          <div className="body-screen">
+            <Card title={t("entry.title")} region feature className="body-screen__entry">
+              <BodyRecordForm today={first.today} />
+            </Card>
+            <Card title={t("list.title")} region className="body-screen__list">
+              {items.length === 0 ? (
+                <EmptyState title={t("list.emptyTitle")} headingLevel={3} />
+              ) : (
+                <>
+                  <BodyRecordList records={items} />
+                  {records.hasNextPage ? (
+                    <Button variant="secondary" block busy={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>
+                      {t("list.loadMore")}
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </Card>
+          </div>
+        )}
+      </ResourceView>
+    </Page>
   );
 }

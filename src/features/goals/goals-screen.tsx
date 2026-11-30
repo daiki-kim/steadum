@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { BackLink, Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { Card, EmptyState, Page, ResourceView } from "@/ui";
 
 import { ActiveGoal } from "./active-goal";
 import { GoalForm } from "./goal-form";
@@ -21,36 +21,28 @@ import "./goals.css";
 export function GoalsScreen() {
   const t = useTranslations("goals");
   const goals = useQuery({ queryKey: goalsKey, queryFn: fetchGoals });
-  const view = goals.data;
-
   return (
-    <>
-      <BackLink href="/progress">{t("backToProgress")}</BackLink>
-      <h1 className="ui-page-title">{t("title")}</h1>
-      <GoalNotices />
-      {goals.isPending ? (
-        <Loading />
-      ) : !view ? (
-        <Unavailable onRetry={() => void goals.refetch()} />
-      ) : (
-        <div className="goal-screen">
-          <Card title={t("active.title")} region feature className="goal-screen__active" data-testid="goal-active">
-            {view.active ? (
-              <ActiveGoal key={view.active.id} view={view} goal={view.active} />
-            ) : (
-              <EmptyState title={t("active.emptyTitle")} headingLevel={3} />
-            )}
-          </Card>
-          <Card title={t("new.title")} region className="goal-screen__new" data-testid="goal-new">
-            {view.active ? <p className="goal-screen__end-first">{t("new.endFirst")}</p> : <GoalForm view={view} />}
-          </Card>
-          <Card title={t("past.title")} region className="goal-screen__past" data-testid="goal-past">
-            <PastGoals goals={view.past} />
-          </Card>
-          {goals.isError ? <Unavailable onRetry={() => void goals.refetch()} /> : null}
-        </div>
-      )}
+    <Page back={{ href: "/progress", label: t("backToProgress") }} title={t("title")} notices={<GoalNotices />}>
+      <ResourceView query={goals}>
+        {(view) => (
+          <div className="goal-screen">
+            <Card title={t("active.title")} region feature className="goal-screen__active" data-testid="goal-active">
+              {view.active ? (
+                <ActiveGoal key={view.active.id} view={view} goal={view.active} />
+              ) : (
+                <EmptyState title={t("active.emptyTitle")} headingLevel={3} />
+              )}
+            </Card>
+            <Card title={t("new.title")} region className="goal-screen__new" data-testid="goal-new">
+              {view.active ? <p className="goal-screen__end-first">{t("new.endFirst")}</p> : <GoalForm view={view} />}
+            </Card>
+            <Card title={t("past.title")} region className="goal-screen__past" data-testid="goal-past">
+              <PastGoals goals={view.past} />
+            </Card>
+          </div>
+        )}
+      </ResourceView>
       <p className="goal-disclaimer">{t("disclaimer")}</p>
-    </>
+    </Page>
   );
 }

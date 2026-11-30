@@ -998,6 +998,86 @@ textarea {
   }
 }
 
+/*
+ * Page frame (UI-4, src/ui/page.tsx): back link → title row → notices → body → bar, with one
+ * spacing on every list, detail and edit screen (the area nav above it keeps its own margin).
+ * minmax(0, 1fr): a wide table or a one-line state never widens the page past the screen.
+ */
+.ui-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ui-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ui-page__heading {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* As tall as the actions beside it, so the title and the body below sit at one place with or without them. */
+.ui-page__title {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-page__notices {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ui-page__notices:empty {
+  display: none;
+}
+
+/* The slot's gap spaces the notices; a page error keeps no margin of its own here. */
+.ui-page__notices > .ui-page-error {
+  margin: 0;
+}
+
+.ui-page__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.ui-page__bar {
+  margin-top: 16px;
+}
+
+/* Archive section (UI-4, src/ui/archive-section.tsx): the last card of a detail screen. */
+.ui-archive-section__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ui-archive-section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 /* Dialog / sheet: a bottom sheet on mobile, a centered dialog from 1024px. */
 .ui-dialog {
   width: 100%;

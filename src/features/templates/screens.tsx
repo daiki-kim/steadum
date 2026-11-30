@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
-import { BackLink, Card, Checkbox, EmptyState, FloatingAction, Loading, NotFound, Unavailable } from "@/ui";
+import { Card, Checkbox, EmptyState, FloatingAction, Page, ResourceView } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import type { Template } from "./model";
@@ -41,46 +41,35 @@ export function TemplateListScreen() {
   const archivedId = useId();
   const templates = useTemplateList(showArchived);
 
-  let content: ReactNode;
-  if (templates.isPending) {
-    content = <Loading />;
-  } else if (templates.isError && !templates.data) {
-    content = <Unavailable onRetry={() => void templates.refetch()} />;
-  } else if (templates.data!.length === 0) {
-    content = (
-      <EmptyState
-        headingLevel={3}
-        title={t("list.emptyTitle")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={NEW_TEMPLATE_HREF}>
-            {t("create")}
-          </Link>
-        }
-      />
-    );
-  } else {
-    content = (
-      <ul className="tp-list" aria-label={t("list.label")}>
-        {templates.data!.map((template) => (
-          <TemplateRow key={template.id} template={template} />
-        ))}
-      </ul>
-    );
-  }
-
   return (
-    <>
-      <div className="tp-header">
-        <h1 className="ui-page-title tp-header__title">{t("title")}</h1>
-        <FloatingAction href={NEW_TEMPLATE_HREF}>{t("create")}</FloatingAction>
-      </div>
+    <Page title={t("title")} primary={<FloatingAction href={NEW_TEMPLATE_HREF}>{t("create")}</FloatingAction>}>
       <Card>
         <div className="tp-toolbar">
           <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
-        {content}
+        <ResourceView query={templates} headingLevel={3}>
+          {(list) =>
+            list.length === 0 ? (
+              <EmptyState
+                headingLevel={3}
+                title={t("list.emptyTitle")}
+                action={
+                  <Link className="ui-button ui-button--secondary" href={NEW_TEMPLATE_HREF}>
+                    {t("create")}
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="tp-list" aria-label={t("list.label")}>
+                {list.map((template) => (
+                  <TemplateRow key={template.id} template={template} />
+                ))}
+              </ul>
+            )
+          }
+        </ResourceView>
       </Card>
-    </>
+    </Page>
   );
 }
 
@@ -89,58 +78,34 @@ export function NewTemplateScreen() {
   const t = useTranslations("templates");
   const refused = useRefusedChanges("templates:create");
   return (
-    <>
-      <BackLink href={TEMPLATES_HREF}>{t("backToList")}</BackLink>
-      <h1 className="ui-page-title">{t("newTitle")}</h1>
-      {refused.map((change) => (
+    <Page
+      back={{ href: TEMPLATES_HREF, label: t("backToList") }}
+      title={t("newTitle")}
+      notices={refused.map((change) => (
         <PageError key={change.slot} kind={change.kind} onDismiss={change.discard} />
       ))}
+    >
       <Card>
         <CreateTemplateForm />
       </Card>
-    </>
+    </Page>
   );
 }
 
 /**
- * `/workouts/templates/[id]`: edit, archive or restore one template. Read
- * states: loading, unavailable (retry), not found (404 for unknown and other
- * users' ids alike, spec 4.2).
+ * `/workouts/templates/[id]`: edit one template, with the archive card last.
+ * Read states come from `ResourceView`: loading, unavailable (retry), not
+ * found (404 for unknown and other users' ids alike, spec 4.2).
  */
 export function TemplateDetailScreen({ id }: { id: string }) {
   const t = useTranslations("templates");
   const query = useTemplate(id);
-  let body: ReactNode;
-  if (query.isPending) {
-    body = <Loading />;
-  } else if (query.isError && !query.data) {
-    body = <Unavailable onRetry={() => void query.refetch()} />;
-  } else if (query.data === null || query.data === undefined) {
-    body = (
-      <NotFound title={t("detail.notFoundTitle")} backHref={TEMPLATES_HREF} backLabel={t("backToList")} />
-    );
-  } else {
-    const template = query.data;
-    body = (
-      <>
-        <div className="tp-header">
-          <div>
-            <h1 className="ui-page-title tp-header__title">{template.name}</h1>
-            {template.archived ? <ArchivedBadge /> : null}
-          </div>
-        </div>
-        <div className="tp-stack">
-          <TemplateEditor template={template} />
-        </div>
-      </>
-    );
-  }
-  const titled = !query.isPending && query.data;
+  const template = query.data ?? null;
   return (
-    <>
-      <BackLink href={TEMPLATES_HREF}>{t("backToList")}</BackLink>
-      {titled ? null : <h1 className="ui-page-title">{t("detail.title")}</h1>}
-      {body}
-    </>
+    <Page back={{ href: TEMPLATES_HREF, label: t("backToList") }} title={template ? template.name : t("detail.title")} meta={template?.archived ? <ArchivedBadge /> : null}>
+      <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: TEMPLATES_HREF, backLabel: t("backToList") }}>
+        {(template) => <TemplateEditor template={template} />}
+      </ResourceView>
+    </Page>
   );
 }
