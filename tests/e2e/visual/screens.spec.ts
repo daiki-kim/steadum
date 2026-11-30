@@ -133,7 +133,7 @@ for (const size of WIDTHS) {
         const started = page.getByTestId("session-started");
         await expect(started).toHaveAttribute("datetime", SESSION_STARTED);
         const parts = started.locator(".wk-summary__part");
-        await expect(parts).toHaveText(locale === "en" ? ["Jun 15, 2026", "6:40 PM"] : ["2026/06/15", "18:40"]);
+        await expect(parts).toHaveText(locale === "en" ? ["2026/06/15 (Mon)", "6:40 PM"] : ["2026/06/15(月)", "18:40"]);
         for (const part of await parts.all()) await expectOneLineInside(part, page.locator(".wk-summary"));
         await snapshot(page, `session-${size.name}-${locale}.png`);
       });

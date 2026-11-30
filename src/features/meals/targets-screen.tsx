@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useRefusedChanges, useSaveField } from "@/client/use-save-field";
 import type { DayTarget } from "@/shared/nutrition";
-import { compareDate } from "@/shared/time";
+import { compareDate, formatDay } from "@/shared/time";
 import { Badge, Button, Card, EmptyState, FormSubmitBar, Loading, NumberField, Unavailable, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
@@ -42,11 +42,6 @@ function useTargetSummary() {
     });
 }
 
-function useDateText() {
-  const locale = useLocale();
-  return (date: string) => new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-}
-
 /** The set in force today: the newest one that started on or before today. */
 const currentOf = (history: TargetHistory) => history.items.find((set) => compareDate(set.effectiveFrom, today(history)) <= 0) ?? null;
 const today = (history: TargetHistory) => history.today;
@@ -62,7 +57,6 @@ function TargetForm({ history }: { history: TargetHistory }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const summary = useTargetSummary();
-  const dateText = useDateText();
   const current = currentOf(history);
   const latest = useRef(history);
   useEffect(() => {
@@ -124,7 +118,7 @@ function TargetForm({ history }: { history: TargetHistory }) {
       <p data-testid="current-target">
         {current ? tCurrent("current", { summary: summary(current) }) : tCurrent("currentNone")}
       </p>
-      <p className="ui-field__hint">{t("targets.effective", { date: dateText(history.today) })}</p>
+      <p className="ui-field__hint">{t("targets.effective", { date: formatDay(history.today) })}</p>
       <div className="ml-target-grid">
         {TARGET_KEYS.map((key) => (
           <NumberField
@@ -166,7 +160,6 @@ function TargetForm({ history }: { history: TargetHistory }) {
 function TargetHistoryList({ history }: { history: TargetHistory }) {
   const t = useTranslations("meals");
   const summary = useTargetSummary();
-  const dateText = useDateText();
   const current = currentOf(history);
   if (history.items.length === 0) return <EmptyState headingLevel={3} title={t("targets.historyEmpty")} />;
   return (
@@ -174,7 +167,7 @@ function TargetHistoryList({ history }: { history: TargetHistory }) {
       {history.items.map((set) => (
         <li key={set.id} className="ml-history__item">
           <p className="ml-history__from">
-            <time dateTime={set.effectiveFrom}>{t("targets.from", { date: dateText(set.effectiveFrom) })}</time>
+            <time dateTime={set.effectiveFrom}>{t("targets.from", { date: formatDay(set.effectiveFrom) })}</time>
             {set.id === current?.id ? <Badge tone="accent">{t("targets.current")}</Badge> : null}
             {compareDate(set.effectiveFrom, history.today) > 0 ? <Badge tone="accent">{t("targets.upcoming")}</Badge> : null}
           </p>

@@ -4,11 +4,14 @@ import type { ReactElement, ReactNode } from "react";
 
 import { catalogs } from "@/i18n/messages";
 
-/** Renders `ui` inside the same intl provider the app uses. */
-export function renderWithIntl(ui: ReactElement, { locale = "ja", ...options }: { locale?: "ja" | "en" } & RenderOptions = {}) {
+/** Renders `ui` inside the same intl provider the app uses; `timeZone` is the owner's zone (the profile's). */
+export function renderWithIntl(
+  ui: ReactElement,
+  { locale = "ja", timeZone = "Asia/Tokyo", ...options }: { locale?: "ja" | "en"; timeZone?: string } & RenderOptions = {},
+) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Tokyo">
+      <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone={timeZone}>
         {children}
       </NextIntlClientProvider>
     );

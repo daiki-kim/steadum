@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { NUTRIENT_KEYS, type NutrientKey } from "@/shared/foods";
 import type { FoodDay, NutrientTotal } from "@/shared/nutrition";
+import { formatDay } from "@/shared/time";
 import { Card } from "@/ui";
 
 import { formatNutrient } from "../foods";
@@ -50,12 +51,11 @@ export function DaySummary({ day, title }: { day: FoodDay; title: string }) {
   const locale = useLocale();
   const target = day.target;
   const anyPartial = NUTRIENT_KEYS.some((key) => !day.totals[key].complete);
-  const dateText = (date: string) => new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
   return (
     <Card title={title} region feature className="ml-summary">
       {target ? (
-        <p className="ml-summary__from">{t("summary.targetFrom", { date: dateText(target.effectiveFrom) })}</p>
+        <p className="ml-summary__from">{t("summary.targetFrom", { date: formatDay(target.effectiveFrom) })}</p>
       ) : (
         <div className="ml-notarget" role="note">
           <p className="ml-notarget__title">{t("summary.noTargetTitle")}</p>

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useSaveAction } from "@/client/use-save-field";
 import { NEW_TEMPLATE_HREF } from "@/features/templates";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
+import { formatDay, toLocalDate } from "@/shared/time";
 import { Button, Dialog, Loading, Unavailable } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
@@ -15,8 +16,19 @@ import { DISCARD_ACTIVE_SLOT, START_SLOT, useJobs } from "./jobs";
 import { recordedWorkingSets, startConflictOf, type Template, type WorkoutSession } from "./model";
 import { SESSION_INVALIDATES, SESSIONS_API, sessionPath, useActiveSession, useTemplates } from "./queries";
 import { sessionHref } from "./routes";
+import { useUserTimeZone } from "./time";
 
 import "./session.css";
+
+/** When a session started: the owner's day in the full-date form (UI-1), then the time ("2026/06/15 18:40"). */
+export function useStartedText() {
+  const format = useFormatter();
+  const timeZone = useUserTimeZone();
+  return (startedAt: string) => {
+    const started = new Date(startedAt);
+    return `${formatDay(toLocalDate(started, timeZone))} ${format.dateTime(started, { timeStyle: "short" })}`;
+  };
+}
 
 /*
  * Starting a session, shared by the `/workouts` day screen and the Today
@@ -89,7 +101,7 @@ export function StartConflict({
 }) {
   const t = useTranslations("workouts.start");
   const ts = useTranslations("workouts.session");
-  const format = useFormatter();
+  const startedText = useStartedText();
   const router = useRouter();
   const jobs = useJobs(START_SLOT);
   const open = startConflictOf(jobs, START_SLOT);
@@ -131,7 +143,7 @@ export function StartConflict({
             </div>
             <div>
               <dt>{ts("summary.started")}</dt>
-              <dd>{format.dateTime(new Date(session.startedAt), { dateStyle: "medium", timeStyle: "short" })}</dd>
+              <dd>{startedText(session.startedAt)}</dd>
             </div>
             <div>
               <dt>{ts("summary.workingSets")}</dt>

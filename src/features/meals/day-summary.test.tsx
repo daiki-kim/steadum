@@ -57,4 +57,12 @@ describe("DaySummary", () => {
     expect(calories.textContent).toContain("8%");
     expect(calories.querySelector(".ml-bar")).not.toBeNull();
   });
+
+  it("writes the day the target starts as 2026/06/01 in ja and en (no month-first en date, UI-1)", () => {
+    const ja = renderWithIntl(<DaySummary day={day([entry("a", RICE)])} title="1日の合計" />);
+    expect(ja.container.querySelector(".ml-summary__from")!.textContent).toBe("2026/06/01 から有効な目標");
+    ja.unmount();
+    const en = renderWithIntl(<DaySummary day={day([entry("a", RICE)])} title="Day total" />, { locale: "en" });
+    expect(en.container.querySelector(".ml-summary__from")!.textContent).toBe("Target in force from 2026/06/01");
+  });
 });

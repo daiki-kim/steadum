@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exercises";
 import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
+import { formatDay } from "@/shared/time";
 import { PROGRESS_RANGES, type ExerciseProgress, type ProgressRange } from "@/shared/workouts/progress";
 import { BackLink, Card, EmptyState, Loading, Notice, NotFound, SegmentedControl, Unavailable } from "@/ui";
 
@@ -39,7 +40,7 @@ function extremes(values: readonly ChartValue[]) {
 
 function NumbersTable({ progress, name }: { progress: ExerciseProgress; name: string }) {
   const t = useTranslations("workoutProgress");
-  const { day, numericDay, number } = useWorkoutFormat();
+  const { day, number } = useWorkoutFormat();
   const kg = (value: number) => t("valueKg", { value: number(value) });
   const weighted = progress.recordMode === "weighted";
   const rows = [...progress.points].reverse();
@@ -62,7 +63,7 @@ function NumbersTable({ progress, name }: { progress: ExerciseProgress; name: st
               <tr key={point.date} data-date={point.date}>
                 <th scope="row">
                   <Link href={workoutDayHref(point.date)} prefetch={false} aria-label={t("table.openDay", { date: day(point.date) })}>
-                    {numericDay(point.date)}
+                    {formatDay(point.date)}
                   </Link>
                 </th>
                 {"totalVolumeKg" in point ? (

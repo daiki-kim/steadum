@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { formatDayWithWeekday, spokenDay } from "./day-text";
+import { formatDay, formatDayWithWeekday, spokenDay } from "./day-text";
+
+/** The host's zone when this file loaded: every test that changes it must hand it back unchanged. */
+const HOST_TZ_SET = "TZ" in process.env;
+const HOST_TZ = process.env.TZ;
+const PROBE = "2026-07-01T00:00:00Z";
+const HOST_OFFSET = new Date(PROBE).getTimezoneOffset();
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("formatDayWithWeekday", () => {
   it("writes ja as 2026/11/29(日) and en as 2026/11/29 (Sun)", () => {
@@ -33,14 +43,27 @@ describe("formatDayWithWeekday", () => {
   });
 
   it("keeps the day in any system time zone (the day is not an instant)", () => {
-    const zone = process.env.TZ;
-    try {
-      for (const tz of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
-        process.env.TZ = tz;
-        expect(formatDayWithWeekday("2026-03-12", "ja")).toBe("2026/03/12(木)");
-      }
-    } finally {
-      process.env.TZ = zone;
+    for (const tz of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
+      vi.stubEnv("TZ", tz);
+      expect(formatDayWithWeekday("2026-03-12", "ja")).toBe("2026/03/12(木)");
+    }
+  });
+});
+
+describe("formatDay", () => {
+  it("writes the day year first in digits (the same in ja and en, never month-first, UI-1)", () => {
+    expect(formatDay("2026-06-15")).toBe("2026/06/15");
+  });
+
+  it("zero-pads the month and the day", () => {
+    expect(formatDay("2026-03-05")).toBe("2026/03/05");
+    expect(formatDay("2026-12-31")).toBe("2026/12/31");
+  });
+
+  it("keeps the day in any system time zone (the day is not an instant)", () => {
+    for (const tz of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
+      vi.stubEnv("TZ", tz);
+      expect(formatDay("2026-03-12")).toBe("2026/03/12");
     }
   });
 });
@@ -49,5 +72,13 @@ describe("spokenDay", () => {
   it("reads the day in words for a screen reader", () => {
     expect(spokenDay("2026-11-29", "ja")).toBe("2026年11月29日日曜日");
     expect(spokenDay("2026-11-29", "en")).toBe("Sunday, November 29, 2026");
+  });
+});
+
+describe("the time zone tests above", () => {
+  it("leaves the system time zone as it found it (unset stays unset, not the string \"undefined\")", () => {
+    expect("TZ" in process.env).toBe(HOST_TZ_SET);
+    expect(process.env.TZ).toBe(HOST_TZ);
+    expect(new Date(PROBE).getTimezoneOffset()).toBe(HOST_OFFSET);
   });
 });

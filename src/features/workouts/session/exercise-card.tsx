@@ -1,12 +1,13 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useMutationQueue } from "@/client/provider";
 import { useSaveAction } from "@/client/use-save-field";
 import { useExerciseCatalog } from "@/features/exercises";
+import { formatDay, toLocalDate } from "@/shared/time";
 import { Badge, Button } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
@@ -14,6 +15,7 @@ import { isUnsettled, sessionSlots, useJobs } from "./jobs";
 import { copyBody, inputGuidance, moveId, SETS_PER_EXERCISE_MAX, type ExerciseTarget, type SessionExercise, type TargetSet, type WorkoutSession, type WorkoutSet } from "./model";
 import { entryPath, EXERCISES_INVALIDATES, SESSION_INVALIDATES, sessionKey, setsPath } from "./queries";
 import { SetRow, usePutSet } from "./set-row";
+import { useUserTimeZone } from "./time";
 
 /** "60 kg × 8 reps", "10 reps · added 5 kg": a target set in words. */
 function useTargetText() {
@@ -63,7 +65,7 @@ function TargetRow({ session, entry, entryLabel, target, index }: { session: Wor
  */
 function Targets({ session, entry, entryLabel, target, loading }: { session: WorkoutSession; entry: SessionExercise; entryLabel: string; target: ExerciseTarget | undefined; loading: boolean }) {
   const t = useTranslations("workouts.session");
-  const format = useFormatter();
+  const timeZone = useUserTimeZone();
   const queue = useMutationQueue();
   const slots = sessionSlots(session.id);
   const sets = target?.sets ?? [];
@@ -87,7 +89,7 @@ function Targets({ session, entry, entryLabel, target, loading }: { session: Wor
       <div className="wk-targets__head">
         <h4 className="wk-subtitle">
           {t("targets.heading")}
-          {target?.source ? <span className="wk-targets__source">{t("targets.source", { date: format.dateTime(new Date(target.source.startedAt), { dateStyle: "medium" }) })}</span> : null}
+          {target?.source ? <span className="wk-targets__source">{t("targets.source", { date: formatDay(toLocalDate(new Date(target.source.startedAt), timeZone)) })}</span> : null}
         </h4>
         {sets.length > 1 ? (
           <Button variant="secondary" aria-label={t("targets.copyAll", { exercise: entryLabel })} disabled={full} onClick={copyAll}>

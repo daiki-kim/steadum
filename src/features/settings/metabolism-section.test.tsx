@@ -65,7 +65,7 @@ describe("MetabolismSection (spec 10, 15)", () => {
     renderSection();
     expect(await screen.findByTestId("metabolism-bmr")).toHaveTextContent("1,619 kcal/日");
     expect(screen.getByTestId("metabolism-tdee")).toHaveTextContent("2,509 kcal/日");
-    expect(screen.getByTestId("metabolism-basis")).toHaveTextContent("体重 70 kg(2026年11月27日 の記録)・身長 175 cm・36 歳・男性・活動係数 1.55");
+    expect(screen.getByTestId("metabolism-basis")).toHaveTextContent("体重 70 kg(2026/11/27 の記録)・身長 175 cm・36 歳・男性・活動係数 1.55");
     expect(String(fetchMock.mock.calls[0]![0])).toBe("/api/v1/body-records?limit=1");
     expect(screen.getByText(/栄養目標には自動で反映しません/)).toBeInTheDocument();
     expect(screen.getByText(/医療診断・治療・専門家の助言の代わりではありません/)).toBeInTheDocument();

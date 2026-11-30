@@ -109,7 +109,8 @@ async function expectPrimaryPlaced(page: Page, locale: Locale, nav: Locator, wid
   }
 }
 
-for (const width of [390, 1280]) {
+// 1024px is exactly the breakpoint where the PC layout starts (lessons: also check at the breakpoint).
+for (const width of [390, 1024, 1280]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 844 } });
 
@@ -213,6 +214,33 @@ for (const locale of ["ja", "en"] as const) {
         name: locale === "en" ? "Start a session" : "セッションを開始",
       }),
     ).toBeVisible();
+  });
+}
+
+for (const locale of ["ja", "en"] as const) {
+  const copy = COPY[locale];
+
+  test(`${locale}: a future day (typed into the URL) has no way further forward and leads back to today`, async ({ page }) => {
+    const today = await setUp(page, locale);
+    const future = shift(today, 2);
+    await open(page, `/workouts/${future}`, locale);
+    const nav = dayNav(page, locale);
+    await expect(nav.locator("time")).toHaveAttribute("datetime", future);
+    await expect(nav.locator("time")).toHaveText(dayText(future, locale));
+    await expect(nav.getByText(copy.today, { exact: true })).toHaveCount(0);
+    const next = nav.getByRole("button", { name: copy.next });
+    await expect(next).toBeVisible();
+    await expect(next).toBeDisabled();
+    await expect(next).toHaveAccessibleDescription(copy.noFuture);
+    await expect(nav.getByRole("link", { name: new RegExp(`^${copy.next}`) })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: copy.label(copy.previous, shift(today, 1)), exact: true })).toHaveAttribute("href", `/workouts/${shift(today, 1)}`);
+    const toToday = page.getByRole("link", { name: copy.toToday, exact: true });
+    await expect(toToday).toBeVisible();
+    await expect(toToday).toHaveAttribute("href", "/workouts");
+    await toToday.click();
+    await expect(page).toHaveURL(/\/workouts$/);
+    await expect(nav.locator("time")).toHaveAttribute("datetime", today);
+    await expect(nav.getByText(copy.today, { exact: true })).toBeVisible();
   });
 }
 

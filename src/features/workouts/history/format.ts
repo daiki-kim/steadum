@@ -16,12 +16,7 @@ export function useWorkoutFormat() {
     (date: string) => format.dateTime(new Date(`${date}T00:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" }),
     [format],
   );
-  /** Year, month and day in digits ("2026/11/18"), for narrow table columns. */
-  const numericDay = useCallback(
-    (date: string) => format.dateTime(new Date(`${date}T00:00:00Z`), { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" }),
-    [format],
-  );
   /** kg are stored to the gram: up to 3 decimals, grouped. */
   const number = useCallback((value: number) => format.number(value, { maximumFractionDigits: 3 }), [format]);
-  return { day, shortDay, numericDay, number };
+  return { day, shortDay, number };
 }

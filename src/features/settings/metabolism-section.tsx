@@ -10,6 +10,7 @@ import { BODY_QUERY_KEY } from "@/features/body";
 import type { BodyRecordList } from "@/shared/body";
 import { computeMetabolism, type MetabolismInputKey } from "@/shared/metabolism";
 import type { Profile } from "@/shared/profile";
+import { formatDay } from "@/shared/time";
 import { Card, Loading, Unavailable } from "@/ui";
 
 import { BODY_FIELD_IDS } from "./profile-fields";
@@ -75,7 +76,6 @@ export function MetabolismSection({ profile }: { profile: Profile }) {
 
   const kcal = (value: number) => t("kcalPerDay", { value: format.number(value, { maximumFractionDigits: 0 }) });
   const number = (value: number) => format.number(value, { maximumFractionDigits: 2 });
-  const date = (local: string) => format.dateTime(new Date(`${local}T00:00:00Z`), { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
 
   let content;
   if (latest.isPending) {
@@ -111,7 +111,7 @@ export function MetabolismSection({ profile }: { profile: Profile }) {
             <p className="settings-metabolism__basis" data-testid="metabolism-basis">
               {t(profile.activityFactor === null ? "basisNoFactor" : "basis", {
                 weight: number(record.weightKg),
-                date: date(record.date),
+                date: formatDay(record.date),
                 height: number(profile.heightCm),
                 age: result.ageYears,
                 sex: tSettings(`sex_${profile.bmrSex}`),
