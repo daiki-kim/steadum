@@ -197,7 +197,7 @@ function mix(a: string, b: string, percent: number): string {
  * (margins, gaps, alignment) but never draws its own or restyles the shared one: no back link,
  * badge, checkbox, notice, floating action or submit bar of its own, under any name.
  */
-const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar", "page", "readState", "archiveSection"] as const;
+const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar", "page", "readState", "archiveSection", "listRow"] as const;
 type SharedPart = (typeof SHARED_PARTS)[number];
 /** The shared part's own classes (and their `__` elements), which only components.css styles. */
 const UI_CLASSES: Record<SharedPart, RegExp> = {
@@ -211,6 +211,8 @@ const UI_CLASSES: Record<SharedPart, RegExp> = {
   page: /\.ui-page(?:-title)?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
   readState: /\.ui-(?:loading|unavailable|empty)(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
   archiveSection: /\.ui-archive-section(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  // UI-5: the list and its rows.
+  listRow: /\.ui-list(?:-row)?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
 };
 /** A word of a feature class name (between `-`, `__` or the ends) that names a shared part. */
 const word = (words: string) => new RegExp(`(?:^|[-_])(?:${words})(?=$|[-_])`);
@@ -225,6 +227,8 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   page: /^[a-z]+-(?:header|stack)(?:$|__title$)|(?:^|[-_])(?:page-?header|page-?title|title-?row)(?=$|[-_])/,
   readState: word("unavailable|loading|not-?found"),
   archiveSection: word("archive|archive-?section|archive-?controls"),
+  // A block named as a row (`.ex-row`, `.wk-day-row__name`, `.x-list-item`), or one of the record blocks the rows replaced.
+  listRow: /^(?:[a-z0-9-]*-)?(?:rows?|list-?rows?|list-?items?)(?=$|__|--)|^(?:ml-entry|body-record|wh-session)(?=$|__|--)/,
 };
 
 /** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
@@ -302,10 +306,13 @@ function redefinedParts(list: { file: string; css: string }[], exceptions: Recor
         page: false,
         readState: false,
         archiveSection: false,
+        // Surface tiles are everywhere (figures, macros, set rows of the session): a row copy is caught by its name.
+        listRow: false,
       };
       for (const part of SHARED_PARTS) {
         // The frame's spacing is what keeps every title at one place: no feature rule changes it, placement included.
-        const restyles = part === "page" ? found.length > 0 : visual.length > 0;
+        // The gap between rows is the list's own spacing (one for every list), not a placement.
+        const restyles = part === "page" ? found.length > 0 : part === "listRow" ? visual.length > 0 || found.some((d) => d.property === "gap") : visual.length > 0;
         const why = UI_CLASSES[part].test(selector) && restyles
           ? "restyles the shared part"
           : own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
@@ -702,11 +709,64 @@ describe("style contract", () => {
     ];
     for (const [part, css] of cases) expect(partsOf(css), css).toContain(part);
     // Placing them, a row header inside a list and the page error (a save part) are fine.
-    expect(partsOf(".wh-session__header { display: flex; justify-content: space-between; } .x .ui-badge { margin: 0; }")).toEqual([]);
+    expect(partsOf(".wk-entry__head { display: flex; justify-content: space-between; } .x .ui-badge { margin: 0; }")).toEqual([]);
     expect(partsOf(".ui-page-error { margin: 0; } .goal-past__empty { color: red; } .x .ui-archive-section { grid-column: 2; }")).toEqual([]);
     // An exception is one selector of one sheet: the same header in another sheet, or another rule, is still caught.
     expect(partsOf(".td-header { display: flex; }", "src/features/today/today.css")).toEqual([]);
     expect(partsOf(".td-header { display: flex; }", "src/features/meals/meals.css")).toEqual(["page"]);
     expect(partsOf(".x .ui-page__header { gap: 0; }", "src/features/today/today.css")).toEqual(["page"]);
+  });
+
+  it("draws the list and its rows only in src/ui (UI-5)", () => {
+    for (const part of [".ui-list", ".ui-list--columns", ".ui-list-row", ".ui-list-row__target", ".ui-list-row__title", ".ui-list-row__meta", ".ui-list-row__actions"]) {
+      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
+    }
+  });
+
+  it("catches a feature list row: legacy, renamed, drawn like one or restyled (UI-5)", () => {
+    const partsOf = (css: string) => [...new Set(redefinedParts(one(css)).map((d) => d.part))];
+    const cases: string[] = [
+      // Every row class the audit lists (P2), as it was written.
+      ".ex-row__target { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".ex-row__name { font-size: 1.0625rem; }",
+      ".ex-row__meta { color: var(--color-text-muted); }",
+      ".fd-row__target { padding: 14px 16px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".fd-row__name { font-weight: var(--weight-strong); }",
+      ".fd-row__meta { color: var(--color-text-muted); }",
+      ".tp-row__target { padding: 14px 16px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".tp-row__meta { color: var(--color-text-muted); }",
+      ".mn-row { display: grid; padding: 0 0 12px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".mn-row__actions { display: flex; justify-content: flex-end; padding: 0 16px; }",
+      ".wh-session { padding: 16px 20px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface-low); }",
+      ".wh-session__name { font-weight: var(--weight-strong); }",
+      ".wk-day-row { padding: 12px 16px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".wk-day-row__meta { font-size: 0.8125rem; }",
+      ".wk-day-row__action { font-weight: var(--weight-strong); }",
+      ".ml-entry { padding: 12px; border-radius: var(--radius-card); background: var(--color-surface); }",
+      ".ml-entry__kcal { white-space: nowrap; }",
+      ".ml-entry__actions { display: flex; }",
+      ".body-record { padding: 12px; border-radius: var(--radius-control); background: var(--color-surface); }",
+      ".body-record__actions { display: flex; grid-row: 1 / span 2; }",
+      // Renamed copies.
+      ".x-list-row { display: grid; }",
+      ".x-list-item { padding: 12px; }",
+      ".goal-row__name { font-weight: var(--weight-strong); }",
+      ".x-rows > li { padding: 12px; }",
+      // A modifier of a row block, as an element is.
+      ".ex-row--archived { opacity: 0.6; }",
+      // Restyling the shared list or row from a feature sheet, its elements and modifiers included.
+      ".ex-list .ui-list-row { padding: 0; }",
+      ".x .ui-list-row__title { font-size: 1rem; }",
+      ".x .ui-list-row__actions { justify-content: flex-start; }",
+      ".x .ui-list-row--pending { background: none; }",
+      ".x .ui-list { gap: 0; }",
+      ".ui-list--columns { grid-template-columns: 1fr; }",
+    ];
+    for (const css of cases) expect(partsOf(css), css).toContain("listRow");
+    // Placing a row or a list, content inside a slot, a filter row and a dashed list of another kind are fine.
+    expect(partsOf(".x .ui-list-row { grid-column: 1 / -1; } .x > .ui-list { margin-top: 8px; }")).toEqual([]);
+    expect(partsOf(".ex-filters__row { display: flex; } .body-value { font-size: 1.125rem; } .wh-exercise { padding: 0 12px; }")).toEqual([]);
+    expect(partsOf(".mn-totals__item { padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-surface-high); }")).toEqual([]);
+    expect(partsOf(".ui-listbox { color: red; } .wk-set { padding: 8px; border-radius: var(--radius-card); background: var(--color-surface); }")).toEqual([]);
   });
 });

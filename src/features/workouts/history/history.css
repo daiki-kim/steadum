@@ -1,64 +1,7 @@
-/* Workout history (B-015). Tonal surfaces without borders (DESIGN.md Creative direction). */
+/* Workout history (B-015). The sessions are shared list rows (UI-5); the exercises are the nested list of a row. */
 .wh-list {
   display: grid;
   gap: 16px;
-}
-
-.wh-sessions {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wh-session {
-  display: grid;
-  gap: 8px;
-  padding: 16px 20px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-low);
-}
-
-.wh-session__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.wh-session__date {
-  margin: 0;
-  font-family: var(--font-display-stack);
-  font-size: 1.0625rem;
-}
-
-.wh-session__date a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-target);
-  color: var(--color-link);
-  text-decoration: underline;
-  text-decoration-color: var(--color-link-underline);
-  text-underline-offset: 4px;
-}
-
-.wh-session__date a:hover {
-  text-decoration-color: currentColor;
-}
-
-.wh-session__duration,
-.wh-session__volume {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
-.wh-session__name {
-  margin: 0;
-  font-weight: var(--weight-strong);
 }
 
 .wh-exercises {
@@ -77,7 +20,7 @@
   gap: 0 12px;
   padding: 0 12px;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-high);
 }
 
 .wh-exercise__name {
@@ -102,10 +45,4 @@ a.wh-exercise__name:hover {
   color: var(--color-text-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 1024px) {
-  .wh-sessions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

@@ -13,7 +13,7 @@
 }
 
 .body-form,
-.body-record__edit {
+.body-edit {
   display: grid;
   gap: 16px;
 }
@@ -39,65 +39,26 @@
   font-size: 0.875rem;
 }
 
+/* The records are shared list rows (UI-5); only their values and the inline correction are drawn here. */
 .body-records {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
+  margin-bottom: 16px;
 }
 
-.body-record {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-}
-
-.body-record__summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: center;
-}
-
-.body-record__date {
-  margin: 0;
-  font-family: var(--font-display-stack);
-  font-size: 0.9375rem;
-  font-weight: var(--weight-strong);
-}
-
-.body-record__values {
+.body-values {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  grid-column: 1;
-  margin: 0;
-  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.body-record__value {
+.body-value {
   color: var(--color-text);
   font-family: var(--font-display-stack);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
 }
 
-.body-record__missing {
-  font-size: 0.875rem;
-}
-
-.body-record__actions {
-  display: flex;
-  gap: 8px;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.body-record__edit-actions {
+.body-edit__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

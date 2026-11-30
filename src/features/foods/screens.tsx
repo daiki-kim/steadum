@@ -143,7 +143,7 @@ function CommonFoodDetails({ food }: { food: Food }) {
             <li key={serving.id} className="fd-serving">
               <div className="fd-serving__body">
                 <span className="fd-serving__label">{servingLabel(serving, locale)}</span>
-                <span className="fd-row__meta">
+                <span className="fd-meta">
                   {serving.quantity} {unit} · {t(`servingKind.${serving.kind}`)}
                 </span>
               </div>

@@ -24,7 +24,6 @@
   letter-spacing: 0.02em;
 }
 
-.fd-list,
 .fd-serving-list,
 .fd-draft-servings {
   display: grid;
@@ -34,50 +33,14 @@
   list-style: none;
 }
 
-.fd-list[aria-busy="true"] {
-  opacity: 0.7;
-}
-
-@media (min-width: 1024px) {
-  .fd-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.fd-row__target {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: 14px 16px;
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) ease;
-}
-
-.fd-row__target:hover {
-  background: var(--color-surface-high);
-}
-
-.fd-row__name,
 .fd-portion__name {
+  margin: 0;
   font-family: var(--font-display-stack);
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: var(--weight-strong);
 }
 
-.fd-portion__name {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.fd-row__meta {
+.fd-meta {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;

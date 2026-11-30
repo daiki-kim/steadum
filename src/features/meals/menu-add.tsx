@@ -8,6 +8,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useSaveAction } from "@/client/use-save-field";
 import { MENU_EXPAND_SLOT_PREFIX } from "@/features/menus";
 import { MEALS, type Meal } from "@/shared/nutrition";
+import { ListRow } from "@/ui";
 import { SaveStatus } from "@/ui/save";
 
 import "./meals.css";
@@ -39,17 +40,23 @@ export function PendingExpansionRow({ expansion }: { expansion: PendingExpansion
   // Only reads, retries and discards the slot's job; never sends a new one from here.
   const action = useSaveAction({ slot: expansion.slot, label: expansion.label, request: { method: "POST", path: "/" } });
   return (
-    <li className="ml-entry ml-entry--pending" data-pending-expansion={expansion.slot}>
-      <p className="ml-entry__name">{t("pending", { label: expansion.label })}</p>
-      <SaveStatus state={action.state} label={expansion.label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
-      {action.state === "validationError" || action.state === "conflict" ? (
-        <p className="ui-field__error">
-          {t("refused")}{" "}
-          <button type="button" className="ui-save-status__action" aria-label={`${t("discard")} ${expansion.label}`} onClick={action.discard}>
-            {t("discard")}
-          </button>
-        </p>
-      ) : null}
-    </li>
+    <ListRow
+      tone="pending"
+      data-pending-expansion={expansion.slot}
+      title={t("pending", { label: expansion.label })}
+      status={
+        <>
+          <SaveStatus state={action.state} label={expansion.label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
+          {action.state === "validationError" || action.state === "conflict" ? (
+            <p className="ui-field__error">
+              {t("refused")}{" "}
+              <button type="button" className="ui-save-status__action" aria-label={`${t("discard")} ${expansion.label}`} onClick={action.discard}>
+                {t("discard")}
+              </button>
+            </p>
+          ) : null}
+        </>
+      }
+    />
   );
 }

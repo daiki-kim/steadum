@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
-import { ArchiveSection, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, Page, ResourceView } from "@/ui";
+import { ArchiveSection, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { MenuAddDialog, MenuAddPanel } from "./menu-add-dialog";
@@ -34,25 +34,20 @@ function MenuRow({ menu, onAdd }: { menu: Menu; onAdd: (menu: Menu) => void }) {
   const t = useTranslations("menus");
   const tFoods = useTranslations("foods");
   return (
-    <li className="mn-row">
-      <Link className="fd-row__target" href={menuHref(menu.id)}>
-        <span className="fd-row__name">{menu.name}</span>
-        <span className="fd-row__meta">{t("foodCount", { count: menu.items.length })}</span>
-        {menu.archived ? (
-          <span className="ui-badges">
-            <Badge tone="archived">{tFoods("badge.archived")}</Badge>
-          </span>
-        ) : null}
-        <MenuTotals totals={menu.totals} label={t("totalsOf", { name: menu.name })} />
-      </Link>
-      {menu.archived ? null : (
-        <div className="mn-row__actions">
+    <ListRow
+      title={menu.name}
+      meta={t("foodCount", { count: menu.items.length })}
+      badges={menu.archived ? <Badge tone="archived">{tFoods("badge.archived")}</Badge> : undefined}
+      href={menuHref(menu.id)}
+      body={<MenuTotals totals={menu.totals} label={t("totalsOf", { name: menu.name })} />}
+      actions={
+        menu.archived ? undefined : (
           <Button variant="secondary" aria-label={t("addToMealsLabel", { name: menu.name })} onClick={() => onAdd(menu)}>
             {t("addToMeals")}
           </Button>
-        </div>
-      )}
-    </li>
+        )
+      }
+    />
   );
 }
 
@@ -90,11 +85,11 @@ export function MenuListScreen() {
                 }
               />
             ) : (
-              <ul className="mn-list" aria-label={t("list.label")}>
+              <List columns={2} aria-label={t("list.label")}>
                 {list.map((menu) => (
                   <MenuRow key={menu.id} menu={menu} onAdd={(picked) => setAdding({ menuId: picked.id })} />
                 ))}
-              </ul>
+              </List>
             )
           }
         </ResourceView>

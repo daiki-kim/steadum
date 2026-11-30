@@ -100,7 +100,7 @@ test("a day with a food lacking calories and たんぱく質: Today and Meals sh
   await page.goto(`/meals/${today}`);
   await expectTotals((key) => mealsTotal(page, key), totals);
   // The record itself says its calories are "No data", not 0.
-  const dinner = page.locator('.ml-meal[data-meal="dinner"] .ml-entry');
+  const dinner = page.locator('.ml-meal[data-meal="dinner"] .ui-list-row');
   await expect(dinner).toContainText("成分不明の惣菜");
-  await expect(dinner.locator(".ml-entry__kcal")).toContainText("データなし");
+  await expect(dinner.locator(".ui-list-row__aside")).toContainText("データなし");
 });

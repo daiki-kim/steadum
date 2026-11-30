@@ -9,7 +9,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import type { SaveState } from "@/client/save-state";
 import type { BodyRecord } from "@/shared/body";
-import { Button } from "@/ui";
+import { Button, List, ListRow } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
@@ -39,8 +39,6 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   const t = useTranslations("body");
   const fmt = useBodyFormat();
   const formId = useId();
-  // The ui Button takes no ref: focus goes back to the "Correct" button through its container.
-  const actions = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const [checked, setChecked] = useState(false);
   const validate = useBodyDraftValidator();
@@ -93,7 +91,8 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
     field.discard();
     setChecked(false);
     setEditing(false);
-    actions.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    // The ui Button takes no ref: focus goes back to the "Correct" button by its id.
+    document.getElementById(`${formId}-toggle`)?.focus();
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -102,27 +101,32 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   };
 
   return (
-    <li className="body-record" data-testid={`body-record-${record.date}`}>
-      <div className="body-record__summary">
-        <h3 className="body-record__date">{day}</h3>
-        <p className="body-record__values">
+    <ListRow
+      data-testid={`body-record-${record.date}`}
+      titleAs="h3"
+      title={day}
+      meta={
+        <span className="body-values">
           <span>
-            <span className="body-record__value">{fmt.number(record.weightKg)}</span> kg
+            <span className="body-value">{fmt.number(record.weightKg)}</span> kg
           </span>
           <span>
             {record.bodyFatPercent === null ? (
-              <span className="body-record__missing">
+              <>
                 {t("bodyFat")} {t("list.noBodyFat")}
-              </span>
+              </>
             ) : (
               <>
-                <span className="body-record__value">{fmt.number(record.bodyFatPercent)}</span> %
+                <span className="body-value">{fmt.number(record.bodyFatPercent)}</span> %
               </>
             )}
           </span>
-        </p>
-        <div className="body-record__actions" ref={actions}>
+        </span>
+      }
+      actions={
+        <>
           <Button
+            id={`${formId}-toggle`}
             variant="secondary"
             aria-label={t("list.editLabel", { date: day })}
             aria-expanded={open}
@@ -131,61 +135,69 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
           >
             {t("list.edit")}
           </Button>
-          <Button variant="ghost" aria-label={t("list.deleteLabel", { date: day })} onClick={remove.run}>
+          <Button variant="secondary" aria-label={t("list.deleteLabel", { date: day })} onClick={remove.run}>
             {t("list.delete")}
           </Button>
-        </div>
-      </div>
-      <SaveStatus state={remove.state} label={t("list.deleteAction", { date: day })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
-      {deleteConflict ? (
-        <div className="ui-conflict" role="group" aria-labelledby={deleteConflictId}>
-          <p className="ui-conflict__title" id={deleteConflictId}>
-            {t("list.deleteConflict", { date: day, summary: fmt.summary(deleteConflict) })}
-          </p>
-          <div className="ui-conflict__actions">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                remove.discard();
-                setDeleteTarget(null);
-              }}
-            >
-              {t("list.deleteKeep")}
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setDeleteTarget(deleteConflict);
-                remove.discard();
-                remove.run();
-              }}
-            >
-              {t("list.deleteCurrent")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {open ? (
-        <form id={`${formId}-edit`} className="body-record__edit" onSubmit={onSubmit} aria-label={editLabel} noValidate>
-          <BodyFields idPrefix={formId} draft={field.draft} onChange={field.setDraft} errors={errors} />
-          <SaveStatus state={field.state} label={editLabel} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-          {field.conflict ? (
-            <ConflictNotice
-              label={editLabel}
-              latest={field.conflict.latest ? fmt.draftSummary(field.conflict.latest) : null}
-              mine={fmt.draftSummary(field.conflict.mine)}
-              onUseLatest={field.conflict.useLatest}
-              onKeepMine={field.conflict.keepMine}
-            />
+        </>
+      }
+      status={
+        <>
+          <SaveStatus state={remove.state} label={t("list.deleteAction", { date: day })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
+          {deleteConflict ? (
+            <div className="ui-conflict" role="group" aria-labelledby={deleteConflictId}>
+              <p className="ui-conflict__title" id={deleteConflictId}>
+                {t("list.deleteConflict", { date: day, summary: fmt.summary(deleteConflict) })}
+              </p>
+              <div className="ui-conflict__actions">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    remove.discard();
+                    setDeleteTarget(null);
+                  }}
+                >
+                  {t("list.deleteKeep")}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setDeleteTarget(deleteConflict);
+                    remove.discard();
+                    remove.run();
+                  }}
+                >
+                  {t("list.deleteCurrent")}
+                </Button>
+              </div>
+            </div>
           ) : null}
-          <div className="body-record__edit-actions">
-            <Button type="submit">{t("list.save")}</Button>
-            <Button variant="ghost" onClick={close}>
-              {t("list.cancel")}
-            </Button>
-          </div>
-        </form>
-      ) : null}
+        </>
+      }
+      editor={
+        // The inline correction until UI-6 moves it to a dialog (audit P3), under the button that opened it.
+        open ? (
+          <form id={`${formId}-edit`} className="body-edit" onSubmit={onSubmit} aria-label={editLabel} noValidate>
+            <BodyFields idPrefix={formId} draft={field.draft} onChange={field.setDraft} errors={errors} />
+            <SaveStatus state={field.state} label={editLabel} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
+            {field.conflict ? (
+              <ConflictNotice
+                label={editLabel}
+                latest={field.conflict.latest ? fmt.draftSummary(field.conflict.latest) : null}
+                mine={fmt.draftSummary(field.conflict.mine)}
+                onUseLatest={field.conflict.useLatest}
+                onKeepMine={field.conflict.keepMine}
+              />
+            ) : null}
+            <div className="body-edit__actions">
+              <Button type="submit">{t("list.save")}</Button>
+              <Button variant="ghost" onClick={close}>
+                {t("list.cancel")}
+              </Button>
+            </div>
+          </form>
+        ) : undefined
+      }
+    >
       <ConfirmDialog
         open={remove.confirming}
         title={t("list.deleteTitle", { date: day })}
@@ -197,7 +209,7 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
           setDeleteTarget(null);
         }}
       />
-    </li>
+    </ListRow>
   );
 }
 
@@ -206,10 +218,10 @@ export type BodyRecordListProps = { records: BodyRecord[] };
 /** Past records newest first, each with "Correct" (inline form) and "Delete" (after confirmation). */
 export function BodyRecordList({ records }: BodyRecordListProps) {
   return (
-    <ul className="body-records">
+    <List className="body-records">
       {records.map((record) => (
         <BodyRecordRow key={record.date} record={record} />
       ))}
-    </ul>
+    </List>
   );
 }

@@ -100,7 +100,7 @@ for (const locale of ["ja", "en"] as const) {
     await send(page, "patch", `/api/v1/workout-sessions/${session.id}`, { version: session.version, status: "completed" });
 
     await page.goto("/workouts");
-    const row = page.locator(".wk-day-row").first();
+    const row = page.locator(".wk-day__list .ui-list-row").first();
     await expect(row).toBeVisible();
     await expect(row).toContainText(COPY[locale].rowStats);
 

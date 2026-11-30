@@ -59,7 +59,7 @@ test("食事の記録: open the add dialog, search, choose a food, set the amoun
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
 
-  await expect(page.locator('.ml-meal[data-meal="lunch"] .ml-entry')).toContainText("180 g");
+  await expect(page.locator('.ml-meal[data-meal="lunch"] .ui-list-row')).toContainText("180 g");
   const day = await readDay(page, today);
   expect(day.meals.find((m) => m.meal === "lunch")!.entries.map((e) => e.quantity)).toEqual([180]);
 });

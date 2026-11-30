@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { compareDate, formatDay, isValidLocalDate } from "@/shared/time";
-import { Button, Dialog, Loading, SegmentedControl, TextField, useToast } from "@/ui";
+import { Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
@@ -141,76 +141,84 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   const calories = formatNutrient(entry.calories, "calories", locale);
 
   return (
-    <li className="ml-entry" data-entry={entry.id}>
-      <div className="ml-entry__main">
-        <div className="ml-entry__body">
-          <p className="ml-entry__name">{name}</p>
-          <p className="ml-entry__meta">
-            {t("entry.amount", { quantity: quantity(entry.quantity), unit })}
-            {SHORT_KEYS.map((key) => (
-              <span key={key} className="ml-entry__macro" data-nutrient={key}>
-                {" · "}
-                {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
-              </span>
-            ))}
-          </p>
-        </div>
-        <p className="ml-entry__kcal" data-nutrient="calories">
+    <ListRow
+      data-entry={entry.id}
+      title={name}
+      aside={
+        <span data-nutrient="calories">
           <NutrientValue value={entry.calories} nutrient="calories" />
-        </p>
-      </div>
-      <details className="ml-entry__details">
-        <summary>{t("entry.details")}</summary>
-        <NutrientList values={entry} label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
-      </details>
-      {pendingEdit ? <p className="ml-entry__pending">{t("entry.pending", { summary: correctionText(edit.draft, entry.unit) })}</p> : null}
-      {canEdit ? (
-        <div className="ml-entry__actions">
-          <Button
-            variant="secondary"
-            aria-label={t("entry.editLabel", { name })}
-            onClick={() => {
-              setOpenCount((count) => count + 1);
-              setEditing(true);
-            }}
-          >
-            {t("entry.edit")}
-          </Button>
-          <Button variant="secondary" aria-label={t("entry.deleteLabel", { name })} onClick={remove.run} busy={remove.state === "saving" || remove.state === "retrying"}>
-            {t("entry.delete")}
-          </Button>
-        </div>
-      ) : null}
-      <div className="ml-entry__statuses">
-        <SaveStatus state={edit.state} label={t("edit.label", { name })} reason={edit.reason} onRetry={edit.retry} onDiscard={edit.discard} />
-        {edit.state === "validationError" && !editing ? (
-          <p className="ui-field__error">
-            {edit.error}{" "}
-            <button type="button" className="ui-save-status__action" onClick={edit.discard}>
-              {t("add.discard")}
-            </button>
-          </p>
-        ) : null}
-        {edit.conflict ? (
-          <ConflictNotice
-            label={t("edit.label", { name })}
-            latest={edit.conflict.latest ? correctionText(edit.conflict.latest, entry.unit) : "—"}
-            mine={correctionText(edit.conflict.mine, entry.unit)}
-            onUseLatest={edit.conflict.useLatest}
-            onKeepMine={edit.conflict.keepMine}
-          />
-        ) : null}
-        <SaveStatus state={remove.state === "confirming" ? "idle" : remove.state} label={t("delete.label", { name })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
-        {remove.conflict ? (
-          <ConflictNotice
-            label={t("delete.label", { name })}
-            latest={correctionText(correctionOf(remove.conflict.current as FoodEntry), entry.unit)}
-            mine={t("delete.mine")}
-            onUseLatest={remove.conflict.useLatest}
-            onKeepMine={remove.conflict.keepMine ?? undefined}
-          />
-        ) : null}
-      </div>
+        </span>
+      }
+      meta={
+        <>
+          {t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+          {SHORT_KEYS.map((key) => (
+            <span key={key} data-nutrient={key}>
+              {" · "}
+              {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
+            </span>
+          ))}
+        </>
+      }
+      body={
+        <details className="ml-nutrients">
+          <summary>{t("entry.details")}</summary>
+          <NutrientList values={entry} label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+        </details>
+      }
+      actions={
+        canEdit ? (
+          <>
+            <Button
+              variant="secondary"
+              aria-label={t("entry.editLabel", { name })}
+              onClick={() => {
+                setOpenCount((count) => count + 1);
+                setEditing(true);
+              }}
+            >
+              {t("entry.edit")}
+            </Button>
+            <Button variant="secondary" aria-label={t("entry.deleteLabel", { name })} onClick={remove.run} busy={remove.state === "saving" || remove.state === "retrying"}>
+              {t("entry.delete")}
+            </Button>
+          </>
+        ) : undefined
+      }
+      status={
+        <>
+          {pendingEdit ? <p className="ml-pending-edit">{t("entry.pending", { summary: correctionText(edit.draft, entry.unit) })}</p> : null}
+          <SaveStatus state={edit.state} label={t("edit.label", { name })} reason={edit.reason} onRetry={edit.retry} onDiscard={edit.discard} />
+          {edit.state === "validationError" && !editing ? (
+            <p className="ui-field__error">
+              {edit.error}{" "}
+              <button type="button" className="ui-save-status__action" onClick={edit.discard}>
+                {t("add.discard")}
+              </button>
+            </p>
+          ) : null}
+          {edit.conflict ? (
+            <ConflictNotice
+              label={t("edit.label", { name })}
+              latest={edit.conflict.latest ? correctionText(edit.conflict.latest, entry.unit) : "—"}
+              mine={correctionText(edit.conflict.mine, entry.unit)}
+              onUseLatest={edit.conflict.useLatest}
+              onKeepMine={edit.conflict.keepMine}
+            />
+          ) : null}
+          <SaveStatus state={remove.state === "confirming" ? "idle" : remove.state} label={t("delete.label", { name })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
+          {remove.conflict ? (
+            <ConflictNotice
+              label={t("delete.label", { name })}
+              latest={correctionText(correctionOf(remove.conflict.current as FoodEntry), entry.unit)}
+              mine={t("delete.mine")}
+              onUseLatest={remove.conflict.useLatest}
+              onKeepMine={remove.conflict.keepMine ?? undefined}
+            />
+          ) : null}
+        </>
+      }
+    >
       <Dialog open={editing} onClose={() => setEditing(false)} title={t("edit.title")} description={t("edit.description")}>
         {editing ? (
           entry.foodId ? (
@@ -249,6 +257,6 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
         onConfirm={remove.confirm}
         onCancel={remove.cancel}
       />
-    </li>
+    </ListRow>
   );
 }

@@ -242,7 +242,7 @@ test.describe("an expansion across midnight on /meals", () => {
       const nextText = (await dayNav(page).locator("time").textContent())!;
       const other = page.getByRole("region", { name: "ほかの日の未保存の追加" });
       await expect(other).toContainText("メニュー「朝定食」の追加(未保存)");
-      await expect(other.locator(".ml-entry__meta")).toHaveText(`${firstText}・昼食`);
+      await expect(other.locator(".ml-other-days__where")).toHaveText(`${firstText}・昼食`);
 
       // Opened from dinner on the new day: the adder names the first day and lunch, in the same format, and lets no other slot or day go out.
       await meal(page, "夕食").getByRole("button", { name: "夕食にメニューから追加" }).click();

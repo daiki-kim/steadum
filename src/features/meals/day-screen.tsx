@@ -12,7 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, Loading, Notice, Unavailable } from "@/ui";
+import { Button, DayNav, EmptyState, List, Loading, Notice, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -94,7 +94,7 @@ function MealSection({
       {section.entries.length === 0 && pending.length === 0 && expansions.length === 0 ? (
         <p className="ml-meal__empty">{t("section.empty")}</p>
       ) : (
-        <ul className="ml-entries" aria-label={t("section.listLabel", { meal })}>
+        <List aria-label={t("section.listLabel", { meal })}>
           {section.entries.map((entry) => (
             <EntryRow key={entry.id} entry={entry} today={today} canEdit />
           ))}
@@ -104,7 +104,7 @@ function MealSection({
           {expansions.map((expansion) => (
             <PendingExpansionRow key={expansion.slot} expansion={expansion} />
           ))}
-        </ul>
+        </List>
       )}
       {canAdd ? (
         <div className="ml-meal__adds">
@@ -299,24 +299,24 @@ export function MealDayScreen({
             <h2 className="ml-meal__title" id={`${otherDaysId}-other`}>
               {t("otherDays.title")}
             </h2>
-            <ul className="ml-entries">
+            <List>
               {otherDays.map((add) => (
                 <li key={add.slot} className="ml-other-days__item">
-                  <p className="ml-entry__meta">{t("otherDays.where", { date: dateText(add.draft.localDate), meal: t(`meal.${add.draft.meal}`) })}</p>
-                  <ul className="ml-entries">
+                  <p className="ml-other-days__where">{t("otherDays.where", { date: dateText(add.draft.localDate), meal: t(`meal.${add.draft.meal}`) })}</p>
+                  <List>
                     <PendingAddRow slot={add.slot} draft={add.draft} />
-                  </ul>
+                  </List>
                 </li>
               ))}
               {otherDayExpansions.map((expansion) => (
                 <li key={expansion.slot} className="ml-other-days__item">
-                  <p className="ml-entry__meta">{t("otherDays.where", { date: dateText(expansion.localDate), meal: t(`meal.${expansion.meal}`) })}</p>
-                  <ul className="ml-entries">
+                  <p className="ml-other-days__where">{t("otherDays.where", { date: dateText(expansion.localDate), meal: t(`meal.${expansion.meal}`) })}</p>
+                  <List>
                     <PendingExpansionRow expansion={expansion} />
-                  </ul>
+                  </List>
                 </li>
               ))}
-            </ul>
+            </List>
           </section>
         ) : null}
         {body}

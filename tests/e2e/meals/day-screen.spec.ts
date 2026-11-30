@@ -138,7 +138,7 @@ test.describe("adding", () => {
     await expect(page.getByRole("region", { name: "通知" })).toContainText("「サラダチキン(プレーン)」を朝食に記録しました");
     const row = entryRow(page, "朝食", "サラダチキン(プレーン)");
     await expect(row).toContainText("220 g");
-    await expect(row.locator(".ml-entry__kcal")).toHaveText("231 kcal");
+    await expect(row.locator(".ui-list-row__aside")).toHaveText("231 kcal");
 
     // §17.2: a value no food has is "No data", never 0 (sugar and fiber of the chicken).
     await expect(total(page, "calories")).toContainText("231 kcal");
@@ -341,7 +341,7 @@ test.describe("correcting and deleting", () => {
     await expect(meal(page, "朝食")).toContainText("記録なし");
     const moved = entryRow(page, "夕食", "サラダチキン(プレーン)");
     await expect(moved).toContainText("55 g");
-    await expect(moved.locator(".ml-entry__kcal")).toHaveText("58 kcal");
+    await expect(moved.locator(".ui-list-row__aside")).toHaveText("58 kcal");
 
     // The day: a future day is refused next to the input; yesterday moves it.
     await moved.getByRole("button", { name: "サラダチキン(プレーン)を訂正" }).click();
@@ -365,7 +365,7 @@ test.describe("correcting and deleting", () => {
     await page.reload();
     const row = entryRow(page, "昼食", "ごはん(精白米)");
     // Idle save states take no room under the buttons.
-    const actions = (await row.locator(".ml-entry__actions").boundingBox())!;
+    const actions = (await row.locator(".ui-list-row__actions").boundingBox())!;
     const rowBox = (await row.boundingBox())!;
     expect(rowBox.y + rowBox.height - (actions.y + actions.height)).toBeLessThanOrEqual(24);
     await row.getByRole("button", { name: "ごはん(精白米)を削除" }).click();

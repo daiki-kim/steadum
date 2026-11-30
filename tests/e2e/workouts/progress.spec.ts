@@ -237,7 +237,7 @@ test.describe("履歴", () => {
     await page.goto("/workouts");
     await page.getByRole("link", { name: "履歴" }).click();
     await expect(page).toHaveURL("/workouts/history");
-    const sessions = page.locator(".wh-session");
+    const sessions = page.locator("li[data-session-id]");
     await expect(sessions).toHaveCount(2);
     await expect(sessions.nth(0)).toContainText("名称未設定のセッション");
     await expect(sessions.nth(0)).toContainText("本番 2 セット · 18 回");
@@ -250,7 +250,7 @@ test.describe("履歴", () => {
     await sessions.nth(1).getByRole("link", { name: /の記録を開く$/ }).click();
     await expect(page).toHaveURL(`/workouts/${shift(day, -5)}`);
     await page.goBack();
-    await page.locator(".wh-session").nth(1).getByRole("link", { name: "Barbell Bench Press のプログレス" }).click();
+    await page.locator("li[data-session-id]").nth(1).getByRole("link", { name: "Barbell Bench Press のプログレス" }).click();
     await expect(page).toHaveURL(progressUrl(bench));
   });
 
@@ -264,10 +264,10 @@ test.describe("履歴", () => {
     const bench = await exerciseId(page, "Barbell Bench Press");
     for (let i = 1; i <= 21; i++) await recordSession(page, shift(day, -i), bench, [{ weightKg: 20, reps: i }]);
     await page.reload();
-    await expect(page.locator(".wh-session")).toHaveCount(20);
+    await expect(page.locator("li[data-session-id]")).toHaveCount(20);
     await page.getByRole("button", { name: "さらに表示" }).click();
-    await expect(page.locator(".wh-session")).toHaveCount(21);
-    await expect(page.locator(".wh-session").last()).toContainText("420 kg");
+    await expect(page.locator("li[data-session-id]")).toHaveCount(21);
+    await expect(page.locator("li[data-session-id]").last()).toContainText("420 kg");
     await expect(page.getByRole("button", { name: "さらに表示" })).toHaveCount(0);
 
     let fail = true;
@@ -276,7 +276,7 @@ test.describe("履歴", () => {
     await expect(page.locator(".ui-unavailable")).toContainText("通信できなかったため、内容を表示できませんでした。");
     fail = false;
     await page.getByRole("button", { name: "再試行" }).click();
-    await expect(page.locator(".wh-session")).toHaveCount(20);
+    await expect(page.locator("li[data-session-id]")).toHaveCount(20);
   });
 });
 
@@ -306,7 +306,7 @@ test.describe("mobile (390px)", () => {
     expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
     await page.goto("/workouts/history");
-    await expect(page.locator(".wh-session")).toHaveCount(2);
+    await expect(page.locator("li[data-session-id]")).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     const profile = await (await page.request.get("/api/v1/profile")).json();

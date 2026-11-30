@@ -19,49 +19,12 @@
   margin-bottom: 12px;
 }
 
-.tp-list,
 .tp-items {
   display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media (min-width: 1024px) {
-  .tp-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.tp-row__target {
-  display: grid;
-  gap: 6px;
-  min-height: var(--tap-target);
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-decoration: none;
-  transition: background-color var(--motion-fast) ease;
-}
-
-.tp-row__target:hover {
-  background: var(--color-surface-high);
-}
-
-.tp-row__name {
-  font-family: var(--font-display-stack);
-  font-size: 1.0625rem;
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.tp-row__meta {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
 }
 
 /* One exercise of the template: its position, name and badges, then the move/remove buttons. */

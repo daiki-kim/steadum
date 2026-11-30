@@ -263,58 +263,8 @@
   gap: 8px;
 }
 
-.ml-entries {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ml-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.ml-entry--pending {
-  background: var(--color-surface-low);
-}
-
-.ml-entry__main {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ml-entry__body {
-  min-width: 0;
-}
-
-.ml-entry__name {
-  margin: 0;
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.ml-entry__meta {
-  margin: 2px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.ml-entry__kcal {
-  margin: 0;
-  font-family: var(--font-display-stack);
-  font-weight: var(--weight-strong);
-  white-space: nowrap;
-}
-
-.ml-entry__details summary {
+/* Inside a shared entry row (UI-5): the nutrients on demand and a correction not sent yet. */
+.ml-nutrients summary {
   display: flex;
   align-items: center;
   min-height: var(--tap-target);
@@ -324,29 +274,10 @@
   cursor: pointer;
 }
 
-.ml-entry__pending {
+.ml-pending-edit {
   margin: 0;
   color: var(--color-tertiary);
   font-size: 0.8125rem;
-}
-
-/* The live regions stay mounted (so each state is announced) but an idle one takes no room. */
-.ml-entry__statuses {
-  display: grid;
-}
-
-.ml-entry__statuses .ui-save-status[data-state="idle"] {
-  min-height: 0;
-}
-
-.ml-entry__statuses > :not([data-state="idle"]) + :not([data-state="idle"]) {
-  margin-top: 6px;
-}
-
-.ml-entry__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .ml-disclaimer {
@@ -505,6 +436,12 @@
 .ml-other-days__item {
   display: grid;
   gap: 4px;
+}
+
+.ml-other-days__where {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
 }
 
 /* Records left on a future day by a time zone change (spec 7.4, GAP-5): why the day has records and no add. */
