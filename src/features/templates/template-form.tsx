@@ -51,6 +51,10 @@ export function TemplateForm(props: TemplateFormProps) {
   const template = props.mode === "edit" ? props.template : null;
   const label = template ? t("form.editLabel", { name: template.name }) : t("form.createLabel");
   const [picking, setPicking] = useState(false);
+  // The template the draft was started from: an edit is sent on its version and compared with its
+  // exercises, so a newer template read meanwhile (reconnect, retry, archive) is a conflict, never
+  // silently overwritten. It follows the template only while nothing is being edited (below).
+  const [base, setBase] = useState(template);
 
   const field = useSaveField<TemplateDraft>({
     slot: template ? `templates:${template.id}:edit` : "templates:create",
@@ -58,13 +62,14 @@ export function TemplateForm(props: TemplateFormProps) {
     value: template ? draftFromTemplate(template) : EMPTY_DRAFT,
     validate: (draft) => (Object.keys(validateDraft(draft)).length > 0 ? t("form.errors.server") : null),
     toRequest: (draft) =>
-      template ? { method: "PATCH", path: templatePath(template.id), body: toUpdateBody(draft, template) } : { method: "POST", path: TEMPLATES_API, body: toCreateBody(draft) },
+      template ? { method: "PATCH", path: templatePath(template.id), body: toUpdateBody(draft, base ?? template) } : { method: "POST", path: TEMPLATES_API, body: toCreateBody(draft) },
     fromCurrent: (current) => draftFromTemplate(current as Template),
     invalidates: [[...TEMPLATES_KEY]],
-    // An edit keeps what was saved on screen until the template is read again (no flash of the old values).
-    clearOnSaved: !template,
+    // The input is dropped once saved, so the form follows the template read afterwards (a change made
+    // elsewhere later shows instead of a stale copy); the saved template is stored first (no flash).
+    clearOnSaved: true,
     onSaved: template
-      ? undefined
+      ? (data) => queryClient.setQueryData(templateDetailKey(template.id), data as Template)
       : (data) => {
           const created = data as Template;
           queryClient.setQueryData(templateDetailKey(created.id), created);
@@ -104,9 +109,8 @@ export function TemplateForm(props: TemplateFormProps) {
   };
 
   const summary = (value: TemplateDraft) => t("form.summary", { name: value.name.trim(), exercises: names(value.exercises) });
-  // The template the pending edit was built on (kept while it waits): its request carries the exercises
-  // only when they differ from it, so "keep mine" overwrites the name and note alone otherwise.
-  const [base, setBase] = useState(template);
+  // The request carries the exercises only when they differ from `base`, so "keep mine" overwrites the
+  // name and note alone otherwise.
   if (template && template !== base && (field.state === "idle" || field.state === "saved")) setBase(template);
   const mineSummary = (value: TemplateDraft) =>
     base && !exercisesChanged(value, base) ? t("form.summaryNameOnly", { name: value.name.trim(), note: value.note.trim() || "—" }) : summary(value);

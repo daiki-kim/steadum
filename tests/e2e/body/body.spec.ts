@@ -321,6 +321,37 @@ test.describe("/progress/body", () => {
     expect((await listOf(page)).items).toEqual([{ date: past, weightKg: 71, bodyFatPercent: null, version: 3 }]);
   });
 
+  test("a record changed elsewhere and read again while the correction dialog is open is a conflict, never an overwrite; saving the same input again closes the dialog", async ({ page }) => {
+    await signIn(page.context());
+    const { today } = await listOf(page);
+    const past = shift(today, -2);
+    await putRecord(page, past, { weightKg: 72, bodyFatPercent: null, version: null });
+    await page.goto("/progress/body");
+    await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
+    const edit = editDialog(page);
+    await edit.getByLabel("体重").fill("71");
+
+    // Another device corrects the record; this screen then reads the list again (reconnect) behind the dialog.
+    expect((await putRecord(page, past, { weightKg: 65, bodyFatPercent: 12, version: 1 })).status()).toBe(200);
+    const reread = page.waitForResponse((response) => new URL(response.url()).pathname === API && response.request().method() === "GET" && response.ok());
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await reread;
+    await expect(row(page, past).locator(".body-values")).toContainText("65");
+    await expect(edit.getByLabel("体重")).toHaveValue("71");
+
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByRole("status").last()).toHaveAttribute("data-state", "conflict");
+    expect((await listOf(page)).items).toEqual([{ date: past, weightKg: 65, bodyFatPercent: 12, version: 2 }]);
+    // Nothing new to send: the same input again closes the dialog, and the row keeps the choice.
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit).toBeHidden();
+    const conflict = row(page, past).getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toContainText("体重 65 kg・体脂肪率 12 %");
+    await expect(conflict).toContainText("体重 71 kg・体脂肪率 未入力");
+    expect((await listOf(page)).items).toEqual([{ date: past, weightKg: 65, bodyFatPercent: 12, version: 2 }]);
+  });
+
   test("a correction that cannot reach the server keeps its input in the dialog and in the row, and its retry saves it once", async ({ page }) => {
     await signIn(page.context());
     const { today } = await listOf(page);

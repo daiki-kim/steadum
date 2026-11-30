@@ -257,6 +257,36 @@ test.describe("template detail", () => {
     expect(await namesOf(page, template.id)).toEqual([CROSS]);
   });
 
+  test("a template changed elsewhere and read again while editing is a conflict on save, never an overwrite of their change", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const template = await createTemplate(page);
+    await openTemplate(page, template.id);
+    await expect(items(page)).toHaveCount(2);
+    await form(page, "Push").getByLabel("名称", { exact: true }).fill("Mine");
+
+    // Another device renames the template and drops the bench press; this screen then reads it again (reconnect).
+    const ids = template.exercises.map((exercise) => exercise.exerciseId);
+    expect((await page.request.patch(`/api/v1/workout-templates/${template.id}`, { headers: headers(), data: { version: 1, name: "Theirs", exerciseIds: [ids[1]] } })).status()).toBe(200);
+    const reread = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/workout-templates/${template.id}` && response.request().method() === "GET" && response.ok());
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await reread;
+    await expect(page.getByRole("heading", { level: 1, name: "Theirs" })).toBeVisible();
+    const f = form(page, "Theirs");
+    // The input typed before the re-read stays.
+    await expect(f.getByLabel("名称", { exact: true })).toHaveValue("Mine");
+
+    await f.getByRole("button", { name: "変更を保存", exact: true }).click();
+    const conflict = page.getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toBeVisible();
+    await expect(conflict).toContainText(`Theirs / ${CROSS}`);
+    await expect(conflict).toContainText("名称・メモだけを上書き(Mine / メモ: —)、種目は最新のまま");
+    const saved = await readTemplate(page, template.id);
+    expect(saved).toMatchObject({ name: "Theirs", version: 2 });
+    expect(saved.exercises.map((exercise) => exercise.name)).toEqual([CROSS]);
+  });
+
   test("a name saved over another tab's change of the exercises says it overwrites the name and note only, and keeps their exercises", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");

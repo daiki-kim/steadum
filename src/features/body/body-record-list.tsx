@@ -90,6 +90,9 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [openCount, setOpenCount] = useState(0);
+  // The version the dialog opened on: a correction is sent on it, so a newer record read while the
+  // dialog is open (reconnect, another change) makes it a conflict instead of a silent overwrite.
+  const openedVersion = useRef(record.version);
   const validate = useBodyDraftValidator();
   const queryClient = useQueryClient();
   const day = fmt.date(record.date);
@@ -103,7 +106,7 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
     // Sent once, when the dialog's save is pressed (setDraft is only called then).
     autosaveMs: 0,
     validate,
-    toRequest: (draft) => ({ method: "PUT", path, body: toBody(draft, record.version) }),
+    toRequest: (draft) => ({ method: "PUT", path, body: toBody(draft, openedVersion.current) }),
     fromCurrent: (current) => toDraft(current as BodyRecord),
     fieldError: () => t("errors.server"),
     invalidates: [[...BODY_QUERY_KEY]],
@@ -120,9 +123,10 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
 
   const save = (draft: BodyDraft) => {
     if (!sameDraft(draft, field.draft)) return field.setDraft(draft);
-    // The same input again: resend what could not be sent, or close when there is nothing to send.
+    // The same input again: resend what could not be sent; otherwise there is nothing new to send, so
+    // the dialog closes (as a meal correction's does) and the row keeps any conflict or refusal.
     if (field.state === "networkError") return field.retry();
-    if (field.state === "idle" || field.state === "saved") setEditing(false);
+    setEditing(false);
   };
 
   // What the delete dialog names: the listed record, or the newer one a 409 reported.
@@ -176,6 +180,7 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
             variant="secondary"
             aria-label={t("list.editLabel", { date: day })}
             onClick={() => {
+              openedVersion.current = record.version;
               setOpenCount((count) => count + 1);
               setEditing(true);
             }}
