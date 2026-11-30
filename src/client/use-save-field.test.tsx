@@ -674,9 +674,14 @@ function RecordForm({ record }: { record: Rec }) {
         保存
       </button>
       {field.conflict ? (
-        <button type="button" onClick={field.conflict.useLatest}>
-          最新
-        </button>
+        <>
+          <button type="button" onClick={field.conflict.useLatest}>
+            最新
+          </button>
+          <button type="button" onClick={field.conflict.keepMine}>
+            上書き
+          </button>
+        </>
       ) : null}
       <button type="button" onClick={field.discard}>
         破棄
@@ -761,6 +766,40 @@ describe("useSaveField record (the version the draft started from)", () => {
     // Queued behind the unsent one (same slot, outcome unknown), on the version that one was built on.
     const job = queue.jobs().at(-1)!;
     expect(job.request.body).toEqual({ name: "Push", note: "xy", version: 1 });
+  });
+
+  it("a second save typed while the first is in flight goes out on the first's answer", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await userEvent.type(screen.getByLabelText("メモ"), "b");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    // Built while the first had no answer yet: on the version the draft started from.
+    expect(queue.jobs().at(-1)!.request.body).toEqual({ name: "Push", note: "ab", version: 1 });
+    await act(async () => calls[0]!.resolve({ name: "Push", note: "a", version: 2 }));
+    // The queue moves it onto the first's answer before it is sent: no conflict with itself.
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]!.job.request.body).toEqual({ name: "Push", note: "ab", version: 2 });
+    await act(async () => calls[1]!.resolve({ name: "Push", note: "ab", version: 3 }));
+    expect(screen.getByTestId("base")).toHaveTextContent("3");
+  });
+
+  it("typing after \"keep mine\" while the resent change has no answer builds on the version it was moved to", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.reject(new ApiError({ kind: "version_conflict", status: 409, code: "version_conflict", retryable: false, current: { name: "Theirs", note: "", version: 4 } })));
+    await userEvent.click(screen.getByRole("button", { name: "上書き" }));
+    expect(calls[1]!.job.request.body).toEqual({ name: "Push", note: "x", version: 4 });
+    // The resend has no answer yet and the record shown is still the old one.
+    expect(screen.getByLabelText("メモ")).toHaveValue("x");
+    await userEvent.type(screen.getByLabelText("メモ"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(queue.jobs().at(-1)!.request.body).toEqual({ name: "Push", note: "xy", version: 4 });
   });
 
   it("lets go of the record once the input is discarded", async () => {

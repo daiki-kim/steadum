@@ -124,6 +124,9 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
     fromCurrent: (current) => correctionOf(current as FoodEntry),
     fieldError: (fields) => (fields.localDate ? t("edit.errors.dateFuture") : t("edit.errors.server")),
     invalidates: ENTRY_INVALIDATES,
+    // Once saved, the input is let go of: the next opening starts from the entry as then read
+    // (another device's later correction included), not from this correction (FIX-1 review).
+    clearOnSaved: true,
     onSaved: () => {
       setEditing(false);
       toast.show(t("edit.done", { name }));

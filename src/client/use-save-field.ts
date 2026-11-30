@@ -74,12 +74,15 @@ export type UseSaveFieldOptions<V, R = undefined> = {
   /** The value the server holds, as last read. */
   value: V;
   /**
-   * The server record `value` was read from (an edit form's resource). While
-   * the input differs from the server value, the hook holds on to the record
-   * the draft was started from, so a re-read during the edit (a reconnect, an
-   * invalidation) cannot move the request's `version` or "changed?" baseline
-   * onto data the user never saw (FIX-1). Its own save's answer becomes the
-   * new base, and so does a conflict's latest record once the user takes it.
+   * The server record `value` was read from (an edit form's resource). From
+   * the first `setDraft` until the typed input is let go of (`discard`, "use
+   * latest", "keep mine", or `clearOnSaved` once saved), the hook holds on to
+   * the record the draft was started from, so a re-read during the edit (a
+   * reconnect, an invalidation) cannot move the request's `version` or
+   * "changed?" baseline onto data the user never saw (FIX-1). Its own save's
+   * answer becomes the held base while the input stays; a conflict's latest
+   * record is the base once the user takes it. A form whose input should
+   * follow the server after a save (a correction dialog) sets `clearOnSaved`.
    */
   record?: R;
   /** The record in a representation the server returned (a save's answer, a 409 `error.current`); needed with `record`. */
@@ -156,7 +159,8 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
     setAdopted(null);
     setAdoptedRecord(null);
   }
-  // The record the typed input started from (or its own save's answer); none while nothing is typed.
+  // The record the typed input started from (or its own save's answer), held while `local` is set
+  // (until discard, "use latest", "keep mine" or clearOnSaved let the input go); none otherwise.
   // `version`: the unsent change the typing started on top of was built on that version.
   const [held, setHeld] = useState<{ r: R; version?: number } | null>(null);
   if (local === null && held !== null) setHeld(null);

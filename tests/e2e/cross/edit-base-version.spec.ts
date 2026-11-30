@@ -153,6 +153,40 @@ test.describe("edit forms send the version their draft started from (FIX-1)", ()
     expect(day.meals.flatMap((meal) => meal.entries).find((logged) => logged.id === entry.id)).toMatchObject({ quantity: 200, meal: "lunch" });
   });
 
+  test("meal correction: reopened after a saved correction and a later one elsewhere, the dialog starts from the entry as read again and saves without a conflict", async ({ page, context }) => {
+    await signIn(context);
+    const today = await ownerToday(page);
+    const entry = await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
+    const api = `/api/v1/food-entries/${entry.id}`;
+    const patches = sent(page, "PATCH", api);
+    await page.goto(`/meals/${today}`);
+    const row = entryRow(page, "昼食", "ごはん(精白米)");
+    await expect(row).toContainText("150 g");
+    const dialog = page.getByRole("dialog", { name: "記録を訂正" });
+
+    await row.getByRole("button", { name: "ごはん(精白米)を訂正" }).click();
+    await dialog.getByLabel("摂取量").fill("120");
+    await dialog.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toContainText("120 g");
+    await expect.poll(() => readDay(page, today).then((day) => day.meals.flatMap((meal) => meal.entries).find((logged) => logged.id === entry.id)?.version)).toBe(2);
+
+    await patch(page, api, { version: 2, quantity: 200 });
+    await reconnect(page, context, `/api/v1/food-days/${today}`);
+    await expect(row).toContainText("200 g");
+
+    await row.getByRole("button", { name: "ごはん(精白米)を訂正" }).click();
+    await expect(dialog.getByLabel("摂取量")).toHaveValue("200");
+    await dialog.getByLabel("摂取量").fill("180");
+    await dialog.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toContainText("180 g");
+    await expect(conflictNotice(page)).toHaveCount(0);
+    expect(patches).toEqual([expect.objectContaining({ version: 1, quantity: 120 }), expect.objectContaining({ version: 3, quantity: 180 })]);
+    const day = await readDay(page, today);
+    expect(day.meals.flatMap((meal) => meal.entries).find((logged) => logged.id === entry.id)).toMatchObject({ quantity: 180, version: 4 });
+  });
+
   for (const start of ["no set today", "today's set"] as const) {
     test(`nutrition targets (${start}): values typed before another device saved today's set are a conflict`, async ({ page, context }) => {
       await signIn(context);
