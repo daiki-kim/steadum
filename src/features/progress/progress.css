@@ -7,7 +7,7 @@
   margin-bottom: 24px;
 }
 
-/* The groups (UI-8) are 32px apart, as on Today. */
+/* The groups (UI-8) are 32px apart at every width, as on Today. */
 .pg-layout {
   grid-template-columns: minmax(0, 1fr);
   display: grid;

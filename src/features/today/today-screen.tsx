@@ -55,7 +55,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
       {active.isPending ? (
         <Loading />
       ) : active.isError && !active.data ? (
-        <Unavailable onRetry={() => void active.refetch()} />
+        <Unavailable headingLevel={4} onRetry={() => void active.refetch()} />
       ) : session ? (
         <div className="td-active">
           <p className="td-eyebrow">{t("workout.activeLabel")}</p>
@@ -93,7 +93,7 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
 
   let body;
   if (day.isPending) body = <Loading />;
-  else if (day.isError && !day.data) body = <Unavailable onRetry={() => void day.refetch()} />;
+  else if (day.isError && !day.data) body = <Unavailable headingLevel={4} onRetry={() => void day.refetch()} />;
   else {
     const statuses = mealStatuses(day.data!);
     const logged = statuses.some((status) => status.count > 0);
@@ -109,7 +109,7 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
             </li>
           ))}
         </ul>
-        {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
+        {day.isError ? <Unavailable headingLevel={4} onRetry={() => void day.refetch()} /> : null}
       </div>
     );
   }
@@ -159,7 +159,7 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
       {record.isPending ? (
         <Loading />
       ) : record.isError && record.data === undefined ? (
-        <Unavailable onRetry={() => void record.refetch()} />
+        <Unavailable headingLevel={4} onRetry={() => void record.refetch()} />
       ) : record.data ? (
         <dl className="td-body__values">
           <div>
@@ -204,7 +204,9 @@ function useWideGoal(grid: RefObject<HTMLDivElement | null>): boolean {
       const side = cards.reduce((sum, card) => sum + card.getBoundingClientRect().height + gap, 0);
       const goalHeight = goal.getBoundingClientRect().height;
       if (!element.classList.contains("td-grid--wide-goal") || narrowGoalHeight.current === 0) narrowGoalHeight.current = goalHeight;
-      const room = main.getBoundingClientRect().height - side;
+      // The goal group's top margin (today.css) keeps the groups 32px apart; it is room the goal does not get.
+      const margin = parseFloat(getComputedStyle(goal).marginTop) || 0;
+      const room = main.getBoundingClientRect().height - side - margin;
       setWide(room < narrowGoalHeight.current / 2);
     };
     const observer = new ResizeObserver(measure);
@@ -345,12 +347,12 @@ function DaySummaryForDay({ date, title }: { date: string; title: string }) {
   const tMeals = useTranslations("meals");
   const day = useFoodDay(date);
   if (day.isPending) return <Loading />;
-  if (day.isError && !day.data) return <Unavailable onRetry={() => void day.refetch()} />;
+  if (day.isError && !day.data) return <Unavailable headingLevel={3} onRetry={() => void day.refetch()} />;
   return (
     <>
       <DaySummary day={day.data!} title={title} headingLevel={3} feature={false} />
       {/* A failed refetch keeps the last totals and says so, as the meals card does for the same read. */}
-      {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
+      {day.isError ? <Unavailable headingLevel={3} onRetry={() => void day.refetch()} /> : null}
       <p className="td-disclaimer" role="note">
         {tMeals("disclaimerNote")}
       </p>

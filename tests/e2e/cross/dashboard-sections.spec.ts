@@ -48,7 +48,8 @@ const outline = (page: Page) =>
       .map((heading) => [Number(heading.tagName[1]), (heading.textContent ?? "").trim()] as const),
   );
 
-for (const width of [390, 1280]) {
+// 1024px is the breakpoint of the two-column layouts (DESIGN.md Layout).
+for (const width of [390, 1024, 1280]) {
   for (const locale of ["ja", "en"] as const) {
     test.describe(`${width}px ${locale}`, () => {
       test.use({ viewport: { width, height: 900 } });
@@ -102,6 +103,53 @@ for (const width of [390, 1280]) {
           expect(styles[0]).toBe("18px 590");
 
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        });
+
+        test(`${screen}: the groups are 32px apart (from what is above a group's heading to it)`, async ({ page, context }) => {
+          await open(page, context, screen, locale);
+          const gaps = await page.locator("#main").evaluate((main) => {
+            const groups = [...main.querySelectorAll(".ui-section")];
+            return groups.slice(1).map((group, index) => {
+              const top = group.querySelector(":scope > .ui-section__head")!.getBoundingClientRect().top;
+              // Whatever of the earlier groups ends above this heading (on Today the goal may sit beside the left column).
+              const bottoms = groups
+                .slice(0, index + 1)
+                .flatMap((earlier) => [...earlier.querySelectorAll(".ui-card, .ui-section__head, .td-disclaimer, .ui-unavailable")])
+                .map((el) => el.getBoundingClientRect().bottom)
+                .filter((bottom) => bottom <= top + 0.5);
+              return top - Math.max(...bottoms);
+            });
+          });
+          expect(gaps).toHaveLength(GROUPS[screen][locale].length - 1);
+          // Within a pixel: the 3fr/2fr columns at 1024px put card edges on fractional pixels.
+          for (const gap of gaps) expect(Math.abs(gap - 32), JSON.stringify(gaps)).toBeLessThanOrEqual(1);
+          if (screen === "today" && width >= 1024) {
+            // Inside 今日の記録 the right column's cards keep the left column's 24px (the subgrid's own gap, not .ui-section's 16px).
+            const workout = (await page.getByTestId("today-workout").boundingBox())!;
+            const body = (await page.getByTestId("today-body").boundingBox())!;
+            expect(Math.abs(body.y - (workout.y + workout.height) - 24)).toBeLessThanOrEqual(1);
+          }
+        });
+
+        test(`${screen}: a failed read inside a card or group adds no h2 and skips no heading level`, async ({ page, context }) => {
+          await page.clock.setFixedTime(NOW);
+          await fixContributions(page);
+          await seedOwner(page, context, locale);
+          // Registered after fixContributions, so these answer first.
+          for (const api of ["**/api/v1/body-goals", "**/api/v1/contributions*"]) {
+            await page.route(api, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+          }
+          await page.goto(`/${screen}`);
+          await expect(page.getByTestId("body-goal-panel").locator(".ui-unavailable")).toBeVisible();
+          const maps = page.getByRole("region", { name: GROUPS[screen][locale][screen === "today" ? 2 : 0], exact: true });
+          await expect(maps.locator(".ui-unavailable")).toBeVisible();
+          await waitForLayoutSettled(page);
+          const headings = await outline(page);
+          expect(headings.filter(([level]) => level === 2).map(([, text]) => text)).toEqual([...GROUPS[screen][locale]]);
+          for (let i = 1; i < headings.length; i++) expect(headings[i]![0] - headings[i - 1]![0], JSON.stringify(headings[i])).toBeLessThanOrEqual(1);
+          // The failures' own titles sit under their card (h4) and group (h3).
+          expect(await page.getByTestId("body-goal-panel").locator(".ui-unavailable__title").evaluate((el) => el.tagName)).toBe("H4");
+          expect(await maps.locator(".ui-unavailable__title").evaluate((el) => el.tagName)).toBe("H3");
         });
       }
 
