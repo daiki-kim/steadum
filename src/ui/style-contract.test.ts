@@ -909,8 +909,11 @@ describe("style contract", () => {
 
   it("draws the page layouts only in src/ui (UI-7)", () => {
     for (const part of [".ui-page--form", ".ui-layout--log", ".ui-layout__side", ".ui-layout__main", ".ui-layout--dashboard"]) {
-      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
+      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\)?\\s*[{,]`));
     }
+    // The dashboard's base has zero specificity: Today's own placement wins whatever order the sheets load in.
+    expect(componentsCss).toMatch(/:where\(\.ui-layout--dashboard\)\s*\{/);
+    expect(componentsCss).not.toMatch(/(?<!:where\()\.ui-layout--dashboard\s*[{,]/);
   });
 
   it("catches a feature page grid: legacy, renamed, drawn like the log or restyling a shared layout (UI-7)", () => {

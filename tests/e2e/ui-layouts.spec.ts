@@ -239,3 +239,58 @@ for (const width of [390, 1024, 1280]) {
     });
   }
 }
+
+/** How many of a field grid's children sit on its first row. */
+const fieldsPerRow = (grid: Locator) =>
+  grid.evaluate((el) => {
+    const tops = [...el.children].map((child) => Math.round(child.getBoundingClientRect().top));
+    return tops.filter((top) => top === tops[0]).length;
+  });
+
+/**
+ * The other side of the container queries above: where a form is wide enough, its fields go two a row, as before
+ * UI-7. Today's body card in its right column from 1024px, Body and Targets in one column at 768px and the body
+ * correction dialog centred on a PC; one a row on a phone (the card and the bottom sheet) and in the log's left column.
+ */
+for (const locale of ["ja", "en"] as const) {
+  test.describe(`form fields per row ${locale}`, () => {
+    const cases: Array<{ width: number; path: string; grid: string; perRow: number; dialog?: boolean }> = [
+      { width: 1280, path: "/today", grid: '[data-testid="today-body"] .body-fields', perRow: 2 },
+      { width: 1024, path: "/today", grid: '[data-testid="today-body"] .body-fields', perRow: 1 },
+      { width: 390, path: "/today", grid: '[data-testid="today-body"] .body-fields', perRow: 1 },
+      { width: 768, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 2 },
+      { width: 1024, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 1 },
+      { width: 1280, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 1 },
+      { width: 768, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 2 },
+      { width: 1024, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 1 },
+      { width: 1280, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 1 },
+      { width: 1280, path: "/progress/body", grid: "dialog .body-fields", perRow: 2, dialog: true },
+      { width: 1024, path: "/progress/body", grid: "dialog .body-fields", perRow: 2, dialog: true },
+      { width: 390, path: "/progress/body", grid: "dialog .body-fields", perRow: 1, dialog: true },
+    ];
+    for (const { width, path, grid, perRow, dialog } of cases) {
+      test(`${path}${dialog ? " correction dialog" : ""} at ${width}px: ${perRow} field(s) a row`, async ({ page, context }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await signIn(context);
+        await useLocale(page, locale);
+        if (dialog) {
+          const today = ((await (await page.request.get("/api/v1/contributions")).json()) as { today: string }).today;
+          const past = new Date(Date.parse(`${today}T00:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
+          const put = await page.request.put(`/api/v1/body-records/${past}`, { headers: headers(), data: { weightKg: 72, bodyFatPercent: null, version: null } });
+          expect(put.status()).toBe(201);
+        }
+        await page.goto(path);
+        if (dialog) {
+          await page.locator(".body-screen__list").getByRole("button", { name: locale === "ja" ? /の記録を訂正$/ : /^Correct the record of/ }).click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        }
+        const fields = page.locator(grid);
+        await expect(fields).toBeVisible();
+        await waitForLayoutSettled(page);
+        expect(await fieldsPerRow(fields)).toBe(perRow);
+        // Two a row only where each input still has room.
+        for (const input of await fields.locator("input").all()) expect((await box(input)).width).toBeGreaterThanOrEqual(perRow === 2 ? 100 : 160);
+      });
+    }
+  });
+}

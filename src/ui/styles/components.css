@@ -1303,8 +1303,12 @@ textarea {
   }
 }
 
-/* "dashboard": Today and Progress, groups 32px apart at every width (Today places them from 1024px, UX-5). */
-.ui-layout--dashboard {
+/*
+ * "dashboard": Today and Progress, groups 32px apart at every width (Today places them from 1024px, UX-5).
+ * Zero specificity (:where), so the screen's own placement (Today's .td-grid) wins whatever order the
+ * stylesheets load in.
+ */
+:where(.ui-layout--dashboard) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;

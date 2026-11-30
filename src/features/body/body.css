@@ -1,10 +1,20 @@
 /* Body composition screens (B-030). Tokens only: src/ui/styles/tokens.css. */
-/* The fields go two a row only where the form is wide enough (UI-7): not in the log's left column or Today's right one. */
+/* The fields go two a row only where the form is wide enough (UI-7). The record form: side by side in Today's right
+   column from 1024px (326px at 1280px), one per row on a phone (316px at 390px) and in the Body log's left column
+   (208px at 1024px, 310px at 1280px). The correction dialog: one per row in the phone's bottom sheet, side by side
+   in the centred dialog. */
 .body-form,
 .body-edit {
   display: grid;
   gap: 16px;
+}
+
+.body-form {
   container: body-form / inline-size;
+}
+
+.body-edit {
+  container: body-edit / inline-size;
 }
 
 .body-fields {
@@ -12,7 +22,14 @@
   gap: 16px;
 }
 
-@container body-form (min-width: 400px) {
+@container body-form (min-width: 320px) {
+  .body-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@container body-edit (min-width: 400px) {
   .body-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
