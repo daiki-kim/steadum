@@ -34,6 +34,8 @@ function shift(date: string, n: number): string {
 const form = (page: Page) => page.getByTestId("body-record-form");
 const formStatus = (page: Page) => form(page).getByRole("status");
 const row = (page: Page, date: string) => page.getByTestId(`body-record-${date}`);
+/** The correction dialog a row's 「訂正」 opens (the meal correction's pattern, UI-6). */
+const editDialog = (page: Page) => page.getByRole("dialog", { name: /の記録を訂正$/ });
 
 test.describe("body records API (production build, real session)", () => {
   test("PUT creates, an unconfirmed re-entry is 409, the confirmed one updates; trend, delete and 401", async ({ page, baseURL, playwright }) => {
@@ -149,14 +151,19 @@ test.describe("/progress/body", () => {
     expect(ids).toEqual([`body-record-${past}`, `body-record-${older}`]);
     await expect(row(page, older)).toContainText("体脂肪率 未入力");
 
-    await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
-    const edit = row(page, past).getByRole("form");
+    const correct = row(page, past).getByRole("button", { name: /の記録を訂正$/ });
+    await correct.click();
+    const edit = editDialog(page);
+    await expect(edit).toBeVisible();
+    // Not an inline form in the row any more.
+    await expect(row(page, past).locator(".ui-list-row__editor")).toHaveCount(0);
     await expect(edit.getByLabel("体重")).toHaveValue("72");
     await expect(edit.getByLabel("体脂肪率(任意)")).toHaveValue("21.5");
     await edit.getByLabel("体重").fill("71.4");
     await edit.getByLabel("体脂肪率(任意)").fill("");
-    await edit.getByRole("button", { name: "保存" }).click();
-    await expect(row(page, past).getByRole("form")).toHaveCount(0);
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit).toBeHidden();
+    await expect(correct).toBeFocused();
     await expect(row(page, past)).toContainText("71.4");
     expect((await listOf(page)).items[0]).toEqual({ date: past, weightKg: 71.4, bodyFatPercent: null, version: 2 });
 
@@ -226,10 +233,10 @@ test.describe("/progress/body", () => {
     // From here the list cannot be read again: only the save's own answer can carry the new version.
     await page.route(`**${API}?*`, (route) => route.abort("internetdisconnected"));
     await page.route(`**${API}`, (route) => (route.request().method() === "GET" ? route.abort("internetdisconnected") : route.continue()));
-    const edit = row(page, past).getByRole("form");
+    const edit = editDialog(page);
     await edit.getByLabel("体重").fill("71");
-    await edit.getByRole("button", { name: "保存" }).click();
-    await expect(row(page, past).getByRole("form")).toHaveCount(0);
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit).toBeHidden();
     await expect(row(page, past)).toContainText("71");
 
     await row(page, past).getByRole("button", { name: /の記録を削除$/ }).click();
@@ -260,10 +267,12 @@ test.describe("/progress/body", () => {
     });
     // Correct (version 1 → would be 2), then delete the record the dialog shows (version 1), both offline.
     await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
-    const edit = row(page, past).getByRole("form");
+    const edit = editDialog(page);
     await edit.getByLabel("体重").fill("71");
-    await edit.getByRole("button", { name: "保存" }).click();
-    await expect(edit.getByRole("status")).toContainText("通信できず保存できませんでした");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByRole("status").last()).toContainText("通信できず保存できませんでした");
+    await edit.getByRole("button", { name: "閉じる" }).click();
+    await expect(edit).toBeHidden();
     await row(page, past).getByRole("button", { name: /の記録を削除$/ }).click();
     await page.getByRole("dialog", { name: /の記録を削除しますか/ }).getByRole("button", { name: "削除する" }).click();
     const unsent = page.getByRole("region", { name: /未送信の変更が 2 件あります/ });
@@ -281,6 +290,105 @@ test.describe("/progress/body", () => {
     expect(sent.at(-1)).toMatch(/^DELETE .*"version":2/);
     expect((await listOf(page)).items).toEqual([]);
   });
+
+  test("a correction over a change made elsewhere is a conflict shown in the row: keeping mine saves it", async ({ page }) => {
+    await signIn(page.context());
+    const { today } = await listOf(page);
+    const past = shift(today, -2);
+    await putRecord(page, past, { weightKg: 72, bodyFatPercent: null, version: null });
+    await page.goto("/progress/body");
+    await expect(row(page, past)).toBeVisible();
+    // Another tab corrects the record after this screen read it.
+    expect((await putRecord(page, past, { weightKg: 65, bodyFatPercent: 12, version: 1 })).status()).toBe(200);
+
+    await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
+    const edit = editDialog(page);
+    await edit.getByLabel("体重").fill("71");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByRole("status").last()).toHaveAttribute("data-state", "conflict");
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeHidden();
+    const conflict = row(page, past).getByRole("group", { name: /ほかの操作で更新されました/ });
+    await expect(conflict).toContainText("体重 65 kg・体脂肪率 12 %");
+    await expect(conflict).toContainText("体重 71 kg・体脂肪率 未入力");
+    expect((await listOf(page)).items).toMatchObject([{ date: past, weightKg: 65, version: 2 }]);
+    await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
+    await expect(conflict).toHaveCount(0);
+    await expect(row(page, past)).toContainText("71");
+    expect((await listOf(page)).items).toEqual([{ date: past, weightKg: 71, bodyFatPercent: null, version: 3 }]);
+  });
+
+  test("a correction that cannot reach the server keeps its input in the dialog and in the row, and its retry saves it once", async ({ page }) => {
+    await signIn(page.context());
+    const { today } = await listOf(page);
+    const past = shift(today, -2);
+    await putRecord(page, past, { weightKg: 72, bodyFatPercent: null, version: null });
+    await page.goto("/progress/body");
+    await expect(row(page, past)).toBeVisible();
+    await page.route(`**${API}/${past}`, (route) => (route.request().method() === "PUT" ? route.abort("internetdisconnected") : route.continue()));
+
+    // Checked before sending: an empty weight is refused next to the input.
+    await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
+    const edit = editDialog(page);
+    await edit.getByLabel("体重").fill("");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByText("体重を入力してください。")).toBeVisible();
+    await expect(edit.getByLabel("体重")).toHaveAttribute("aria-invalid", "true");
+
+    await edit.getByLabel("体重").fill("70.2");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByRole("status").last()).toContainText("通信できず保存できませんでした");
+    await expect(edit.getByLabel("体重")).toHaveValue("70.2");
+    await edit.getByRole("button", { name: "閉じる" }).click();
+    await expect(edit).toBeHidden();
+    // The row says what is waiting, with its retry.
+    await expect(row(page, past)).toContainText("体重 70.2 kg・体脂肪率 未入力");
+    const status = row(page, past).getByRole("status").filter({ hasText: "通信できず保存できませんでした" });
+    await expect(status).toBeVisible();
+    // Opened again, the dialog shows the unsent input.
+    await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
+    await expect(edit.getByLabel("体重")).toHaveValue("70.2");
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeHidden();
+
+    await page.unroute(`**${API}/${past}`);
+    await status.getByRole("button", { name: /再試行/ }).click();
+    await expect.poll(async () => (await listOf(page)).items).toEqual([{ date: past, weightKg: 70.2, bodyFatPercent: null, version: 2 }]);
+    await expect(row(page, past)).toContainText("70.2");
+  });
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    test(`the correction dialog is the shared dialog: a bottom sheet on a phone, centered on a PC (${viewport.width}px)`, async ({ page }) => {
+      await signIn(page.context());
+      const { today } = await listOf(page);
+      const past = shift(today, -2);
+      await putRecord(page, past, { weightKg: 72, bodyFatPercent: null, version: null });
+      await page.setViewportSize(viewport);
+      await page.goto("/progress/body");
+      await row(page, past).getByRole("button", { name: /の記録を訂正$/ }).click();
+      const edit = editDialog(page);
+      await expect(edit).toBeVisible();
+      // Focus moves into the dialog (the page behind is inert).
+      expect(await edit.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+      const box = (await edit.boundingBox())!;
+      if (viewport.width < 1024) {
+        expect(Math.round(box.y + box.height)).toBe(viewport.height);
+        expect(Math.round(box.x)).toBe(0);
+        expect(Math.round(box.width)).toBe(viewport.width);
+      } else {
+        expect(Math.abs(box.x - (viewport.width - box.x - box.width))).toBeLessThanOrEqual(2);
+        expect(box.y).toBeGreaterThan(0);
+        expect(box.y + box.height).toBeLessThan(viewport.height);
+      }
+      const save = edit.getByRole("button", { name: "訂正を保存" });
+      expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    });
+  }
 
   test("shows field errors next to the inputs and refuses a future date", async ({ page }) => {
     await signIn(page.context());
@@ -346,7 +454,13 @@ test.describe("/progress/body", () => {
     await form(page).getByLabel("Weight").fill("70");
     await form(page).getByRole("button", { name: "Record" }).click();
     await expect(formStatus(page)).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Correct the record of / })).toBeVisible();
+    await page.getByRole("button", { name: /^Correct the record of / }).click();
+    const edit = page.getByRole("dialog", { name: /^Correct the record of / });
+    await expect(edit.getByLabel("Weight")).toHaveValue("70");
+    await edit.getByLabel("Weight").fill("69.5");
+    await edit.getByRole("button", { name: "Save correction" }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByTestId(/^body-record-\d/)).toContainText("69.5");
   });
 
   test("is reached from 進捗, has 44px controls with a focus outline, and no sideways scroll on a phone", async ({ page }) => {

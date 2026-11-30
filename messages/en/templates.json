@@ -13,17 +13,20 @@
   },
   "detail": {
     "title": "Template details",
-    "basicsTitle": "Name and note",
-    "basicsHint": "Changes save automatically",
+    "editTitle": "Edit template",
     "notFoundTitle": "Template not found"
   },
   "form": {
     "createLabel": "New template",
+    "editLabel": "Template “{name}”",
     "name": "Name",
     "nameHint": "Up to {max} characters",
     "note": "Note (optional)",
     "noteHint": "e.g. Chest and shoulders",
     "create": "Create",
+    "save": "Save changes",
+    "summary": "{name} / {exercises}",
+    "summaryNameOnly": "Name and note only ({name} / note: {note}); the exercises stay as the latest",
     "errors": {
       "name": {
         "required": "Enter a name.",
@@ -37,7 +40,6 @@
     "title": "Exercises",
     "label": "Exercises of the template",
     "hint": "Sessions list them in this order (up to {max})",
-    "hintAutosave": "Sessions list them in this order (up to {max}, saved automatically)",
     "empty": "No exercises yet",
     "add": "Add exercise",
     "full": "Up to {max} exercises",

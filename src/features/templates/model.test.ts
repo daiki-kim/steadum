@@ -5,7 +5,9 @@ import type { Exercise } from "@/shared/exercises";
 
 import {
   addExercise,
+  draftFromTemplate,
   exerciseFromCatalog,
+  exercisesChanged,
   moveExercise,
   removeExercise,
   sameExercises,
@@ -14,7 +16,9 @@ import {
   TEMPLATE_NOTE_MAX,
   templatePath,
   toCreateBody,
+  toUpdateBody,
   validateDraft,
+  type Template,
   type TemplateExercise,
 } from "./model";
 
@@ -121,5 +125,26 @@ describe("request bodies", () => {
 
   it("addresses one template by its encoded id", () => {
     expect(templatePath("a/b")).toBe("/api/v1/workout-templates/a%2Fb");
+  });
+});
+
+describe("editing a saved template (explicit save, UI-6)", () => {
+  const template: Template = { id: "t1", name: "Push", note: "胸", exercises: [ex("a"), ex("b")], archived: false, version: 4 };
+
+  it("starts the draft from the template as saved", () => {
+    expect(draftFromTemplate(template)).toEqual({ name: "Push", note: "胸", exercises: [ex("a"), ex("b")] });
+  });
+
+  it("tells a changed exercise list (added, removed, moved) from the same one", () => {
+    expect(exercisesChanged(draftFromTemplate(template), template)).toBe(false);
+    expect(exercisesChanged({ ...draftFromTemplate(template), exercises: [ex("b"), ex("a")] }, template)).toBe(true);
+    expect(exercisesChanged({ ...draftFromTemplate(template), exercises: [ex("a")] }, template)).toBe(true);
+    expect(exercisesChanged({ ...draftFromTemplate(template), exercises: [ex("a"), ex("b"), ex("c")] }, template)).toBe(true);
+  });
+
+  it("sends the name and note on the template's version, and the exercise ids only when the list changed", () => {
+    expect(toUpdateBody({ name: " Push A ", note: "", exercises: [ex("a"), ex("b")] }, template)).toEqual({ version: 4, name: "Push A", note: "" });
+    expect(toUpdateBody({ name: "Push", note: "胸", exercises: [ex("b"), ex("a")] }, template)).toEqual({ version: 4, name: "Push", note: "胸", exerciseIds: ["b", "a"] });
+    expect(toUpdateBody({ name: "Push", note: "胸", exercises: [] }, template)).toEqual({ version: 4, name: "Push", note: "胸", exerciseIds: [] });
   });
 });

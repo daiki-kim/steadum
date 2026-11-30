@@ -96,3 +96,21 @@ export function validateDraft(draft: TemplateDraft): DraftErrors {
 export function toCreateBody(draft: TemplateDraft) {
   return { name: draft.name.trim(), note: draft.note, exerciseIds: exerciseIdsOf(draft.exercises) };
 }
+
+/** The edit draft of a saved template (UI-6: edited on the page, sent by an explicit save). */
+export function draftFromTemplate(template: Pick<Template, "name" | "note" | "exercises">): TemplateDraft {
+  return { name: template.name, note: template.note, exercises: [...template.exercises] };
+}
+
+/** Whether the draft's exercises differ from the template's (ids and order). */
+export const exercisesChanged = (draft: TemplateDraft, template: Pick<Template, "exercises">) => !sameExercises(draft.exercises, template.exercises);
+
+/**
+ * Name and note on top of the version on screen, plus the whole exercise
+ * list only when it changed: "keep mine" over another tab's change of the
+ * exercises then overwrites the name and note alone (as menus do, B-023).
+ */
+export function toUpdateBody(draft: TemplateDraft, template: Pick<Template, "version" | "exercises">) {
+  const { exerciseIds, ...rest } = toCreateBody(draft);
+  return exercisesChanged(draft, template) ? { version: template.version, ...rest, exerciseIds } : { version: template.version, ...rest };
+}

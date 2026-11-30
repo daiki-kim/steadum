@@ -7,20 +7,16 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { useMutationQueue } from "@/client/provider";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
-import type { SaveState } from "@/client/save-state";
 import type { BodyRecord } from "@/shared/body";
-import { Button, List, ListRow } from "@/ui";
+import { Button, Dialog, List, ListRow, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
-import { toBody, toDraft, type BodyDraft } from "./draft";
+import { checkDraft, toBody, toDraft, type BodyDraft } from "./draft";
 import { useBodyFormat } from "./format";
 import { BODY_API, BODY_QUERY_KEY, storeSavedRecord } from "./queries";
 
 import "./body.css";
-
-/** States in which an unsent correction must stay visible (spec 13: never hide retained input). */
-const OPEN_STATES: ReadonlySet<SaveState> = new Set(["editing", "saving", "validationError", "networkError", "retrying", "conflict"]);
 
 /**
  * The record a 409 `version_conflict` on `slot` reports (`error.current`): what
@@ -35,12 +31,65 @@ function useConflictCurrent(slot: string): BodyRecord | null {
   }, [snapshot, slot]);
 }
 
+type CorrectionFormProps = {
+  /** What the inputs start from: the unsent correction, else the record. */
+  initial: BodyDraft;
+  label: string;
+  busy: boolean;
+  /** The server's 422 `fields` of the last send. */
+  serverFields: Record<string, string> | undefined;
+  onSave: (draft: BodyDraft) => void;
+};
+
+/**
+ * The correction inside the dialog: weight and body fat, checked before
+ * sending (the errors next to the inputs, focus on the first). Its input is
+ * its own until saved, so closing the dialog drops what was not saved.
+ */
+function CorrectionForm({ initial, label, busy, serverFields, onSave }: CorrectionFormProps) {
+  const t = useTranslations("body");
+  const idPrefix = useId();
+  const [draft, setDraft] = useState(initial);
+  const [checked, setChecked] = useState(false);
+  const errors = useBodyFieldErrors(draft, checked, serverFields);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  useEffect(() => {
+    if (focusRequest > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setChecked(true);
+    if (Object.keys(checkDraft(draft)).length > 0) return setFocusRequest((n) => n + 1);
+    onSave(draft);
+  };
+
+  return (
+    <form ref={formRef} className="body-edit" onSubmit={onSubmit} aria-label={label} noValidate>
+      <BodyFields idPrefix={idPrefix} draft={draft} onChange={setDraft} errors={errors} />
+      <Button type="submit" busy={busy}>
+        {t("list.save")}
+      </Button>
+    </form>
+  );
+}
+
+const sameDraft = (a: BodyDraft, b: BodyDraft) => a.weight === b.weight && a.bodyFat === b.bodyFat;
+
+/**
+ * One past record: its values, 「訂正」 opening the correction in a dialog (a
+ * bottom sheet on a phone), the same pattern as a meal entry's (UI-6), and
+ * 「削除」 after confirmation. The correction's state, conflict and retry stay
+ * in the row once the dialog is closed; the delete's conflict is answered
+ * in the row too.
+ */
 function BodyRecordRow({ record }: { record: BodyRecord }) {
   const t = useTranslations("body");
   const fmt = useBodyFormat();
-  const formId = useId();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
-  const [checked, setChecked] = useState(false);
+  const [openCount, setOpenCount] = useState(0);
   const validate = useBodyDraftValidator();
   const queryClient = useQueryClient();
   const day = fmt.date(record.date);
@@ -51,18 +100,30 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
     slot: `body-edit:${record.date}`,
     label: editLabel,
     value: toDraft(record),
+    // Sent once, when the dialog's save is pressed (setDraft is only called then).
+    autosaveMs: 0,
     validate,
     toRequest: (draft) => ({ method: "PUT", path, body: toBody(draft, record.version) }),
     fromCurrent: (current) => toDraft(current as BodyRecord),
     fieldError: () => t("errors.server"),
     invalidates: [[...BODY_QUERY_KEY]],
+    // The saved record is stored at once (below), so the row and the next correction start from it.
+    clearOnSaved: true,
     onSaved: (saved) => {
-      setChecked(false);
       setEditing(false);
       storeSavedRecord(queryClient, saved as BodyRecord);
+      toast.show(t("list.done", { date: day }));
     },
   });
-  const errors = useBodyFieldErrors(field.draft, checked, field.fieldErrors);
+  const busy = field.state === "saving" || field.state === "retrying";
+  const pending = field.state !== "idle" && field.state !== "saved" && !sameDraft(field.draft, toDraft(record));
+
+  const save = (draft: BodyDraft) => {
+    if (!sameDraft(draft, field.draft)) return field.setDraft(draft);
+    // The same input again: resend what could not be sent, or close when there is nothing to send.
+    if (field.state === "networkError") return field.retry();
+    if (field.state === "idle" || field.state === "saved") setEditing(false);
+  };
 
   // What the delete dialog names: the listed record, or the newer one a 409 reported.
   const [deleteTarget, setDeleteTarget] = useState<BodyRecord | null>(null);
@@ -85,20 +146,6 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
     if (deleteConflict) void queryClient.invalidateQueries({ queryKey: [...BODY_QUERY_KEY] });
   }, [deleteConflict, queryClient]);
   const deleteConflictId = useId();
-
-  const open = editing || OPEN_STATES.has(field.state);
-  const close = () => {
-    field.discard();
-    setChecked(false);
-    setEditing(false);
-    // The ui Button takes no ref: focus goes back to the "Correct" button by its id.
-    document.getElementById(`${formId}-toggle`)?.focus();
-  };
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    setChecked(true);
-    field.submit();
-  };
 
   return (
     <ListRow
@@ -126,12 +173,12 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
       actions={
         <>
           <Button
-            id={`${formId}-toggle`}
             variant="secondary"
             aria-label={t("list.editLabel", { date: day })}
-            aria-expanded={open}
-            aria-controls={`${formId}-edit`}
-            onClick={() => (open ? close() : setEditing(true))}
+            onClick={() => {
+              setOpenCount((count) => count + 1);
+              setEditing(true);
+            }}
           >
             {t("list.edit")}
           </Button>
@@ -142,6 +189,17 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
       }
       status={
         <>
+          {pending ? <p className="body-pending-edit">{t("list.pending", { summary: fmt.draftSummary(field.draft) })}</p> : null}
+          <SaveStatus state={field.state} label={editLabel} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
+          {field.conflict ? (
+            <ConflictNotice
+              label={editLabel}
+              latest={field.conflict.latest ? fmt.draftSummary(field.conflict.latest) : null}
+              mine={fmt.draftSummary(field.conflict.mine)}
+              onUseLatest={field.conflict.useLatest}
+              onKeepMine={field.conflict.keepMine}
+            />
+          ) : null}
           <SaveStatus state={remove.state} label={t("list.deleteAction", { date: day })} reason={remove.reason} onRetry={remove.retry} onDiscard={remove.discard} />
           {deleteConflict ? (
             <div className="ui-conflict" role="group" aria-labelledby={deleteConflictId}>
@@ -173,31 +231,13 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
           ) : null}
         </>
       }
-      editor={
-        // The inline correction until UI-6 moves it to a dialog (audit P3), under the button that opened it.
-        open ? (
-          <form id={`${formId}-edit`} className="body-edit" onSubmit={onSubmit} aria-label={editLabel} noValidate>
-            <BodyFields idPrefix={formId} draft={field.draft} onChange={field.setDraft} errors={errors} />
-            <SaveStatus state={field.state} label={editLabel} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-            {field.conflict ? (
-              <ConflictNotice
-                label={editLabel}
-                latest={field.conflict.latest ? fmt.draftSummary(field.conflict.latest) : null}
-                mine={fmt.draftSummary(field.conflict.mine)}
-                onUseLatest={field.conflict.useLatest}
-                onKeepMine={field.conflict.keepMine}
-              />
-            ) : null}
-            <div className="body-edit__actions">
-              <Button type="submit">{t("list.save")}</Button>
-              <Button variant="ghost" onClick={close}>
-                {t("list.cancel")}
-              </Button>
-            </div>
-          </form>
-        ) : undefined
-      }
     >
+      <Dialog open={editing} onClose={() => setEditing(false)} title={t("list.editLabel", { date: day })}>
+        {editing ? (
+          <CorrectionForm key={openCount} initial={field.draft} label={editLabel} busy={busy} serverFields={field.fieldErrors} onSave={save} />
+        ) : null}
+        {editing ? <SaveStatus state={field.state} label={editLabel} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} /> : null}
+      </Dialog>
       <ConfirmDialog
         open={remove.confirming}
         title={t("list.deleteTitle", { date: day })}
@@ -215,7 +255,7 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
 
 export type BodyRecordListProps = { records: BodyRecord[] };
 
-/** Past records newest first, each with "Correct" (inline form) and "Delete" (after confirmation). */
+/** Past records newest first, each with "Correct" (a dialog) and "Delete" (after confirmation). */
 export function BodyRecordList({ records }: BodyRecordListProps) {
   return (
     <List className="body-records">
