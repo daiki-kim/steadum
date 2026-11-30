@@ -20,12 +20,6 @@
   margin: 0;
 }
 
-.ml-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .ml-daynav {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

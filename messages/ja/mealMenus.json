@@ -2,7 +2,6 @@
   "open": "メニューから追加",
   "sectionAdd": "メニューから",
   "sectionAddLabel": "{meal}にメニューから追加",
-  "link": "カスタムメニュー",
   "dialog": {
     "date": "記録先: {date}"
   },

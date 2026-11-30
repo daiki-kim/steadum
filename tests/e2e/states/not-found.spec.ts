@@ -43,7 +43,8 @@ for (const locale of ["ja", "en"] as const) {
     test(`an impossible date under workouts and meals shows the not-found screen in the shell, and home leads to Today (${locale})`, async ({ page, context }) => {
       await signIn(context);
       await setProfileLocale(page, locale);
-      for (const path of ["/workouts/2026-02-30", "/meals/2026-02-30", "/meals/not-a-date"]) {
+      const paths = ["/workouts/2026-02-30", "/meals/2026-02-30", "/meals/not-a-date"];
+      for (const path of paths) {
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(404);
         await expectNotFound(page, locale);
@@ -52,9 +53,17 @@ for (const locale of ["ja", "en"] as const) {
         // …and the screen sits in the frame's main, not as a second full-height page.
         await expect(page.locator("main")).toHaveCount(1);
       }
-      const home = await expectNotFound(page, locale);
-      await home.click();
+      // First with nothing of Today loaded yet (this order caught a Meals layout that pulled in the whole
+      // feature, UX-10): home leads to Today.
+      await (await expectNotFound(page, locale)).click();
       await expect(page).toHaveURL(/\/today$/);
+      // …and from each of them, so a soft-navigation regression under /workouts is caught as well.
+      for (const path of paths) {
+        await page.goto(path);
+        await (await expectNotFound(page, locale)).click();
+        await expect(page, path).toHaveURL(/\/today$/);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      }
     });
 
     test(`an unknown path shows the not-found screen signed in (${locale})`, async ({ page, context }) => {

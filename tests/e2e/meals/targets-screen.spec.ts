@@ -23,7 +23,7 @@ test.describe("nutrition targets", () => {
   test("field errors next to the inputs; a save starts today and appears in the history and on today's meals", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/meals");
-    await page.getByRole("link", { name: "栄養目標" }).click();
+    await page.getByRole("navigation", { name: "食事のセクション" }).getByRole("link", { name: "目標" }).click();
     await expect(page).toHaveURL(/\/meals\/targets$/);
     await expect(page.getByRole("heading", { level: 1, name: "栄養目標" })).toBeVisible();
     await expect(page.getByText("まだ目標を設定していません。")).toBeVisible();

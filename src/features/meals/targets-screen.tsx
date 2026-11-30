@@ -10,9 +10,8 @@ import { compareDate } from "@/shared/time";
 import { Button, Card, EmptyState, Loading, NumberField, Unavailable, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
-import { BackLink, formatNutrient } from "../foods";
+import { formatNutrient } from "../foods";
 import {
-  MEALS_HREF,
   TARGET_CALORIES_MAX,
   TARGET_CALORIES_MIN,
   TARGET_GRAMS_MAX,
@@ -214,7 +213,6 @@ export function NutritionTargetsScreen() {
   }
   return (
     <>
-      <BackLink href={MEALS_HREF}>{t("targets.back")}</BackLink>
       <h1 className="ui-page-title">{t("targets.title")}</h1>
       {refused.map((change) => (
         <PageError key={change.slot} kind={change.kind} onDismiss={change.discard} />

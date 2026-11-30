@@ -110,7 +110,6 @@ export function MenuListScreen() {
 
   return (
     <div className="fd-page--floating-action">
-      <BackLink href="/meals">{t("backToMeals")}</BackLink>
       <div className="fd-header">
         <div>
           <h1 className="ui-page-title fd-header__title">{t("title")}</h1>

@@ -94,6 +94,69 @@ textarea {
   --color-on-accent: var(--color-on-meal);
 }
 
+/*
+ * An area's own navigation (UX-1, shared by Workouts and Meals since UX-10, src/ui/area-nav.tsx):
+ * one row of button-shaped links in a thin-lined track (STYLE-1), the current one on a quiet fill
+ * with a bar in the area accent (not colour alone, spec 14). At 390px it spans the width and each
+ * link grows with its label, so the longest one never clips.
+ */
+.ui-area-nav {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 20px;
+  padding: 2px;
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.ui-area-nav__link {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.ui-area-nav__link:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.ui-area-nav__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* Filled, in the area accent, with a bar under the label: not colour alone (spec 14), and the same
+   weight as the others so marking a link current never changes the row's width. */
+.ui-area-nav__link--current,
+.ui-area-nav__link--current:hover {
+  color: var(--color-accent);
+  background: var(--color-surface-high);
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+@media (min-width: 1024px) {
+  .ui-area-nav {
+    width: fit-content;
+    margin-bottom: 28px;
+  }
+
+  .ui-area-nav__link {
+    flex: 0 0 auto;
+    min-width: 7.5rem;
+    padding: 0 20px;
+  }
+}
+
 /* Shell: mobile first — top bar + bottom navigation; sidebar from 1024px. */
 .ui-skip-link {
   position: fixed;

@@ -40,6 +40,7 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 - Screens that show one day's records carry that day in the URL as a date segment — `/workouts/2026-09-12`, `/meals/2026-09-12`. Omitting the segment means the current day in the user's timezone.
 - Contribution heatmap cells are links to the dated URL for their own day and kind: workout cells to the workout record of that date, food cells to the meal record of that date.
 - Bottom navigation and sidebar items are links to these routes. Derive the active item from the current URL, not from component state.
+- Workouts and Meals each have their own area navigation (UX-1, UX-10), drawn by one shared component (`AreaNav`, `src/ui`): one row of button-shaped links in a thin-lined track above the heading, rendered by the area's layout so it sits at the same place on every screen of the area (the workout session screen leaves it out). Workouts: 記録 / 履歴 / 種目 / テンプレート (Log / History / Exercises / Templates); Meals: 記録 / 食品 / メニュー / 目標 (Log / Foods / Menus / Targets). The current section is a quiet fill with a bar in the area accent, `aria-current="page"` on the section's own screen and `"true"` on a screen inside it. A section's top screen carries no "back to the area" link; detail screens keep their link back to their list.
 - Reload, browser back, and browser forward restore the area and the date the URL names. Navigation between areas is never a state-only swap that leaves the address bar unchanged.
 
 ## States

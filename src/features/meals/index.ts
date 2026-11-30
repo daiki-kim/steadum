@@ -1,7 +1,8 @@
 /**
  * Meals screens (spec 7.3–7.7, B-022): `/meals` and `/meals/[date]` (one
  * day's records, totals and target, add / correct / delete) and
- * `/meals/targets` (daily nutrition targets and their history).
+ * `/meals/targets` (daily nutrition targets and their history). The area's own
+ * navigation (UX-10) is `./area`, a barrel of its own.
  *
  * Custom menus (B-023) expand into a day through `ENTRY_INVALIDATES` /
  * `foodDayKey` (invalidate after logging) and link to `mealsHref(date)`. The

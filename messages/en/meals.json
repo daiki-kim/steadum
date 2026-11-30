@@ -11,10 +11,6 @@
     "toToday": "Go to today",
     "held": "Unsaved changes keep this screen on this day."
   },
-  "links": {
-    "catalog": "Food catalog",
-    "targets": "Nutrition targets"
-  },
   "future": {
     "title": "Future days cannot be logged",
     "body": "Food you ate can be logged up to today.",
@@ -95,7 +91,6 @@
   },
   "targets": {
     "title": "Nutrition targets",
-    "back": "Back to meals",
     "formTitle": "Set targets",
     "formLabel": "Nutrition targets",
     "effective": "Applies from today ({date}).",
