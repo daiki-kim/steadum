@@ -138,4 +138,21 @@ describe("ListRow", () => {
     );
     expect(screen.getByTestId("row")).toHaveClass("ui-list-row", "ui-list-row--pending");
   });
+
+  it("draws an action aside (the word for what the row opens) with a decorative chevron, a figure without (UI-9)", () => {
+    renderWithIntl(
+      <List>
+        <ListRow data-testid="action" title="胸トレ" aside="開く" asideAction href="/workouts/sessions/1" />
+        <ListRow data-testid="figure" title="昼食" aside="320 kcal" />
+      </List>,
+    );
+    const action = screen.getByTestId("action").querySelector(".ui-list-row__aside")!;
+    expect(action).toHaveClass("ui-list-row__aside", "ui-list-row__aside--action");
+    expect(action).toHaveTextContent(/^開く$/);
+    const chevron = action.querySelector("svg.ui-list-row__chevron")!;
+    expect(chevron.getAttribute("aria-hidden")).toBe("true");
+    const figure = screen.getByTestId("figure").querySelector(".ui-list-row__aside")!;
+    expect(figure.className).toBe("ui-list-row__aside");
+    expect(figure.querySelector("svg")).toBeNull();
+  });
 });

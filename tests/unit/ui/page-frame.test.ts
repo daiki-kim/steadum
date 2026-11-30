@@ -92,6 +92,9 @@ function functionBody(source: string, name: string): string {
 
 const count = (source: string, pattern: RegExp) => source.match(pattern)?.length ?? 0;
 
+/** Every `<Loading` and `<Unavailable` element of a source (ResourceView draws those for a screen that reads through it). */
+const ownReadStates = (source: string) => [...source.matchAll(/<(?:Loading|Unavailable)\b/g)].map(([match]) => match);
+
 describe("the page frame (UI-4)", () => {
   it("places every route's screen on one side: framed or with its own layout", () => {
     const all = routes();
@@ -143,9 +146,16 @@ describe("the page frame (UI-4)", () => {
       const file = definitionOf(screen);
       const body = functionBody(read(file), screen);
       expect(count(body, /<ResourceView\b/g), `${file} ${screen}`).toBe(1);
-      expect(count(body, /<Loading\b/g), `${file} ${screen}`).toBe(0);
-      expect(count(body, /<Unavailable\b/g), `${file} ${screen}`).toBe(0);
+      // The whole defining file (UI-9): a helper component next to the screen would draw the same own read state.
+      expect(ownReadStates(read(file)), `${file} ${screen}`).toEqual([]);
     }
+  });
+
+  it("catches an own read state anywhere in the screen's file, a helper beside the screen included (UI-9)", () => {
+    const helper = `export function XScreen() {\n  return <ResourceView query={q}>{() => <Rows />}</ResourceView>;\n}\n\nfunction Rows() {\n  if (q.isPending) return <Loading />;\n  return <Unavailable headingLevel={3} />;\n}\n`;
+    expect(count(functionBody(helper, "XScreen"), /<Loading\b|<Unavailable\b/g)).toBe(0);
+    expect(ownReadStates(helper)).toEqual(["<Loading", "<Unavailable"]);
+    expect(ownReadStates("import { Loading, Unavailable } from \"@/ui\";\nconst x = <ResourceView />;\n")).toEqual([]);
   });
 
   it("puts the archive card last with the shared ArchiveSection", () => {

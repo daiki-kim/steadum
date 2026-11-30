@@ -589,15 +589,23 @@ test.describe("desktop (1280px)", () => {
           expect(panel.x).toBeCloseTo(maps.x, 0);
           expect(panel.width).toBeCloseTo(maps.width, 0);
           expect(panel.y).toBeGreaterThan(Math.max(bottom(main), bottom(side)));
-          // Its height under the right column, measured synchronously with the class taken off and put back.
-          const narrowHeight = await page.evaluate(() => {
+          // Its height under the right column, measured synchronously with the class taken off and put back, and the
+          // goal's top margin and the grid's row gap there (the code takes both from the computed styles, UI-9).
+          const { narrowHeight, margin, gap } = await page.evaluate(() => {
             const grid = document.querySelector(".td-grid")!;
+            const goalEl = document.querySelector(".td-goal")!;
             grid.classList.remove("td-grid--wide-goal");
-            const height = document.querySelector(".td-goal")!.getBoundingClientRect().height;
+            const height = goalEl.getBoundingClientRect().height;
+            const marginTop = parseFloat(getComputedStyle(goalEl).marginTop) || 0;
+            const rowGap = parseFloat(getComputedStyle(grid).rowGap) || 0;
             grid.classList.add("td-grid--wide-goal");
-            return height;
+            return { narrowHeight: height, margin: marginTop, gap: rowGap };
           });
-          expect(bottom(main) - bottom(side)).toBeLessThan(narrowHeight / 2 + 24);
+          // Under the right column it would have had less room than half its height: the left column ends less than
+          // that, plus the margin and the last right card's gap the room leaves out, below the right one.
+          expect(margin).toBeGreaterThan(0);
+          expect(gap).toBeGreaterThan(0);
+          expect(bottom(main) - bottom(side)).toBeLessThan(narrowHeight / 2 + margin + gap);
         }
       };
 
