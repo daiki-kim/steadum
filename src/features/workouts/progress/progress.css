@@ -4,13 +4,8 @@
   margin: 0 0 16px;
 }
 
-.wp-note {
+.wp-archived {
   margin: 0 0 16px;
-  padding: 12px 16px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
 .wp-card[aria-busy="true"] .wp-figure {

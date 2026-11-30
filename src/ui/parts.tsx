@@ -6,6 +6,8 @@ import type { AnchorHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNo
 
 import type { SaveState } from "@/client/save-state";
 
+import { Button, type ButtonProps } from "./button";
+
 /*
  * UI-3: small parts every list, detail and edit screen shares. Each renders
  * one element with no outer margin of its own beyond what DESIGN.md asks, so
@@ -31,7 +33,10 @@ export function BackLink({ href, children, className, ...rest }: BackLinkProps) 
 export type BadgeTone = "own" | "accent" | "archived";
 
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
-  /** `own` in body text, `accent` in the area accent (added, live, current), `archived` in the state gold. */
+  /**
+   * `own` in body text, `accent` in the area accent (added, live, current, achieved), `archived` in
+   * the state gold.
+   */
   tone?: BadgeTone;
 };
 
@@ -56,33 +61,48 @@ export function Checkbox({ label, className, ...rest }: CheckboxProps) {
 
 export type NoticeProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
   title?: ReactNode;
-  /** Muted text without the box and the gold rule (a short hint under a control). */
+  /** Muted text without the box and the rule (a short hint under a control). */
   plain?: boolean;
+  /** `alert`: the rule and a faint tint in the error colour (an action was refused and needs the user). */
+  tone?: "alert";
+  /** The way out under the text (a button or two), stacked at the start. */
+  action?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 };
 
-/** A short standing note on a surface: a gold rule at the start, muted body text, an optional strong title. */
-export function Notice({ title, plain = false, className, children, ...rest }: NoticeProps) {
+/**
+ * A short standing note on a surface: a gold rule at the start, muted body
+ * text (paragraphs stack), an optional strong title and an optional action
+ * row under the text.
+ */
+export function Notice({ title, plain = false, tone, action, className, children, ...rest }: NoticeProps) {
   return (
-    <div {...rest} className={["ui-notice", plain && "ui-notice--plain", className].filter(Boolean).join(" ")}>
+    <div {...rest} className={["ui-notice", plain && "ui-notice--plain", tone && `ui-notice--${tone}`, className].filter(Boolean).join(" ")}>
       {title ? <p className="ui-notice__title">{title}</p> : null}
       <div className="ui-notice__body">{children}</div>
+      {action ? <div className="ui-notice__action">{action}</div> : null}
     </div>
   );
 }
 
-export type FloatingActionProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
-  href: string;
-  children: ReactNode;
-};
+export type FloatingActionProps =
+  | (Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string; children: ReactNode })
+  | (Omit<ButtonProps, "variant" | "block"> & { href?: undefined; children: ReactNode });
 
 /**
- * A screen's primary create action: a primary button-shaped link in the page
- * header from 1024px, floating above the bottom navigation on a phone (thumb
- * reach, B-010U). The page keeps room below its last row while one is shown.
+ * A screen's one primary action (create, start, resume): a primary button —
+ * a link with `href`, a button otherwise — placed in the page from 1024px,
+ * floating above the bottom navigation on a phone (thumb reach, B-010U). The
+ * page keeps room below its last row while one is shown.
  */
-export function FloatingAction({ href, className, ...rest }: FloatingActionProps) {
-  return <Link {...rest} href={href} className={["ui-button ui-button--primary ui-floating-action", className].filter(Boolean).join(" ")} />;
+export function FloatingAction(props: FloatingActionProps) {
+  const classes = (extra?: string) => ["ui-floating-action", extra].filter(Boolean).join(" ");
+  if (props.href !== undefined) {
+    const { href, className, ...rest } = props;
+    return <Link {...rest} href={href} className={`ui-button ui-button--primary ${classes(className)}`} />;
+  }
+  const { className, ...rest } = props;
+  return <Button {...rest} variant="primary" className={classes(className)} />;
 }
 
 export type FormSubmitBarProps = HTMLAttributes<HTMLDivElement> & {

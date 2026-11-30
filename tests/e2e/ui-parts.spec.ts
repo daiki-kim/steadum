@@ -82,8 +82,19 @@ for (const viewport of [
         await useLocale(page, locale);
         const bench = await exerciseId(page, "Barbell Bench Press");
         const session = await post<{ id: string }>(page, "/api/v1/workout-sessions", {});
+        // Detail screens: an own exercise, a common food, a menu and a template.
+        const exercise = await post<{ id: string }>(page, "/api/v1/exercises", { name: "片手ケーブルカール", category: "arms", equipment: "cable", recordMode: "weighted", sideMultiplier: 2 });
+        const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string }[] };
+        const food = foods.items[0]!;
+        const menu = await post<{ id: string }>(page, "/api/v1/custom-menus", { name: "朝定食", items: [{ foodId: food.id, quantity: 150 }] });
+        const template = await post<{ id: string }>(page, "/api/v1/workout-templates", { name: "胸の日", exerciseIds: [bench] });
+        const listBack = (path: string) => BACK[locale].find((screen) => screen.path === `${path}/new`)!;
         const screens = [
           ...BACK[locale],
+          { ...listBack("/workouts/exercises"), path: `/workouts/exercises/${exercise.id}` },
+          { ...listBack("/meals/foods"), path: `/meals/foods/${food.id}` },
+          { ...listBack("/meals/menus"), path: `/meals/menus/${menu.id}` },
+          { ...listBack("/workouts/templates"), path: `/workouts/templates/${template.id}` },
           // The exercise detail's title is the exercise's name.
           { path: `/workouts/exercises/${bench}/progress`, text: locale === "ja" ? "Barbell Bench Pressへ戻る" : "Back to Barbell Bench Press", href: `/workouts/exercises/${bench}` },
           // The session keeps its own words (UX-1) but takes the shared look.
@@ -116,31 +127,42 @@ for (const viewport of [
 }
 
 test.describe("empty-state create buttons", () => {
+  const CREATE: Record<Locale, { exercise: string; food: string; template: string; menu: string }> = {
+    ja: { exercise: "種目を作成", food: "食品を作成", template: "テンプレートを作成", menu: "メニューを作成" },
+    en: { exercise: "Create exercise", food: "Create food", template: "Create template", menu: "Create menu" },
+  };
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ]) {
-    test(`are secondary under the screen's primary create (exercises, foods) at ${viewport.width}px`, async ({ page, context }) => {
-      await page.setViewportSize(viewport);
-      await signIn(context);
-      for (const { path, create } of [
-        { path: "/workouts/exercises?q=zzzz", create: "種目を作成" },
-        { path: "/meals/foods?q=zzzz", create: "食品を作成" },
-      ]) {
-        await page.goto(path);
-        const empty = page.locator("#main .ui-empty");
-        await expect(empty).toBeVisible();
-        const inEmpty = empty.getByRole("link", { name: create });
-        await expect(inEmpty).toBeVisible();
-        await expect(inEmpty).toHaveClass(/ui-button--secondary/);
-        await expect(inEmpty).not.toHaveClass(/ui-button--primary/);
-        // The one primary create is the floating action (the header's on a PC).
-        const primary = page.locator("#main .ui-floating-action");
-        await expect(primary).toBeVisible();
-        await expect(primary).toHaveText(create);
-        await expect(page.locator("#main a.ui-button--primary")).toHaveCount(1);
-      }
-    });
+    for (const locale of ["ja", "en"] as const) {
+      test(`are secondary under the screen's primary create (exercises, foods, templates, menus) at ${viewport.width}px ${locale}`, async ({ page, context }) => {
+        await page.setViewportSize(viewport);
+        await signIn(context);
+        await useLocale(page, locale);
+        const words = CREATE[locale];
+        for (const { path, create } of [
+          // A search with no match, and a new user's empty lists.
+          { path: "/workouts/exercises?q=zzzz", create: words.exercise },
+          { path: "/meals/foods?q=zzzz", create: words.food },
+          { path: "/workouts/templates", create: words.template },
+          { path: "/meals/menus", create: words.menu },
+        ]) {
+          await page.goto(path);
+          const empty = page.locator("#main .ui-empty");
+          await expect(empty, path).toBeVisible();
+          const inEmpty = empty.getByRole("link", { name: create });
+          await expect(inEmpty, path).toBeVisible();
+          await expect(inEmpty).toHaveClass(/ui-button--secondary/);
+          await expect(inEmpty).not.toHaveClass(/ui-button--primary/);
+          // The one primary create is the floating action (the header's on a PC).
+          const primary = page.locator("#main .ui-floating-action");
+          await expect(primary, path).toBeVisible();
+          await expect(primary).toHaveText(create);
+          await expect(page.locator("#main .ui-button--primary")).toHaveCount(1);
+        }
+      });
+    }
   }
 });
 
@@ -216,7 +238,17 @@ test.describe("one 「メニューから追加」 dialog", () => {
         await expect(dialog.getByText(/^記録先: /)).toBeVisible();
         // The day is a line inside the dialog, not its description (one key on every screen).
         await expect(dialog).toHaveAccessibleDescription("");
-        widths.push(Math.round((await dialog.boundingBox())!.width));
+        const box = (await dialog.boundingBox())!;
+        widths.push(Math.round(box.width));
+        if (viewport.width < 1024) {
+          // A bottom sheet on a phone: the full width, against the bottom edge (on every screen that opens it).
+          expect(Math.round(box.x), path).toBe(0);
+          expect(Math.round(box.width), path).toBe(viewport.width);
+          expect(Math.round(box.y + box.height), path).toBe(viewport.height);
+        } else {
+          // A centred dialog on a PC.
+          expect(Math.abs(box.x + box.width / 2 - viewport.width / 2), path).toBeLessThan(2);
+        }
         await dialog.getByRole("button", { name: "閉じる" }).click();
         await expect(dialog).toHaveCount(0);
       }

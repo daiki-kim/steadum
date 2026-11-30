@@ -206,7 +206,7 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
             <h3 className="wk-entry__title" id={headingId}>
               {label}
             </h3>
-            <span className="wk-badges">
+            <span className="ui-badges">
               {entry.recordMode === "bodyweight" ? <Badge>{t("exercise.bodyweight")}</Badge> : null}
               {entry.sideMultiplier === 2 ? <Badge>{t("exercise.perSide")}</Badge> : null}
             </span>

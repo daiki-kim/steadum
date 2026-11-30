@@ -195,12 +195,18 @@ function MenuAmounts({
         <PageError kind={refused} description={refused === "conflict" ? t("adder.changed") : refused === "not_found" ? t("adder.gone") : undefined} onDismiss={action.discard} />
       ) : null}
       {pinned ? (
-        <Notice ref={noticeRef} tabIndex={-1} className="mn-unsent" role="note">
+        <Notice
+          ref={noticeRef}
+          tabIndex={-1}
+          role="note"
+          action={
+            <Button variant="secondary" aria-describedby={discardHintId} onClick={action.discard}>
+              {tUnsent("discard")}
+            </Button>
+          }
+        >
           <p>{tUnsent("unsent", { date: dateText(unsent.localDate), meal: tMeals(`meal.${unsent.meal}`), name: menu.name })}</p>
           <p id={discardHintId}>{tUnsent("discardHint")}</p>
-          <Button variant="secondary" aria-describedby={discardHintId} onClick={action.discard}>
-            {tUnsent("discard")}
-          </Button>
         </Notice>
       ) : null}
       <div hidden={pinned} className="mn-amounts__inputs">

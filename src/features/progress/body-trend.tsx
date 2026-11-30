@@ -8,7 +8,7 @@ import { fetchGoals, goalsKey } from "@/features/goals";
 import type { BodyTrend, TrendSummary } from "@/shared/body";
 import { formatDay } from "@/shared/time";
 import type { ProgressRange } from "@/shared/workouts/progress";
-import { Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, Notice, Unavailable } from "@/ui";
 
 import { useProgressFormat } from "./format";
 import type { Span, TargetStep, TrendValue } from "./geometry";
@@ -80,7 +80,7 @@ function SeriesChart({
     return (
       <section className="pg-series" aria-label={name}>
         <h4 className="pg-series__title">{name}</h4>
-        <p className="pg-note">{t("body.noBodyFat")}</p>
+        <Notice plain>{t("body.noBodyFat")}</Notice>
       </section>
     );
   }
@@ -189,7 +189,7 @@ export function BodyTrendCard({ period, range }: BodyTrendCardProps) {
     const fats = trend.points.flatMap((p) => (p.bodyFatPercent === null ? [] : [{ date: p.date, value: p.bodyFatPercent }]));
     body = (
       <>
-        {goals.data && !active ? <p className="pg-note">{t("body.noGoal")}</p> : null}
+        {goals.data && !active ? <Notice plain>{t("body.noGoal")}</Notice> : null}
         <SeriesChart series="weight" values={weights} summary={trend.weight} target={active?.targetWeightKg ?? null} goalStart={active?.startedOn ?? null} span={span} range={range} />
         <SeriesChart series="bodyFat" values={fats} summary={trend.bodyFat} target={active?.targetBodyFatPercent ?? null} goalStart={active?.startedOn ?? null} span={span} range={range} />
         <NumbersTable trend={trend} />

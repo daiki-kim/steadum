@@ -298,12 +298,6 @@ a.pg-chart__dot:hover .pg-chart__mark {
   font-size: 0.9375rem;
 }
 
-.pg-note {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
 .pg-empty {
   display: grid;
   justify-items: start;

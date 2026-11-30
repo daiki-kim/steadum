@@ -216,7 +216,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
     <>
       {back}
       <h1 className="ui-page-title">{t("title", { name })}</h1>
-      {progress.exercise.archived ? <p className="wp-note">{t("archived")}</p> : null}
+      {progress.exercise.archived ? <Notice className="wp-archived">{t("archived")}</Notice> : null}
       <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
         <div className="wp-controls">
           <SegmentedControl

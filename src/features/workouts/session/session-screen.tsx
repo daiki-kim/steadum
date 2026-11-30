@@ -10,7 +10,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, Loading, NotFound, TextField, Unavailable, useToast } from "@/ui";
+import { BackLink, Button, Card, Dialog, EmptyState, Loading, NotFound, Notice, TextField, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -104,7 +104,7 @@ function SessionInfo({ session }: { session: WorkoutSession }) {
         </label>
         <textarea
           id={noteId}
-          className="ui-field__input wk-note"
+          className="ui-field__input wk-note-field"
           rows={3}
           value={note.draft}
           aria-invalid={note.error ? true : undefined}
@@ -403,29 +403,36 @@ function SessionBody({ session }: { session: WorkoutSession }) {
         </Card>
 
         {completed && recorded === 0 ? (
-          <div className="wk-notice" role="status">
-            <p className="wk-notice__title">{t("emptyCompleted.title")}</p>
-            <p className="wk-notice__body">{t("emptyCompleted.body")}</p>
-            <div>
+          <Notice
+            role="status"
+            title={t("emptyCompleted.title")}
+            action={
               <Button variant="danger" onClick={remove.run}>
                 {t("remove.action")}
               </Button>
-            </div>
-          </div>
+            }
+          >
+            {t("emptyCompleted.body")}
+          </Notice>
         ) : null}
 
         {!completed && gate.blocking > 0 ? (
-          <div className={["wk-notice", blockedAsk && "wk-notice--alert"].filter(Boolean).join(" ")} role={blockedAsk ? "alert" : "status"} tabIndex={-1} ref={blockedRef}>
-            <p className="wk-notice__title">{t("complete.blockedTitle", { count: gate.blocking })}</p>
-            <p className="wk-notice__body">{t("complete.blockedBody")}</p>
-            {jobs.some((job) => job.status === "failed") ? (
-              <div>
+          <Notice
+            tone={blockedAsk ? "alert" : undefined}
+            role={blockedAsk ? "alert" : "status"}
+            tabIndex={-1}
+            ref={blockedRef}
+            title={t("complete.blockedTitle", { count: gate.blocking })}
+            action={
+              jobs.some((job) => job.status === "failed") ? (
                 <Button variant="secondary" onClick={retryUnsent}>
                   {t("complete.retryUnsent")}
                 </Button>
-              </div>
-            ) : null}
-          </div>
+              ) : undefined
+            }
+          >
+            {t("complete.blockedBody")}
+          </Notice>
         ) : null}
 
         <div className="wk-session__danger">

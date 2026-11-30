@@ -172,19 +172,13 @@
   gap: 2px 8px;
 }
 
-/* "Known values only": words plus a mark, not color alone. */
+/* "Known values only": words plus a mark, not color alone; a text mark in the state gold beside the
+   value, as the menus' totals write it (not a chip: a pill would not fit a tile in English). */
 .ml-partial {
-  /* One line: the pill never wraps (its rounded ends would cut the second line, B-062). */
-  display: inline-block;
-  line-height: 1.4;
-  white-space: nowrap;
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
   color: var(--color-tertiary);
-  font-family: var(--font-body-stack);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: var(--weight-strong);
+  white-space: nowrap;
 }
 
 .ml-partial::before {
@@ -510,21 +504,5 @@
 
 /* Records left on a future day by a time zone change (spec 7.4, GAP-5): why the day has records and no add. */
 .ml-future-note {
-  display: grid;
-  gap: 4px;
   margin-bottom: 16px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-high);
-}
-
-.ml-future-note__title {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-
-.ml-future-note__body {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }

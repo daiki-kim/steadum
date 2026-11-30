@@ -817,6 +817,8 @@ textarea {
   line-height: 1.5;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  /* One line: the pill's rounded ends would cut a second line (B-062). */
+  white-space: nowrap;
 }
 
 .ui-badge--own {
@@ -862,6 +864,11 @@ textarea {
   box-shadow: inset 3px 0 0 var(--color-tertiary);
 }
 
+.ui-notice--alert {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-high));
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+
 .ui-notice--plain {
   padding: 0;
   background: none;
@@ -874,12 +881,21 @@ textarea {
 }
 
 .ui-notice__body {
+  display: grid;
+  gap: 4px;
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
 
 .ui-notice__body > p {
   margin: 0;
+}
+
+.ui-notice__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* Submit bar: inline on a PC. */

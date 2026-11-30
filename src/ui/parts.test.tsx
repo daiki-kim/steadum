@@ -63,6 +63,21 @@ describe("Notice", () => {
     expect(note.querySelector(".ui-notice__body")).toHaveTextContent("記録に使われています");
   });
 
+  it("stacks paragraphs and puts an action row under the text; the alert tone marks a refusal", () => {
+    renderWithIntl(
+      <Notice tone="alert" role="alert" title="完了できません" action={<Button>再送する</Button>}>
+        <p>未送信の変更があります</p>
+        <p>通信が戻ると送られます</p>
+      </Notice>,
+    );
+    const note = screen.getByRole("alert");
+    expect(note).toHaveClass("ui-notice", "ui-notice--alert");
+    expect(note.querySelectorAll(".ui-notice__body > p")).toHaveLength(2);
+    const action = screen.getByRole("button", { name: "再送する" });
+    expect(action.parentElement).toHaveClass("ui-notice__action");
+    expect(note.lastElementChild).toBe(action.parentElement);
+  });
+
   it("has a plain (unruled) hint form", () => {
     renderWithIntl(<Notice plain>指標の説明</Notice>);
     expect(screen.getByText("指標の説明").closest(".ui-notice")).toHaveClass("ui-notice--plain");
@@ -75,6 +90,23 @@ describe("FloatingAction", () => {
     const link = screen.getByRole("link", { name: "食品を作成" });
     expect(link).toHaveAttribute("href", "/meals/foods/new");
     expect(link).toHaveClass("ui-button", "ui-button--primary", "ui-floating-action");
+  });
+});
+
+describe("FloatingAction as a button", () => {
+  it("is a primary button (busy, clickable) when it has no href", async () => {
+    let clicks = 0;
+    renderWithIntl(
+      <>
+        <FloatingAction onClick={() => (clicks += 1)}>空のセッションを開始</FloatingAction>
+        <FloatingAction busy>開始中</FloatingAction>
+      </>,
+    );
+    const start = screen.getByRole("button", { name: "空のセッションを開始" });
+    expect(start).toHaveClass("ui-button", "ui-button--primary", "ui-floating-action");
+    await userEvent.click(start);
+    expect(clicks).toBe(1);
+    expect(screen.getByRole("button", { name: "開始中" })).toHaveAttribute("aria-busy", "true");
   });
 });
 

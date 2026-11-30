@@ -130,12 +130,6 @@
   display: none;
 }
 
-.mn-unsent > .ui-notice__body {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-
 .mn-choices {
   grid-template-columns: minmax(0, 1fr);
 }

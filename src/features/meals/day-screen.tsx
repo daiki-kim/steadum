@@ -12,7 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, Loading, Unavailable } from "@/ui";
+import { Button, DayNav, EmptyState, Loading, Notice, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -243,10 +243,9 @@ export function MealDayScreen({
         {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
         {nav.isFuture ? (
           // Records logged before a time zone change moved "today" back: shown, correctable and deletable, but nothing new is added.
-          <div className="ml-future-note" role="note">
-            <p className="ml-future-note__title">{t("future.recordedTitle")}</p>
-            <p className="ml-future-note__body">{t("future.recordedBody")}</p>
-          </div>
+          <Notice className="ml-future-note" role="note" title={t("future.recordedTitle")}>
+            {t("future.recordedBody")}
+          </Notice>
         ) : null}
         <div className="ml-layout">
           <DaySummary day={data} title={t("summary.title")} />
