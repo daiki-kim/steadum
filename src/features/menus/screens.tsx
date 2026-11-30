@@ -103,7 +103,7 @@ export function MenuListScreen() {
 export function NewMenuScreen() {
   const t = useTranslations("menus");
   return (
-    <Page back={{ href: MENUS_HREF, label: t("backToList") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="menus:create" />}>
+    <Page layout="form" back={{ href: MENUS_HREF, label: t("backToList") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="menus:create" />}>
       <Card>
         <MenuForm mode="create" />
       </Card>
@@ -141,6 +141,7 @@ export function MenuDetailScreen({ id }: { id: string }) {
   const menu = query.data ?? null;
   return (
     <Page
+      layout="form"
       back={{ href: MENUS_HREF, label: t("backToList") }}
       title={menu ? menu.name : t("detail.title")}
       meta={

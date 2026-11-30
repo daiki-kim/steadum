@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { Button, Card, EmptyState, Page, ResourceView } from "@/ui";
+import { Button, Card, EmptyState, LogLayout, Page, ResourceView } from "@/ui";
 
 import { BodyRecordForm } from "./body-record-form";
 import { BodyRecordList } from "./body-record-list";
@@ -29,10 +29,13 @@ export function BodyRecordsScreen() {
     <Page back={{ href: "/progress", label: t("backToProgress") }} title={t("title")} notices={<BodyRefusedChanges />}>
       <ResourceView query={{ data: firstPage, isPending: records.isPending, isError: records.isError, refetch: records.refetch }}>
         {(first) => (
-          <div className="body-screen">
-            <Card title={t("entry.title")} region feature className="body-screen__entry">
-              <BodyRecordForm today={first.today} />
-            </Card>
+          <LogLayout
+            side={
+              <Card title={t("entry.title")} region feature className="body-screen__entry">
+                <BodyRecordForm today={first.today} />
+              </Card>
+            }
+          >
             <Card title={t("list.title")} region className="body-screen__list">
               {items.length === 0 ? (
                 <EmptyState title={t("list.emptyTitle")} headingLevel={3} />
@@ -47,7 +50,7 @@ export function BodyRecordsScreen() {
                 </>
               )}
             </Card>
-          </div>
+          </LogLayout>
         )}
       </ResourceView>
     </Page>

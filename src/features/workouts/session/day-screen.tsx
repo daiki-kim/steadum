@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { dayNavigation } from "@/shared/time";
-import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, Unavailable } from "@/ui";
+import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { START_SLOT, useJobs } from "./jobs";
@@ -89,28 +89,30 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
 
       {start.pageError && !conflict ? <PageError kind={start.pageError} onDismiss={start.discard} /> : null}
 
-      <div className="wk-day">
-        {isToday ? (
-          <Card title={ts("title")} region feature className="wk-day__start">
-            {activeSession ? (
-              <div className="wk-active">
-                <p className="wk-active__label">{t("activeLabel")}</p>
-                <p className="wk-active__name">{activeSession.name || startedText(activeSession.startedAt)}</p>
-              </div>
-            ) : null}
-            <div className="wk-start">
+      <LogLayout
+        side={
+          isToday ? (
+            <Card title={ts("title")} region feature className="wk-day__start">
               {activeSession ? (
-                <Button variant="secondary" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => startWith(null)}>
-                  {ts("empty")}
-                </Button>
+                <div className="wk-active">
+                  <p className="wk-active__label">{t("activeLabel")}</p>
+                  <p className="wk-active__name">{activeSession.name || startedText(activeSession.startedAt)}</p>
+                </div>
               ) : null}
-              {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
-            </div>
-            <h3 className="wk-subtitle">{ts("templatesTitle")}</h3>
-            <TemplateList onStart={(template) => startWith(template.id)} busy={busy} headingLevel={4} />
-          </Card>
-        ) : null}
-
+              <div className="wk-start">
+                {activeSession ? (
+                  <Button variant="secondary" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => startWith(null)}>
+                    {ts("empty")}
+                  </Button>
+                ) : null}
+                {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
+              </div>
+              <h3 className="wk-subtitle">{ts("templatesTitle")}</h3>
+              <TemplateList onStart={(template) => startWith(template.id)} busy={busy} headingLevel={4} />
+            </Card>
+          ) : null
+        }
+      >
         <Card title={t("listTitle")} region className="wk-day__list">
           {sessions.isPending ? (
             <Loading />
@@ -126,7 +128,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
             </List>
           )}
         </Card>
-      </div>
+      </LogLayout>
 
       <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
     </div>

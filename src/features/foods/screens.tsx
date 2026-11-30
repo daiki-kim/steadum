@@ -82,6 +82,7 @@ export function NewFoodScreen({ name = "", returnTo = null }: { name?: string; r
   const router = useRouter();
   return (
     <Page
+      layout="form"
       back={returnTo ? { href: `/meals/${returnTo.date}`, label: t("backToMeals") } : { href: FOODS_HREF, label: t("backToCatalog") }}
       title={t("newTitle")}
       notices={<RefusedChanges slotPrefix="foods:create" />}
@@ -168,6 +169,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
   const food = query.data ?? null;
   return (
     <Page
+      layout="form"
       back={{ href: FOODS_HREF, label: t("backToCatalog") }}
       title={food ? foodName(food, locale) : t("detailTitle")}
       meta={food ? <FoodBadges food={food} /> : null}

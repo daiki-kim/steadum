@@ -1,21 +1,10 @@
 /* Body composition screens (B-030). Tokens only: src/ui/styles/tokens.css. */
-.body-screen {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .body-screen {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 24px;
-  }
-}
-
+/* The fields go two a row only where the form is wide enough (UI-7): not in the log's left column or Today's right one. */
 .body-form,
 .body-edit {
   display: grid;
   gap: 16px;
+  container: body-form / inline-size;
 }
 
 .body-fields {
@@ -23,7 +12,7 @@
   gap: 16px;
 }
 
-@media (min-width: 480px) {
+@container body-form (min-width: 400px) {
   .body-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;

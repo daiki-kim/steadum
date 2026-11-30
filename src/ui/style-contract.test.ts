@@ -197,7 +197,7 @@ function mix(a: string, b: string, percent: number): string {
  * (margins, gaps, alignment) but never draws its own or restyles the shared one: no back link,
  * badge, checkbox, notice, floating action or submit bar of its own, under any name.
  */
-const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar", "page", "readState", "archiveSection", "listRow"] as const;
+const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar", "page", "readState", "archiveSection", "listRow", "layout"] as const;
 type SharedPart = (typeof SHARED_PARTS)[number];
 /** The shared part's own classes (and their `__` elements), which only components.css styles. */
 const UI_CLASSES: Record<SharedPart, RegExp> = {
@@ -213,6 +213,8 @@ const UI_CLASSES: Record<SharedPart, RegExp> = {
   archiveSection: /\.ui-archive-section(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
   // UI-5: the list and its rows.
   listRow: /\.ui-list(?:-row)?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  // UI-7: the page layouts (log, dashboard; the form layout is the page frame's modifier).
+  layout: /\.ui-layout(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
 };
 /** A word of a feature class name (between `-`, `__` or the ends) that names a shared part. */
 const word = (words: string) => new RegExp(`(?:^|[-_])(?:${words})(?=$|[-_])`);
@@ -232,6 +234,8 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   // a two-word block (`.wk-entry-list`, `.fd-serving-list`) is a list of another kind.
   listRow:
     /^(?:[a-z0-9-]*-)?(?:rows?|list-?rows?|list-?items?)(?=$|__|--)|^(?:ml-entry|body-record|wh-session)(?=$|__|--)|^[a-z0-9]+-(?:day-|template-)?(?:list|entries|records|sessions)$/,
+  // UI-7: a block named as a layout (`.x-layout`, `.x-columns`), or one of the page grids the shared layouts replaced (whole blocks).
+  layout: /(?:^|[-_])(?:layout|columns|page-?grid)(?=$|[-_])|^(?:goal-screen|body-screen|ml-targets|wk-day|td-grid|pg-layout)$/,
 };
 
 /** Declarations that draw a row or a list's surface: padding, a radius or a background. */
@@ -333,6 +337,8 @@ const NOT_PARTS: Record<string, string> = {
   "src/features/today/today.css .td-header": "the Today screen's own header (a dashboard keeps its layout, UX-5)",
   "src/features/today/today.css .td-grid > .td-records": "Today's records group (a Section lending its grid to the page, UX-5), not a list",
   "src/features/workouts/history/history.css .wh-list": "the history's wrapper around the shared list and its load-more button, not the list",
+  "src/features/settings/settings.css .settings-layout": "Settings' two equal columns of cards (audit P4 keeps them), not a log or dashboard",
+  "src/features/today/today.css .td-grid": "Today's own measured placement of its groups from 1024px on the dashboard layout (UX-5)",
 };
 
 /** Rules of feature sheets that draw one of the shared parts again (by name or by look), or restyle a shared one. */
@@ -374,18 +380,21 @@ function redefinedParts(
         archiveSection: false,
         // Surface tiles are everywhere (figures, macros, set rows of the session): a row copy is caught by its name.
         listRow: false,
+        // UI-7: the log's 2:3 (or a 3:2) page columns, however written (`2fr 3fr`, `minmax(0, 3fr) minmax(0, 2fr)`).
+        layout: has(/^grid-template-columns$/, /\b2fr\b.*\b3fr\b|\b3fr\b.*\b2fr\b/),
       };
       for (const part of SHARED_PARTS) {
         // The frame's spacing is what keeps every title at one place: no feature rule changes it, placement included.
         // The gap between rows is the list's own spacing (one for every list), not a placement.
-        const restyles = part === "page" ? found.length > 0 : part === "listRow" ? visual.length > 0 || found.some((d) => d.property === "gap") : visual.length > 0;
+        const restyles = part === "page" || part === "layout" ? found.length > 0 : part === "listRow" ? visual.length > 0 || found.some((d) => d.property === "gap") : visual.length > 0;
         // A container named as a list draws the list's spacing too (its gap is the list's own, as for `.ui-list`).
         const named = part === "listRow" ? restyles : visual.length > 0;
         // UI-9: a class passed into List or ListRow (className) draws the shared list or row when it paints its surface.
         const passedRestyle = part === "listRow" && subjectClasses(selector).some((name) => passed.has(name)) && found.some((d) => rowSurface.test(d.property));
         const why = (UI_CLASSES[part].test(selector) && restyles) || passedRestyle
           ? "restyles the shared part"
-          : own.some((name) => PART_NAMES[part].test(name)) && named
+          : // A layout is the rule's subject itself: cards inside a feature's own columns are not the columns.
+            (part === "layout" ? subjectClasses(selector).filter((name) => !name.startsWith("ui-")) : own).some((name) => PART_NAMES[part].test(name)) && named
             ? "named as the part"
             : looks[part]
               ? "drawn like the part"
@@ -896,5 +905,49 @@ describe("style contract", () => {
       expect(listTags(source).length, file).toBe(source.match(/<List(?:Row)?\b/g)?.length ?? 0);
     }
     expect(PASSED_CLASSES.size).toBeGreaterThan(0);
+  });
+
+  it("draws the page layouts only in src/ui (UI-7)", () => {
+    for (const part of [".ui-page--form", ".ui-layout--log", ".ui-layout__side", ".ui-layout__main", ".ui-layout--dashboard"]) {
+      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
+    }
+  });
+
+  it("catches a feature page grid: legacy, renamed, drawn like the log or restyling a shared layout (UI-7)", () => {
+    const partsOf = (css: string, file = "example.css") => [...new Set(redefinedParts([{ file, css }]).map((d) => d.part))];
+    const cases: Array<[SharedPart, string]> = [
+      // Every page grid the layouts replaced (audit P4), as it was written.
+      ["layout", ".goal-screen { display: grid; gap: 16px; align-items: start; }"],
+      ["layout", ".body-screen { display: grid; gap: 16px; align-items: start; }"],
+      ["layout", ".ml-targets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }"],
+      ["layout", ".ml-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }"],
+      ["layout", ".wk-day { display: grid; gap: 16px; }"],
+      ["layout", ".pg-layout { grid-template-columns: minmax(0, 1fr); display: grid; gap: 32px; min-width: 0; }"],
+      ["layout", ".td-grid { display: grid; gap: 32px; }"],
+      // Renamed copies.
+      ["layout", ".x-layout { display: grid; }"],
+      ["layout", ".x-columns { display: grid; }"],
+      ["layout", ".x-page-grid { display: grid; }"],
+      // Drawn like the log (or its old 3:2 swap) under a neutral name.
+      ["layout", ".x-screen { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }"],
+      ["layout", ".x-screen { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }"],
+      ["layout", ".x-screen { grid-template-columns: 2fr 3fr; }"],
+      // Restyling or placing a shared layout from a feature sheet, its elements and modifiers included.
+      ["layout", ".x .ui-layout--log { grid-template-columns: 1fr 1fr; }"],
+      ["layout", ".ui-layout__side { gap: 8px; }"],
+      ["layout", ".x > .ui-layout__main { grid-column: 1 / -1; }"],
+      ["layout", ".ui-layout--dashboard { gap: 24px; }"],
+      ["page", ".x .ui-page--form { max-width: none; }"],
+    ];
+    for (const [part, css] of cases) expect(partsOf(css), css).toContain(part);
+    // Grids inside a card, a block that only places, and a column of another kind are fine.
+    expect(partsOf(".goal-screen__end-first { margin: 0; color: red; } .x-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }")).toEqual([]);
+    expect(partsOf(".fd-serving-inputs { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); } .ui-layoutish { color: red; }")).toEqual([]);
+    expect(partsOf(".wk-day-head { display: flex; } .wk-day__start { display: grid; gap: 16px; } .td-column { display: grid; }")).toEqual([]);
+    // An exception is one selector of one sheet: the same grid in another sheet is still caught.
+    expect(partsOf(".td-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }", "src/features/today/today.css")).toEqual([]);
+    expect(partsOf(".td-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }", "src/features/progress/progress.css")).toEqual(["layout"]);
+    expect(partsOf(".settings-layout { display: grid; }", "src/features/meals/meals.css")).toEqual(["layout"]);
+    expect(partsOf(".x-layout .ui-card { display: grid; gap: 20px; }")).toEqual([]);
   });
 });

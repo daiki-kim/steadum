@@ -1267,6 +1267,51 @@ textarea {
   margin-top: 16px;
 }
 
+/*
+ * Page layouts (UI-7, src/ui/layouts.tsx). A page opts into one; feature sheets draw no page columns.
+ * "form": a new, detail or edit page is one column at most 720px wide, from the content's left edge
+ * (its title stays where every other title is).
+ */
+.ui-page--form {
+  max-width: 720px;
+}
+
+/* "log": the summary, input or start, then the records; 2:3 side by side from 1024px. */
+.ui-layout--log,
+.ui-layout__side,
+.ui-layout__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+
+@media (min-width: 1024px) {
+  .ui-layout--log {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .ui-layout__side {
+    gap: 24px;
+  }
+
+  /* Without a side part (a past workout day has no start), the records take the whole width. */
+  .ui-layout--log > .ui-layout__main:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* "dashboard": Today and Progress, groups 32px apart at every width (Today places them from 1024px, UX-5). */
+.ui-layout--dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  min-width: 0;
+}
+
 /* Archive section (UI-4, src/ui/archive-section.tsx): the last card of a detail screen. */
 .ui-archive-section__body {
   display: grid;

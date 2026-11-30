@@ -4,35 +4,6 @@
   color: var(--color-text-muted);
 }
 
-.goal-screen {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-}
-
-/* Desktop: the active goal and the history on the left, the new goal form on the right. */
-@media (min-width: 1024px) {
-  .goal-screen {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 24px;
-  }
-
-  .goal-screen__active {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .goal-screen__new {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
-  .goal-screen__past {
-    grid-column: 1;
-    grid-row: 2;
-  }
-}
-
 .goal-disclaimer {
   margin: 0;
   color: var(--color-text-muted);
