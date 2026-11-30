@@ -197,7 +197,7 @@ function mix(a: string, b: string, percent: number): string {
  * (margins, gaps, alignment) but never draws its own or restyles the shared one: no back link,
  * badge, checkbox, notice, floating action or submit bar of its own, under any name.
  */
-const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar"] as const;
+const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar", "page", "readState", "archiveSection"] as const;
 type SharedPart = (typeof SHARED_PARTS)[number];
 /** The shared part's own classes (and their `__` elements), which only components.css styles. */
 const UI_CLASSES: Record<SharedPart, RegExp> = {
@@ -207,6 +207,10 @@ const UI_CLASSES: Record<SharedPart, RegExp> = {
   notice: /\.ui-notice(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
   floatingAction: /\.ui-floating-action(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
   submitBar: /\.ui-submit-bar(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  // UI-4: the page frame (and its title), the read states ResourceView shows, the archive section.
+  page: /\.ui-page(?:-title)?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  readState: /\.ui-(?:loading|unavailable|empty)(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  archiveSection: /\.ui-archive-section(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
 };
 /** A word of a feature class name (between `-`, `__` or the ends) that names a shared part. */
 const word = (words: string) => new RegExp(`(?:^|[-_])(?:${words})(?=$|[-_])`);
@@ -217,7 +221,13 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   notice: /(?:^|[-_])(?:notice|hint|callout)(?=$|[-_])|(?:^|[-_])note$/,
   floatingAction: word("create|floating|floating-action|fab-button|primary"),
   submitBar: word("submit|submit-?bar|save-?bar|form-?bar|form-submit"),
+  // A screen-level header or body stack (`.ex-header`, `.tp-stack`: the block itself, not a row's `__header`) or a title row.
+  page: /^[a-z]+-(?:header|stack)(?:$|__title$)|(?:^|[-_])(?:page-?header|page-?title|title-?row)(?=$|[-_])/,
+  readState: word("unavailable|loading|not-?found"),
+  archiveSection: word("archive|archive-?section|archive-?controls"),
 };
+/** The sheets of the screens that keep their own layout (UX-1): Today, Progress, the session. Their own headers are not the frame. */
+const PAGE_OPT_OUT_SHEETS = ["src/features/today/today.css", "src/features/progress/progress.css", "src/features/workouts/session/session.css"];
 /** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
 function insetSides(value: string): [string, string, string, string] {
   const parts: string[] = [];
@@ -255,6 +265,8 @@ const placement = /^(?:margin(?:-[a-z]+)*|gap|order|flex(?:-(?:grow|shrink|basis
 const NOT_PARTS: Record<string, string> = {
   "src/features/settings/delete-account.css .settings-delete__warning,\n.settings-delete__notice": "error-coloured status line of the delete flow",
   "src/features/settings/metabolism.css .settings-metabolism__basis,\n.settings-metabolism__notice": "the calculator's result and status lines",
+  "src/features/settings/settings.css .settings-account__unavailable": "the Google account line's error text, not a read state",
+  "src/features/meals/meals.css .ml-header": "the Meals day screen's own header (a day screen keeps its layout, UX-1)",
 };
 
 /** Rules of feature sheets that draw one of the shared parts again (by name or by look), or restyle a shared one. */
@@ -287,11 +299,17 @@ function redefinedParts(list: { file: string; css: string }[]): Array<{ file: st
         notice: has(/^box-shadow$/, /^inset 3px 0 0 /) || has(/^border-(?:left|inline-start)(?:-width)?$/, /^3px\b/),
         floatingAction: has(/^position$/, /^fixed$/) && navBottom && !pinnedLeft,
         submitBar: has(/^position$/, /^sticky$/) && navBottom,
+        page: false,
+        readState: false,
+        archiveSection: false,
       };
       for (const part of SHARED_PARTS) {
-        const why = UI_CLASSES[part].test(selector) && visual.length > 0
+        const optedOut = part === "page" && PAGE_OPT_OUT_SHEETS.includes(file);
+        // The frame's spacing is what keeps every title at one place: no feature rule changes it, placement included.
+        const restyles = part === "page" ? found.length > 0 : visual.length > 0;
+        const why = UI_CLASSES[part].test(selector) && restyles
           ? "restyles the shared part"
-          : own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
+          : !optedOut && own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
             ? "named as the part"
             : looks[part]
               ? "drawn like the part"
@@ -648,5 +666,49 @@ describe("style contract", () => {
     expect(partsOf(".x-bar { position: fixed; inset: auto 16px calc(var(--bottom-nav-height) + 16px) 16px; }")).toEqual([]);
     expect(partsOf(".ui-badgesque { color: red; } .x .ui-noticeboard { color: red; }")).toEqual([]);
     expect(partsOf(".ex-tag { border-radius: var(--radius-control); } .ex-tags { display: flex; }")).toEqual([]);
+  });
+
+  it("draws the page frame, the read states and the archive section only in src/ui (UI-4)", () => {
+    for (const part of [".ui-page", ".ui-page__header", ".ui-page__body", ".ui-archive-section__body", ".ui-loading", ".ui-unavailable", ".ui-empty"]) {
+      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
+    }
+    // The opted-out screens (UX-1) are real sheets, so the exemption cannot outlive them silently.
+    for (const file of PAGE_OPT_OUT_SHEETS) expect(files, file).toContain(file);
+  });
+
+  it("catches a feature page header, title row, body stack, read state or archive section: legacy, renamed or restyled (UI-4)", () => {
+    const partsOf = (css: string, file = "example.css") => [...new Set(redefinedParts([{ file, css }]).map((d) => d.part))];
+    const cases: Array<[SharedPart, string]> = [
+      // Every class the frame replaced (audit P1, G3), as it was written.
+      ...[".ex-header", ".fd-header", ".tp-header", ".ex-header__title", ".fd-header__title", ".tp-header__title", ".ex-stack", ".tp-stack"].map(
+        (sel) => ["page", `${sel} { display: flex; }`] as [SharedPart, string],
+      ),
+      ...[".ex-archive", ".fd-archive", ".tp-archive", ".mn-archive"].map((sel) => ["archiveSection", `${sel} { display: grid; }`] as [SharedPart, string]),
+      // One renamed copy per part.
+      ["page", ".x-page-header { display: flex; }"],
+      ["page", ".x-title-row { justify-content: space-between; }"],
+      ["readState", ".x-unavailable { padding: 28px 24px; }"],
+      ["readState", ".x-not-found { padding: 28px 24px; }"],
+      ["archiveSection", ".x-archive-controls { display: grid; }"],
+      // Restyling the shared part from a feature sheet, its elements and modifiers included.
+      ["page", ".x .ui-page__header { justify-content: flex-start; }"],
+      ["page", ".ui-page__body { gap: 24px; }"],
+      ["page", ".x .ui-page__header { margin-bottom: 0; }"],
+      ["page", ".x .ui-page-title { font-size: 2rem; }"],
+      ["page", ".ui-page--wide { max-width: none; }"],
+      ["readState", ".x .ui-unavailable { padding: 0; }"],
+      ["readState", ".x .ui-loading__spinner { border-color: red; }"],
+      ["readState", ".x .ui-empty__title { font-size: 2rem; }"],
+      ["archiveSection", ".x .ui-archive-section__actions { display: block; }"],
+    ];
+    for (const [part, css] of cases) expect(partsOf(css), css).toContain(part);
+    // Placing them, a row header inside a list and the page error (a save part) are fine.
+    expect(partsOf(".wh-session__header { display: flex; justify-content: space-between; } .x .ui-badge { margin: 0; }")).toEqual([]);
+    expect(partsOf(".ui-page-error { margin: 0; } .goal-past__empty { color: red; } .x .ui-archive-section { grid-column: 2; }")).toEqual([]);
+    // The opted-out screens keep their own headers; the frame's own classes stay off limits there too.
+    for (const file of PAGE_OPT_OUT_SHEETS) {
+      expect(partsOf(".td-header { display: flex; }", file), file).toEqual([]);
+      expect(partsOf(".x .ui-page__header { gap: 0; }", file), file).toEqual(["page"]);
+    }
   });
 });

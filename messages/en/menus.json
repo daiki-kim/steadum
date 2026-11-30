@@ -86,17 +86,7 @@
   "archive": {
     "label": "Archiving the menu",
     "restoreLabel": "Restoring the menu",
-    "action": "Archive",
-    "restore": "Restore",
-    "hint": "It leaves the list and “Add from a menu”.",
-    "title": "Archive “{name}”?",
-    "description": "It leaves the list and “Add from a menu” (past records stay).",
-    "confirm": "Archive",
-    "done": "Archived “{name}”",
-    "restored": "Restored “{name}”",
-    "stateArchived": "Archived",
-    "stateActive": "Not archived",
-    "mineArchive": "Archive",
-    "mineRestore": "Restore"
+    "description": "It leaves the list and “Add from a menu” (past records stay)",
+    "archivedNote": "Not in the list or in “Add from a menu”"
   }
 }

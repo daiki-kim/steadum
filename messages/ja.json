@@ -164,24 +164,13 @@
     },
     "detail": {
       "commonNote": "共通の種目は編集できません",
-      "archivedNote": "アーカイブ済み(過去の記録には表示されます)",
       "notFoundTitle": "種目が見つかりません"
     },
     "archive": {
-      "action": "アーカイブ",
       "label": "種目のアーカイブ",
-      "title": "「{name}」をアーカイブしますか",
       "description": "種目の選択肢から外れます(過去の記録には残り、あとで戻せます)",
-      "confirm": "アーカイブする",
-      "done": "「{name}」をアーカイブしました",
-      "restore": "アーカイブを解除",
       "restoreLabel": "種目のアーカイブ解除",
-      "restored": "「{name}」のアーカイブを解除しました",
-      "stateArchived": "アーカイブ済み",
-      "stateActive": "アーカイブされていない",
-      "mineArchive": "アーカイブする",
-      "mineRestore": "アーカイブを解除する",
-      "heading": "アーカイブ"
+      "archivedNote": "種目の選択肢には出ません"
     },
     "created": "「{name}」を作成しました"
   }

@@ -10,7 +10,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, Loading, NotFound, Notice, TextField, Unavailable, useToast } from "@/ui";
+import { BackLink, Button, Card, Dialog, EmptyState, Notice, ResourceView, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -515,7 +515,8 @@ function SessionBody({ session }: { session: WorkoutSession }) {
 
 /**
  * `/workouts/sessions/[id]`: a session in progress (record), or a completed
- * one (view, correct, delete). Read states: loading, unavailable (retry), not
+ * one (view, correct, delete). Its own layout (no area nav, UX-1) with the
+ * shared read states (`ResourceView`): loading, unavailable (retry), not
  * found (deleted, unknown or someone else's: the same 404, spec 4.2).
  */
 export function SessionScreen({ id }: { id: string }) {
@@ -524,20 +525,14 @@ export function SessionScreen({ id }: { id: string }) {
   const query = useSession(id);
   const session = query.data;
   const back = session ? workoutDayHref(toLocalDate(new Date(session.startedAt), timeZone)) : WORKOUTS_HREF;
-  let body: ReactNode;
-  if (query.isPending) body = <Loading />;
-  else if (query.isError && !session) body = <Unavailable onRetry={() => void query.refetch()} />;
-  else if (!session)
-    body = (
-      <NotFound title={t("notFoundTitle")} backHref={WORKOUTS_HREF} backLabel={t("backToWorkouts")} />
-    );
-  else body = <SessionBody session={session} />;
   return (
     <div className="wk-page">
       <BackLink href={back}>{t("backToDay")}</BackLink>
       <p className="wk-eyebrow">{session ? (session.status === "active" ? t("status.active") : t("status.completed")) : t("eyebrow")}</p>
       <h1 className="ui-page-title wk-title">{session ? session.name || t("untitled") : t("title")}</h1>
-      {body}
+      <ResourceView query={query} notFound={{ title: t("notFoundTitle"), backHref: WORKOUTS_HREF, backLabel: t("backToWorkouts") }}>
+        {(session) => <SessionBody session={session} />}
+      </ResourceView>
     </div>
   );
 }

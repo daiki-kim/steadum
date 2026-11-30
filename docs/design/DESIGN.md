@@ -31,6 +31,7 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 
 - Mobile is the primary interaction surface. Use bottom navigation for Today, Workout, Meals, Progress, and Settings; keep the current task action within thumb reach.
 - At 1024px and above, use the reference sidebar and multi-column card layout. Do not preserve desktop columns by shrinking them onto mobile.
+- Every list, detail and edit screen is one page frame (UI-4, `Page` in `src/ui`): the area navigation (from the area layout), an optional back link, the title row (the title with a meta line of badges or a date on the left; at most one secondary and one primary action on the right, the primary floating above the bottom navigation on a phone), notices (refused changes, conflicts), the body, and an optional sticky bar. The frame alone sets the spacing, so a title sits at the same place on every screen of its kind. The session, Today, Progress, Settings and the day screens keep their own layout (UX-1). Detail screens read through `ResourceView` (loading, the shared Unavailable, the standard not-found; a failed re-fetch keeps what is shown and adds the Unavailable below it), and an archivable item's last card is the shared `ArchiveSection`, named by its action.
 - Tap targets are at least 44px (except the 継続マップ grid of small squares, reached by keyboard and by its table instead, UX-7). Forms keep labels visible, support keyboard navigation, and never communicate state by color alone.
 
 ## Navigation and URLs

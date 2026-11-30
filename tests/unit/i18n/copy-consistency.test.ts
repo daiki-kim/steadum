@@ -50,7 +50,7 @@ describe("en counts (ICU plurals)", () => {
 });
 
 /**
- * Every confirmation dialog of the features, by call site (`file titleKey`),
+ * Every confirmation dialog of the features and src/ui, by call site (`file titleKey`),
  * read from the source so a new dialog fails until it is classified here.
  * Irreversible deletes name their catalog keys and confirm button. The scan
  * covers `<ConfirmDialog>` only: confirmations built on `<Dialog>` (the
@@ -62,15 +62,13 @@ const DELETE = (title: string, body: string, confirm: string, label = { ja: "削
 const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
   "body/body-record-form.tsx entry.overwriteTitle": "notDelete",
   "body/body-record-list.tsx list.deleteTitle": DELETE("body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"),
-  "exercises/screens.tsx archive.title": "notDelete",
-  "foods/screens.tsx archive.title": "notDelete",
   "foods/servings-editor.tsx servings.deleteTitle": DELETE("foods.servings.deleteTitle", "foods.servings.deleteBody", "foods.servings.deleteConfirm"),
   "goals/active-goal.tsx active.achieveTitle": "notDelete",
   "goals/active-goal.tsx active.cancelTitle": "notDelete",
   "meals/entry-row.tsx delete.title": DELETE("meals.delete.title", "meals.delete.description", "meals.delete.confirm"),
-  "menus/screens.tsx archive.title": "notDelete",
   "settings/account-section.tsx logoutConfirmTitle": "notDelete",
-  "templates/template-editor.tsx archive.title": "notDelete",
+  // The archive card of exercise, food, menu and template details (UI-4).
+  "ui/archive-section.tsx title": "notDelete",
   "workouts/session/exercise-card.tsx exercise.deleteTitle": DELETE("workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"),
   "workouts/session/session-screen.tsx emptyAsk.title": DELETE("workouts.session.emptyAsk.title", "workouts.session.emptyAsk.body", "workouts.session.emptyAsk.confirm", { ja: "セッションを削除", en: "Delete session" }),
   "workouts/session/session-screen.tsx remove.title": DELETE("workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"),
@@ -129,8 +127,10 @@ describe("titleKeys (the ConfirmDialog scan)", () => {
 });
 
 describe("delete confirmations", () => {
-  it("every confirmation dialog of the features is classified", () => {
-    const sites = confirmSites(fileURLToPath(new URL("../../../src/features/", import.meta.url)));
+  it("every confirmation dialog of the features and the shared parts is classified", () => {
+    const features = confirmSites(fileURLToPath(new URL("../../../src/features/", import.meta.url)));
+    const shared = confirmSites(fileURLToPath(new URL("../../../src/ui/", import.meta.url))).map((site) => `ui/${site}`);
+    const sites = [...features, ...shared];
     expect(sites.sort()).toEqual(Object.keys(CONFIRM_SITES).sort());
   });
 

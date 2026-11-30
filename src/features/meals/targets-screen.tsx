@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRefusedChanges, useSaveField } from "@/client/use-save-field";
 import type { DayTarget } from "@/shared/nutrition";
 import { compareDate, formatDay } from "@/shared/time";
-import { Badge, Button, Card, EmptyState, FormSubmitBar, Loading, NumberField, Unavailable, useToast } from "@/ui";
+import { Badge, Button, Card, EmptyState, FormSubmitBar, NumberField, Page, ResourceView, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { formatNutrient } from "../foods";
@@ -183,31 +183,28 @@ export function NutritionTargetsScreen() {
   const t = useTranslations("meals");
   const history = useTargetHistory();
   const refused = useRefusedChanges(SLOT);
-  let body;
-  if (history.isPending) body = <Loading />;
-  else if (history.isError && !history.data) body = <Unavailable onRetry={() => void history.refetch()} />;
-  else {
-    body = (
-      <div className="ml-targets">
-        <Card title={t("targets.formTitle")} region feature>
-          <TargetForm history={history.data!} />
-        </Card>
-        <Card title={t("targets.historyTitle")} region>
-          <TargetHistoryList history={history.data!} />
-        </Card>
-      </div>
-    );
-  }
   return (
-    <>
-      <h1 className="ui-page-title">{t("targets.title")}</h1>
-      {refused.map((change) => (
+    <Page
+      title={t("targets.title")}
+      notices={refused.map((change) => (
         <PageError key={change.slot} kind={change.kind} onDismiss={change.discard} />
       ))}
-      {body}
+    >
+      <ResourceView query={history}>
+        {(data) => (
+          <div className="ml-targets">
+            <Card title={t("targets.formTitle")} region feature>
+              <TargetForm history={data} />
+            </Card>
+            <Card title={t("targets.historyTitle")} region>
+              <TargetHistoryList history={data} />
+            </Card>
+          </div>
+        )}
+      </ResourceView>
       <p className="ml-disclaimer" role="note">
         {t("disclaimerNote")}
       </p>
-    </>
+    </Page>
   );
 }

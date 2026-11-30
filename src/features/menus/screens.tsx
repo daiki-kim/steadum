@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
-import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
-import { BackLink, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, Loading, NotFound, Unavailable, useToast } from "@/ui";
-import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { useRefusedChanges } from "@/client/use-save-field";
+import { ArchiveSection, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, Page, ResourceView } from "@/ui";
+import { PageError } from "@/ui/save";
 
 import { MenuAddDialog, MenuAddPanel } from "./menu-add-dialog";
 import { MenuForm } from "./menu-form";
@@ -68,41 +68,8 @@ export function MenuListScreen() {
   const archivedId = useId();
   const menus = useMenus(showArchived);
 
-  let content: ReactNode;
-  if (menus.isPending) {
-    content = <Loading />;
-  } else if (menus.isError && !menus.data) {
-    content = <Unavailable onRetry={() => void menus.refetch()} />;
-  } else if (menus.data!.length === 0) {
-    content = (
-      <EmptyState
-        headingLevel={3}
-        title={t("list.emptyTitle")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={NEW_MENU_HREF}>
-            {t("create")}
-          </Link>
-        }
-      />
-    );
-  } else {
-    content = (
-      <ul className="mn-list" aria-label={t("list.label")}>
-        {menus.data!.map((menu) => (
-          <MenuRow key={menu.id} menu={menu} onAdd={(picked) => setAdding({ menuId: picked.id })} />
-        ))}
-      </ul>
-    );
-  }
-
   return (
-    <>
-      <div className="fd-header">
-        <div>
-          <h1 className="ui-page-title fd-header__title">{t("title")}</h1>
-        </div>
-        <FloatingAction href={NEW_MENU_HREF}>{t("create")}</FloatingAction>
-      </div>
+    <Page title={t("title")} primary={<FloatingAction href={NEW_MENU_HREF}>{t("create")}</FloatingAction>}>
       <Card>
         <div className="mn-toolbar">
           <Button variant="secondary" onClick={() => setAdding({})}>
@@ -110,10 +77,30 @@ export function MenuListScreen() {
           </Button>
           <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
-        {content}
+        <ResourceView query={menus}>
+          {(list) =>
+            list.length === 0 ? (
+              <EmptyState
+                headingLevel={3}
+                title={t("list.emptyTitle")}
+                action={
+                  <Link className="ui-button ui-button--secondary" href={NEW_MENU_HREF}>
+                    {t("create")}
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="mn-list" aria-label={t("list.label")}>
+                {list.map((menu) => (
+                  <MenuRow key={menu.id} menu={menu} onAdd={(picked) => setAdding({ menuId: picked.id })} />
+                ))}
+              </ul>
+            )
+          }
+        </ResourceView>
       </Card>
       {adding ? <MenuAddDialog date={today} initialMenuId={adding.menuId} onClose={() => setAdding(null)} /> : null}
-    </>
+    </Page>
   );
 }
 
@@ -121,127 +108,70 @@ export function MenuListScreen() {
 export function NewMenuScreen() {
   const t = useTranslations("menus");
   return (
-    <>
-      <BackLink href={MENUS_HREF}>{t("backToList")}</BackLink>
-      <h1 className="ui-page-title">{t("newTitle")}</h1>
-      <RefusedChanges slotPrefix="menus:create" />
+    <Page back={{ href: MENUS_HREF, label: t("backToList") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="menus:create" />}>
       <Card>
         <MenuForm mode="create" />
       </Card>
-    </>
+    </Page>
   );
 }
 
-function ArchiveControls({ menu }: { menu: Menu }) {
+function MenuArchive({ menu }: { menu: Menu }) {
   const t = useTranslations("menus");
-  const toast = useToast();
-  const latest = useRef(menu);
-  useEffect(() => {
-    latest.current = menu;
-  });
-  const archive = useSaveAction({
-    slot: `menus:${menu.id}:archive`,
-    label: t("archive.label"),
-    request: () => ({ method: "PATCH", path: menuPath(menu.id), body: { version: latest.current.version, archived: true } }),
-    confirm: true,
-    invalidates: [[...MENUS_KEY]],
-    onSaved: () => toast.show(t("archive.done", { name: latest.current.name })),
-  });
-  const restore = useSaveAction({
-    slot: `menus:${menu.id}:restore`,
-    label: t("archive.restoreLabel"),
-    request: () => ({ method: "PATCH", path: menuPath(menu.id), body: { version: latest.current.version, archived: false } }),
-    invalidates: [[...MENUS_KEY]],
-    onSaved: () => toast.show(t("archive.restored", { name: latest.current.name })),
-  });
-  const pending = (action: typeof archive) => action.state !== "idle" && action.state !== "saved";
-  const showRestore = pending(restore) || (!pending(archive) && menu.archived);
-  const action = showRestore ? restore : archive;
-  const label = showRestore ? t("archive.restoreLabel") : t("archive.label");
-  const stateText = (current: unknown) => ((current as Partial<Menu> | undefined)?.archived ? t("archive.stateArchived") : t("archive.stateActive"));
   return (
-    <div className="fd-archive">
-      {menu.archived ? null : <p className="ui-field__hint">{t("archive.hint")}</p>}
-      <div className="fd-actions">
-        <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
-          {showRestore ? t("archive.restore") : t("archive.action")}
-        </Button>
-        <SaveStatus state={action.state} label={label} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />
-      </div>
-      {action.conflict ? (
-        <ConflictNotice
-          label={label}
-          latest={stateText(action.conflict.current)}
-          mine={showRestore ? t("archive.mineRestore") : t("archive.mineArchive")}
-          onUseLatest={action.conflict.useLatest}
-          onKeepMine={action.conflict.keepMine ?? undefined}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={archive.confirming}
-        title={t("archive.title", { name: menu.name })}
-        description={t("archive.description")}
-        confirmLabel={t("archive.confirm")}
-        onConfirm={archive.confirm}
-        onCancel={archive.cancel}
-      />
-    </div>
+    <ArchiveSection
+      item={menu}
+      slot={`menus:${menu.id}`}
+      path={menuPath(menu.id)}
+      invalidates={[[...MENUS_KEY]]}
+      label={t("archive.label")}
+      restoreLabel={t("archive.restoreLabel")}
+      description={t("archive.description")}
+      archivedNote={t("archive.archivedNote")}
+    />
   );
 }
 
 /**
- * `/meals/menus/[id]`: edit the menu, add it to today's meals, archive or
- * restore it. Read states: loading, unavailable (retry), not found (404 for
- * unknown and other users' ids alike, spec 4.2).
+ * `/meals/menus/[id]`: add the menu to today's meals, edit it, and the
+ * archive card last. Read states come from `ResourceView`: loading,
+ * unavailable (retry), not found (404 for unknown and other users' ids
+ * alike, spec 4.2).
  */
 export function MenuDetailScreen({ id }: { id: string }) {
   const t = useTranslations("menus");
   const today = useToday();
   const tFoods = useTranslations("foods");
   const query = useMenu(id);
-  let body: ReactNode;
-  if (query.isPending) {
-    body = <Loading />;
-  } else if (query.isError) {
-    body = <Unavailable onRetry={() => void query.refetch()} />;
-  } else if (query.data === null) {
-    body = (
-      <NotFound title={t("detail.notFoundTitle")} backHref={MENUS_HREF} backLabel={t("backToList")} />
-    );
-  } else {
-    const menu = query.data;
-    body = (
-      <>
-        <div className="fd-header">
-          <div>
-            <h1 className="ui-page-title fd-header__title">{menu.name}</h1>
-            {menu.archived ? (
-              <span className="ui-badges">
-                <Badge tone="archived">{tFoods("badge.archived")}</Badge>
-              </span>
-            ) : null}
-          </div>
-        </div>
-        <RefusedChanges slotPrefix={`menus:${menu.id}:`} />
-        {menu.archived ? null : (
-          <Card title={t("detail.addTitle")} region>
-            <MenuAddPanel date={today} initialMenuId={menu.id} />
-          </Card>
-        )}
-        <Card title={t("detail.editTitle")} region>
-          <MenuForm mode="edit" menu={menu} />
-        </Card>
-        <Card title={menu.archived ? t("archive.restore") : t("archive.action")} region>
-          <ArchiveControls menu={menu} />
-        </Card>
-      </>
-    );
-  }
+  const menu = query.data ?? null;
   return (
-    <>
-      <BackLink href={MENUS_HREF}>{t("backToList")}</BackLink>
-      {query.isPending || query.isError || query.data === null ? <h1 className="ui-page-title">{t("detail.title")}</h1> : null}
-      {body}
-    </>
+    <Page
+      back={{ href: MENUS_HREF, label: t("backToList") }}
+      title={menu ? menu.name : t("detail.title")}
+      meta={
+        menu?.archived ? (
+          <span className="ui-badges">
+            <Badge tone="archived">{tFoods("badge.archived")}</Badge>
+          </span>
+        ) : null
+      }
+      notices={<RefusedChanges slotPrefix={`menus:${id}:`} />}
+    >
+      <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: MENUS_HREF, backLabel: t("backToList") }}>
+        {(menu) => (
+          <>
+            {menu.archived ? null : (
+              <Card title={t("detail.addTitle")} region>
+                <MenuAddPanel date={today} initialMenuId={menu.id} />
+              </Card>
+            )}
+            <Card title={t("detail.editTitle")} region>
+              <MenuForm mode="edit" menu={menu} />
+            </Card>
+            <MenuArchive menu={menu} />
+          </>
+        )}
+      </ResourceView>
+    </Page>
   );
 }

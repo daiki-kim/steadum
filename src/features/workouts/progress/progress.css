@@ -4,10 +4,6 @@
   margin: 0 0 16px;
 }
 
-.wp-archived {
-  margin: 0 0 16px;
-}
-
 .wp-card[aria-busy="true"] .wp-figure {
   opacity: 0.6;
 }

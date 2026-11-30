@@ -405,8 +405,8 @@ test.describe("own foods", () => {
 
     await archiveButton.click();
     await dialog.getByRole("button", { name: "アーカイブする" }).click();
-    // The state is the badge under the name and the restore button (no extra sentence, UX-3).
-    await expect(page.locator(".fd-header .ui-badge--archived")).toHaveText("アーカイブ済み");
+    // The state is the badge under the name, the restore button and one short note (UI-4).
+    await expect(page.locator(".ui-page__meta .ui-badge--archived")).toHaveText("アーカイブ済み");
     await expect(page.getByRole("button", { name: "アーカイブを解除" })).toBeVisible();
     expect((await readFood(page, mine.id)).archived).toBe(true);
 
@@ -448,8 +448,8 @@ test.describe("refusals and offline changes", () => {
 
     await page.getByRole("button", { name: "アーカイブ", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "アーカイブする" }).click();
-    // The state is the badge under the name and the restore button (no extra sentence, UX-3).
-    await expect(page.locator(".fd-header .ui-badge--archived")).toHaveText("アーカイブ済み");
+    // The state is the badge under the name, the restore button and one short note (UI-4).
+    await expect(page.locator(".ui-page__meta .ui-badge--archived")).toHaveText("アーカイブ済み");
     await expect(page.getByRole("button", { name: "アーカイブを解除" })).toBeVisible();
     expect(await readFood(page, mine.id)).toMatchObject({ archived: true, version: 3 });
   });

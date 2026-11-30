@@ -1,19 +1,6 @@
 /* Food catalog (B-020U). Tonal surfaces, no decorative borders (DESIGN.md);
    every tap target at least var(--tap-target); state in words and marks, not color alone. */
 
-.fd-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.fd-header__title {
-  margin-bottom: 8px;
-}
-
 /* minmax(0, 1fr): a one-line (nowrap) state in the sticky bar must not widen the form past the screen. */
 .fd-browser,
 .fd-form,
@@ -203,11 +190,6 @@
   font-family: var(--font-display-stack);
   font-size: 1rem;
   font-weight: var(--weight-strong);
-}
-
-.fd-archive {
-  display: grid;
-  gap: 12px;
 }
 
 .fd-details {
