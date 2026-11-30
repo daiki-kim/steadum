@@ -201,12 +201,12 @@ const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction
 type SharedPart = (typeof SHARED_PARTS)[number];
 /** The shared part's own classes (and their `__` elements), which only components.css styles. */
 const UI_CLASSES: Record<SharedPart, RegExp> = {
-  backLink: /\.ui-back-link(?![a-z-])/,
-  badge: /\.ui-badges?(?![a-z-])/,
-  checkbox: /\.ui-checkbox(?![a-z-])/,
-  notice: /\.ui-notice(?![a-z-])/,
-  floatingAction: /\.ui-floating-action(?![a-z-])/,
-  submitBar: /\.ui-submit-bar(?![a-z-])/,
+  backLink: /\.ui-back-link(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  badge: /\.ui-badges?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  checkbox: /\.ui-checkbox(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  notice: /\.ui-notice(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  floatingAction: /\.ui-floating-action(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  submitBar: /\.ui-submit-bar(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
 };
 /** A word of a feature class name (between `-`, `__` or the ends) that names a shared part. */
 const word = (words: string) => new RegExp(`(?:^|[-_])(?:${words})(?=$|[-_])`);
@@ -218,6 +218,34 @@ const PART_NAMES: Record<SharedPart, RegExp> = {
   floatingAction: word("create|floating|floating-action|fab-button|primary"),
   submitBar: word("submit|submit-?bar|save-?bar|form-?bar|form-submit"),
 };
+/** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
+function insetSides(value: string): [string, string, string, string] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of value.trim()) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (/\s/.test(char) && depth === 0) {
+      if (current) parts.push(current);
+      current = "";
+    } else current += char;
+  }
+  if (current) parts.push(current);
+  const [top = "auto", right = top, bottom = top, left = right] = parts;
+  return [top, right, bottom, left];
+}
+/** A length small enough for a chip's vertical padding: 4px or less (0.25rem/em). */
+const smallLength = (value: string) => {
+  const match = /^(\d*\.?\d+)(px|rem|em)?\b/.exec(value.trim());
+  if (!match) return false;
+  const px = Number(match[1]) * (match[2] === "rem" || match[2] === "em" ? 16 : 1);
+  return px <= 4;
+};
+/** A radius that draws a pill: the pill token or 99px/6rem and more. */
+const pillRadius = (value: string) =>
+  /var\(--radius-pill\)/.test(value) || [...value.matchAll(/(\d*\.?\d+)(px|rem|em)/g)].some(([, n, unit]) => Number(n) * (unit === "px" ? 1 : 16) >= 99);
+
 /** Declarations that only place a part in its parent. */
 const placement = /^(?:margin(?:-[a-z]+)*|gap|order|flex(?:-(?:grow|shrink|basis))?|justify-self|align-self|grid-(?:column|row|area))$/;
 /**
@@ -240,14 +268,24 @@ function redefinedParts(list: { file: string; css: string }[]): Array<{ file: st
       const found = declarationsIn([{ file, css: `{${body}}` }], "[a-z-]+");
       const visual = found.filter(({ property }) => !placement.test(property));
       const has = (property: RegExp, value: RegExp) => found.some((d) => property.test(d.property) && value.test(d.value));
-      const navBottom = has(/^bottom$/, /var\(--bottom-nav-height\)/);
-      const smallPadding = found.some((d) => d.property === "padding" && /^[0-4]px\b/.test(d.value));
+      const value = (property: string) => found.filter((d) => d.property === property).at(-1)?.value;
+      const nav = /var\(--bottom-nav-height\)/;
+      const inset = value("inset") ? insetSides(value("inset")!) : null;
+      // The bottom edge, however it is written: bottom, inset-block-end or the inset shorthand.
+      const bottomEdge = [value("bottom"), value("inset-block-end"), inset?.[2]].filter(Boolean) as string[];
+      const navBottom = bottomEdge.some((edge) => nav.test(edge));
+      // A left edge pinned to a length (a bar across the width), not auto.
+      const leftEdge = [value("left"), value("inset-inline-start"), inset?.[3], value("inset-inline")?.split(/\s+/)[0]].filter(Boolean) as string[];
+      const pinnedLeft = leftEdge.some((edge) => edge !== "auto");
+      const smallPadding =
+        found.some((d) => /^padding(?:-top|-block|-block-start)?$/.test(d.property) && smallLength(d.value));
+      const pill = found.some((d) => /^border(?:-[a-z]+)*-radius$/.test(d.property) && pillRadius(d.value));
       const looks: Record<SharedPart, boolean> = {
         backLink: false,
-        badge: has(/^border-radius$/, /var\(--radius-pill\)/) && (smallPadding || has(/^text-transform$/, /uppercase/)),
+        badge: pill && (smallPadding || has(/^text-transform$/, /uppercase/)),
         checkbox: has(/^accent-color$/, /./) || (/type=["']?checkbox/.test(selector) && visual.length > 0),
         notice: has(/^box-shadow$/, /^inset 3px 0 0 /) || has(/^border-(?:left|inline-start)(?:-width)?$/, /^3px\b/),
-        floatingAction: has(/^position$/, /^fixed$/) && navBottom && !has(/^(?:left|inset|inset-inline)$/, /./),
+        floatingAction: has(/^position$/, /^fixed$/) && navBottom && !pinnedLeft,
         submitBar: has(/^position$/, /^sticky$/) && navBottom,
       };
       for (const part of SHARED_PARTS) {
@@ -586,12 +624,29 @@ describe("style contract", () => {
       ["notice", ".mn-unsent > .ui-notice__body { display: grid; }"],
       ["floatingAction", ".x .ui-floating-action { box-shadow: none; }"],
       ["submitBar", ".x .ui-submit-bar__state { color: red; }"],
+      // Modifiers of the shared parts, one per part.
+      ["backLink", ".x .ui-back-link--quiet { color: red; }"],
+      ["badge", ".x .ui-badge--accent { color: red; }"],
+      ["badge", ".ui-badge--archived { background: none; }"],
+      ["checkbox", ".x .ui-checkbox--large { min-height: 0; }"],
+      ["notice", ".x .ui-notice--alert { background: red; }"],
+      ["notice", ".ui-notice--plain { color: red; }"],
+      ["floatingAction", ".x .ui-floating-action--secondary { box-shadow: none; }"],
+      ["submitBar", ".x .ui-submit-bar--wide { padding: 0; }"],
+      // Other spellings of the looks.
+      ["badge", ".x-status { padding: 2px 10px; border-radius: 999px; }"],
+      ["badge", ".x-status { padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); }"],
+      ["floatingAction", ".x-go { position: fixed; inset: auto 16px calc(var(--bottom-nav-height) + 16px) auto; }"],
+      ["floatingAction", ".x-go { position: fixed; left: auto; right: 16px; bottom: calc(var(--bottom-nav-height) + 16px); }"],
+      ["submitBar", ".x-save { position: sticky; inset-block-end: calc(var(--bottom-nav-height) + 8px); }"],
     ];
     for (const [part, css] of cases) expect(partsOf(css), css).toContain(part);
     // Placing a shared part, other pills (a bar), action bars of several buttons and the session's own sticky bar are fine.
     expect(partsOf(".mn-item__badge { margin-left: 8px; } .x .ui-badge { margin: 0; } .wk-day-row__meta .ui-badge { margin-right: 6px; }")).toEqual([]);
     expect(partsOf(".ml-bar { height: 6px; border-radius: var(--radius-pill); } .wk-actionbar { position: sticky; bottom: 16px; }")).toEqual([]);
     expect(partsOf(".td-actions { position: fixed; right: 16px; left: 16px; bottom: calc(var(--bottom-nav-height) + 16px); }")).toEqual([]);
+    expect(partsOf(".x-bar { position: fixed; inset: auto 16px calc(var(--bottom-nav-height) + 16px) 16px; }")).toEqual([]);
+    expect(partsOf(".ui-badgesque { color: red; } .x .ui-noticeboard { color: red; }")).toEqual([]);
     expect(partsOf(".ex-tag { border-radius: var(--radius-control); } .ex-tags { display: flex; }")).toEqual([]);
   });
 });
