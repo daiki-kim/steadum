@@ -182,12 +182,16 @@ export function FoodForm(props: FoodFormProps) {
   const food = props.mode === "edit" ? props.food : null;
   const label = food ? t("form.editLabel", { name: food.name }) : t("form.createLabel");
 
-  const field = useSaveField<FoodDraft>({
+  const field = useSaveField<FoodDraft, Food | null>({
     slot: food ? `foods:${food.id}:edit` : "foods:create",
     label,
     value: food ? draftFromFood(food) : props.mode === "create" && props.initialName ? { ...EMPTY_DRAFT, name: props.initialName } : EMPTY_DRAFT,
+    // The version is that of the food the draft was started from (FIX-1).
+    record: food,
+    recordOf: food ? (representation) => representation as Food : undefined,
     validate: (draft) => (Object.keys(validateDraft(draft)).length > 0 ? t("form.errors.server") : null),
-    toRequest: (draft) => (food ? { method: "PATCH", path: foodPath(food.id), body: toUpdateBody(draft, food) } : { method: "POST", path: FOODS_API, body: toCreateBody(draft) }),
+    toRequest: (draft, base) =>
+      food && base ? { method: "PATCH", path: foodPath(food.id), body: toUpdateBody(draft, base) } : { method: "POST", path: FOODS_API, body: toCreateBody(draft) },
     fromCurrent: (current) => draftFromFood(current as Food),
     invalidates: [[...FOODS_KEY]],
     clearOnSaved: !food,

@@ -58,23 +58,23 @@ function TargetForm({ history }: { history: TargetHistory }) {
   const queryClient = useQueryClient();
   const summary = useTargetSummary();
   const current = currentOf(history);
-  const latest = useRef(history);
-  useEffect(() => {
-    latest.current = history;
-  });
 
-  const field = useSaveField<TargetDraft>({
+  const field = useSaveField<TargetDraft, number | null>({
     slot: SLOT,
     label: t("targets.formLabel"),
     value: targetDraftOf(current),
+    // The version of today's set as it was when the draft was started (FIX-1); a save's
+    // answer and a 409's latest are today's set.
+    record: todaysSetVersion(history.items, history.today),
+    recordOf: (representation) => (representation as DayTarget).version,
     validate: (draft) => (Object.keys(validateTargetDraft(draft)).length > 0 ? t("targets.errors.server") : null),
-    toRequest: (draft) => ({ method: "POST", path: TARGETS_API, body: targetBody(draft, todaysSetVersion(latest.current.items, latest.current.today)) }),
+    toRequest: (draft, version) => ({ method: "POST", path: TARGETS_API, body: targetBody(draft, version) }),
     fromCurrent: (value) => targetDraftOf(value as DayTarget),
     fieldError: () => t("targets.errors.server"),
     invalidates: [[...TARGETS_KEY], [...FOOD_DAYS_KEY]],
     onSaved: (data) => {
       const saved = data as DayTarget;
-      // The next save must carry this version even before the history is read again.
+      // The history shows the saved set before it is read again.
       queryClient.setQueryData<TargetHistory>(TARGET_HISTORY_KEY, (old) =>
         old && { ...old, items: [saved, ...old.items.filter((item) => item.id !== saved.id && item.effectiveFrom !== saved.effectiveFrom)].sort((a, b) => compareDate(b.effectiveFrom, a.effectiveFrom)) },
       );

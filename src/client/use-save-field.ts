@@ -60,15 +60,26 @@ const isResendableRefusal = (job: QueueJob): boolean =>
 
 const jsonEquals = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 
-export type UseSaveFieldOptions<V> = {
+export type UseSaveFieldOptions<V, R = undefined> = {
   /** Names what is saved; one live change per slot (e.g. `profile.heightCm`, `body-record:<id>`). */
   slot: string;
   /** Translated name, shown in the app-wide unsent list and in action names. */
   label: string;
   /** The value the server holds, as last read. */
   value: V;
-  /** The request that saves `draft`. Bodies of versioned resources carry `version`. */
-  toRequest: (draft: V) => MutationRequest;
+  /**
+   * The server record `value` was read from (an edit form's resource). While
+   * the input differs from the server value, the hook holds on to the record
+   * the draft was started from, so a re-read during the edit (a reconnect, an
+   * invalidation) cannot move the request's `version` or "changed?" baseline
+   * onto data the user never saw (FIX-1). Its own save's answer becomes the
+   * new base, and so does a conflict's latest record once the user takes it.
+   */
+  record?: R;
+  /** The record in a representation the server returned (a save's answer, a 409 `error.current`); needed with `record`. */
+  recordOf?: (representation: unknown) => R;
+  /** The request that saves `draft`, built on `record` (the base the draft started from). Bodies of versioned resources carry `version`. */
+  toRequest: (draft: V, record: R) => MutationRequest;
   /** A translated message when `draft` cannot be sent; nothing is sent then. */
   validate?: (draft: V) => string | null;
   /** A translated message for the server's 422 `fields`; defaults to a generic one. */
@@ -97,9 +108,11 @@ export type UseSaveFieldOptions<V> = {
   equals?: (a: V, b: V) => boolean;
 };
 
-export type SaveField<V> = {
+export type SaveField<V, R = undefined> = {
   /** What the input shows: local typing, else the unsent input, else the server value. */
   draft: V;
+  /** The record the draft builds on (see `record`): the one it was started from while typed, else the latest. */
+  record: R;
   setDraft: (draft: V) => void;
   /** Saves now (also cancels a pending autosave). */
   submit: () => void;
@@ -119,7 +132,7 @@ export type SaveField<V> = {
  * One field (or record) saved through the app-wide queue. See
  * `src/client/README.md`.
  */
-export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
+export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R>): SaveField<V, R> {
   const t = useTranslations("save");
   const queryClient = useQueryClient();
   const { queue, jobs, saved } = useSlot(options.slot);
@@ -129,11 +142,19 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
   const [localError, setLocalError] = useState<string | null>(null);
   // The latest value the user adopted from a conflict, until the server value catches up.
   const [adopted, setAdopted] = useState<{ v: V } | null>(null);
+  // The record a conflict's latest value came from, while `adopted` shows it.
+  const [adoptedRecord, setAdoptedRecord] = useState<{ r: R } | null>(null);
   const [seenValue, setSeenValue] = useState(options.value);
   if (!equals(seenValue, options.value)) {
     setSeenValue(options.value);
     setAdopted(null);
+    setAdoptedRecord(null);
   }
+  // The record the typed input started from (or its own save's answer); none while nothing is typed.
+  const [held, setHeld] = useState<{ r: R } | null>(null);
+  if (local === null && held !== null) setHeld(null);
+  const shownRecord = (adopted && adoptedRecord ? adoptedRecord.r : options.record) as R;
+  const record = held ? held.r : shownRecord;
 
   const latestJob = jobs.at(-1);
   const server = adopted ? adopted.v : options.value;
@@ -143,6 +164,8 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
 
   const optionsRef = useRef(options);
   const draftRef = useRef(draft);
+  // The base `send` builds on: set at once by `setDraft` (an autosave may fire before the next render).
+  const recordRef = useRef<{ held: { r: R } | null; shown: R }>({ held, shown: shownRecord });
   const pendingRef = useRef<{ v: V } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Whether `submit` has something to send: new input, or an unsent attempt
@@ -153,6 +176,7 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
   useEffect(() => {
     optionsRef.current = options;
     draftRef.current = draft;
+    recordRef.current = { held, shown: shownRecord };
     const resend = options.resendAfterRefusal === true && latestJob !== undefined && isResendableRefusal(latestJob);
     shouldSendRef.current = editing || resend || jobs.some((job) => job.status === "failed");
   });
@@ -163,7 +187,8 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
       const message = current.validate?.(value) ?? null;
       setLocalError(message);
       if (message !== null) return;
-      queue.enqueue(current.slot, current.toRequest(value), { draft: value, label: current.label, invalidates: current.invalidates, href: currentHref() });
+      const base = recordRef.current.held ? recordRef.current.held.r : recordRef.current.shown;
+      queue.enqueue(current.slot, current.toRequest(value, base), { draft: value, label: current.label, invalidates: current.invalidates, href: currentHref() });
     },
     [queue],
   );
@@ -192,6 +217,12 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
         const current = optionsRef.current;
         if (job.slot !== current.slot) return;
         current.onSaved?.(data);
+        // The server now holds this save: later input (shown on top of it) builds on its answer.
+        if (current.recordOf && recordRef.current.held) {
+          const next = { r: current.recordOf(data) };
+          recordRef.current = { ...recordRef.current, held: next };
+          setHeld(next);
+        }
         // Only what was saved is cleared: input typed while it was in flight stays.
         const equal = current.equals ?? jsonEquals;
         if (current.clearOnSaved) setLocal((prev) => (prev && equal(prev.v, job.draft as V) ? null : prev));
@@ -203,6 +234,12 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
     (value: V) => {
       setLocal({ v: value });
       setLocalError(null);
+      // Typing starts from the record shown now; it is held until the input is let go of.
+      if (!recordRef.current.held) {
+        const start = { r: recordRef.current.shown };
+        recordRef.current = { ...recordRef.current, held: start };
+        setHeld(start);
+      }
       const delay = optionsRef.current.autosaveMs;
       if (delay === undefined) return;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -242,13 +279,22 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
       mine: conflictJob.draft as V,
       keepMine: () => {
         setLocal(null);
+        recordRef.current = { ...recordRef.current, held: null };
         queue.keepMine(options.slot);
       },
       useLatest: () => {
         queue.discard(options.slot);
         setLocal(null);
         setLocalError(null);
-        if (latest !== undefined) setAdopted({ v: latest });
+        recordRef.current = { ...recordRef.current, held: null };
+        if (latest !== undefined) {
+          setAdopted({ v: latest });
+          if (options.recordOf && current !== undefined) {
+            const adoptedBase = { r: options.recordOf(current) };
+            recordRef.current = { ...recordRef.current, shown: adoptedBase.r };
+            setAdoptedRecord(adoptedBase);
+          }
+        }
         for (const queryKey of options.invalidates ?? []) void queryClient.invalidateQueries({ queryKey });
       },
     };
@@ -256,6 +302,7 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
 
   return {
     draft,
+    record,
     setDraft,
     submit,
     state: deriveSaveState({ jobs, editing, localError: localError !== null, saved: saved !== undefined }),
@@ -269,6 +316,7 @@ export function useSaveField<V>(options: UseSaveFieldOptions<V>): SaveField<V> {
       cancelTimer();
       queue.discard(options.slot);
       setLocal(null);
+      recordRef.current = { ...recordRef.current, held: null };
       setLocalError(null);
     },
     conflict,

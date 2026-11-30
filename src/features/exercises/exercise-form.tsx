@@ -121,14 +121,18 @@ export function ExerciseForm(props: ExerciseFormProps) {
   const exercise = props.mode === "edit" ? props.exercise : null;
   const label = exercise ? t("form.editLabel", { name: exercise.name }) : t("form.createLabel");
 
-  const field = useSaveField<ExerciseDraft>({
+  const field = useSaveField<ExerciseDraft, Exercise | null>({
     slot: exercise ? `exercises:${exercise.id}:edit` : "exercises:create",
     label,
     value: exercise ? draftFromExercise(exercise) : EMPTY_DRAFT,
+    // The version is that of the exercise the draft was started from (FIX-1); the
+    // in-use lock and its stored values stay the latest read (they never unlock).
+    record: exercise,
+    recordOf: exercise ? (representation) => representation as Exercise : undefined,
     validate: (draft) => (Object.keys(validateDraft(draft)).length > 0 ? t("form.errors.server") : null),
-    toRequest: (draft) =>
-      exercise
-        ? { method: "PATCH", path: exercisePath(exercise.id), body: toUpdateBody(draft, exercise) }
+    toRequest: (draft, base) =>
+      exercise && base
+        ? { method: "PATCH", path: exercisePath(exercise.id), body: toUpdateBody(draft, { ...exercise, version: base.version }) }
         : { method: "POST", path: EXERCISES_API, body: toCreateBody(draft) },
     fromCurrent: (current) => draftFromExercise(current as Exercise),
     invalidates: [[...EXERCISES_KEY]],

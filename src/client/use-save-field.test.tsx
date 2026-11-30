@@ -650,3 +650,110 @@ describe("useSaveField resendAfterRefusal", () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+/** A record edited as a whole on a form (name + note), sent with the version its draft started from (FIX-1). */
+type Rec = { name: string; note: string; version: number };
+type RecDraft = { name: string; note: string };
+
+function RecordForm({ record }: { record: Rec }) {
+  const field = useSaveField<RecDraft, Rec>({
+    slot: "menu:1:edit",
+    label: "メニュー",
+    value: { name: record.name, note: record.note },
+    record,
+    recordOf: (representation) => representation as Rec,
+    toRequest: (draft, base) => ({ method: "PATCH", path: "/api/v1/menus/1", body: { ...draft, version: base.version } }),
+    fromCurrent: (current) => ({ name: (current as Rec).name, note: (current as Rec).note }),
+  });
+  return (
+    <div>
+      <TextField label="名称" value={field.draft.name} onChange={(event) => field.setDraft({ ...field.draft, name: event.target.value })} />
+      <TextField label="メモ" value={field.draft.note} onChange={(event) => field.setDraft({ ...field.draft, note: event.target.value })} />
+      <p data-testid="base">{field.record.version}</p>
+      <button type="button" onClick={field.submit}>
+        保存
+      </button>
+      {field.conflict ? (
+        <button type="button" onClick={field.conflict.useLatest}>
+          最新
+        </button>
+      ) : null}
+      <button type="button" onClick={field.discard}>
+        破棄
+      </button>
+    </div>
+  );
+}
+
+describe("useSaveField record (the version the draft started from)", () => {
+  const v1: Rec = { name: "Push", note: "", version: 1 };
+  const theirs: Rec = { name: "Theirs", note: "", version: 2 };
+
+  it("sends the version of the record the draft was typed on, not one read again while editing", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "mine");
+    // Another device saved; the screen reads the record again while the input is unsaved.
+    view.rerender(withQueue(queue, <RecordForm record={theirs} />));
+    expect(screen.getByLabelText("名称")).toHaveValue("Push");
+    expect(screen.getByTestId("base")).toHaveTextContent("1");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(calls[0]!.job.request.body).toEqual({ name: "Push", note: "mine", version: 1 });
+  });
+
+  it("follows the record read again while nothing is typed", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    view.rerender(withQueue(queue, <RecordForm record={theirs} />));
+    expect(screen.getByLabelText("名称")).toHaveValue("Theirs");
+    await userEvent.type(screen.getByLabelText("メモ"), "mine");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(calls[0]!.job.request.body).toEqual({ name: "Theirs", note: "mine", version: 2 });
+  });
+
+  it("builds the next edit on its own save's answer, so a later change elsewhere is a conflict", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.resolve({ name: "Push", note: "a", version: 2 }));
+    expect(screen.getByTestId("base")).toHaveTextContent("2");
+    // Read again after another device's save on top of ours: the input still shows ours.
+    view.rerender(withQueue(queue, <RecordForm record={{ name: "Theirs", note: "a", version: 3 }} />));
+    expect(screen.getByLabelText("名称")).toHaveValue("Push");
+    await userEvent.type(screen.getByLabelText("メモ"), "b");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(calls[1]!.job.request.body).toEqual({ name: "Push", note: "ab", version: 2 });
+  });
+
+  it("builds on the conflict's latest record once the user takes it, before the screen reads it again", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.reject(new ApiError({ kind: "version_conflict", status: 409, code: "version_conflict", retryable: false, current: { name: "Theirs", note: "", version: 4 } })));
+    await userEvent.click(screen.getByRole("button", { name: "最新" }));
+    expect(screen.getByLabelText("名称")).toHaveValue("Theirs");
+    expect(screen.getByTestId("base")).toHaveTextContent("4");
+    await userEvent.type(screen.getByLabelText("メモ"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(calls[1]!.job.request.body).toEqual({ name: "Theirs", note: "y", version: 4 });
+  });
+
+  it("lets go of the record once the input is discarded", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    view.rerender(withQueue(queue, <RecordForm record={theirs} />));
+    await userEvent.click(screen.getByRole("button", { name: "破棄" }));
+    expect(screen.getByLabelText("名称")).toHaveValue("Theirs");
+    await userEvent.type(screen.getByLabelText("メモ"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(calls[0]!.job.request.body).toEqual({ name: "Theirs", note: "y", version: 2 });
+  });
+});

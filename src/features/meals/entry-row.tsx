@@ -103,18 +103,24 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   const unit = tFoods(`unit.${entry.unit}`);
   const [editing, setEditing] = useState(false);
   const [openCount, setOpenCount] = useState(0);
+  // The entry as it was when the dialog opened: what its inputs start from (FIX-1).
+  const [opened, setOpened] = useState<FoodEntry | null>(null);
   const latest = useRef(entry);
   useEffect(() => {
     latest.current = entry;
   });
 
-  const edit = useSaveField<Correction>({
+  const edit = useSaveField<Correction, FoodEntry>({
     slot: `meals:entry:${entry.id}:edit`,
     label: t("edit.label", { name }),
     value: correctionOf(entry),
+    // The correction is compared with, and sent on the version of, the entry the
+    // dialog was opened on, not one read again while it was open (FIX-1).
+    record: opened ?? entry,
+    recordOf: (representation) => representation as FoodEntry,
     // Sent once, when the dialog's save is pressed (setDraft is only called then).
     autosaveMs: 0,
-    toRequest: (draft) => ({ method: "PATCH", path: entryPath(entry.id), body: correctionBody(latest.current, draft) ?? { version: latest.current.version } }),
+    toRequest: (draft, base) => ({ method: "PATCH", path: entryPath(entry.id), body: correctionBody(base, draft) ?? { version: base.version } }),
     fromCurrent: (current) => correctionOf(current as FoodEntry),
     fieldError: (fields) => (fields.localDate ? t("edit.errors.dateFuture") : t("edit.errors.server")),
     invalidates: ENTRY_INVALIDATES,
@@ -174,6 +180,7 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
               aria-label={t("entry.editLabel", { name })}
               onClick={() => {
                 setOpenCount((count) => count + 1);
+                setOpened(entry);
                 setEditing(true);
               }}
             >
@@ -225,7 +232,7 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
             <EditBodyWithLiveFood
               key={openCount}
               foodId={entry.foodId}
-              entry={entry}
+              entry={edit.record}
               draft={edit.draft}
               today={today}
               busy={edit.state === "saving" || edit.state === "retrying"}
@@ -236,7 +243,7 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
           ) : (
             <EditBody
               key={openCount}
-              entry={entry}
+              entry={edit.record}
               live={null}
               draft={edit.draft}
               today={today}
