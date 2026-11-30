@@ -704,6 +704,43 @@ textarea {
   }
 }
 
+/* Section (UI-8): a group of cards on Today and Progress, under a short h2 with an optional
+   group-wide control in its header row. */
+.ui-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ui-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.ui-section__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-heading);
+}
+
+.ui-section__actions {
+  min-width: 0;
+}
+
+/* Below 1024px the group's control takes its own row under the title, as wide as the cards. */
+@media (max-width: 1023.98px) {
+  .ui-section__actions {
+    flex: 1 1 100%;
+  }
+}
+
 /* Read-surface states */
 .ui-empty,
 .ui-unavailable {

@@ -1,5 +1,9 @@
 {
   "title": "Today",
+  "groups": {
+    "records": "Today's log",
+    "goal": "Goal"
+  },
   "actions": {
     "label": "Today's actions",
     "recordMeal": "Log a meal"
@@ -31,7 +35,7 @@
     "emptyTitle": "No body composition logged today yet"
   },
   "maps": {
-    "title": "Contribution maps"
+    "title": "Consistency maps"
   },
   "held": "Showing {date}: a change is unsaved or a confirmation is open"
 }

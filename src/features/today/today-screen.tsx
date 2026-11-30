@@ -15,7 +15,7 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { Button, Card, EmptyState, Loading, Section, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -51,11 +51,11 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
   const session = active.data ?? null;
 
   return (
-    <Card title={t("workout.title")} region feature className="td-workout ui-area--workout" data-testid="today-workout">
+    <Card title={t("workout.title")} headingLevel={3} region className="td-workout ui-area--workout" data-testid="today-workout">
       {active.isPending ? (
         <Loading />
       ) : active.isError && !active.data ? (
-        <Unavailable onRetry={() => void active.refetch()} />
+        <Unavailable headingLevel={4} onRetry={() => void active.refetch()} />
       ) : session ? (
         <div className="td-active">
           <p className="td-eyebrow">{t("workout.activeLabel")}</p>
@@ -69,7 +69,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
         <p className="td-muted td-workout__none">{t("workout.none")}</p>
       )}
       {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
-      <h3 className="td-subtitle">{ts("templatesTitle")}</h3>
+      <h4 className="td-subtitle">{ts("templatesTitle")}</h4>
       <TemplateList onStart={(template) => onStart(template.id)} busy={busy} />
       {session ? (
         // Starting while one is in progress asks first (resume, or discard it and start).
@@ -93,14 +93,14 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
 
   let body;
   if (day.isPending) body = <Loading />;
-  else if (day.isError && !day.data) body = <Unavailable onRetry={() => void day.refetch()} />;
+  else if (day.isError && !day.data) body = <Unavailable headingLevel={4} onRetry={() => void day.refetch()} />;
   else {
     const statuses = mealStatuses(day.data!);
     const logged = statuses.some((status) => status.count > 0);
     // One block: the empty state, the four meals and a refetch failure, td-meals__body keeps them apart (UX-7).
     body = (
       <div className="td-meals__body">
-        {logged ? null : <EmptyState title={t("meals.emptyTitle")} headingLevel={3} />}
+        {logged ? null : <EmptyState title={t("meals.emptyTitle")} headingLevel={4} />}
         <ul className="td-meal-status" aria-label={t("meals.statusLabel")}>
           {statuses.map((status) => (
             <li key={status.meal} className="td-meal-status__item" data-meal={status.meal} data-logged={status.count > 0}>
@@ -109,19 +109,19 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
             </li>
           ))}
         </ul>
-        {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
+        {day.isError ? <Unavailable headingLevel={4} onRetry={() => void day.refetch()} /> : null}
       </div>
     );
   }
 
   return (
-    <Card title={t("meals.title")} region className="td-meals ui-area--meal" data-testid="today-meals">
+    <Card title={t("meals.title")} headingLevel={3} region className="td-meals ui-area--meal" data-testid="today-meals">
       {body}
       {expansions.length > 0 ? (
         <section className="td-pending" aria-labelledby={`td-pending-${date}`}>
-          <h3 className="td-subtitle" id={`td-pending-${date}`}>
+          <h4 className="td-subtitle" id={`td-pending-${date}`}>
             {t("meals.pendingTitle")}
-          </h3>
+          </h4>
           <ul className="ml-entries">
             {expansions.map((expansion) => (
               <li key={expansion.slot} className="td-pending__item">
@@ -155,11 +155,11 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
   const number = (value: number) => format.number(value, { maximumFractionDigits: 2 });
 
   return (
-    <Card title={t("body.title")} region className="td-body" data-testid="today-body">
+    <Card title={t("body.title")} headingLevel={3} region className="td-body" data-testid="today-body">
       {record.isPending ? (
         <Loading />
       ) : record.isError && record.data === undefined ? (
-        <Unavailable onRetry={() => void record.refetch()} />
+        <Unavailable headingLevel={4} onRetry={() => void record.refetch()} />
       ) : record.data ? (
         <dl className="td-body__values">
           <div>
@@ -172,7 +172,7 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
           </div>
         </dl>
       ) : (
-        <EmptyState title={t("body.emptyTitle")} headingLevel={3} />
+        <EmptyState title={t("body.emptyTitle")} headingLevel={4} />
       )}
       <BodyRecordForm today={date} date={date} onConfirmingChange={onConfirmingChange} />
     </Card>
@@ -180,8 +180,8 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
 }
 
 /**
- * From 1024px (today.css): whether the goal panel spans both columns instead of
- * sitting under the right column's cards (UX-5). It goes under them when the
+ * From 1024px (today.css): whether the goal group (its heading and panel) spans
+ * both columns instead of sitting under the right column's cards (UX-5). It goes under them when the
  * room the left column leaves there is at least half its height; otherwise it
  * would hang far below the left column (an active goal is tall), so it spans
  * both. Measured, because the card heights depend on the day's data and the
@@ -199,16 +199,18 @@ function useWideGoal(grid: RefObject<HTMLDivElement | null>): boolean {
       const main = element.querySelector(".td-column--main");
       const goal = element.querySelector(".td-goal");
       if (!main || !goal) return;
-      const cards = [...element.querySelectorAll(".td-column--side > *")].filter((card) => card !== goal);
+      const cards = [...element.querySelectorAll(".td-column--side > *")];
       const gap = parseFloat(getComputedStyle(element).rowGap) || 0;
       const side = cards.reduce((sum, card) => sum + card.getBoundingClientRect().height + gap, 0);
       const goalHeight = goal.getBoundingClientRect().height;
       if (!element.classList.contains("td-grid--wide-goal") || narrowGoalHeight.current === 0) narrowGoalHeight.current = goalHeight;
-      const room = main.getBoundingClientRect().height - side;
+      // The goal group's top margin (today.css) keeps the groups 32px apart; it is room the goal does not get.
+      const margin = parseFloat(getComputedStyle(goal).marginTop) || 0;
+      const room = main.getBoundingClientRect().height - side - margin;
       setWide(room < narrowGoalHeight.current / 2);
     };
     const observer = new ResizeObserver(measure);
-    for (const child of element.querySelectorAll(".td-column--main, .td-column--side > *")) observer.observe(child);
+    for (const child of element.querySelectorAll(".td-column--main, .td-column--side > *, .td-goal")) observer.observe(child);
     measure();
     return () => observer.disconnect();
   }, [grid]);
@@ -297,32 +299,34 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
       <BodyRefusedChanges />
       {start.pageError ? <PageError kind={start.pageError} onDismiss={start.discard} /> : null}
 
-      {/* Below 1024px one column in this order; from 1024px the two columns side by side, the goal under the right
-          column (or under both while a goal is active) and the maps under both. The DOM order stays the reading order. */}
+      {/* Three groups (UI-8): today's records, the goal and the maps. Below 1024px one column in this order; from
+          1024px the records' two columns side by side, the goal under the right column (or under both while a goal is
+          active) and the maps under both. The DOM order stays the reading order. */}
       <div ref={grid} className={wideGoal ? "td-grid td-grid--wide-goal" : "td-grid"}>
-        <div className="td-column td-column--main">
-          <div className="td-nutrition ui-area--meal">
-            <DaySummaryForDay date={today} title={t("nutrition.title")} />
+        <Section title={t("groups.records")} className="td-records">
+          <div className="td-column td-column--main">
+            <div className="td-nutrition ui-area--meal">
+              <DaySummaryForDay date={today} title={t("nutrition.title")} />
+            </div>
+            <MealsCard
+              date={today}
+              onAddMenu={() => {
+                setMenuDate(today);
+                setAddingMenu(Date.now());
+              }}
+            />
           </div>
-          <MealsCard
-            date={today}
-            onAddMenu={() => {
-              setMenuDate(today);
-              setAddingMenu(Date.now());
-            }}
-          />
-        </div>
-        <div className="td-column td-column--side">
-          <WorkoutCard start={start} onStart={startWith} busy={busy} />
-          <BodyCard date={today} onConfirmingChange={setBodyConfirming} />
-          <BodyGoalPanel variant="compact" className="td-goal" />
-        </div>
-        <section className="td-maps" aria-labelledby="td-maps-title">
-          <h2 className="td-section-title" id="td-maps-title">
-            {t("maps.title")}
-          </h2>
+          <div className="td-column td-column--side">
+            <WorkoutCard start={start} onStart={startWith} busy={busy} />
+            <BodyCard date={today} onConfirmingChange={setBodyConfirming} />
+          </div>
+        </Section>
+        <Section title={t("groups.goal")} className="td-goal">
+          <BodyGoalPanel variant="compact" headingLevel={3} />
+        </Section>
+        <Section title={t("maps.title")} className="td-maps">
           <ContributionMaps headingLevel={3} />
-        </section>
+        </Section>
       </div>
 
       <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
@@ -343,12 +347,12 @@ function DaySummaryForDay({ date, title }: { date: string; title: string }) {
   const tMeals = useTranslations("meals");
   const day = useFoodDay(date);
   if (day.isPending) return <Loading />;
-  if (day.isError && !day.data) return <Unavailable onRetry={() => void day.refetch()} />;
+  if (day.isError && !day.data) return <Unavailable headingLevel={3} onRetry={() => void day.refetch()} />;
   return (
     <>
-      <DaySummary day={day.data!} title={title} />
+      <DaySummary day={day.data!} title={title} headingLevel={3} feature={false} />
       {/* A failed refetch keeps the last totals and says so, as the meals card does for the same read. */}
-      {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
+      {day.isError ? <Unavailable headingLevel={3} onRetry={() => void day.refetch()} /> : null}
       <p className="td-disclaimer" role="note">
         {tMeals("disclaimerNote")}
       </p>

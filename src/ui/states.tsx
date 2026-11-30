@@ -72,7 +72,7 @@ export type UnavailableProps = {
   /** Shown as a retry button when given. */
   onRetry?: () => void;
   retryLabel?: ReactNode;
-  /** The heading's level: 2 under the page title, 3 or 4 inside a card. */
+  /** Level of its title: one below the card or group it sits in (default 2, a page-level read). */
   headingLevel?: 2 | 3 | 4;
 };
 

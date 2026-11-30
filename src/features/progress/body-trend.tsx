@@ -170,7 +170,7 @@ export function BodyTrendCard({ period, range }: BodyTrendCardProps) {
 
   let body;
   if (query.isPending) body = <Loading label={t("loading")} />;
-  else if (!trend) body = <Unavailable onRetry={() => void query.refetch()} />;
+  else if (!trend) body = <Unavailable headingLevel={4} onRetry={() => void query.refetch()} />;
   else if (trend.points.length === 0) {
     body = (
       <EmptyState
@@ -204,7 +204,7 @@ export function BodyTrendCard({ period, range }: BodyTrendCardProps) {
   return (
     <Card title={t("body.title")} headingLevel={3} region className="pg-card" data-testid="body-trend" aria-busy={query.isPlaceholderData || undefined}>
       {body}
-      {trend && query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}
+      {trend && query.isError ? <Unavailable headingLevel={4} onRetry={() => void query.refetch()} /> : null}
     </Card>
   );
 }

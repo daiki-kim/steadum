@@ -1,5 +1,9 @@
 {
   "trendsTitle": "Trends",
+  "groups": {
+    "goal": "Goal",
+    "exercises": "By exercise"
+  },
   "rangeLabel": "Chart period",
   "range": {
     "30d": "30 days",
@@ -68,7 +72,7 @@
     }
   },
   "exercises": {
-    "title": "Exercise progress",
+    "title": "Recent exercises",
     "empty": "No completed sessions yet",
     "emptyAction": "Log a workout",
     "open": "{name} progress",
