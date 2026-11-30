@@ -125,7 +125,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
           {sessions.isPending ? (
             <Loading />
           ) : sessions.isError ? (
-            <Unavailable description={t("unavailableBody")} onRetry={() => void sessions.refetch()} />
+            <Unavailable onRetry={() => void sessions.refetch()} />
           ) : sessions.data.length === 0 ? (
             <EmptyState title={t("emptyTitle")} headingLevel={3} />
           ) : (

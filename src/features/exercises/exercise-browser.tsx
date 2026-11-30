@@ -176,7 +176,7 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
   if (catalog.isPending) {
     content = <Loading />;
   } else if (catalog.isError) {
-    content = <Unavailable description={t("browser.unavailableBody")} onRetry={() => void catalog.refetch()} />;
+    content = <Unavailable onRetry={() => void catalog.refetch()} />;
   } else {
     const matches = filterExercises(catalog.data, effective).filter((exercise) => !(hideAdded && added.has(exercise.id)));
     content = (

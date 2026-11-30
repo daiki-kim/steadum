@@ -9,12 +9,11 @@
   "body": "Body",
   "bodyHint": "Used for BMR and TDEE",
   "heightCm": "Height",
-  "heightInvalid": "Enter a height from 50 to 250 cm with at most one decimal place",
-  "optionalHint": "Optional (leave blank to unset)",
+  "heightInvalid": "Enter 50 to 250 cm (up to 1 decimal place).",
   "unset": "Not set",
   "activityFactor": "Activity factor",
-  "activityFactorHint": "1.2 (little exercise) to 1.9 (very active), optional",
-  "activityFactorInvalid": "Enter an activity factor from 1.2 to 1.9 with at most two decimal places",
+  "activityFactorHint": "1.2 (little exercise) to 1.9 (very active)",
+  "activityFactorInvalid": "Enter 1.2 to 1.9 (up to 2 decimal places).",
   "birthDate": "Date of birth",
   "birthDate_format": "Enter a valid date",
   "birthDate_tooEarly": "Enter a date on or after January 1, 1900",
@@ -35,5 +34,6 @@
   "logoutConfirmBody": "Unsaved changes are discarded and can't be restored.",
   "logoutConfirm": "Discard and sign out",
   "privacy": "Only you can see your records; they're never used for public profiles, ads or rankings.",
-  "logoutFailedDiscarded": "Couldn't sign out (the unsent changes were already discarded)."
+  "logoutFailedDiscarded": "Couldn't sign out (the unsent changes were already discarded).",
+  "optionalField": "{label} (optional)"
 }

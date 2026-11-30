@@ -9,16 +9,13 @@
   "list": {
     "label": "テンプレート一覧",
     "showArchived": "アーカイブ済みも表示",
-    "emptyTitle": "テンプレートはまだありません",
-    "unavailableBody": "テンプレートを表示できませんでした"
+    "emptyTitle": "テンプレートはまだありません"
   },
   "detail": {
     "title": "テンプレートの詳細",
     "basicsTitle": "名称とメモ",
     "basicsHint": "入力は自動で保存されます",
-    "notFoundTitle": "テンプレートが見つかりません",
-    "notFoundBody": "URL が正しくない可能性があります",
-    "unavailableBody": "テンプレートを表示できませんでした"
+    "notFoundTitle": "テンプレートが見つかりません"
   },
   "form": {
     "createLabel": "新しいテンプレート",
@@ -33,7 +30,7 @@
         "tooLong": "名称は {max} 文字以内で入力してください。"
       },
       "note": "メモは {max} 文字以内で入力してください。",
-      "server": "保存できない値があります"
+      "server": "保存できない値があります(入力を見直してください)。"
     }
   },
   "exercises": {

@@ -210,7 +210,7 @@ test.describe("/progress trends", () => {
       else await route.continue();
     });
     await page.goto("/progress");
-    const alert = nutrition(page).getByRole("alert").filter({ hasText: "推移を表示できませんでした" });
+    const alert = nutrition(page).getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
     await expect(alert).toBeVisible({ timeout: 20_000 });
     fail = false;
     await nutrition(page).getByRole("button", { name: "再試行" }).click();
@@ -331,7 +331,7 @@ test.describe("/progress trends", () => {
     });
     await page.goto("/progress");
     const links = page.getByTestId("exercise-progress-links");
-    const alert = links.getByRole("alert").filter({ hasText: "最近の種目を読み込めませんでした。" });
+    const alert = links.getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
     await expect(alert).toBeVisible({ timeout: 20_000 });
     fail = false;
     await links.getByRole("button", { name: "再試行" }).click();

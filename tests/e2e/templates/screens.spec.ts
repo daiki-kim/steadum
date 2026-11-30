@@ -121,7 +121,7 @@ test.describe("template list and creation", () => {
     let fail = true;
     await page.route("**/api/v1/workout-templates", (route) => (fail ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));
     await page.goto("/workouts/templates");
-    await expect(page.getByText("テンプレートを表示できませんでした")).toBeVisible();
+    await expect(page.getByText("通信できなかったため、内容を表示できませんでした。")).toBeVisible();
     fail = false;
     await page.getByRole("button", { name: "再試行" }).click();
     await expect(page.getByRole("list", { name: "テンプレート一覧" })).toContainText("Push");
@@ -136,7 +136,7 @@ test.describe("template detail", () => {
     let fail = true;
     await page.route(`**/api/v1/workout-templates/${template.id}`, (route) => (fail ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));
     await page.goto(`/workouts/templates/${template.id}`);
-    await expect(page.getByText("テンプレートを表示できませんでした")).toBeVisible();
+    await expect(page.getByText("通信できなかったため、内容を表示できませんでした。")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "テンプレートの詳細" })).toBeVisible();
     fail = false;
     await page.getByRole("button", { name: "再試行" }).click();

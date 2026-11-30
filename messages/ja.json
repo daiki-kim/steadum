@@ -48,7 +48,7 @@
     "title": "種目カタログ",
     "backToCatalog": "種目カタログへ戻る",
     "create": "種目を作成",
-    "newTitle": "種目を作成",
+    "newTitle": "新しい種目",
     "editTitle": "種目を編集",
     "detailTitle": "種目の詳細",
     "category": {
@@ -126,7 +126,6 @@
       "noMatchTitle": "条件に合う種目はありません",
       "noMatchBody": "検索語や絞り込みを変えてください",
       "clearFilters": "絞り込みを解除",
-      "unavailableBody": "通信できなかったため、種目を表示できませんでした。",
       "filtersLabel": "種目の検索と絞り込み",
       "filtersToggle": "絞り込み",
       "filtersToggleCount": "絞り込み({count})"
@@ -160,15 +159,13 @@
         "categoryRequired": "大分類を選んでください。",
         "equipmentRequired": "器具を選んでください。",
         "inUse": "記録に使われているため変更できません。",
-        "server": "この値は保存できませんでした(入力を見直してください)。"
+        "server": "保存できない値があります(入力を見直してください)。"
       }
     },
     "detail": {
       "commonNote": "共通の種目は編集できません",
       "archivedNote": "アーカイブ済み(過去の記録には表示されます)",
-      "notFoundTitle": "種目が見つかりません",
-      "notFoundBody": "削除されたか、アクセスできない種目です",
-      "unavailableBody": "通信できなかったため、種目を表示できませんでした。"
+      "notFoundTitle": "種目が見つかりません"
     },
     "archive": {
       "action": "アーカイブ",

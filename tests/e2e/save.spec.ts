@@ -223,7 +223,7 @@ test("field errors sit next to their input; a refused change is a page error", a
   await row.getByLabel("メニュー名").fill("x".repeat(81));
   await row.getByLabel("メニュー名").blur();
   await expect(row.getByRole("status").first()).toHaveAttribute("data-state", "validationError");
-  await expect(row.getByLabel("メニュー名")).toHaveAccessibleDescription("この値は保存できませんでした(入力を見直してください)。");
+  await expect(row.getByLabel("メニュー名")).toHaveAccessibleDescription("保存できない値です(入力を見直してください)。");
   await expect(pageErrors(page)).toHaveCount(0);
 
   // The record is deleted elsewhere: the next save is refused with 404, a page error.

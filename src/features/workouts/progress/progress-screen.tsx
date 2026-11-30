@@ -8,7 +8,7 @@ import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exe
 import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
 import { formatDay } from "@/shared/time";
 import { PROGRESS_RANGES, type ExerciseProgress, type ProgressRange } from "@/shared/workouts/progress";
-import { Card, EmptyState, Loading, SegmentedControl, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, NotFound, SegmentedControl, Unavailable } from "@/ui";
 
 import type { ChartValue } from "./chart";
 import { isKgMetric, metricFor, metricValues, METRICS, type ProgressMetric } from "./metrics";
@@ -197,15 +197,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
     return (
       <>
         <h1 className="ui-page-title">{t("fallbackTitle")}</h1>
-        <EmptyState
-          title={t("notFoundTitle")}
-          description={t("notFoundBody")}
-          action={
-            <Link className="ui-button ui-button--secondary" href={CATALOG_HREF}>
-              {t("catalogLink")}
-            </Link>
-          }
-        />
+        <NotFound title={t("notFoundTitle")} backHref={CATALOG_HREF} backLabel={t("catalogLink")} />
       </>
     );
   }
@@ -214,7 +206,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
       <>
         {back}
         <h1 className="ui-page-title">{t("fallbackTitle")}</h1>
-        <Unavailable description={t("unavailableBody")} onRetry={() => void query.refetch()} />
+        <Unavailable onRetry={() => void query.refetch()} />
       </>
     );
   }
@@ -245,7 +237,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
         <p className="wp-hint">{t(`metricHint.${metric!}`)}</p>
         <ProgressBody progress={progress} metric={metric!} range={shownRange} />
       </Card>
-      {query.isError ? <Unavailable description={t("unavailableBody")} onRetry={() => void query.refetch()} /> : null}
+      {query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}
     </>
   );
 }

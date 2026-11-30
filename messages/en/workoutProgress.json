@@ -4,10 +4,8 @@
   "backToExercise": "Back to the exercise",
   "archived": "Archived exercise",
   "loading": "Loading progress",
-  "unavailableBody": "Progress could not be loaded",
   "notFoundTitle": "Exercise not found",
-  "notFoundBody": "It was deleted or is not available to you",
-  "catalogLink": "Go to the exercise catalog",
+  "catalogLink": "Back to the exercise catalog",
   "rangeLabel": "Period",
   "range": {
     "30d": "30 days",

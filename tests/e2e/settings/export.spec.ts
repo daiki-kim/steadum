@@ -62,7 +62,7 @@ async function seedEverything(owner: string) {
 
 async function openSettings(page: Page) {
   await page.goto("/settings");
-  await expect(page.getByLabel("身長", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("身長(任意)", { exact: true })).toBeVisible();
 }
 
 test("the export button downloads one JSON file with every section and no shared catalog", async ({ page, context }) => {

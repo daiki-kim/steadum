@@ -130,7 +130,7 @@ test.describe("exercise catalog list", () => {
     await page.goto("/workouts/exercises");
     await expect(page.getByRole("status").filter({ hasText: "読み込み中" })).toBeVisible();
     release();
-    const unavailable = page.getByRole("alert").filter({ hasText: "種目を表示できませんでした" });
+    const unavailable = page.getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
     await expect(unavailable).toBeVisible();
     await expect(unavailable.getByRole("heading", { name: "表示できません" })).toBeVisible();
 

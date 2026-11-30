@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -21,6 +22,36 @@ export function EmptyState({ title, description, action, headingLevel = 2 }: Emp
       {description ? <p className="ui-empty__description">{description}</p> : null}
       {action ? <div className="ui-empty__action">{action}</div> : null}
     </div>
+  );
+}
+
+export type NotFoundProps = {
+  /** 「{thing}が見つかりません」 / "{Thing} not found". */
+  title: ReactNode;
+  /** The list the missing item belongs to. */
+  backHref: string;
+  backLabel: ReactNode;
+  headingLevel?: 2 | 3 | 4;
+};
+
+/**
+ * A detail screen whose item does not exist (deleted, unknown or someone
+ * else's: the same 404). One body for every screen (UI-2) and a way back to
+ * the list.
+ */
+export function NotFound({ title, backHref, backLabel, headingLevel }: NotFoundProps) {
+  const t = useTranslations("notFound");
+  return (
+    <EmptyState
+      title={title}
+      description={t("resourceBody")}
+      headingLevel={headingLevel}
+      action={
+        <Link className="ui-button ui-button--secondary" href={backHref}>
+          {backLabel}
+        </Link>
+      }
+    />
   );
 }
 

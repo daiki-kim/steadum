@@ -77,8 +77,6 @@
     "baseUnitHint": "作成後は変更できません",
     "baseUnitFixed": "基準単位は作成後に変更できません。",
     "nutrients": "栄養値({per})",
-    "required": "必須",
-    "optional": "任意",
     "servings": "換算候補",
     "create": "作成する",
     "save": "変更を保存",
@@ -100,7 +98,8 @@
         "tooLong": "表示名は {max} 文字以内で入力してください。"
       },
       "server": "保存できない値があります(入力を見直してください)。"
-    }
+    },
+    "optionalField": "{name}(任意)"
   },
   "servings": {
     "title": "換算候補",
@@ -119,7 +118,7 @@
     "moveDown": "「{label}」を下へ",
     "orderLabel": "換算候補の並び順",
     "deleteTitle": "「{label}」を削除しますか",
-    "deleteBody": "過去の食事記録は変わりません。",
+    "deleteBody": "削除しても過去の食事記録は変わりません(元に戻せません)。",
     "deleteConfirm": "削除する",
     "changed": "並べ替えを保存できませんでした(最新の並びを読み込みました)。",
     "deleted": "「{label}」を削除しました",
@@ -147,7 +146,6 @@
     "baseUnit": "基準単位",
     "nutrients": "栄養値({per})",
     "servings": "換算候補",
-    "notFoundTitle": "食品が見つかりません",
-    "notFoundBody": "削除されたか、表示できない食品です。"
+    "notFoundTitle": "食品が見つかりません"
   }
 }

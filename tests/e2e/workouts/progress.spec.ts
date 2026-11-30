@@ -215,7 +215,7 @@ test.describe("種目別プログレス", () => {
     let fail = true;
     await page.route("**/api/v1/exercises/*/progress*", (route) => (fail ? route.fulfill({ status: 500, body: "{}" }) : route.fallback()));
     await page.goto(progressUrl(bench));
-    await expect(page.locator(".ui-unavailable")).toContainText("プログレスを表示できませんでした");
+    await expect(page.locator(".ui-unavailable")).toContainText("通信できなかったため、内容を表示できませんでした。");
     fail = false;
     await page.getByRole("button", { name: "再試行" }).click();
     await expect(page.getByRole("heading", { name: "この期間の記録はありません" })).toBeVisible();
@@ -273,7 +273,7 @@ test.describe("履歴", () => {
     let fail = true;
     await page.route("**/api/v1/workout-history*", (route) => (fail ? route.fulfill({ status: 500, body: "{}" }) : route.fallback()));
     await page.reload();
-    await expect(page.locator(".ui-unavailable")).toContainText("履歴を表示できませんでした");
+    await expect(page.locator(".ui-unavailable")).toContainText("通信できなかったため、内容を表示できませんでした。");
     fail = false;
     await page.getByRole("button", { name: "再試行" }).click();
     await expect(page.locator(".wh-session")).toHaveCount(20);

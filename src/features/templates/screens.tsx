@@ -6,7 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
-import { Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, NotFound, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import type { Template } from "./model";
@@ -45,7 +45,7 @@ export function TemplateListScreen() {
   if (templates.isPending) {
     content = <Loading />;
   } else if (templates.isError && !templates.data) {
-    content = <Unavailable description={t("list.unavailableBody")} onRetry={() => void templates.refetch()} />;
+    content = <Unavailable onRetry={() => void templates.refetch()} />;
   } else if (templates.data!.length === 0) {
     content = (
       <EmptyState
@@ -119,18 +119,10 @@ export function TemplateDetailScreen({ id }: { id: string }) {
   if (query.isPending) {
     body = <Loading />;
   } else if (query.isError && !query.data) {
-    body = <Unavailable description={t("detail.unavailableBody")} onRetry={() => void query.refetch()} />;
+    body = <Unavailable onRetry={() => void query.refetch()} />;
   } else if (query.data === null || query.data === undefined) {
     body = (
-      <EmptyState
-        title={t("detail.notFoundTitle")}
-        description={t("detail.notFoundBody")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={TEMPLATES_HREF}>
-            {t("backToList")}
-          </Link>
-        }
-      />
+      <NotFound title={t("detail.notFoundTitle")} backHref={TEMPLATES_HREF} backLabel={t("backToList")} />
     );
   } else {
     const template = query.data;

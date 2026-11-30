@@ -7,5 +7,5 @@ export { NumberField, TextField, type NumberFieldProps, type TextFieldProps } fr
 export { Icon, type IconName } from "./icons";
 export { Logo, type LogoProps } from "./logo/logo";
 export { SegmentedControl, type SegmentOption, type SegmentedControlProps } from "./segmented-control";
-export { EmptyState, Loading, Unavailable, type EmptyStateProps, type UnavailableProps } from "./states";
+export { EmptyState, Loading, NotFound, Unavailable, type EmptyStateProps, type NotFoundProps, type UnavailableProps } from "./states";
 export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";

@@ -223,7 +223,7 @@ export function HeightField({ profile }: { profile: Profile }) {
   const field = useDecimalField(profile, "heightCm", label, isValidHeightCm, t("heightInvalid"));
   return (
     <div className="settings-field">
-      <NumberField id={BODY_FIELD_IDS.heightCm} label={label} unit="cm" hint={t("optionalHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <NumberField id={BODY_FIELD_IDS.heightCm} label={t("optionalField", { label })} unit="cm" value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => (value ? `${value} cm` : t("unset"))} />
     </div>
   );
@@ -235,7 +235,7 @@ export function ActivityFactorField({ profile }: { profile: Profile }) {
   const field = useDecimalField(profile, "activityFactor", label, isValidActivityFactor, t("activityFactorInvalid"));
   return (
     <div className="settings-field">
-      <NumberField id={BODY_FIELD_IDS.activityFactor} label={label} hint={t("activityFactorHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <NumberField id={BODY_FIELD_IDS.activityFactor} label={t("optionalField", { label })} hint={t("activityFactorHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
     </div>
   );
@@ -258,7 +258,7 @@ export function BirthDateField({ profile }: { profile: Profile }) {
   });
   return (
     <div className="settings-field">
-      <TextField id={BODY_FIELD_IDS.birthDate} type="date" label={label} hint={t("optionalHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <TextField id={BODY_FIELD_IDS.birthDate} type="date" label={t("optionalField", { label })} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
     </div>
   );

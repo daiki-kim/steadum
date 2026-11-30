@@ -10,7 +10,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { Button, Card, Dialog, EmptyState, Loading, TextField, Unavailable, useToast } from "@/ui";
+import { Button, Card, Dialog, EmptyState, Loading, NotFound, TextField, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -519,18 +519,10 @@ export function SessionScreen({ id }: { id: string }) {
   const back = session ? workoutDayHref(toLocalDate(new Date(session.startedAt), timeZone)) : WORKOUTS_HREF;
   let body: ReactNode;
   if (query.isPending) body = <Loading />;
-  else if (query.isError && !session) body = <Unavailable description={t("unavailableBody")} onRetry={() => void query.refetch()} />;
+  else if (query.isError && !session) body = <Unavailable onRetry={() => void query.refetch()} />;
   else if (!session)
     body = (
-      <EmptyState
-        title={t("notFoundTitle")}
-        description={t("notFoundBody")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={WORKOUTS_HREF}>
-            {t("backToWorkouts")}
-          </Link>
-        }
-      />
+      <NotFound title={t("notFoundTitle")} backHref={WORKOUTS_HREF} backLabel={t("backToWorkouts")} />
     );
   else body = <SessionBody session={session} />;
   return (

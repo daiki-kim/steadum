@@ -213,16 +213,6 @@
   }
 }
 
-.fd-mark {
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  font-weight: var(--weight-strong);
-}
-
-.fd-mark--required {
-  color: var(--color-accent);
-}
-
 .fd-select {
   appearance: none;
   padding-right: 36px;
