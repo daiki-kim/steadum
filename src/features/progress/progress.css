@@ -7,33 +7,20 @@
   margin-bottom: 24px;
 }
 
+/* The groups (UI-8) are 32px apart at every width, as on Today. */
 .pg-layout {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: 24px;
+  gap: 32px;
   min-width: 0;
 }
 
-.pg-maps,
-.pg-trends,
 .pg-side {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
   align-content: start;
-  gap: 16px;
+  gap: 32px;
   min-width: 0;
-}
-
-.pg-trends__head {
-  grid-template-columns: minmax(0, 1fr);
-  display: grid;
-  gap: 12px;
-}
-
-.pg-trends__title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: var(--weight-strong);
 }
 
 .pg-trends__cards {
@@ -402,16 +389,15 @@ a.pg-chart__dot:hover .pg-chart__mark {
 }
 
 @media (min-width: 1024px) {
-  .pg-trends__cards,
-  .pg-side {
+  .pg-trends__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
 
-  .pg-trends__head {
-    grid-template-columns: auto auto;
-    align-items: center;
-    justify-content: space-between;
+  .pg-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    align-items: start;
   }
 
   .pg-controls .ui-segment__options {

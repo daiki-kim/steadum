@@ -1,5 +1,9 @@
 {
   "trendsTitle": "推移",
+  "groups": {
+    "goal": "目標",
+    "exercises": "種目別"
+  },
   "rangeLabel": "グラフの期間",
   "range": {
     "30d": "30日",
@@ -68,7 +72,7 @@
     }
   },
   "exercises": {
-    "title": "種目別プログレス",
+    "title": "最近の種目",
     "empty": "完了したセッションはまだありません",
     "emptyAction": "筋トレを記録する",
     "open": "{name} のプログレス",

@@ -9,7 +9,7 @@ import { BodyGoalPanel } from "@/features/goals";
 import { CONTRIBUTIONS_QUERY_KEY, ContributionMaps } from "@/features/heatmap";
 import type { TrendNutrient } from "@/shared/nutrition-trend";
 import { PROGRESS_RANGES, type ProgressRange } from "@/shared/workouts/progress";
-import { SegmentedControl } from "@/ui";
+import { Section, SegmentedControl } from "@/ui";
 
 import { BodyTrendCard } from "./body-trend";
 import { ExerciseProgressLinks } from "./exercise-links";
@@ -70,18 +70,16 @@ export function ProgressScreen({ initialRange, initialNutrient }: ProgressScreen
   return (
     <>
       <h1 className="ui-page-title pg-title">{tPage("title")}</h1>
+      {/* Four groups (UI-8), each a short h2 over its cards: the maps, the trends (the period in the group's
+          header row), the goal and the recent exercises. One column on a phone in this order. */}
       <div className="pg-layout">
-        <section className="pg-maps" aria-labelledby="progress-maps-title">
-          <h2 className="sr-only" id="progress-maps-title">
-            {tPage("mapsTitle")}
-          </h2>
+        <Section title={tPage("mapsTitle")} className="pg-maps">
           <ContributionMaps headingLevel={3} />
-        </section>
-        <section className="pg-trends" aria-labelledby="progress-trends-title">
-          <div className="pg-trends__head">
-            <h2 className="pg-trends__title" id="progress-trends-title">
-              {t("trendsTitle")}
-            </h2>
+        </Section>
+        <Section
+          title={t("trendsTitle")}
+          className="pg-trends"
+          actions={
             <div className="pg-controls pg-controls--range">
               <SegmentedControl
                 label={t("rangeLabel")}
@@ -90,15 +88,20 @@ export function ProgressScreen({ initialRange, initialNutrient }: ProgressScreen
                 onChange={onRange}
               />
             </div>
-          </div>
+          }
+        >
           <div className="pg-trends__cards">
             <NutritionTrendCard period={period} range={range} nutrient={nutrient} onNutrient={onNutrient} />
             <BodyTrendCard period={period} range={range} />
           </div>
-        </section>
+        </Section>
         <div className="pg-side">
-          <BodyGoalPanel />
-          <ExerciseProgressLinks />
+          <Section title={t("groups.goal")} className="pg-goal">
+            <BodyGoalPanel headingLevel={3} />
+          </Section>
+          <Section title={t("groups.exercises")} className="pg-exercises-group">
+            <ExerciseProgressLinks />
+          </Section>
         </div>
       </div>
     </>

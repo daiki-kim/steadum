@@ -28,7 +28,7 @@ export function ContributionMaps({ kinds = CONTRIBUTION_KINDS, headingLevel = 2 
   const query = useQuery({ queryKey: CONTRIBUTIONS_QUERY_KEY, queryFn: fetchContributions });
 
   if (query.isPending) return <Loading label={t("loading")} />;
-  if (query.isError && !query.data) return <Unavailable onRetry={() => void query.refetch()} />;
+  if (query.isError && !query.data) return <Unavailable headingLevel={headingLevel} onRetry={() => void query.refetch()} />;
 
   const data = query.data!;
   return (
@@ -39,7 +39,7 @@ export function ContributionMaps({ kinds = CONTRIBUTION_KINDS, headingLevel = 2 
         </Card>
       ))}
       {/* A failed refetch keeps the last maps on screen and offers another try. */}
-      {query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}
+      {query.isError ? <Unavailable headingLevel={headingLevel} onRetry={() => void query.refetch()} /> : null}
     </div>
   );
 }

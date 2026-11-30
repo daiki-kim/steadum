@@ -196,7 +196,7 @@ export function TemplateList({ onStart, busy }: { onStart: (template: Template) 
   const templates = useTemplates();
   const summary = useTemplateExercisesSummary();
   if (templates.isPending) return <Loading />;
-  if (templates.isError) return <Unavailable onRetry={() => void templates.refetch()} />;
+  if (templates.isError) return <Unavailable headingLevel={4} onRetry={() => void templates.refetch()} />;
   const live = templates.data.filter((template) => !template.archived);
   if (live.length === 0) {
     return (

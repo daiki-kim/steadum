@@ -49,11 +49,15 @@
   background: var(--color-surface-low);
 }
 
+/* The three groups (UI-8): 32px apart at every width, as on Progress, so a group heading reads as the start of the
+   next group (from 1024px the 24px grid rows plus the groups' 8px top margin below). */
 .td-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 32px;
   align-items: start;
+  /* 24px under the header, as Progress's groups under its title. */
+  margin-top: 8px;
 }
 
 .td-column {
@@ -67,12 +71,6 @@
   .td-column {
     gap: 24px;
   }
-}
-
-.td-section-title {
-  margin: 0 0 12px;
-  font-family: var(--font-display-stack);
-  font-size: 1.125rem;
 }
 
 .td-subtitle {
@@ -205,33 +203,77 @@
 
 /* 1024px and wider: the reference's multi-column cards (DESIGN.md Layout). */
 @media (min-width: 1024px) {
+  /* Rows: the records' heading, the right column's two cards, the goal (under the right column), the goal across
+     both columns (--wide-goal), the maps. The left column spans the card rows and the goal's row, and that row takes
+     whatever height the left column needs beyond the right one (no gap opens between the right cards). */
   .td-grid {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 24px;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 24px;
+    row-gap: 24px;
   }
 
-  /* The right column's cards become items of this grid: the left column spans their rows, and the last row
-     takes whatever height the left column needs beyond the right one (no gap opens between the right cards). */
-  .td-grid {
-    grid-template-rows: auto auto minmax(0, 1fr);
+  /* The records group lends its rows and columns to the page grid (subgrid), so the goal group can sit in its
+     right column's last row while staying a group of its own (DOM order = reading order). */
+  .td-grid > .td-records {
+    grid-column: 1 / -1;
+    grid-row: 1 / span 4;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    /* The page grid's 24px: without it the subgrid would take .ui-section's own 16px gap (a subgrid uses its own gap
+       unless it is `normal`) and its cards would sit 16px apart, unlike the left column's 24px. */
+    gap: 24px;
+    /* Not stretched: the left column's own height is what the goal's placement measures. */
+    align-items: start;
+  }
+
+  /* The heading is 16px above the cards, as in the other groups (the subgrid's rows are 24px apart). */
+  .td-records > .ui-section__head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: -8px;
   }
 
   .td-column--main {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 2 / span 3;
   }
 
   .td-column--side {
     display: contents;
   }
 
-  .td-column--side > * {
+  .td-workout {
     grid-column: 2;
+    grid-row: 2;
   }
 
-  .td-grid--wide-goal .td-goal,
+  .td-body {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* 24px row gap + 8px: the groups stay 32px apart (useWideGoal counts this margin). */
+  .td-goal {
+    grid-column: 2;
+    grid-row: 4;
+    margin-top: 8px;
+  }
+
+  /* Across both columns the goal leaves row 4 empty in the right column; the body card spans it, so the records end
+     where the lower column ends and the goal starts 32px below it (an empty row would add its 24px gap). */
+  .td-grid--wide-goal .td-body {
+    grid-row: 3 / span 2;
+  }
+
+  .td-grid--wide-goal .td-goal {
+    grid-column: 1 / -1;
+    grid-row: 5;
+  }
+
   .td-maps {
     grid-column: 1 / -1;
+    margin-top: 8px;
   }
 }
 

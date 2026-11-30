@@ -41,7 +41,7 @@ export function BodyGoalPanel({ headingLevel = 2, className, variant = "full" }:
       {goals.isPending ? (
         <Loading />
       ) : !view ? (
-        <Unavailable onRetry={() => void goals.refetch()} />
+        <Unavailable headingLevel={headingLevel === 2 ? 3 : 4} onRetry={() => void goals.refetch()} />
       ) : view.active ? (
         <>
           <p className="goal-panel__target">{fmt.target(view.active)}</p>
@@ -59,7 +59,7 @@ export function BodyGoalPanel({ headingLevel = 2, className, variant = "full" }:
         </>
       )}
       {/* A failed refetch keeps the last figures but says they may be out of date. */}
-      {view && goals.isError ? <Unavailable onRetry={() => void goals.refetch()} /> : null}
+      {view && goals.isError ? <Unavailable headingLevel={headingLevel === 2 ? 3 : 4} onRetry={() => void goals.refetch()} /> : null}
       <p className="goal-disclaimer">{t("disclaimer")}</p>
     </Card>
   );

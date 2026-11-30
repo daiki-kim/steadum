@@ -178,11 +178,11 @@ export function NutritionTrendCard({ period, range, nutrient, onNutrient }: Nutr
       {query.isPending ? (
         <Loading label={t("loading")} />
       ) : !trend ? (
-        <Unavailable onRetry={() => void query.refetch()} />
+        <Unavailable headingLevel={4} onRetry={() => void query.refetch()} />
       ) : (
         <NutritionBody trend={trend} nutrient={nutrient} range={range} />
       )}
-      {trend && query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}
+      {trend && query.isError ? <Unavailable headingLevel={4} onRetry={() => void query.refetch()} /> : null}
       <p className="pg-links">
         <Link className="ui-button ui-button--secondary" href="/meals/targets">
           {t("nutrition.targetsLink")}
