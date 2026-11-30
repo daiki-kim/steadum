@@ -331,6 +331,17 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
     expect(indexOf(r.calls, /compose up/)).toBe(-1);
   });
 
+  it("backs up and deploys when the db runs with steadum_v1 but there is no app container (no rollback target)", SHELL, () => {
+    const r = release({ FAKE_RUNNING: "caddy db", FAKE_DBS: "steadum_v1" });
+    expect(r.status, r.stderr).toBe(0);
+    const backup = indexOf(r.calls, /^docker exec cid-db pg_dump .*steadum_v1/);
+    const up = indexOf(r.calls, /^docker compose up/);
+    expect(backup).toBeGreaterThan(indexOf(r.calls, /^docker pull/));
+    expect(up).toBeGreaterThan(backup);
+    expect(existsSync(path.join(host, "rollback"))).toBe(false);
+    expect(envFile()).toContain(`STEADUM_IMAGE=${NEW_IMAGE}`);
+  });
+
   it("deploys a fresh host (no containers, no data) without a backup or rollback target", SHELL, () => {
     const r = release({ FAKE_RUNNING: "", FAKE_NETWORKS: "" });
     expect(r.status, r.stderr).toBe(0);

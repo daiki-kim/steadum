@@ -111,10 +111,14 @@ project=steadum-production
 cd "$dir"
 legacy='@db:5432/steadum?'
 grep -qF "$legacy" compose.yaml || { echo "cutover: $dir/compose.yaml is not the pre-rebuild app's; nothing was changed" >&2; exit 1; }
-app="$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=app | head -n 1)"
+apps="$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=app)"
+app="${apps%%[[:space:]]*}"
 if [ -n "$app" ]; then
-  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | grep -qF "$legacy" \
-    || { echo "cutover: the app container is not the pre-rebuild app; nothing was changed" >&2; exit 1; }
+  app_env="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app")"
+  case "$app_env" in
+    *"$legacy"*) ;;
+    *) echo "cutover: the app container is not the pre-rebuild app; nothing was changed" >&2; exit 1 ;;
+  esac
 fi
 docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}  {{.Image}}  {{.Status}}'
 docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f
@@ -124,9 +128,10 @@ volume="${project}_postgres-data"
 if docker volume inspect "$volume" >/dev/null 2>&1; then
   docker volume rm "$volume"          # IRREVERSIBLE: deletes the old data
 fi
-if docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q postgres-data; then
-  echo "cutover: a postgres-data volume is still there; remove it (docker volume ls)" >&2; exit 1
-fi
+volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
+case "$volumes" in
+  *postgres-data*) echo "cutover: a postgres-data volume is still there; remove it (docker volume ls)" >&2; exit 1 ;;
+esac
 echo cutover-ok
 CUTOVER
 ```
