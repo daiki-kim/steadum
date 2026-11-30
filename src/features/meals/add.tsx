@@ -9,7 +9,7 @@ import { useSaveField } from "@/client/use-save-field";
 import type { QueueSnapshot } from "@/client/mutation-queue";
 import type { FoodBaseUnit } from "@/shared/foods";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
-import { Dialog, Loading, SegmentedControl, useToast } from "@/ui";
+import { Dialog, ListRow, Loading, SegmentedControl, useToast } from "@/ui";
 import { SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, newFoodHref, useFood, type Food } from "../foods";
@@ -200,17 +200,23 @@ export function PendingAddRow({ slot, draft }: { slot: string; draft: AddDraft }
   const label = t("add.label", { meal: t(`meal.${draft.meal}`), name });
   const field = useAddField(slot, label);
   return (
-    <li className="ml-entry ml-entry--pending" data-pending-add={slot}>
-      <p className="ml-entry__name">{t("add.pending", { name, quantity: new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(draft.quantity), unit: tFoods(`unit.${draft.unit}`) })}</p>
-      <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-      {field.state === "validationError" || field.state === "conflict" ? (
-        <p className="ui-field__error">
-          {field.error}{" "}
-          <button type="button" className="ui-save-status__action" aria-label={t("add.discard") + " " + label} onClick={field.discard}>
-            {t("add.discard")}
-          </button>
-        </p>
-      ) : null}
-    </li>
+    <ListRow
+      tone="pending"
+      data-pending-add={slot}
+      title={t("add.pending", { name, quantity: new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(draft.quantity), unit: tFoods(`unit.${draft.unit}`) })}
+      status={
+        <>
+          <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
+          {field.state === "validationError" || field.state === "conflict" ? (
+            <p className="ui-field__error">
+              {field.error}{" "}
+              <button type="button" className="ui-save-status__action" aria-label={t("add.discard") + " " + label} onClick={field.discard}>
+                {t("add.discard")}
+              </button>
+            </p>
+          ) : null}
+        </>
+      }
+    />
   );
 }

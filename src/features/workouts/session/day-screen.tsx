@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { dayNavigation } from "@/shared/time";
-import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, Loading, Unavailable } from "@/ui";
+import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { START_SLOT, useJobs } from "./jobs";
@@ -24,22 +23,16 @@ function SessionRow({ session }: { session: WorkoutSession }) {
   const stats = sessionStats(session);
   const name = session.name || ts("untitled");
   return (
-    <li>
-      <Link className="wk-day-row" href={sessionHref(session.id)}>
-        <span className="wk-day-row__name">{name}</span>
-        <span className="wk-day-row__meta">
-          <Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>
-          {format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}
-          {session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}
-        </span>
-        <span className="wk-day-row__meta">
-          {t("rowStats", { exercises: stats.exercises, sets: stats.workingSets })}
-          {stats.volumeKg > 0 ? ` · ${format.number(stats.volumeKg)} kg` : ""}
-          {stats.bodyweightReps > 0 ? ` · ${ts("summary.reps", { reps: stats.bodyweightReps })}` : ""}
-        </span>
-        <span className="wk-day-row__action">{session.status === "active" ? t("resume") : t("open")}</span>
-      </Link>
-    </li>
+    <ListRow
+      href={sessionHref(session.id)}
+      title={name}
+      aside={session.status === "active" ? t("resume") : t("open")}
+      meta={[
+        `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
+        `${t("rowStats", { exercises: stats.exercises, sets: stats.workingSets })}${stats.volumeKg > 0 ? ` · ${format.number(stats.volumeKg)} kg` : ""}${stats.bodyweightReps > 0 ? ` · ${ts("summary.reps", { reps: stats.bodyweightReps })}` : ""}`,
+      ]}
+      badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
+    />
   );
 }
 
@@ -125,11 +118,11 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
           ) : sessions.data.length === 0 ? (
             <EmptyState title={t("emptyTitle")} headingLevel={3} />
           ) : (
-            <ol className="wk-day-list" aria-label={t("listTitle")}>
+            <List ordered aria-label={t("listTitle")}>
               {sessions.data.map((session) => (
                 <SessionRow key={session.id} session={session} />
               ))}
-            </ol>
+            </List>
           )}
         </Card>
       </div>

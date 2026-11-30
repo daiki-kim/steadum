@@ -143,7 +143,7 @@ for (const size of WIDTHS) {
         await page.goto("/workouts");
         // The area nav (UX-1) above the day, the seeded session and template on the fixed day.
         await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "筋トレのメニュー" })).toBeVisible();
-        await expect(page.locator(".wk-day-row").first()).toBeVisible();
+        await expect(page.locator(".wk-day__list .ui-list-row").first()).toBeVisible();
         await expect(page.locator(".wk-template").first()).toBeVisible();
         // The shared day navigation (UX-11) on the fixed day, as today.
         await expect(page.locator(".ui-daynav time")).toHaveText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
@@ -154,7 +154,7 @@ for (const size of WIDTHS) {
       test("meals", async ({ page, context }) => {
         await seedOwner(page, context, locale);
         await page.goto("/meals");
-        await expect(page.locator(".ml-entry").first()).toBeVisible();
+        await expect(page.locator(".ml-meal .ui-list-row").first()).toBeVisible();
         await snapshot(page, `meals-${size.name}-${locale}.png`);
       });
 
@@ -198,7 +198,7 @@ for (const locale of LOCALES) {
     test("meals", async ({ page, context }) => {
       await seedOwner(page, context, locale);
       await page.goto("/meals");
-      await expect(page.locator(".ml-entry").first()).toBeVisible();
+      await expect(page.locator(".ml-meal .ui-list-row").first()).toBeVisible();
       const macros = page.locator(".ml-macros").first();
       await expect(macros).toBeVisible();
       // One column: every card starts at the same left edge.

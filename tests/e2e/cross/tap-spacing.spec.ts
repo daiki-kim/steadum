@@ -113,7 +113,7 @@ for (const width of [390, 1024]) {
           },
           {
             path: `/meals/${today}`,
-            ready: () => expect(page.locator('.ml-meal[data-meal="lunch"] .ml-entry')).toHaveCount(2),
+            ready: () => expect(page.locator('.ml-meal[data-meal="lunch"] .ui-list-row')).toHaveCount(2),
           },
           {
             path: `/workouts/sessions/${sessionId}`,

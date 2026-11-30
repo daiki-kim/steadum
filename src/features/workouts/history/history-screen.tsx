@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { Page } from "@/ui";
+import { Card, Page } from "@/ui";
 
 import { WorkoutHistoryList } from "./history-list";
 
@@ -11,7 +11,10 @@ export function WorkoutHistoryScreen() {
   const t = useTranslations("workoutHistory");
   return (
     <Page title={t("title")}>
-      <WorkoutHistoryList />
+      {/* The rows sit inside a card like every other list (UI-5). */}
+      <Card>
+        <WorkoutHistoryList />
+      </Card>
     </Page>
   );
 }

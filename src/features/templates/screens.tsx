@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
-import { Card, Checkbox, EmptyState, FloatingAction, Page, ResourceView } from "@/ui";
+import { Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import type { Template } from "./model";
@@ -22,15 +22,12 @@ function TemplateRow({ template }: { template: Template }) {
   const t = useTranslations("templates");
   const summary = useTemplateExercisesSummary();
   return (
-    <li>
-      <Link className="tp-row__target" href={templateHref(template.id)}>
-        <span className="tp-row__name">{template.name}</span>
-        <span className="tp-row__meta">
-          {template.exercises.length === 0 ? t("noExercises") : summary(template.exercises.map((exercise) => exercise.name))}
-        </span>
-        {template.archived ? <ArchivedBadge /> : null}
-      </Link>
-    </li>
+    <ListRow
+      title={template.name}
+      meta={template.exercises.length === 0 ? t("noExercises") : summary(template.exercises.map((exercise) => exercise.name))}
+      badges={template.archived ? <ArchivedBadge /> : undefined}
+      href={templateHref(template.id)}
+    />
   );
 }
 
@@ -60,11 +57,11 @@ export function TemplateListScreen() {
                 }
               />
             ) : (
-              <ul className="tp-list" aria-label={t("list.label")}>
+              <List columns={2} aria-label={t("list.label")}>
                 {list.map((template) => (
                   <TemplateRow key={template.id} template={template} />
                 ))}
-              </ul>
+              </List>
             )
           }
         </ResourceView>

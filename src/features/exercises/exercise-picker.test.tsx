@@ -81,7 +81,7 @@ describe("ExercisePicker", () => {
   it("leaves added exercises out with hideAdded", async () => {
     renderPicker(vi.fn(), "ja", { addedIds: ["a"], hideAdded: true });
     const list = await screen.findByRole("list", { name: "種目一覧" });
-    expect(within(list).getAllByRole("button").map((button) => button.getAttribute("aria-labelledby") && within(button).getByText(/./, { selector: ".ex-row__name" }).textContent)).toEqual(["Pull-Up"]);
+    expect(within(list).getAllByRole("button").map((button) => button.getAttribute("aria-labelledby") && within(button).getByText(/./, { selector: ".ui-list-row__title" }).textContent)).toEqual(["Pull-Up"]);
   });
 
   it("announces the result count only once typing has paused", async () => {

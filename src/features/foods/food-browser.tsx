@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
 import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
-import { Button, Checkbox, EmptyState, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
+import { Button, Checkbox, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
 import { FoodBadges, NutrientList, usePer100 } from "./parts";
@@ -38,25 +37,13 @@ function FoodRow({ food, action }: { food: Food; action: FoodRowAction }) {
   const per100 = usePer100();
   const name = foodName(food, locale);
   const calories = formatNutrient(food.calories, "calories", locale, { exact: true });
-  const body = (
-    <>
-      <span className="fd-row__name">{name}</span>
-      <span className="fd-row__meta">{calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories })}</span>
-      <FoodBadges food={food} />
-    </>
-  );
   return (
-    <li className="fd-row">
-      {action.kind === "link" ? (
-        <Link className="fd-row__target" href={action.href(food)}>
-          {body}
-        </Link>
-      ) : (
-        <button type="button" className="fd-row__target" aria-label={t("browser.select", { name })} onClick={() => action.onSelect(food)}>
-          {body}
-        </button>
-      )}
-    </li>
+    <ListRow
+      title={name}
+      meta={calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories })}
+      badges={<FoodBadges food={food} />}
+      {...(action.kind === "link" ? { href: action.href(food) } : { onSelect: () => action.onSelect(food), targetLabel: t("browser.select", { name }) })}
+    />
   );
 }
 
@@ -108,11 +95,11 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
             }
           />
         ) : (
-          <ul className="fd-list" aria-labelledby={listHeadingId} aria-busy={search.isPlaceholderData || undefined}>
+          <List columns={2} aria-labelledby={listHeadingId} aria-busy={search.isPlaceholderData || undefined}>
             {items.map((food) => (
               <FoodRow key={food.id} food={food} action={action} />
             ))}
-          </ul>
+          </List>
         )}
       </>
     );
@@ -197,7 +184,7 @@ function FoodPortion({
             {t("picker.selected")}
           </p>
           <p className="fd-portion__name">{foodName(food, locale)}</p>
-          <p className="fd-row__meta">{per100(food.baseUnit)}</p>
+          <p className="fd-meta">{per100(food.baseUnit)}</p>
         </div>
         {onBack ? (
           <Button variant="secondary" onClick={onBack}>

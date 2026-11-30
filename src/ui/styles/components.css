@@ -741,6 +741,178 @@ textarea {
   }
 }
 
+/* List rows (UI-5, audit P2): every list of the app, always inside a card. One padding (14px 16px),
+   one radius (the card's 8px), one surface a step above the card. The main part is the link or
+   button when the row opens or picks something; actions sit in one row at the end, under the content. */
+.ui-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A list being replaced by a newer search result. */
+.ui-list[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+@media (min-width: 1024px) {
+  .ui-list--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ui-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: background-color var(--motion-fast) ease;
+}
+
+/* An add not sent yet: no record exists, so the row sits back on the card's own surface with a line. */
+.ui-list-row--pending {
+  background: var(--color-surface-low);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+/* 8px between the slots, as margins so a slot with nothing to show (idle save states) can take none. */
+.ui-list-row > * + * {
+  margin-top: 8px;
+}
+
+.ui-list-row:has(> .ui-list-row__target:hover) {
+  background: var(--color-surface-high);
+}
+
+.ui-list-row__main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The target reaches over the row's padding, so the whole row (or its top part) is the tap target. */
+.ui-list-row__target {
+  box-sizing: border-box;
+  width: calc(100% + 32px);
+  min-height: var(--tap-target);
+  margin: -14px -16px 0;
+  padding: 14px 16px 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ui-list-row__target--alone {
+  margin-bottom: -14px;
+  padding-bottom: 14px;
+}
+
+.ui-list-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.ui-list-row__title {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.0625rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* A title that is a link of its own (a history date): body text with the grey underline (DESIGN.md Links). */
+.ui-list-row__title a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 4px;
+}
+
+.ui-list-row__title a:hover {
+  text-decoration-color: currentColor;
+}
+
+.ui-list-row__aside {
+  margin-left: auto;
+  font-family: var(--font-display-stack);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.ui-list-row__meta {
+  display: block;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.ui-list-row__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui-list-row__body,
+.ui-list-row__nested {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.ui-list-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The live regions stay mounted (so each state is announced) but idle ones take no room. */
+.ui-list-row__status {
+  display: grid;
+  gap: 6px;
+}
+
+.ui-list-row__status .ui-save-status[data-state="idle"] {
+  height: 0;
+  min-height: 0;
+}
+
+.ui-list-row > .ui-list-row__status:not(:has(> :not([data-state="idle"]))) {
+  gap: 0;
+  margin-top: 0;
+}
+
+.ui-list-row__editor {
+  display: grid;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-line);
+}
+
 /* Read-surface states */
 .ui-empty,
 .ui-unavailable {

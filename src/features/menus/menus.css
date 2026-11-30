@@ -75,34 +75,6 @@
   font-style: italic;
 }
 
-.mn-list {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-@media (min-width: 1024px) {
-  .mn-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.mn-row {
-  display: grid;
-  gap: 8px;
-  padding: 0 0 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.mn-row__actions {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 16px;
-}
-
 .mn-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -128,10 +100,6 @@
 
 .mn-amounts__inputs[hidden] {
   display: none;
-}
-
-.mn-choices {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .mn-amount-list,
@@ -163,8 +131,4 @@
 .mn-amounts__totals .ui-field__label,
 .mn-amounts__totals .ui-field__hint {
   margin: 0;
-}
-
-.mn-choice__totals {
-  padding: 0 16px;
 }

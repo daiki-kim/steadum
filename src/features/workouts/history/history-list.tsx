@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { exerciseProgressHref } from "@/features/exercises";
 import type { HistoryExercise, HistorySession } from "@/shared/workouts/progress";
 import { roundKg } from "@/shared/workouts/progress";
-import { Button, EmptyState, Loading, Unavailable } from "@/ui";
+import { Button, EmptyState, List, ListRow, Loading, Unavailable } from "@/ui";
 
 import { useWorkoutFormat } from "./format";
 import { useWorkoutHistory } from "./queries";
@@ -47,29 +47,29 @@ function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
 function SessionItem({ session, headingLevel }: { session: HistorySession; headingLevel: 2 | 3 }) {
   const t = useTranslations("workoutHistory");
   const { day, number } = useWorkoutFormat();
-  const Heading = `h${headingLevel}` as const;
   const hours = Math.floor(session.durationSeconds / 3600);
   const minutes = Math.floor((session.durationSeconds % 3600) / 60);
   const volume = roundKg(session.exercises.reduce((sum, e) => sum + (e.totalVolumeKg ?? 0), 0));
   const hasWeighted = session.exercises.some((e) => e.recordMode === "weighted" && e.workingSets > 0);
   return (
-    <li className="wh-session" data-session-id={session.id}>
-      <div className="wh-session__header">
-        <Heading className="wh-session__date">
-          <Link href={workoutDayHref(session.date)} aria-label={t("openDay", { date: day(session.date) })} prefetch={false}>
-            {day(session.date)}
-          </Link>
-        </Heading>
-        <span className="wh-session__duration">{t("duration", { hours, minutes })}</span>
-      </div>
-      <p className="wh-session__name">{session.name || t("untitled")}</p>
-      {hasWeighted ? <p className="wh-session__volume">{t("sessionVolume", { value: number(volume) })}</p> : null}
-      <ul className="wh-exercises">
-        {session.exercises.map((exercise, index) => (
-          <ExerciseLine key={index} exercise={exercise} />
-        ))}
-      </ul>
-    </li>
+    <ListRow
+      data-session-id={session.id}
+      titleAs={`h${headingLevel}`}
+      title={
+        <Link href={workoutDayHref(session.date)} aria-label={t("openDay", { date: day(session.date) })} prefetch={false}>
+          {day(session.date)}
+        </Link>
+      }
+      aside={t("duration", { hours, minutes })}
+      meta={[session.name || t("untitled"), hasWeighted ? t("sessionVolume", { value: number(volume) }) : null]}
+      nested={
+        <ul className="wh-exercises">
+          {session.exercises.map((exercise, index) => (
+            <ExerciseLine key={index} exercise={exercise} />
+          ))}
+        </ul>
+      }
+    />
   );
 }
 
@@ -103,11 +103,11 @@ export function WorkoutHistoryList({ headingLevel = 2 }: WorkoutHistoryListProps
   }
   return (
     <div className="wh-list">
-      <ul className="wh-sessions" aria-label={t("listLabel")}>
+      <List columns={2} aria-label={t("listLabel")}>
         {sessions.map((session) => (
           <SessionItem key={session.id} session={session} headingLevel={headingLevel} />
         ))}
-      </ul>
+      </List>
       {query.isError ? (
         <Unavailable onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />
       ) : null}

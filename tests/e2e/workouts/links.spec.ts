@@ -83,7 +83,7 @@ test.describe("between the workout screens (spec 6.6, 6.7)", () => {
     await expect(page).toHaveURL("/workouts/history");
 
     // A history date opens that day, and its session.
-    const items = page.locator(".wh-session");
+    const items = page.locator("li[data-session-id]");
     await expect(items).toHaveCount(2);
     await items.filter({ hasText: "胸の日A" }).getByRole("link", { name: /の記録を開く$/ }).click();
     await opensSession(page, dayA, sessionA, "胸の日A", "80");

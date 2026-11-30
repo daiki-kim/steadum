@@ -100,7 +100,7 @@ test.describe("exercise catalog list", () => {
     await category(page, "胸").click();
     await page.getByLabel("器具", { exact: true }).selectOption({ label: "ダンベル" });
     await expect(row(page, "Barbell Bench Press")).toHaveCount(0);
-    const names = await rows(page).locator(".ex-row__name").allTextContents();
+    const names = await rows(page).locator(".ui-list-row__title").allTextContents();
     expect(names.length).toBeGreaterThan(0);
     expect(names).toContain("Dumbbell Bench Press");
     expect(names).not.toContain("Barbell Bench Press");
@@ -111,7 +111,7 @@ test.describe("exercise catalog list", () => {
     await page.reload();
     await expect(category(page, "胸")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByLabel("器具", { exact: true })).toHaveValue("dumbbell");
-    await expect(rows(page).locator(".ex-row__name")).toHaveText(names);
+    await expect(rows(page).locator(".ui-list-row__title")).toHaveText(names);
 
     await expectTapTarget(category(page, "胸"));
     await expectTapTarget(page.getByLabel("器具", { exact: true }));

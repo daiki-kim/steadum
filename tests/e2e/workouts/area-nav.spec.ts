@@ -176,7 +176,7 @@ test.describe("short copy (copy rules)", () => {
     await page.goto("/workouts/templates");
     const row = page.getByRole("list", { name: "テンプレート一覧" }).getByRole("link", { name: /全身/ });
     await expect(row).toBeVisible();
-    await expect(row.locator(".tp-row__meta")).toHaveText(/^5 種目 · .+ · .+ · .+ ほか 2 件$/);
+    await expect(row.locator(".ui-list-row__meta")).toHaveText(/^5 種目 · .+ · .+ · .+ ほか 2 件$/);
 
     await page.goto("/workouts/history");
     await expect(page.getByRole("heading", { level: 1, name: "筋トレの履歴" })).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -64,6 +64,10 @@ export function UiFixtures() {
           </span>
           <Notice>共通の項目は編集できません</Notice>
           <FloatingAction href="/ui-fixtures">作成する</FloatingAction>
+          <List aria-label="行の一覧">
+            <ListRow title="行のリンク" meta="補足" href="/ui-fixtures" />
+            <ListRow title="行のボタン" meta="補足" onSelect={() => {}} actions={<Button variant="secondary">行の操作</Button>} />
+          </List>
         </Card>
         <AreaNav
           label="エリアのナビ"

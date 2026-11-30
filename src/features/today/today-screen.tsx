@@ -15,7 +15,7 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, EmptyState, Loading, Section, Unavailable } from "@/ui";
+import { Button, Card, EmptyState, List, Loading, Section, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -122,16 +122,16 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
           <h4 className="td-subtitle" id={`td-pending-${date}`}>
             {t("meals.pendingTitle")}
           </h4>
-          <ul className="ml-entries">
+          <List>
             {expansions.map((expansion) => (
               <li key={expansion.slot} className="td-pending__item">
                 <p className="td-muted">{tMeals("otherDays.where", { date: dateText(expansion.localDate), meal: tMeals(`meal.${expansion.meal}`) })}</p>
-                <ul className="ml-entries">
+                <List>
                   <PendingExpansionRow expansion={expansion} />
-                </ul>
+                </List>
               </li>
             ))}
-          </ul>
+          </List>
         </section>
       ) : null}
       <div className="td-card-actions">

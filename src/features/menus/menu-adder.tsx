@@ -14,7 +14,7 @@ import { foodName } from "@/features/foods/model";
 import type { MenuExpansion } from "@/shared/menus";
 import { defaultMealFor, ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, MEALS, type Meal } from "@/shared/nutrition";
 import { compareDate } from "@/shared/time";
-import { Button, EmptyState, Loading, Notice, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
+import { Button, EmptyState, List, ListRow, Loading, Notice, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { adjustedItems, expandPath, isAdjusted, menuExpandSlot, type Adjustments, type Menu } from "./model";
@@ -68,18 +68,19 @@ function MenuChoice({ menu, onSelect }: { menu: Menu; onSelect: (menu: Menu) => 
   const totalsId = useId();
   // The totals sit next to the button (a <dl> is not phrasing content) and describe it.
   return (
-    <li className="mn-row mn-choice">
-      <button type="button" className="fd-row__target" aria-label={t("adder.select", { name: menu.name })} aria-describedby={`${countId} ${totalsId}`} onClick={() => onSelect(menu)}>
-        <span className="fd-row__name">{menu.name}</span>
-        <span className="fd-row__meta" id={countId}>
-          {t("foodCount", { count: menu.items.length })}
-        </span>
-      </button>
-      {/* No label of its own: as the button's description its values are read, not a name. */}
-      <div className="mn-choice__totals" id={totalsId}>
-        <MenuTotals totals={menu.totals} />
-      </div>
-    </li>
+    <ListRow
+      title={menu.name}
+      meta={<span id={countId}>{t("foodCount", { count: menu.items.length })}</span>}
+      onSelect={() => onSelect(menu)}
+      targetLabel={t("adder.select", { name: menu.name })}
+      targetDescribedBy={`${countId} ${totalsId}`}
+      body={
+        // No label of its own: as the button's description its values are read, not a name.
+        <div id={totalsId}>
+          <MenuTotals totals={menu.totals} />
+        </div>
+      }
+    />
   );
 }
 
@@ -183,7 +184,7 @@ function MenuAmounts({
           <Heading className="fd-portion__name" id={titleId}>
             {menu.name}
           </Heading>
-          {menu.note ? <p className="fd-row__meta">{menu.note}</p> : null}
+          {menu.note ? <p className="fd-meta">{menu.note}</p> : null}
         </div>
         {onBack ? (
           <Button variant="secondary" onClick={onBack}>
@@ -324,11 +325,11 @@ export function MenuAdder({ date, initialMenuId, initialMeal, onAdded, headingLe
       ) : (
         <>
           {chosenId !== null ? <Notice>{t("adder.chosenGone")}</Notice> : null}
-          <ul className="fd-list mn-choices" aria-label={t("adder.listLabel")}>
+          <List aria-label={t("adder.listLabel")}>
             {items.map((menu) => (
               <MenuChoice key={menu.id} menu={menu} onSelect={(picked) => setChosenId(picked.id)} />
             ))}
-          </ul>
+          </List>
         </>
       );
   }

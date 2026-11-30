@@ -133,9 +133,9 @@ async function tabAndCollectOutlines(page: import("@playwright/test").Page, step
 
 test("every kind of control shows a focus outline when reached with Tab", async ({ page }) => {
   await page.goto("/ui-fixtures");
-  const seen = await tabAndCollectOutlines(page, 24);
-  // UI-3's parts too: the back link, the checkbox and the floating create action.
-  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a ←一覧へ戻る", "input[type=checkbox]", "a 作成する", "a エリアの記録", "a エリアの項目"];
+  const seen = await tabAndCollectOutlines(page, 30);
+  // UI-3's parts too: the back link, the checkbox and the floating create action; UI-5's list rows (a link, a button, a row action).
+  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a ←一覧へ戻る", "input[type=checkbox]", "a 作成する", "a 行のリンク", "button 行のボタン", "button 行の操作", "a エリアの記録", "a エリアの項目"];
   for (const kind of kinds) expect(seen.some((s) => s.label.includes(kind)), `reached ${kind}`).toBe(true);
   for (const { label, outline } of seen) {
     expect(outline, label).not.toMatch(/^none|\b0px$/);

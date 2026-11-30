@@ -96,7 +96,7 @@ test.describe("records on a day a time zone change made the future (spec 7.4, B-
     await editDialog(page).getByRole("button", { name: "訂正を保存" }).click();
     await expect(editDialog(page)).toHaveCount(0);
     await expect(row).toContainText("100 g");
-    await expect(row.locator(".ml-entry__kcal")).toHaveText("156 kcal");
+    await expect(row.locator(".ui-list-row__aside")).toHaveText("156 kcal");
   });
 });
 

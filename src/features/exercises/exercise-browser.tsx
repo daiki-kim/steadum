@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory } from "@/shared/exercises";
-import { Badge, Button, Checkbox, EmptyState, Loading, SegmentedControl, TextField, Unavailable, type BadgeTone } from "@/ui";
+import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, TextField, Unavailable, type BadgeTone } from "@/ui";
 
 import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, type Exercise, type ExerciseFilters } from "./model";
 import { useExerciseCatalog } from "./queries";
@@ -64,34 +63,14 @@ export function ExerciseBadges({ exercise, added = false, id }: { exercise: Exer
  */
 function ExerciseRow({ exercise, action, added }: { exercise: Exercise; action: ExerciseRowAction; added: boolean }) {
   const t = useTranslations("exercises");
-  const id = useId();
-  const nameId = `${id}-name`;
-  const metaId = `${id}-meta`;
-  const badgesId = `${id}-badges`;
-  const body = (
-    <>
-      <span className="ex-row__name" id={nameId}>
-        {exercise.name}
-      </span>
-      <span className="ex-row__meta" id={metaId}>
-        {t(`category.${exercise.category}`)} · {t(`equipment.${exercise.equipment}`)}
-      </span>
-      <ExerciseBadges exercise={exercise} added={added} id={badgesId} />
-    </>
-  );
-  const naming = { "aria-labelledby": nameId, "aria-describedby": `${metaId} ${badgesId}` };
   return (
-    <li className="ex-row">
-      {action.kind === "link" ? (
-        <Link className="ex-row__target" href={action.href(exercise)} {...naming}>
-          {body}
-        </Link>
-      ) : (
-        <button type="button" className="ex-row__target" onClick={() => action.onSelect(exercise)} {...naming}>
-          {body}
-        </button>
-      )}
-    </li>
+    <ListRow
+      title={exercise.name}
+      meta={`${t(`category.${exercise.category}`)} · ${t(`equipment.${exercise.equipment}`)}`}
+      badges={<ExerciseBadges exercise={exercise} added={added} />}
+      nameByTitle
+      {...(action.kind === "link" ? { href: action.href(exercise) } : { onSelect: () => action.onSelect(exercise) })}
+    />
   );
 }
 
@@ -199,11 +178,11 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
             }
           />
         ) : (
-          <ul className="ex-list" aria-labelledby={listHeadingId}>
+          <List columns={2} aria-labelledby={listHeadingId}>
             {matches.map((exercise) => (
               <ExerciseRow key={exercise.id} exercise={exercise} action={action} added={added.has(exercise.id)} />
             ))}
-          </ul>
+          </List>
         )}
       </>
     );
