@@ -1,5 +1,5 @@
 {
-  "id": "51b27c11-b10a-48fe-87e2-8935d1eee62d",
+  "id": "e12d1781-e738-44c2-82c9-1e46cb8655cc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -40,12 +40,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
+        "email": {
+          "name": "email",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         },
         "reauthenticated_at": {
           "name": "reauthenticated_at",
@@ -629,12 +628,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "category": {
           "name": "category",
           "type": "text",
@@ -770,10 +763,6 @@
         "exercise_catalog_slug_only_common": {
           "name": "exercise_catalog_slug_only_common",
           "value": "(\"exercises\".\"owner_id\" IS NULL) = (\"exercises\".\"catalog_slug\" IS NOT NULL)"
-        },
-        "exercise_common_requires_name_en": {
-          "name": "exercise_common_requires_name_en",
-          "value": "\"exercises\".\"owner_id\" IS NOT NULL OR \"exercises\".\"name_en\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
@@ -1652,13 +1641,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "locale": {
           "name": "locale",
           "type": "text",
@@ -1775,21 +1757,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_login_at": {
-          "name": "last_login_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -1853,12 +1822,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_en_snapshot": {
-          "name": "name_en_snapshot",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "record_mode_snapshot": {
           "name": "record_mode_snapshot",
           "type": "text",
@@ -1897,6 +1860,27 @@
         "workout_session_exercises_exercise_idx": {
           "name": "workout_session_exercises_exercise_idx",
           "columns": [
+            {
+              "expression": "exercise_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workout_session_exercises_owner_exercise_idx": {
+          "name": "workout_session_exercises_owner_exercise_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "exercise_id",
               "isExpression": false,

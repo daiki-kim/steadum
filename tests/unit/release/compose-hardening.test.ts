@@ -89,14 +89,14 @@ describe("database roles", () => {
     const url = new URL(env.DATABASE_URL!);
     expect(url.username).toBe("steadum_app");
     expect(url.password).toBe(ENV.POSTGRES_APP_PASSWORD);
-    expect(url.pathname).toBe("/steadum_v2");
+    expect(url.pathname).toBe("/steadum_v1");
   });
 
   it("bootstrap connects as the superuser on the same database", () => {
     const url = new URL(env.BOOTSTRAP_DATABASE_URL!);
     expect(url.username).toBe(services.db!.environment!.POSTGRES_USER);
     expect(url.password).toBe(ENV.POSTGRES_PASSWORD);
-    expect(url.pathname).toBe("/steadum_v2");
+    expect(url.pathname).toBe("/steadum_v1");
     expect(url.host).toBe(new URL(env.DATABASE_URL!).host);
   });
 

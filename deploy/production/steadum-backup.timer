@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Steadum PostgreSQL backup (steadum_v2)
+Description=Daily Steadum PostgreSQL backup (steadum_v1)
 
 [Timer]
 OnCalendar=*-*-* 03:00:00 UTC

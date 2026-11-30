@@ -261,7 +261,7 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
       /^docker compose version --short/,
       /^docker compose .*config --quiet/,
       new RegExp(`^docker pull ${NEW_IMAGE.replace(/[.]/g, "\\.")}`),
-      /^docker exec cid-db pg_dump .*steadum_v2/,
+      /^docker exec cid-db pg_dump .*steadum_v1/,
       /^aws s3 cp /,
       /^docker compose up -d --wait/,
       /^docker compose exec -T app /,
@@ -316,7 +316,7 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
   });
 
   it("does not touch the running stack when the backup fails", SHELL, () => {
-    const r = release({ FAKE_DUMP_FAIL: "steadum_v2" });
+    const r = release({ FAKE_DUMP_FAIL: "steadum_v1" });
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/backup/i);
     expect(indexOf(r.calls, /compose up|compose down/)).toBe(-1);
@@ -329,6 +329,17 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/not running/);
     expect(indexOf(r.calls, /compose up/)).toBe(-1);
+  });
+
+  it("backs up and deploys when the db runs with steadum_v1 but there is no app container (no rollback target)", SHELL, () => {
+    const r = release({ FAKE_RUNNING: "caddy db", FAKE_DBS: "steadum_v1" });
+    expect(r.status, r.stderr).toBe(0);
+    const backup = indexOf(r.calls, /^docker exec cid-db pg_dump .*steadum_v1/);
+    const up = indexOf(r.calls, /^docker compose up/);
+    expect(backup).toBeGreaterThan(indexOf(r.calls, /^docker pull/));
+    expect(up).toBeGreaterThan(backup);
+    expect(existsSync(path.join(host, "rollback"))).toBe(false);
+    expect(envFile()).toContain(`STEADUM_IMAGE=${NEW_IMAGE}`);
   });
 
   it("deploys a fresh host (no containers, no data) without a backup or rollback target", SHELL, () => {
@@ -381,66 +392,123 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
     });
   }
 
-  // REL-1: production starts on an empty steadum_v2 and the legacy app is no
-  // rollback target. The first cutover replaces the pre-rebuild stack
-  // (legacy-v1 compose.yaml, app on the `steadum` database) for good.
-  describe("first cutover from the pre-rebuild stack", () => {
-    const legacyHost: Env = { FAKE_PREV_DATABASE: "steadum", FAKE_BACKEND_IPRANGE: "", FAKE_DBS: "steadum" };
+  // REL-2: the cutover from the pre-rebuild stack stops it and removes its db
+  // volume by hand (the legacy data is deleted, nothing is carried over), so
+  // `make release` finds a host with no containers and no volume, and
+  // creates an empty steadum_v1. The legacy app is never a rollback target.
+  describe("cutover from the pre-rebuild stack (stack stopped, db volume removed)", () => {
     beforeEach(() => {
+      // The pre-rebuild files stay on the host after `docker compose down`.
       writeFileSync(path.join(host, "compose.yaml"), LEGACY_COMPOSE);
     });
 
-    it("replaces the legacy stack without keeping it as a rollback target or backing up the legacy database", SHELL, () => {
-      const r = release(legacyHost);
+    for (const [label, env] of [
+      ["the pre-rebuild app is still running", {}],
+      ["the pre-rebuild app runs from a tag", { FAKE_PREV_IMAGE: "ghcr.io/example/steadum:latest" }],
+      ["only the pre-rebuild app's container is left (stopped)", { FAKE_RUNNING: "", FAKE_STOPPED: "app" }],
+    ] as const) {
+      it(`refuses, changing nothing, while ${label} (its DATABASE_URL names the legacy database)`, SHELL, () => {
+        const r = release({ FAKE_PREV_DATABASE: "steadum", FAKE_DBS: "steadum", FAKE_BACKEND_IPRANGE: "", ...env });
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/the app container uses the database steadum, not steadum_v1/);
+        expect(r.stderr).toMatch(/stop the stack and remove the db volume first/);
+        expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down|volume rm/)).toBe(-1);
+        expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(LEGACY_COMPOSE);
+        expect(envFile()).toContain(`STEADUM_IMAGE=${PREV_IMAGE}`);
+        expect(existsSync(path.join(host, "rollback"))).toBe(false);
+      });
+    }
+
+    it("does not print the app container's DATABASE_URL (its password) when it refuses", SHELL, () => {
+      const r = release({ FAKE_PREV_DATABASE_URL: "postgres://steadum:se/cr/et@other:5432/steadum?sslmode=disable" });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/the app container uses the database \(unknown\), not steadum_v1/);
+      expect(r.stderr + r.stdout).not.toContain("se/cr/et");
+    });
+
+    // REL-2 review: a volume the new db container initialised always has
+    // steadum_v1 (POSTGRES_DB), so a running db without it and no installed
+    // release is the pre-rebuild volume; deploying would put steadum_v1 next
+    // to the legacy data.
+    for (const [label, env] of [
+      ["caddy and db run (the legacy app container was removed)", { FAKE_RUNNING: "caddy db", FAKE_DBS: "steadum" }],
+      ["only the db runs", { FAKE_RUNNING: "db", FAKE_DBS: "steadum" }],
+      ["the db runs with no application database at all", { FAKE_RUNNING: "db", FAKE_DBS: "" }],
+    ] as const) {
+      it(`refuses, changing nothing, when ${label} and steadum_v1 is missing without an installed release`, SHELL, () => {
+        const r = release({ FAKE_VOLUMES: "steadum-production_postgres-data", ...env });
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/the db is running without steadum_v1 and no release is installed.*remove the db volume first/);
+        expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
+        expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(LEGACY_COMPOSE);
+        expect(envFile()).toContain(`STEADUM_IMAGE=${PREV_IMAGE}`);
+      });
+    }
+
+    it("refuses, changing nothing, when an app container exists without any db container or db volume", SHELL, () => {
+      const r = release({ FAKE_RUNNING: "app", FAKE_VOLUMES: "" });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/an app container exists but there is no db container and no db volume/);
+      expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
+    });
+
+    const wiped: Env = { FAKE_RUNNING: "", FAKE_VOLUMES: "", FAKE_NETWORKS: "" };
+
+    it("deploys the wiped host as a fresh host: no backup, no rollback target, the new files installed", SHELL, () => {
+      const r = release(wiped);
       expect(r.status, r.stderr).toBe(0);
-      expect(r.stderr).toMatch(/predates the rebuild .*not a rollback target/);
-      expect(r.stderr).toMatch(/steadum_v2 does not exist yet/);
-      expect(indexOf(r.calls, /pg_dump/)).toBe(-1);
+      expect(r.stderr).toMatch(/fresh host \(no db container, no db volume\): no backup to take/);
+      expect(r.stderr).toMatch(/no app container: there is no rollback target/);
+      expect(indexOf(r.calls, /pg_dump|compose down/)).toBe(-1);
+      expect(indexOf(r.calls, /^docker compose up/)).toBeGreaterThanOrEqual(0);
       expect(existsSync(path.join(host, "rollback"))).toBe(false);
-      expect(existsSync(path.join(host, "rollback-legacy-v1"))).toBe(false);
-      const down = indexOf(r.calls, /^docker compose down/);
-      const up = indexOf(r.calls, /^docker compose up/);
-      expect(down).toBeGreaterThanOrEqual(0);
-      expect(up).toBeGreaterThan(down);
-      expect(r.calls[down]).not.toMatch(/ -v\b|--volumes/);
+      expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(readFileSync(path.join(root, "deploy/production/compose.yaml"), "utf8"));
       expect(envFile()).toContain(`STEADUM_IMAGE=${NEW_IMAGE}`);
+    });
+
+    it("refuses, changing nothing, when the containers are gone but the db volume was not removed", SHELL, () => {
+      const r = release({ ...wiped, FAKE_VOLUMES: "steadum-production_postgres-data" });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/the db is not running but its container or volume exists.*remove the db volume/);
+      expect(indexOf(r.calls, /pg_dump|compose up|compose down/)).toBe(-1);
+      expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(LEGACY_COMPOSE);
     });
 
     it("removes a stale rollback snapshot so no manual rollback can bring the legacy stack back", SHELL, () => {
       mkdirSync(path.join(host, "rollback"));
       writeFileSync(path.join(host, "rollback/compose.yaml"), LEGACY_COMPOSE);
       writeFileSync(path.join(host, "rollback/release.env"), `STEADUM_IMAGE=${PREV_IMAGE}\nRELEASE_SHA=${PREV_RELEASE}\n`);
-      const r = release(legacyHost);
+      const r = release(wiped);
       expect(r.status, r.stderr).toBe(0);
+      expect(r.stderr).toMatch(/removed the stale rollback snapshot/);
       expect(existsSync(path.join(host, "rollback"))).toBe(false);
     });
 
     it("does not roll back to the legacy stack when the new stack fails", SHELL, () => {
-      const r = release({ ...legacyHost, FAKE_BAD_IMAGE: NEW_IMAGE });
+      mkdirSync(path.join(host, "rollback"));
+      writeFileSync(path.join(host, "rollback/compose.yaml"), LEGACY_COMPOSE);
+      writeFileSync(path.join(host, "rollback/release.env"), `STEADUM_IMAGE=${PREV_IMAGE}\nRELEASE_SHA=${PREV_RELEASE}\n`);
+      const r = release({ ...wiped, FAKE_BAD_IMAGE: NEW_IMAGE });
       expect(r.status).not.toBe(0);
       expect(r.stderr).toMatch(/no previous release to roll back to/);
       expect(r.stderr).not.toMatch(/rolled back to/);
       const ups = r.calls.filter((c) => c.startsWith("docker compose up"));
       expect(ups).toHaveLength(1);
       expect(ups[0]).toContain(`image=${NEW_IMAGE}`);
-      expect(r.calls.some((c) => c.includes(`image=${PREV_IMAGE}`) && c.startsWith("docker compose up"))).toBe(false);
+      expect(existsSync(path.join(host, "rollback"))).toBe(false);
       expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).not.toBe(LEGACY_COMPOSE);
     });
+  });
 
-    it("accepts a legacy app running from a tag (it is never rolled back to)", SHELL, () => {
-      const r = release({ ...legacyHost, FAKE_PREV_IMAGE: "ghcr.io/example/steadum:latest" });
-      expect(r.status, r.stderr).toBe(0);
-      expect(existsSync(path.join(host, "rollback"))).toBe(false);
-    });
-
-    it("refuses, changing nothing, when a new-app release is installed but steadum_v2 is missing", SHELL, () => {
+  describe("the app database of an installed release", () => {
+    it("refuses, changing nothing, when a new-app release is installed but steadum_v1 is missing", SHELL, () => {
       // e.g. while backup-restore.md §5 has renamed the database.
       const compose = readFileSync(path.join(host, "compose.yaml"), "utf8");
-      const r = release({ FAKE_DBS: "steadum_v2_broken_x" });
+      const r = release({ FAKE_DBS: "steadum_v1_broken_x" });
       expect(r.status).not.toBe(0);
-      expect(r.stderr).toMatch(/release of the new app is installed but steadum_v2 does not exist/);
+      expect(r.stderr).toMatch(/release of the new app is installed but steadum_v1 does not exist/);
       expect(r.stderr).toMatch(/STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1/);
-      expect(indexOf(r.calls, /pg_dump|compose up|compose down/)).toBe(-1);
+      expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
       expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(compose);
       expect(envFile()).toContain(`STEADUM_IMAGE=${PREV_IMAGE}`);
       expect(existsSync(path.join(host, "rollback"))).toBe(false);
@@ -450,7 +518,7 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
       const r = release({ FAKE_DBS: "", STEADUM_DEPLOY_WITHOUT_APP_DATABASE: "1" });
       expect(r.status, r.stderr).toBe(0);
       expect(r.calls.some((c) => /^ssh .*STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1 bash .*remote-deploy\.sh/.test(c))).toBe(true);
-      expect(r.stderr).toMatch(/STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1: deploying without steadum_v2/);
+      expect(r.stderr).toMatch(/STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1: deploying without steadum_v1/);
       expect(indexOf(r.calls, /pg_dump/)).toBe(-1);
       expect(indexOf(r.calls, /^docker compose up/)).toBeGreaterThanOrEqual(0);
       // The installed release stays the rollback target.
@@ -458,7 +526,7 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
     });
 
     it("keeps the previous release of the new app as the rollback target on the next release", SHELL, () => {
-      const r = release({ FAKE_DBS: "steadum_v2\nsteadum" });
+      const r = release({ FAKE_DBS: "steadum_v1" });
       expect(r.status, r.stderr).toBe(0);
       expect(readFileSync(path.join(host, "rollback/release.env"), "utf8")).toBe(`STEADUM_IMAGE=${PREV_IMAGE}\nRELEASE_SHA=${PREV_RELEASE}\n`);
       expect(r.calls.filter((c) => c.includes("pg_dump"))).toHaveLength(1);
@@ -560,8 +628,8 @@ describe("lib.sh helpers", () => {
 
   it("container_database reads the name after @db:5432/, even when the password contains '/'", SHELL, () => {
     for (const [url, name] of [
-      ["postgres://steadum:pw@db:5432/steadum_v2?sslmode=disable", "steadum_v2"],
-      ["postgres://steadum:se/cr/et@db:5432/steadum_v2?sslmode=disable", "steadum_v2"],
+      ["postgres://steadum:pw@db:5432/steadum_v1?sslmode=disable", "steadum_v1"],
+      ["postgres://steadum:se/cr/et@db:5432/steadum_v1?sslmode=disable", "steadum_v1"],
       ["postgres://steadum:a/b@db:5432/steadum?sslmode=disable", "steadum"],
     ] as const) {
       const r = containerDatabase(url);
@@ -571,22 +639,11 @@ describe("lib.sh helpers", () => {
   });
 
   it("container_database prints nothing (no part of the URL) when there is no plain database name", SHELL, () => {
-    for (const url of ["postgres://steadum:se/cr/et@other:5432/steadum_v2", "postgres://steadum:se/cr/et@db:5432/Bad-Name", "not a url se/cr/et"]) {
+    for (const url of ["postgres://steadum:se/cr/et@other:5432/steadum_v1", "postgres://steadum:se/cr/et@db:5432/Bad-Name", "not a url se/cr/et"]) {
       const r = containerDatabase(url);
       expect(r.stdout).toBe("");
       expect(r.stdout + r.stderr).not.toContain("se/cr/et");
     }
-  });
-
-  it("drop-legacy-database.sh does not print the running app's DATABASE_URL when it refuses", SHELL, () => {
-    const r = run(path.join(repo, "deploy/release/drop-legacy-database.sh"), [], {
-      STEADUM_DIR: host,
-      STEADUM_DROP_LEGACY_DATABASE: "steadum",
-      FAKE_PREV_DATABASE_URL: "postgres://steadum:se/cr/et@db:5432/steadum?sslmode=disable",
-    });
-    expect(r.status).not.toBe(0);
-    expect(r.stderr).toMatch(/does not use steadum_v2/);
-    expect(r.stdout + r.stderr).not.toContain("se/cr/et");
   });
 
   it("env_file_set leaves the file untouched when it cannot be read", SHELL, () => {
@@ -629,48 +686,48 @@ describe("backup-production.sh", () => {
   const backup = () => path.join(repo, "deploy/release/backup-production.sh");
   const files = () => (existsSync(path.join(host, "backups")) ? readdirSync(path.join(host, "backups")).sort() : []);
 
-  it("dumps steadum_v2 only (never the legacy steadum database) and uploads it with its checksum", SHELL, () => {
-    const r = run(backup(), [], { STEADUM_DIR: host });
+  it("dumps steadum_v1 only (never another database on the cluster) and uploads it with its checksum", SHELL, () => {
+    const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DBS: "steadum_v1\nsteadum_v1_broken_x" });
     expect(r.status, r.stderr).toBe(0);
     const names = files();
-    expect(names.filter((n) => /^steadum_v2-\d{8}T\d{6}Z\.sql\.gz$/.test(n))).toHaveLength(1);
-    expect(names.filter((n) => n.startsWith("steadum-"))).toEqual([]);
+    expect(names.filter((n) => /^steadum_v1-\d{8}T\d{6}Z\.sql\.gz$/.test(n))).toHaveLength(1);
+    expect(names.filter((n) => !n.startsWith("steadum_v1-"))).toEqual([]);
     expect(names.filter((n) => n.endsWith(".sha256"))).toHaveLength(1);
     expect(names.some((n) => n.endsWith(".partial"))).toBe(false);
     const dumps = r.calls.filter((c) => c.includes(" pg_dump "));
     expect(dumps).toHaveLength(1);
-    expect(dumps[0]).toMatch(/--dbname steadum_v2 /);
+    expect(dumps[0]).toMatch(/--dbname steadum_v1 /);
     const uploads = r.calls.filter((c) => c.startsWith("aws s3 cp"));
     expect(uploads).toHaveLength(2);
     expect(uploads.every((c) => c.includes("s3://steadum-backups/postgres/") && c.includes("--sse AES256"))).toBe(true);
-    const sum = spawnSync("sha256sum", ["-c", names.find((n) => n.startsWith("steadum_v2") && n.endsWith(".sha256"))!], {
+    const sum = spawnSync("sha256sum", ["-c", names.find((n) => n.startsWith("steadum_v1") && n.endsWith(".sha256"))!], {
       cwd: path.join(host, "backups"),
       encoding: "utf8",
     });
     expect(sum.status).toBe(0);
-    const dump = spawnSync("gzip", ["-dc", path.join(host, "backups", names.find((n) => /^steadum_v2.*gz$/.test(n))!)], { encoding: "utf8" });
-    expect(dump.stdout).toContain("-- dump of steadum_v2");
+    const dump = spawnSync("gzip", ["-dc", path.join(host, "backups", names.find((n) => /^steadum_v1.*gz$/.test(n))!)], { encoding: "utf8" });
+    expect(dump.stdout).toContain("-- dump of steadum_v1");
   });
 
   for (const dbs of ["steadum", ""]) {
-    it(`fails without dumping or uploading when steadum_v2 does not exist (databases: '${dbs}')`, SHELL, () => {
+    it(`fails without dumping or uploading when steadum_v1 does not exist (databases: '${dbs}')`, SHELL, () => {
       const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DBS: dbs });
       expect(r.status).not.toBe(0);
-      expect(r.stderr).toMatch(/steadum_v2 does not exist/);
+      expect(r.stderr).toMatch(/steadum_v1 does not exist/);
       expect(r.calls.some((c) => c.includes("pg_dump"))).toBe(false);
       expect(r.calls.some((c) => c.startsWith("aws "))).toBe(false);
     });
   }
 
   it("fails without uploading or leaving partial files when pg_dump fails", SHELL, () => {
-    const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DUMP_FAIL: "steadum_v2" });
+    const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DUMP_FAIL: "steadum_v1" });
     expect(r.status).not.toBe(0);
     expect(r.calls.some((c) => c.startsWith("aws "))).toBe(false);
     expect(files()).toEqual([]);
   });
 
   it("fails when the dump does not end with pg_dump's completion marker", SHELL, () => {
-    const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DUMP_INCOMPLETE: "steadum_v2" });
+    const r = run(backup(), [], { STEADUM_DIR: host, FAKE_DUMP_INCOMPLETE: "steadum_v1" });
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/incomplete/);
     expect(files().filter((n) => n.endsWith(".sql.gz"))).toEqual([]);
@@ -703,65 +760,20 @@ describe("backup-production.sh", () => {
   });
 });
 
-describe("drop-legacy-database.sh", () => {
-  const drop = () => path.join(repo, "deploy/release/drop-legacy-database.sh");
-  // A function: `host` is set per test in beforeEach.
-  const confirmed = (): Env => ({ STEADUM_DIR: host, STEADUM_DROP_LEGACY_DATABASE: "steadum" });
-  const drops = (calls: string[]) => calls.filter((c) => c.includes("DROP DATABASE"));
+describe("host scripts installed by a release", () => {
+  const scripts = ["backup-production.sh", "lib.sh", "restore-backup.sh", "rollback-production.sh"];
 
-  it("drops the legacy steadum database once the new app on steadum_v2 is live, and nothing else", SHELL, () => {
-    const r = run(drop(), [], confirmed());
-    expect(r.status, r.stderr).toBe(0);
-    expect(drops(r.calls)).toHaveLength(1);
-    expect(drops(r.calls)[0]).toMatch(/^docker exec cid-db psql .*-d postgres .*DROP DATABASE steadum \|/);
-    expect(r.stderr).toMatch(/database steadum dropped/);
-    // The app was checked first; the drop happens after the connection count.
-    const ready = indexOf(r.calls, /^docker exec cid-app node /);
-    const count = indexOf(r.calls, /pg_stat_activity/);
-    expect(ready).toBeGreaterThanOrEqual(0);
-    expect(count).toBeGreaterThan(ready);
-    expect(indexOf(r.calls, /DROP DATABASE/)).toBeGreaterThan(count);
-    expect(r.calls.some((c) => /pg_dump|compose (up|down)|volume rm|DROP DATABASE steadum_v2/.test(c))).toBe(false);
-  });
-
-  it("is a no-op when steadum is already gone", SHELL, () => {
-    const r = run(drop(), [], { ...confirmed(), FAKE_DBS: "steadum_v2" });
-    expect(r.status, r.stderr).toBe(0);
-    expect(r.stderr).toMatch(/does not exist; nothing to do/);
-    expect(drops(r.calls)).toEqual([]);
-  });
-
-  for (const [label, env, message] of [
-    ["the confirmation is missing", { STEADUM_DROP_LEGACY_DATABASE: undefined }, /STEADUM_DROP_LEGACY_DATABASE=steadum/],
-    ["the confirmation names another database", { STEADUM_DROP_LEGACY_DATABASE: "steadum_v2" }, /STEADUM_DROP_LEGACY_DATABASE=steadum/],
-    ["the db is not running", { FAKE_RUNNING: "caddy app" }, /db container/],
-    ["the app is not running", { FAKE_RUNNING: "caddy db" }, /app container/],
-    ["the running app still uses the legacy database", { FAKE_PREV_DATABASE: "steadum" }, /does not use steadum_v2/],
-    ["the app is not ready", { FAKE_APP_READY_STATUS: "1" }, /not ready/],
-    ["steadum_v2 does not exist", { FAKE_DBS: "steadum" }, /steadum_v2 does not exist/],
-    ["a client is connected to steadum", { FAKE_CONNECTIONS: "2" }, /2 connection\(s\) to steadum/],
-  ] as const) {
-    it(`refuses without dropping anything when ${label}`, SHELL, () => {
-      const r = run(drop(), [], { ...confirmed(), ...env });
-      expect(r.status).not.toBe(0);
-      expect(r.stderr).toMatch(message);
-      expect(drops(r.calls)).toEqual([]);
-    });
-  }
-
-  it("fails when DROP DATABASE fails or the database is still listed afterwards", SHELL, () => {
-    const failed = run(drop(), [], { ...confirmed(), FAKE_DROP_STATUS: "1" });
-    expect(failed.status).not.toBe(0);
-    expect(failed.stderr).toMatch(/DROP DATABASE steadum failed/);
-    const ignored = run(drop(), [], { ...confirmed(), FAKE_DROP_IGNORED: "1" });
-    expect(ignored.status).not.toBe(0);
-    expect(ignored.stderr).toMatch(/still listed/);
-  });
-
-  it("is shipped in the release bundle and installed next to the other host scripts", SHELL, () => {
+  it("are exactly the backup, restore and rollback scripts and lib.sh (REL-2: no legacy-database script)", SHELL, () => {
     const r = release();
     expect(r.status, r.stderr).toBe(0);
-    expect(existsSync(path.join(host, "releases/drop-legacy-database.sh"))).toBe(true);
+    const installed = readdirSync(path.join(host, "releases"), { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort();
+    expect(installed).toEqual(scripts);
+    const bundle = readdirSync(path.join(host, "releases", sha)).sort();
+    expect(bundle.filter((name) => name.endsWith(".sh"))).toEqual([...scripts, "remote-deploy.sh"].sort());
+    expect(existsSync(path.join(repo, "deploy/release/drop-legacy-database.sh"))).toBe(false);
   });
 });
 
@@ -770,7 +782,7 @@ describe("restore-backup.sh guards", () => {
   let dump: string;
 
   beforeEach(() => {
-    dump = path.join(host, "steadum_v2-20261128T000000Z.sql.gz");
+    dump = path.join(host, "steadum_v1-20261128T000000Z.sql.gz");
     spawnSync("bash", ["-c", `printf 'select 1;\\n' | gzip > '${dump}' && cd '${host}' && sha256sum '${path.basename(dump)}' > '${path.basename(dump)}.sha256'`]);
   }, SHELL.timeout);
 
@@ -784,7 +796,7 @@ describe("restore-backup.sh guards", () => {
 
   for (const url of [
     "postgres://steadum:pw@db:5432/steadum_restore_check",
-    "postgres://steadum:pw@127.0.0.1:5432/steadum_v2",
+    "postgres://steadum:pw@127.0.0.1:5432/steadum_v1",
   ]) {
     it(`refuses a target that is not a local disposable database (${url})`, SHELL, () => {
       const r = run(restore(), [], { BACKUP_FILE: dump, RESTORE_TARGET_DATABASE_URL: url, STEADUM_RESTORE_REHEARSAL: "1", PSQL: "false" });

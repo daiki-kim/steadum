@@ -4,7 +4,7 @@ import { databaseNameFromUrl, maintenanceUrl } from "../../deploy/container/boot
 
 describe("container bootstrap URL handling", () => {
   it("reads the target database name from DATABASE_URL", () => {
-    expect(databaseNameFromUrl("postgres://u:p@db:5432/steadum_v2?sslmode=disable")).toBe("steadum_v2");
+    expect(databaseNameFromUrl("postgres://u:p@db:5432/steadum_v1?sslmode=disable")).toBe("steadum_v1");
   });
 
   it("rejects a URL without a database name", () => {
@@ -16,7 +16,7 @@ describe("container bootstrap URL handling", () => {
   });
 
   it("points the maintenance connection at the postgres database on the same server", () => {
-    const url = new URL(maintenanceUrl("postgres://u:p@db:5432/steadum_v2?sslmode=disable"));
+    const url = new URL(maintenanceUrl("postgres://u:p@db:5432/steadum_v1?sslmode=disable"));
     expect(url.pathname).toBe("/postgres");
     expect(url.host).toBe("db:5432");
     expect(url.username).toBe("u");

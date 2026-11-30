@@ -8,21 +8,29 @@
 #   1. Docker Compose on the host is >= MIN_COMPOSE_VERSION (lib.sh).
 #   2. The new compose.yaml validates against the host's .env (all required
 #      variables present) — nothing has been touched yet.
-#   3. The running app image (digest-pinned) and release are recorded as the
-#      rollback target; the new image is pulled. Only a release of the new
-#      app (DATABASE_URL on steadum_v2) is a rollback target: the pre-rebuild
-#      app (on the legacy `steadum` database) is replaced for good, and a
-#      stale rollback/ snapshot is removed (docs/deployment.md).
-#   4. Backup of steadum_v2 (backup-production.sh). Without a backup nothing
-#      is replaced; only a host without steadum_v2 and without a release of
-#      the new app (a fresh host, or the first cutover from the pre-rebuild
-#      stack) deploys without one. If a new-app release is installed but
-#      steadum_v2 is missing, the deploy refuses unless
-#      STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1 (passed on by release.sh).
+#   3. The host state is checked, then the new image is pulled. The running
+#      app image (digest-pinned) and release are the rollback target. The
+#      only host states that deploy (everything else refuses, changing
+#      nothing):
+#        a. fresh host: no app or db container, no db volume (a new host, or
+#           the cutover host after its stack and db volume were removed by
+#           hand, docs/deployment.md); no backup, no rollback target, and a
+#           leftover rollback/ snapshot is removed
+#        b. db running with steadum_v1, and no app container or an app
+#           container on steadum_v1: backup first
+#        c. db running without steadum_v1, an app container on steadum_v1,
+#           and STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1 (passed on by
+#           release.sh; e.g. during a restore that renamed the database)
+#      Refused: an app container on another database (the pre-rebuild app),
+#      a db without steadum_v1 otherwise (a db volume POSTGRES_DB did not
+#      create, i.e. the pre-rebuild volume), and a db container or volume
+#      without a running db.
+#   4. Backup of steadum_v1 (backup-production.sh) in state b. Without a
+#      backup nothing is replaced.
 #   5. Snapshot of the running files for rollback, then install compose.yaml,
 #      Caddyfile and STEADUM_IMAGE / RELEASE_SHA in .env.
-#      If the existing networks differ from compose.yaml (the first release of
-#      the rebuild adds `egress` and the backend ip_range), all services are
+#      If the existing networks differ from compose.yaml (the backend
+#      ip_range or the `egress` network is missing), all services are
 #      stopped and the networks recreated here — after the backup. Volumes
 #      are kept.
 #   6. `up --wait`, then health: ready + version (inside the app container)
@@ -69,52 +77,60 @@ STEADUM_IMAGE="$image" RELEASE_SHA="$release" \
   docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$here/compose.yaml" config --quiet \
   || die "the new compose.yaml does not validate against $dir/.env (missing variables?)"
 
-# 3. Rollback target and image pull.
+# 3. Host state, rollback target and image pull.
 previous_image=""
 previous_release=""
 app="$(service_container app all)"
-if [[ -n "$app" && "$(container_database "$app")" != "$APP_DATABASE" ]]; then
-  log "the running app predates the rebuild (not on $APP_DATABASE): it is replaced and is not a rollback target"
-  if [[ -e "$dir/rollback" ]]; then
-    rm -rf "$dir/rollback"
-    log "removed the stale rollback snapshot $dir/rollback"
-  fi
-elif [[ -n "$app" ]]; then
+if [[ -n "$app" ]]; then
+  app_database="$(container_database "$app")"
+  [[ "$app_database" == "$APP_DATABASE" ]] \
+    || die "the app container uses the database ${app_database:-(unknown)}, not $APP_DATABASE; nothing was changed. For the cutover from the pre-rebuild app, stop the stack and remove the db volume first (docs/deployment.md)"
   previous_image="$(docker inspect --format '{{.Config.Image}}' "$app")"
   previous_release="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n 's/^RELEASE=//p' | head -n 1)"
   is_pinned_image "$previous_image" \
     || die "running app image '$previous_image' is not digest-pinned; refusing to deploy without a reliable rollback target"
   [[ -n "$previous_release" ]] || die "running app container has no RELEASE; refusing to deploy without a rollback target"
   log "rollback target: $previous_image (release $previous_release)"
-else
-  log "no app container: there is no rollback target"
 fi
-docker pull "$image" >/dev/null || die "pull of $image failed"
 
-# 4. Backup.
+backup=0
 db="$(service_container db)"
 if [[ -n "$db" ]]; then
   status=0
   database_exists "$db" "$APP_DATABASE" || status=$?
   [[ $status -ne 2 ]] || die "could not list the databases; nothing was changed"
   if [[ $status -eq 0 ]]; then
-    STEADUM_DIR="$dir" "$here/backup-production.sh" || die "backup failed; nothing was changed"
+    backup=1
+  elif [[ -z "$previous_image" ]]; then
+    # A volume the db container initialised itself always has steadum_v1
+    # (POSTGRES_DB), so this is a volume from before the rebuild.
+    die "the db is running without $APP_DATABASE and no release is installed (a db volume from before the rebuild?); nothing was changed. For the cutover, stop the stack and remove the db volume first (docs/deployment.md)"
+  elif [[ "${STEADUM_DEPLOY_WITHOUT_APP_DATABASE:-}" != 1 ]]; then
+    # A release of the new app is installed but its database is gone (for
+    # example renamed during a restore, backup-restore.md §5): starting now
+    # would create an empty steadum_v1 and serve it.
+    die "a release of the new app is installed but $APP_DATABASE does not exist; nothing was changed. If that is expected, deploy with STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1"
   else
-    if [[ -n "$previous_image" && "${STEADUM_DEPLOY_WITHOUT_APP_DATABASE:-}" != 1 ]]; then
-      # A release of the new app is installed but its database is gone (for
-      # example renamed during a restore, backup-restore.md §5): starting now
-      # would create an empty steadum_v2 and serve it.
-      die "a release of the new app is installed but $APP_DATABASE does not exist; nothing was changed. If that is expected (a retry after a failed first cutover), deploy with STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1"
-    fi
-    if [[ -n "$previous_image" ]]; then
-      log "STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1: deploying without $APP_DATABASE; the app creates an empty one"
-    fi
-    log "$APP_DATABASE does not exist yet (the new app has never started here): no backup to take"
+    log "STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1: deploying without $APP_DATABASE; the app creates an empty one"
   fi
 elif [[ -n "$(service_container db all)" ]] || docker volume inspect "${project}_postgres-data" >/dev/null 2>&1; then
-  die "the db is not running but its container or volume exists; start it so a backup can be taken"
+  die "the db is not running but its container or volume exists; start it so a backup can be taken (for the cutover from the pre-rebuild app, remove the db volume instead: docs/deployment.md)"
+elif [[ -n "$app" ]]; then
+  die "an app container exists but there is no db container and no db volume; nothing was changed. Remove the app container or start the db (docs/deployment.md)"
 else
   log "fresh host (no db container, no db volume): no backup to take"
+  log "no app container: there is no rollback target"
+  if [[ -e "$dir/rollback" ]]; then
+    # It does not describe a running release (e.g. the pre-rebuild stack's).
+    rm -rf "$dir/rollback"
+    log "removed the stale rollback snapshot $dir/rollback"
+  fi
+fi
+docker pull "$image" >/dev/null || die "pull of $image failed"
+
+# 4. Backup.
+if [[ $backup == 1 ]]; then
+  STEADUM_DIR="$dir" "$here/backup-production.sh" || die "backup failed; nothing was changed"
 fi
 
 # 5. Snapshot, network check, install.
@@ -188,7 +204,7 @@ log "release $release is live ($image)"
 # is already live: a failure here is reported as such (exit 3), not rolled back.
 install_backup() {
   local file
-  for file in lib.sh backup-production.sh restore-backup.sh rollback-production.sh drop-legacy-database.sh; do
+  for file in lib.sh backup-production.sh restore-backup.sh rollback-production.sh; do
     cp "$here/$file" "$dir/releases/$file" || return 1
   done
   sudo install -m 0644 "$here/steadum-backup.service" /etc/systemd/system/steadum-backup.service &&

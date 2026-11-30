@@ -226,8 +226,8 @@ export async function ensureAppRole(adminUrl: string, appUrl: string): Promise<v
       // TEMPORARY on it nor on the databases every cluster has (postgres,
       // template1), so the role can neither connect there nor create
       // temporary tables; superusers are not affected. Other databases on the
-      // cluster (production: only the legacy `steadum` until it is dropped,
-      // release.md §6.5) are left alone: their tables grant nothing to PUBLIC.
+      // cluster (production has none; a restore may set one aside) are left
+      // alone: their tables grant nothing to PUBLIC.
       for (const name of [database, "postgres", "template1"]) {
         await revokePublic(tx, name, role.name);
       }
