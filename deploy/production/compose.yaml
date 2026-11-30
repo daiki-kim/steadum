@@ -37,7 +37,7 @@ services:
       backend:
         ipv4_address: 172.30.0.2
   # Next.js standalone (UI and /api/v1) on 3000. On start it creates
-  # steadum_v2 if missing, applies migrations and the seed, then serves.
+  # steadum_v1 if missing, applies migrations and the seed, then serves.
   app:
     image: ${STEADUM_IMAGE:?immutable image reference required}
     restart: unless-stopped
@@ -56,11 +56,11 @@ services:
     environment:
       STEADUM_ENV: prod
       # The server connects as steadum_app: not a superuser, DML only on
-      # steadum_v2 (deploy/container/app-role.ts).
-      DATABASE_URL: postgres://steadum_app:${POSTGRES_APP_PASSWORD:?required}@db:5432/steadum_v2?sslmode=disable
+      # steadum_v1 (deploy/container/app-role.ts).
+      DATABASE_URL: postgres://steadum_app:${POSTGRES_APP_PASSWORD:?required}@db:5432/steadum_v1?sslmode=disable
       # Only bootstrap.mjs (create database, migrations, seed, app role) uses
       # the superuser; entrypoint.sh removes it before the server starts.
-      BOOTSTRAP_DATABASE_URL: postgres://steadum:${POSTGRES_PASSWORD:?required}@db:5432/steadum_v2?sslmode=disable
+      BOOTSTRAP_DATABASE_URL: postgres://steadum:${POSTGRES_PASSWORD:?required}@db:5432/steadum_v1?sslmode=disable
       RELEASE: ${RELEASE_SHA:?required}
       # Only X-Forwarded-For from Caddy's fixed address is trusted.
       STEADUM_TRUSTED_PROXY_IPS: 172.30.0.2
@@ -98,18 +98,18 @@ services:
     pids_limit: 256
     logging: *logging
     environment:
-      # POSTGRES_DB only matters on an empty volume (a fresh host); on an
-      # existing volume the app creates steadum_v2 on its first start.
+      # POSTGRES_DB only matters on an empty volume (a fresh host, or the
+      # cutover's new volume); on an existing volume without it the app
+      # creates steadum_v1 on start.
       # POSTGRES_USER is the superuser: migrations, seed and backups use it,
       # the app server does not.
-      POSTGRES_DB: steadum_v2
+      POSTGRES_DB: steadum_v1
       POSTGRES_USER: steadum
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
     expose:
       - "5432"
     healthcheck:
-      # `postgres` always exists (steadum_v2 may not yet; the legacy `steadum`
-      # is dropped after the first cutover).
+      # `postgres` always exists (steadum_v1 may not, e.g. during a restore).
       test: ["CMD-SHELL", "pg_isready -U steadum -d postgres"]
       interval: 5s
       timeout: 3s

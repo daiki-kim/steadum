@@ -11,7 +11,7 @@
 #   - the server connects as steadum_app, which is not a superuser, cannot
 #     run DDL, and the server process does not hold the superuser URL
 #   - the app reaches Google's JWKS over HTTPS (egress network; needs internet)
-#   - steadum_v2 is the only application database (no legacy `steadum`) and
+#   - steadum_v1 is the only application database on the new volume and
 #     was migrated and seeded
 #   - a restart re-runs migrate + seed without changing anything
 #   - the restore of docs/deployment.md ("Restore") brings the data back
@@ -161,21 +161,21 @@ psql() {
 }
 
 databases="$(psql postgres "SELECT string_agg(datname, ',' ORDER BY datname) FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'")"
-[[ "$databases" == "steadum_v2" ]] || fail "expected only the database steadum_v2, got '$databases'"
+[[ "$databases" == "steadum_v1" ]] || fail "expected only the database steadum_v1, got '$databases'"
 echo "prod-local: ok databases $databases"
 
 # The app's database role (SEC-3): a plain role, the only user of the
 # server's connections, able to read but not to run DDL.
 app_psql() {
   compose exec -T -e PGPASSWORD="$POSTGRES_APP_PASSWORD" db \
-    psql -h 127.0.0.1 -U steadum_app -d steadum_v2 -v ON_ERROR_STOP=1 -tAc "$1" 2>&1 | tr -d '\r'
+    psql -h 127.0.0.1 -U steadum_app -d steadum_v1 -v ON_ERROR_STOP=1 -tAc "$1" 2>&1 | tr -d '\r'
 }
 check_app_role() {
   local role users out ddl
   role="$(psql postgres "SELECT rolsuper || '/' || rolcreatedb || '/' || rolcreaterole || '/' || (SELECT count(*) FROM pg_auth_members WHERE member = r.oid) FROM pg_roles r WHERE rolname = 'steadum_app'")"
   [[ "$role" == "false/false/false/0" ]] || fail "steadum_app should be a plain role (super/createdb/createrole/memberships = $role)"
   # The server's connections (after a health check) all use steadum_app.
-  users="$(psql postgres "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'steadum_v2' AND client_addr IS NOT NULL")"
+  users="$(psql postgres "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'steadum_v1' AND client_addr IS NOT NULL")"
   [[ "$users" == "steadum_app" ]] || fail "the app's connections use '$users', expected only steadum_app"
   [[ "$(app_psql "SELECT rolsuper FROM pg_roles WHERE rolname = current_user")" == f ]] || fail "steadum_app is a superuser"
   [[ "$(app_psql "SELECT count(*) > 0 FROM exercises")" == t ]] || fail "steadum_app cannot read the catalog"
@@ -196,47 +196,47 @@ if grep -q '^BOOTSTRAP_DATABASE_URL=' <<<"$server_env"; then fail "the server pr
 echo "prod-local: ok the server connects as steadum_app (not superuser, no DDL); no superuser URL in its environment"
 
 catalog_query="SELECT (SELECT count(*) FROM drizzle.__drizzle_migrations) || '/' || (SELECT count(*) FROM exercises WHERE owner_id IS NULL) || '/' || (SELECT count(*) FROM foods WHERE owner_id IS NULL)"
-before="$(psql steadum_v2 "$catalog_query")"
-[[ "$before" =~ ^[1-9][0-9]*/[1-9][0-9]*/[1-9][0-9]*$ ]] || fail "steadum_v2 not migrated and seeded (migrations/exercises/foods = $before)"
-echo "prod-local: ok steadum_v2 migrations/exercises/foods = $before"
+before="$(psql steadum_v1 "$catalog_query")"
+[[ "$before" =~ ^[1-9][0-9]*/[1-9][0-9]*/[1-9][0-9]*$ ]] || fail "steadum_v1 not migrated and seeded (migrations/exercises/foods = $before)"
+echo "prod-local: ok steadum_v1 migrations/exercises/foods = $before"
 
 echo "prod-local: restarting app (bootstrap runs again)"
 compose restart app >/dev/null
 compose up -d --wait --wait-timeout 180 >/dev/null
 app_logs="$(compose logs app)"
-grep -q "bootstrap: database steadum_v2 exists" <<<"$app_logs" || fail "second bootstrap did not see the existing database"
+grep -q "bootstrap: database steadum_v1 exists" <<<"$app_logs" || fail "second bootstrap did not see the existing database"
 [[ "$(grep -c "bootstrap: app role steadum_app ready (DML only)" <<<"$app_logs")" -ge 2 ]] || fail "second bootstrap did not keep the app role current"
 if grep -qF -e "$POSTGRES_APP_PASSWORD" -e "$POSTGRES_PASSWORD" <<<"$app_logs"; then
   fail "a database password reached the app's log"
 fi
-after="$(psql steadum_v2 "$catalog_query")"
+after="$(psql steadum_v1 "$catalog_query")"
 [[ "$after" == "$before" ]] || fail "re-run changed the catalog ($before -> $after)"
 echo "prod-local: ok re-run is a no-op ($after)"
 check_all
 
 # The production restore of docs/deployment.md ("Restore"), as written
 # there: dump (as backup-production.sh: --no-owner --no-privileges), stop
-# caddy and app, rename steadum_v2 aside, load into a new empty steadum_v2,
+# caddy and app, rename steadum_v1 aside, load into a new empty steadum_v1,
 # start, and the app serves the restored data as steadum_app again.
 echo "prod-local: restore rehearsal (backup-restore.md §5)"
 marker="00000000-0000-4000-8000-000000000001"
-psql steadum_v2 "INSERT INTO users (id, google_sub) VALUES ('$marker', 'prod-local-restore')" >/dev/null
+psql steadum_v1 "INSERT INTO users (id, google_sub) VALUES ('$marker', 'prod-local-restore')" >/dev/null
 dump="$(mktemp "${TMPDIR:-/tmp}/steadum-prod-local-dump.XXXXXX")"
-compose exec -T db pg_dump -U steadum --format=plain --no-owner --no-privileges --dbname steadum_v2 >"$dump" \
+compose exec -T db pg_dump -U steadum --format=plain --no-owner --no-privileges --dbname steadum_v1 >"$dump" \
   || fail "pg_dump failed"
 compose stop caddy app >/dev/null
 compose exec -T db psql -U steadum -d postgres -qv ON_ERROR_STOP=1 \
-  -c "ALTER DATABASE steadum_v2 RENAME TO steadum_v2_broken_prodlocal" -c "CREATE DATABASE steadum_v2" >/dev/null \
-  || fail "could not move steadum_v2 aside"
-compose exec -T db psql -U steadum -d steadum_v2 -v ON_ERROR_STOP=1 --single-transaction --quiet <"$dump" >/dev/null \
-  || fail "the dump does not load into an empty steadum_v2"
+  -c "ALTER DATABASE steadum_v1 RENAME TO steadum_v1_broken_prodlocal" -c "CREATE DATABASE steadum_v1" >/dev/null \
+  || fail "could not move steadum_v1 aside"
+compose exec -T db psql -U steadum -d steadum_v1 -v ON_ERROR_STOP=1 --single-transaction --quiet <"$dump" >/dev/null \
+  || fail "the dump does not load into an empty steadum_v1"
 rm -f "$dump"
 compose up -d --wait --wait-timeout 180 >/dev/null
 check_all
-[[ "$(psql steadum_v2 "SELECT count(*) FROM users WHERE id = '$marker'")" == 1 ]] || fail "the restored steadum_v2 lacks the row written before the dump"
-[[ "$(psql steadum_v2 "$catalog_query")" == "$before" ]] || fail "the restored catalog differs"
+[[ "$(psql steadum_v1 "SELECT count(*) FROM users WHERE id = '$marker'")" == 1 ]] || fail "the restored steadum_v1 lacks the row written before the dump"
+[[ "$(psql steadum_v1 "$catalog_query")" == "$before" ]] || fail "the restored catalog differs"
 check_app_role
-psql postgres "DROP DATABASE steadum_v2_broken_prodlocal" >/dev/null
+psql postgres "DROP DATABASE steadum_v1_broken_prodlocal" >/dev/null
 echo "prod-local: ok restore: data back, app connects as steadum_app (DML only) after bootstrap re-granted it"
 
 echo "prod-local: all checks passed"

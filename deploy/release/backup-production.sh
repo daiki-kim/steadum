@@ -2,11 +2,11 @@
 # Production PostgreSQL backup. Runs on the production host, daily from
 # steadum-backup.timer and before every deploy (remote-deploy.sh).
 #
-# Dumps the app's database (steadum_v2) with pg_dump inside the running db
+# Dumps the app's database (steadum_v1) with pg_dump inside the running db
 # container into one gzip file plus a .sha256 under $STEADUM_DIR/backups, and
-# uploads both to s3://$AWS_S3_BUCKET/postgres/. Nothing else is dumped: the
-# legacy `steadum` database is not carried over and is deleted after the
-# first cutover (docs/deployment.md). Fails when steadum_v2 does not
+# uploads both to s3://$AWS_S3_BUCKET/postgres/. Nothing else is dumped (the
+# cutover removed the legacy app's db volume; docs/deployment.md). Fails
+# when steadum_v1 does not
 # exist or the dump or upload fails. Grants are not dumped (--no-privileges):
 # the app role's rights are recreated by the app's bootstrap on start, and a
 # dump without them loads into any Postgres, whether steadum_app exists or not.

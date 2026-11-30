@@ -5,12 +5,13 @@
 # Called by remote-deploy.sh when a deploy fails; can also be run by hand on
 # the host: bash /opt/steadum/releases/rollback-production.sh
 #
-# The snapshot is always a release of the new app: the pre-rebuild (legacy)
-# stack is never recorded, so there is no way back to it from here.
+# The snapshot is always a release of the new app (on steadum_v1): the
+# pre-rebuild (legacy) stack is never recorded, so there is no way back to it
+# from here.
 #
 # All services are stopped first and the networks recreated, because the
 # previous compose.yaml may define different networks. Volumes are never
-# removed. Migrations and data are not reversed (steadum_v2 is left in place).
+# removed. Migrations and data are not reversed (steadum_v1 is left in place).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

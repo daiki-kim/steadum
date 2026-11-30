@@ -1,8 +1,8 @@
-# Installed by deploy/release/remote-deploy.sh. Dumps steadum_v2 from the
+# Installed by deploy/release/remote-deploy.sh. Dumps steadum_v1 from the
 # running db container and uploads it to s3://$AWS_S3_BUCKET/postgres/
 # (deploy/release/backup-production.sh).
 [Unit]
-Description=Steadum PostgreSQL backup (steadum_v2)
+Description=Steadum PostgreSQL backup (steadum_v1)
 After=docker.service
 Requires=docker.service
 

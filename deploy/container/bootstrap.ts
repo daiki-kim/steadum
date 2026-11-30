@@ -12,10 +12,10 @@ export { databaseNameFromUrl, maintenanceUrl };
 /**
  * Container start-up step, run before the Next.js server: make sure the
  * target database exists, apply pending drizzle migrations, then apply the
- * idempotent catalog seed. Production points the app at `steadum_v2`, which
- * starts empty. The postgres image's init scripts (POSTGRES_DB) only run on
- * an empty volume, and the production volume predates the rebuild, so the
- * database is created here when it is missing.
+ * idempotent catalog seed. Production points the app at `steadum_v1`, which
+ * starts empty. The postgres image's init scripts (POSTGRES_DB) create it on
+ * an empty volume; it is created here too when it is missing on an existing
+ * volume (e.g. after a restore set the old one aside).
  */
 
 /** Creates the database named by `url` if it does not exist. Returns true when it was created. */

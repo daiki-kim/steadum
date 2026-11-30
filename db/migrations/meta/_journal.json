@@ -5,29 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1795840701489,
-      "tag": "0000_init_schema",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795851247787,
-      "tag": "0001_session_exercises_owner_exercise_idx",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795918199911,
-      "tag": "0002_exercise_names_english",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1795950106190,
-      "tag": "0003_data_minimisation",
+      "when": 1795994550373,
+      "tag": "0000_init",
       "breakpoints": true
     }
   ]
