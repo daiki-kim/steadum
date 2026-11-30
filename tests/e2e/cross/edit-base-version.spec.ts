@@ -199,6 +199,47 @@ test.describe("edit forms send the version their draft started from (FIX-1)", ()
     expect(posts).toEqual([expect.objectContaining({ calories: 2000, version: null }), expect.objectContaining({ calories: 2100, version: 1 })]);
   });
 
+  test("body correction: reopened over an unsent correction, a new one builds on that correction's version, not on a record read since", async ({ page, context }) => {
+    await signIn(context);
+    const { today } = await read<{ today: string }>(page, "/api/v1/body-records");
+    const past = new Date(Date.parse(`${today}T00:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
+    const api = `/api/v1/body-records/${past}`;
+    const putBody = (data: unknown) => page.request.put(api, { headers: headers(), data });
+    expect((await putBody({ weightKg: 72, bodyFatPercent: null, version: null })).status()).toBe(201);
+    const puts = sent(page, "PUT", api);
+    await page.goto("/progress/body");
+    const row = page.getByTestId(`body-record-${past}`);
+    await expect(row).toContainText("72");
+
+    // The correction cannot reach the server.
+    await page.route(`**${api}`, (route) => (route.request().method() === "PUT" ? route.abort("internetdisconnected") : route.continue()));
+    await row.getByRole("button", { name: /の記録を訂正$/ }).click();
+    const edit = page.getByRole("dialog", { name: /の記録を訂正$/ });
+    await edit.getByLabel("体重").fill("70.2");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await expect(edit.getByRole("status").last()).toContainText("通信できず保存できませんでした");
+    await page.keyboard.press("Escape");
+
+    // Away and back within the app (the typed input is gone, the unsent correction stays), while another device corrects the record.
+    await page.getByRole("link", { name: "進捗へ戻る" }).click();
+    expect((await putBody({ weightKg: 65, bodyFatPercent: 12, version: 1 })).status()).toBe(200);
+    await page.getByRole("link", { name: "体組成を記録" }).click();
+    await expect(row.locator(".body-values")).toContainText("65");
+
+    await row.getByRole("button", { name: /の記録を訂正$/ }).click();
+    await expect(edit.getByLabel("体重")).toHaveValue("70.2");
+    await edit.getByLabel("体重").fill("69");
+    await edit.getByRole("button", { name: "訂正を保存" }).click();
+    await page.keyboard.press("Escape");
+
+    await page.unroute(`**${api}`);
+    await row.getByRole("status").filter({ hasText: "通信できず保存できませんでした" }).first().getByRole("button", { name: /再試行/ }).click();
+    await expect(row.getByRole("group", { name: /ほかの操作で更新されました/ })).toBeVisible();
+    expect(puts.length).toBeGreaterThanOrEqual(2);
+    for (const body of puts) expect(body).toMatchObject({ version: 1 });
+    expect((await read<{ items: unknown[] }>(page, "/api/v1/body-records")).items).toEqual([{ date: past, weightKg: 65, bodyFatPercent: 12, version: 2 }]);
+  });
+
   test("goal: ending it from a dialog opened before another device ended it never overwrites that ending", async ({ page, context }) => {
     await signIn(context);
     const goal = await post<{ id: string; version: number }>(page, "/api/v1/body-goals", { targetWeightKg: 68 });

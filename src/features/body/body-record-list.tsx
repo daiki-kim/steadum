@@ -90,23 +90,26 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [openCount, setOpenCount] = useState(0);
-  // The version the dialog opened on: a correction is sent on it, so a newer record read while the
-  // dialog is open (reconnect, another change) makes it a conflict instead of a silent overwrite.
-  const openedVersion = useRef(record.version);
+  // The record the dialog opened on: a correction is sent on its version, so a newer record read while
+  // the dialog is open (reconnect, another change) makes it a conflict instead of a silent overwrite.
+  // Reopened over an unsent correction, the hook keeps that correction's version instead (FIX-1).
+  const [opened, setOpened] = useState<BodyRecord | null>(null);
   const validate = useBodyDraftValidator();
   const queryClient = useQueryClient();
   const day = fmt.date(record.date);
   const path = `${BODY_API}/${record.date}`;
   const editLabel = t("list.editFormLabel", { date: day });
 
-  const field = useSaveField<BodyDraft>({
+  const field = useSaveField<BodyDraft, BodyRecord>({
     slot: `body-edit:${record.date}`,
     label: editLabel,
     value: toDraft(record),
+    record: opened ?? record,
+    recordOf: (representation) => representation as BodyRecord,
     // Sent once, when the dialog's save is pressed (setDraft is only called then).
     autosaveMs: 0,
     validate,
-    toRequest: (draft) => ({ method: "PUT", path, body: toBody(draft, openedVersion.current) }),
+    toRequest: (draft, base) => ({ method: "PUT", path, body: toBody(draft, base.version) }),
     fromCurrent: (current) => toDraft(current as BodyRecord),
     fieldError: () => t("errors.server"),
     invalidates: [[...BODY_QUERY_KEY]],
@@ -180,7 +183,7 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
             variant="secondary"
             aria-label={t("list.editLabel", { date: day })}
             onClick={() => {
-              openedVersion.current = record.version;
+              setOpened(record);
               setOpenCount((count) => count + 1);
               setEditing(true);
             }}
