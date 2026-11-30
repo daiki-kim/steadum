@@ -122,8 +122,15 @@ test.describe("meal area nav", () => {
     await signIn(context);
     await page.goto("/meals");
     await expect(page.getByRole("heading", { level: 1, name: "食事" })).toBeVisible();
-    // The day screen's old ghost links are gone: only the nav links to the three sections.
-    for (const href of HREFS.slice(1)) await expect(page.locator(`#main a[href="${href}"]:not(.ui-area-nav__link)`)).toHaveCount(0);
+    // Once the day has loaded (its summary keeps its own 「目標を設定する」 link), the old ghost links of the
+    // header are gone: the header holds no link, and no link outside the nav names a section screen.
+    await expect(page.getByRole("region", { name: "1日の合計" })).toBeVisible();
+    await expect(page.locator("#main .ui-loading")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "目標を設定する" })).toBeVisible();
+    await expect(page.locator(".ml-header a")).toHaveCount(0);
+    for (const name of ["食品カタログ", "カスタムメニュー", "栄養目標"]) {
+      await expect(page.locator("#main a:not(.ui-area-nav__link)").filter({ hasText: name })).toHaveCount(0);
+    }
 
     const nav = areaNav(page, "ja");
     const steps: Array<[string, string, string]> = [

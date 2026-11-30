@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+// The small area barrel, not the full Meals index: the index would attach every Meals/Foods/Menus module to this layout and break soft navigation out of a not-found under /meals (UX-10).
 import { MealAreaNav } from "@/features/meals/area";
 
 /**
