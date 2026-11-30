@@ -44,7 +44,7 @@ export function ExerciseProgressLinks() {
       {history.isPending ? (
         <Loading />
       ) : history.isError && !history.data ? (
-        <Unavailable description={t("unavailable")} onRetry={() => void history.refetch()} />
+        <Unavailable onRetry={() => void history.refetch()} />
       ) : recent.length === 0 ? (
         <div className="pg-empty">
           <p className="pg-note">{t("empty")}</p>

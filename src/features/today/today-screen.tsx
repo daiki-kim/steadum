@@ -55,7 +55,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
       {active.isPending ? (
         <Loading />
       ) : active.isError && !active.data ? (
-        <Unavailable description={t("workout.unavailable")} onRetry={() => void active.refetch()} />
+        <Unavailable onRetry={() => void active.refetch()} />
       ) : session ? (
         <div className="td-active">
           <p className="td-eyebrow">{t("workout.activeLabel")}</p>
@@ -93,7 +93,7 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
 
   let body;
   if (day.isPending) body = <Loading />;
-  else if (day.isError && !day.data) body = <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} />;
+  else if (day.isError && !day.data) body = <Unavailable onRetry={() => void day.refetch()} />;
   else {
     const statuses = mealStatuses(day.data!);
     const logged = statuses.some((status) => status.count > 0);
@@ -109,7 +109,7 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
             </li>
           ))}
         </ul>
-        {day.isError ? <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} /> : null}
+        {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
       </div>
     );
   }
@@ -159,7 +159,7 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
       {record.isPending ? (
         <Loading />
       ) : record.isError && record.data === undefined ? (
-        <Unavailable description={t("body.unavailable")} onRetry={() => void record.refetch()} />
+        <Unavailable onRetry={() => void record.refetch()} />
       ) : record.data ? (
         <dl className="td-body__values">
           <div>
@@ -347,16 +347,15 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
  * screen).
  */
 function DaySummaryForDay({ date, title }: { date: string; title: string }) {
-  const t = useTranslations("today");
   const tMeals = useTranslations("meals");
   const day = useFoodDay(date);
   if (day.isPending) return <Loading />;
-  if (day.isError && !day.data) return <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} />;
+  if (day.isError && !day.data) return <Unavailable onRetry={() => void day.refetch()} />;
   return (
     <>
       <DaySummary day={day.data!} title={title} />
       {/* A failed refetch keeps the last totals and says so, as the meals card does for the same read. */}
-      {day.isError ? <Unavailable description={t("meals.unavailable")} onRetry={() => void day.refetch()} /> : null}
+      {day.isError ? <Unavailable onRetry={() => void day.refetch()} /> : null}
       <p className="td-disclaimer" role="note">
         {tMeals("disclaimerNote")}
       </p>

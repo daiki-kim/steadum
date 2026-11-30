@@ -1,0 +1,162 @@
+import { createTranslator } from "next-intl";
+import { describe, expect, it } from "vitest";
+
+import { catalogs } from "@/i18n/messages";
+
+/**
+ * Wording that must read the same on every screen (UI-2): counts, delete
+ * confirmations, validation, the unavailable and not-found states. The
+ * catalogs hold every state, including dialogs and errors a screen test
+ * rarely reaches, so the rules are checked here over both of them.
+ */
+type Catalog = (typeof catalogs)["ja"];
+
+function leaves(value: unknown, prefix = ""): [string, string][] {
+  if (typeof value === "string") return [[prefix, value]];
+  if (value && typeof value === "object") return Object.entries(value).flatMap(([key, child]) => leaves(child, prefix ? `${prefix}.${key}` : key));
+  return [];
+}
+
+const ja = new Map(leaves(catalogs.ja));
+const en = new Map(leaves(catalogs.en));
+
+function message(locale: "ja" | "en", key: string, values: Record<string, string | number> = {}) {
+  const t = createTranslator({ locale, messages: catalogs[locale] as Catalog });
+  return (t as unknown as (key: string, values: Record<string, string | number>) => string)(key, values);
+}
+
+function keysMatching(pattern: RegExp) {
+  return [...ja.keys()].filter((key) => pattern.test(key));
+}
+
+describe("en counts (ICU plurals)", () => {
+  const cases: [key: string, values: Record<string, number>, one: string, other: string][] = [
+    ["workouts.day.rowStats", { exercises: 1, sets: 1 }, "1 exercise · 1 working set", "2 exercises · 2 working sets"],
+    ["workouts.start.discardHint", { count: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+    ["workouts.session.exercise.deleteBody", { count: 1 }, "Its 1 recorded set is deleted too (this can't be undone)", "Its 2 recorded sets are deleted too (this can't be undone)"],
+    ["workouts.session.complete.blockedTitle", { count: 1 }, "1 unsent change", "2 unsent changes"],
+    ["workouts.session.remove.body", { count: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+  ];
+  for (const [key, values, one, other] of cases) {
+    it(`${key} agrees with its count`, () => {
+      expect(message("en", key, values)).toBe(one);
+      expect(message("en", key, Object.fromEntries(Object.keys(values).map((name) => [name, 2])))).toBe(other);
+    });
+  }
+});
+
+/** The delete confirmations: [title, body, confirm button]. */
+const DELETE_DIALOGS = [
+  ["body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"],
+  ["foods.servings.deleteTitle", "foods.servings.deleteBody", "foods.servings.deleteConfirm"],
+  ["meals.delete.title", "meals.delete.description", "meals.delete.confirm"],
+  ["workouts.session.set.deleteTitle", "workouts.session.set.deleteBody", "workouts.session.set.deleteConfirm"],
+  ["workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"],
+  ["workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"],
+] as const;
+
+describe("delete confirmations", () => {
+  it("cover every delete dialog title in the catalog", () => {
+    const titles = keysMatching(/(deleteTitle|delete\.title|remove\.title)$/);
+    expect(titles.sort()).toEqual(DELETE_DIALOGS.map(([title]) => title).sort());
+  });
+
+  it("no ja confirmation title ends with a question mark", () => {
+    const titles = keysMatching(/[Tt]itle$/).filter((key) => /(削除|破棄|終了|ログアウト|上書き|アーカイブ|戻し)/.test(ja.get(key)!));
+    expect(titles.length).toBeGreaterThan(DELETE_DIALOGS.length);
+    expect(titles.filter((key) => /[?？]$/.test(ja.get(key)!)).map((key) => `${key}: ${ja.get(key)}`)).toEqual([]);
+  });
+
+  for (const [title, body, confirm] of DELETE_DIALOGS) {
+    it(`${title}: 「削除する」 / "Delete", and says it can't be undone`, () => {
+      expect(ja.get(confirm)).toBe("削除する");
+      expect(en.get(confirm)).toBe("Delete");
+      expect(ja.get(body)).toContain("(元に戻せません)");
+      expect(en.get(body)).toContain("(this can't be undone)");
+    });
+  }
+
+  it("every ja 「元に戻せません」 note reads the same in en", () => {
+    const notes = [...ja].filter(([, text]) => text.includes("(元に戻せません)")).map(([key]) => key);
+    expect(notes.length).toBeGreaterThanOrEqual(DELETE_DIALOGS.length);
+    for (const key of notes) expect(en.get(key), key).toContain("(this can't be undone)");
+    expect([...en].filter(([, text]) => /cannot be undone/i.test(text)).map(([key]) => key)).toEqual([]);
+  });
+});
+
+describe("validation", () => {
+  it("every decimal-places error reads 「小数は n 桁までです。」 / “Use at most n decimal place(s).”", () => {
+    const keys = [...ja].filter(([, text]) => /小数/.test(text) && !/^0〜/.test(text)).map(([key]) => key);
+    expect(keys.length).toBeGreaterThanOrEqual(8);
+    for (const key of keys) {
+      const places = key.startsWith("settings.") ? null : 2;
+      const jaText = message("ja", key, { places: places ?? 0 });
+      const enText = message("en", key, { places: places ?? 0 });
+      if (key.startsWith("settings.")) {
+        // A range and the decimals in one message: the decimals in brackets.
+        expect(jaText, key).toMatch(/^.+の範囲で入力してください\(小数は \d 桁まで\)。$/);
+        expect(enText, key).toMatch(/^Enter .+ \(up to \d decimal places?\)\.$/);
+      } else {
+        expect(jaText, key).toMatch(/^小数は \d 桁までです。$/);
+        expect(enText, key).toMatch(/^Use at most \d decimal places?\.$/);
+      }
+    }
+  });
+
+  it("plural decimal places read right with 1", () => {
+    expect(message("en", "meals.targets.errors.decimals", { places: 1 })).toBe("Use at most 1 decimal place.");
+    expect(message("en", "foods.form.errors.amount.decimals", { places: 2 })).toBe("Use at most 2 decimal places.");
+    expect(en.get("body.errors.bodyFatDecimals")).toBe("Use at most 1 decimal place.");
+  });
+
+  it("every server-refused value error has the UX-4 shape (fact, next step in brackets, 「。」)", () => {
+    const keys = [...keysMatching(/errors\.server$/), "save.fieldError"];
+    expect(keys.length).toBe(10);
+    for (const key of keys) {
+      expect(ja.get(key), key).toMatch(/^保存できない値(です|があります)\(入力を見直してください\)。$/);
+      expect(en.get(key), key).toMatch(/^(This value|Some values) can't be saved \(check your input\)\.$/);
+    }
+  });
+});
+
+describe("optional fields", () => {
+  it("are marked only by the 「(任意)」 suffix of their label", () => {
+    const marked = [...ja].filter(([, text]) => text.includes("任意")).map(([key, text]) => `${key}: ${text}`);
+    expect(marked.filter((line) => !/\(任意\)$/.test(line))).toEqual([]);
+    expect(keysMatching(/(^|\.)(required|optional|optionalHint)$/).filter((key) => /^(必須|任意)/.test(ja.get(key)!))).toEqual([]);
+  });
+});
+
+describe("new-item screens", () => {
+  it("are titled 「新しい…」 / “New …”", () => {
+    for (const key of ["exercises.newTitle", "foods.newTitle", "menus.newTitle", "templates.newTitle"]) {
+      expect(ja.get(key), key).toMatch(/^新しい/);
+      expect(en.get(key), key).toMatch(/^New /);
+    }
+    expect(ja.get("exercises.newTitle")).toBe("新しい種目");
+    expect(en.get("exercises.newTitle")).toBe("New exercise");
+  });
+});
+
+describe("unavailable and not found", () => {
+  /** One card that reads several sources names what failed (audit G4). */
+  const CUSTOM_UNAVAILABLE = new Set(["metabolism.weightUnavailable", "serverError.body", "settings.googleAccountUnavailable", "workouts.session.targets.unavailable"]);
+
+  it("no screen carries its own unavailable body", () => {
+    const custom = keysMatching(/[Uu]navailable(Body)?$/).filter((key) => !key.startsWith("ui.") && !CUSTOM_UNAVAILABLE.has(key) && !/google/i.test(key));
+    expect(custom).toEqual([]);
+    for (const key of CUSTOM_UNAVAILABLE) expect(ja.has(key), key).toBe(true);
+  });
+
+  it("every not-found title reads 「…が見つかりません」 / “… not found”, with one shared body", () => {
+    const titles = keysMatching(/notFoundTitle$/);
+    expect(titles.length).toBeGreaterThanOrEqual(6);
+    for (const key of titles) {
+      expect(ja.get(key), key).toMatch(/^.+が見つかりません$/);
+      expect(en.get(key), key).toMatch(/^.+ not found$/);
+    }
+    expect(keysMatching(/notFoundBody$/)).toEqual([]);
+    expect(ja.get("notFound.resourceBody")).toBe("削除されたか、URL が正しくありません。");
+    expect(en.get("notFound.resourceBody")).toBe("It was deleted, or the URL is wrong.");
+  });
+});

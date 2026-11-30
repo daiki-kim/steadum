@@ -24,10 +24,10 @@
     "weightRequired": "体重を入力してください。",
     "weightNumber": "体重は数値で入力してください。",
     "weightRange": "体重は 1〜500 kg の範囲で入力してください。",
-    "weightDecimals": "体重は小数第 2 位まで入力できます。",
+    "weightDecimals": "小数は 2 桁までです。",
     "bodyFatNumber": "体脂肪率は数値で入力してください。",
     "bodyFatRange": "体脂肪率は 1〜80 % の範囲で入力してください。",
-    "bodyFatDecimals": "体脂肪率は小数第 1 位まで入力できます。",
+    "bodyFatDecimals": "小数は 1 桁までです。",
     "dateRequired": "日付を選んでください。",
     "dateFuture": "未来の日付には記録できません。",
     "server": "保存できない値です(入力を見直してください)。"

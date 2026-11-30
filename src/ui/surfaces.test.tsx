@@ -5,7 +5,7 @@ import { StrictMode, useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
-import { Button, Card, Dialog, EmptyState, Loading, ToastProvider, Unavailable, useToast } from "./index";
+import { Button, Card, Dialog, EmptyState, Loading, NotFound, ToastProvider, Unavailable, useToast } from "./index";
 
 describe("Card", () => {
   it("is a plain titled group by default, not a landmark", () => {
@@ -71,6 +71,22 @@ describe("Unavailable", () => {
     renderWithIntl(<Unavailable title="Not available" />, { locale: "en" });
     expect(screen.getByRole("alert")).toHaveTextContent("Not available");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("NotFound", () => {
+  it("names the missing thing, gives the one shared reason and links back to the list", () => {
+    renderWithIntl(<NotFound title="食品が見つかりません" backHref="/meals/foods" backLabel="食品カタログへ戻る" />);
+    expect(screen.getByRole("heading", { level: 2, name: "食品が見つかりません" })).toBeVisible();
+    expect(screen.getByText("削除されたか、URL が正しくありません。")).toBeVisible();
+    const back = screen.getByRole("link", { name: "食品カタログへ戻る" });
+    expect(back).toHaveAttribute("href", "/meals/foods");
+    expect(back).toHaveClass("ui-button", "ui-button--secondary");
+  });
+
+  it("reads the same in en", () => {
+    renderWithIntl(<NotFound title="Food not found" backHref="/meals/foods" backLabel="Back to foods" />, { locale: "en" });
+    expect(screen.getByText("It was deleted, or the URL is wrong.")).toBeVisible();
   });
 });
 

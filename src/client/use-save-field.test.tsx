@@ -223,7 +223,7 @@ describe("useSaveField", () => {
     await userEvent.click(screen.getByRole("button", { name: "保存" }));
     await act(async () => calls[0]!.reject(new ApiError({ kind: "validation", status: 422, code: "validation_failed", retryable: false, fields: { name: "Too long" } })));
     expect(document.querySelector("[data-state]")).toHaveAttribute("data-state", "validationError");
-    expect(screen.getByLabelText("メニュー名")).toHaveAccessibleDescription("この値は保存できませんでした(入力を見直してください)。");
+    expect(screen.getByLabelText("メニュー名")).toHaveAccessibleDescription("保存できない値です(入力を見直してください)。");
   });
 });
 

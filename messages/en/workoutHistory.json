@@ -1,7 +1,6 @@
 {
   "title": "Workout history",
   "loading": "Loading history",
-  "unavailableBody": "The history could not be loaded",
   "emptyTitle": "No completed sessions yet",
   "emptyAction": "Record a workout",
   "untitled": "Untitled session",

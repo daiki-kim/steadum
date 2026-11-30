@@ -24,10 +24,10 @@
     "weightRequired": "Enter your weight.",
     "weightNumber": "Enter the weight as a number.",
     "weightRange": "Enter a weight between 1 and 500 kg.",
-    "weightDecimals": "Weight allows up to 2 decimal places.",
+    "weightDecimals": "Use at most 2 decimal places.",
     "bodyFatNumber": "Enter body fat as a number.",
     "bodyFatRange": "Enter body fat between 1 and 80 %.",
-    "bodyFatDecimals": "Body fat allows 1 decimal place.",
+    "bodyFatDecimals": "Use at most 1 decimal place.",
     "dateRequired": "Choose a date.",
     "dateFuture": "You cannot record a future date.",
     "server": "This value can't be saved (check your input)."

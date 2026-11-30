@@ -73,7 +73,7 @@ async function expectTodayIn(today: Locator, timeZone: string) {
 
 async function openSettings(page: Page) {
   await page.goto("/settings");
-  await expect(page.getByLabel("身長", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("身長(任意)", { exact: true })).toBeVisible();
 }
 
 test("a first-time user sees the defaults and the Google account; each field saves and survives a reload", async ({ page, context }) => {
@@ -85,24 +85,24 @@ test("a first-time user sees the defaults and the Google account; each field sav
   await expect(page.getByLabel("タイムゾーン", { exact: true })).toHaveValue("Asia/Tokyo");
   await expect(page.getByRole("radio", { name: "日本語" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radiogroup", { name: "BMR 計算用の性別" }).getByRole("radio", { name: "未設定" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByLabel("身長", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("活動係数", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("身長(任意)", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("活動係数(任意)", { exact: true })).toHaveValue("");
   await expect(page.getByTestId("google-account")).toHaveText(E2E_ALLOWED_EMAIL);
 
-  await page.getByLabel("身長", { exact: true }).fill("172.5");
-  await page.getByLabel("身長", { exact: true }).blur();
-  await expect(statusOf(page, "身長")).toHaveAttribute("data-state", "saved");
+  await page.getByLabel("身長(任意)", { exact: true }).fill("172.5");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "身長(任意)")).toHaveAttribute("data-state", "saved");
 
-  await page.getByLabel("生年月日", { exact: true }).fill("1990-04-01");
-  await page.getByLabel("生年月日", { exact: true }).blur();
-  await expect(statusOf(page, "生年月日")).toHaveAttribute("data-state", "saved");
+  await page.getByLabel("生年月日(任意)", { exact: true }).fill("1990-04-01");
+  await page.getByLabel("生年月日(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "生年月日(任意)")).toHaveAttribute("data-state", "saved");
 
   await page.getByRole("radiogroup", { name: "BMR 計算用の性別" }).getByRole("radio", { name: "女性" }).click();
   await expect(groupStatus(page, "BMR 計算用の性別")).toHaveAttribute("data-state", "saved");
 
-  await page.getByLabel("活動係数", { exact: true }).fill("1.55");
-  await page.getByLabel("活動係数", { exact: true }).blur();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "saved");
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("1.55");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "saved");
 
   // Four fields saved one after another on one record: none conflicted with another.
   expect(await profileOf(userId)).toMatchObject({
@@ -114,15 +114,15 @@ test("a first-time user sees the defaults and the Google account; each field sav
   });
 
   await page.reload();
-  await expect(page.getByLabel("身長", { exact: true })).toHaveValue("172.5");
-  await expect(page.getByLabel("生年月日", { exact: true })).toHaveValue("1990-04-01");
+  await expect(page.getByLabel("身長(任意)", { exact: true })).toHaveValue("172.5");
+  await expect(page.getByLabel("生年月日(任意)", { exact: true })).toHaveValue("1990-04-01");
   await expect(page.getByRole("radiogroup", { name: "BMR 計算用の性別" }).getByRole("radio", { name: "女性" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByLabel("活動係数", { exact: true })).toHaveValue("1.55");
+  await expect(page.getByLabel("活動係数(任意)", { exact: true })).toHaveValue("1.55");
 
   // Clearing an optional value saves null, not a zero.
-  await page.getByLabel("身長", { exact: true }).fill("");
-  await page.getByLabel("身長", { exact: true }).blur();
-  await expect(statusOf(page, "身長")).toHaveAttribute("data-state", "saved");
+  await page.getByLabel("身長(任意)", { exact: true }).fill("");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "身長(任意)")).toHaveAttribute("data-state", "saved");
   expect((await profileOf(userId)).height_cm).toBeNull();
 });
 
@@ -131,18 +131,18 @@ test("two fields edited while offline are both saved once the connection is back
   await openSettings(page);
   await page.route("**/api/v1/profile", (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
 
-  await page.getByLabel("活動係数", { exact: true }).fill("1.45");
-  await page.getByLabel("活動係数", { exact: true }).blur();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "networkError");
-  await page.getByLabel("身長", { exact: true }).fill("180");
-  await page.getByLabel("身長", { exact: true }).blur();
-  await expect(statusOf(page, "身長")).toHaveAttribute("data-state", "networkError");
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("1.45");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "networkError");
+  await page.getByLabel("身長(任意)", { exact: true }).fill("180");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "身長(任意)")).toHaveAttribute("data-state", "networkError");
   expect((await profileOf(userId)).version).toBe(1);
 
   await page.unroute("**/api/v1/profile");
   await page.getByRole("region", { name: /未送信の変更が \d+ 件あります/ }).getByRole("button", { name: "すべて再試行" }).click();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "saved");
-  await expect(statusOf(page, "身長")).toHaveAttribute("data-state", "saved");
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "saved");
+  await expect(statusOf(page, "身長(任意)")).toHaveAttribute("data-state", "saved");
   // Both edits were based on version 1; the second rode on the first's new version instead of conflicting.
   expect(await profileOf(userId)).toMatchObject({ activity_factor: "1.45", height_cm: "180.0", version: 3 });
 });
@@ -151,19 +151,19 @@ test("out-of-range values show a field error next to the input and are not sent"
   const { userId } = await signIn(context);
   await openSettings(page);
 
-  await page.getByLabel("活動係数", { exact: true }).fill("2.0");
-  await page.getByLabel("活動係数", { exact: true }).blur();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "validationError");
-  await expect(fieldOf(page, "活動係数")).toContainText("活動係数は 1.2〜1.9 の範囲で");
-  await expect(page.getByLabel("活動係数", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("2.0");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "validationError");
+  await expect(fieldOf(page, "活動係数(任意)")).toContainText("1.2〜1.9 の範囲で入力してください(小数は 2 桁まで)。");
+  await expect(page.getByLabel("活動係数(任意)", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
-  await page.getByLabel("身長", { exact: true }).fill("300");
-  await page.getByLabel("身長", { exact: true }).blur();
-  await expect(fieldOf(page, "身長")).toContainText("身長は 50〜250 cm");
+  await page.getByLabel("身長(任意)", { exact: true }).fill("300");
+  await page.getByLabel("身長(任意)", { exact: true }).blur();
+  await expect(fieldOf(page, "身長(任意)")).toContainText("50〜250 cm の範囲で入力してください(小数は 1 桁まで)。");
 
-  await page.getByLabel("生年月日", { exact: true }).fill("2999-01-01");
-  await page.getByLabel("生年月日", { exact: true }).blur();
-  await expect(fieldOf(page, "生年月日")).toContainText("今日より後の日付は入力できません");
+  await page.getByLabel("生年月日(任意)", { exact: true }).fill("2999-01-01");
+  await page.getByLabel("生年月日(任意)", { exact: true }).blur();
+  await expect(fieldOf(page, "生年月日(任意)")).toContainText("今日より後の日付は入力できません");
 
   expect((await profileOf(userId)).version).toBe(1);
 });
@@ -266,9 +266,9 @@ test("signing out with an unsent change asks first, then forgets the change", as
   await openSettings(page);
   await page.route("**/api/v1/profile", (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
 
-  await page.getByLabel("活動係数", { exact: true }).fill("1.45");
-  await page.getByLabel("活動係数", { exact: true }).blur();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "networkError");
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("1.45");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "networkError");
 
   const logout = page.getByRole("button", { name: "ログアウト" });
   await logout.click();
@@ -279,7 +279,7 @@ test("signing out with an unsent change asks first, then forgets the change", as
   await expect(dialog).toBeHidden();
   await expect(logout).toBeFocused();
   expect(await sessionCount(userId)).toBe(1);
-  await expect(page.getByLabel("活動係数", { exact: true })).toHaveValue("1.45");
+  await expect(page.getByLabel("活動係数(任意)", { exact: true })).toHaveValue("1.45");
 
   const prompts: string[] = [];
   page.on("dialog", (prompt: Dialog) => {
@@ -316,10 +316,10 @@ test("settings controls are 44px tap targets with a visible focus outline", asyn
       page.getByRole("radio", { name: "English" }),
       page.getByLabel("タイムゾーンを検索"),
       page.getByLabel("タイムゾーン", { exact: true }),
-      page.getByLabel("身長", { exact: true }),
-      page.getByLabel("生年月日", { exact: true }),
+      page.getByLabel("身長(任意)", { exact: true }),
+      page.getByLabel("生年月日(任意)", { exact: true }),
       page.getByRole("radiogroup", { name: "BMR 計算用の性別" }).getByRole("radio", { name: "未設定" }),
-      page.getByLabel("活動係数", { exact: true }),
+      page.getByLabel("活動係数(任意)", { exact: true }),
       // B-032: the links from a missing BMR/TDEE input to where it is entered.
       page.getByTestId("metabolism-missing").getByRole("link", { name: "身長を入力する" }),
       page.getByTestId("metabolism-missing").getByRole("link", { name: "体組成(体重)を記録する" }),
@@ -367,9 +367,9 @@ test("a connection that comes back while 「破棄してログアウト」 is as
   const { userId } = await signIn(context);
   await openSettings(page);
   await context.setOffline(true);
-  await page.getByLabel("活動係数", { exact: true }).fill("1.65");
-  await page.getByLabel("活動係数", { exact: true }).blur();
-  await expect(statusOf(page, "活動係数")).toHaveAttribute("data-state", "networkError");
+  await page.getByLabel("活動係数(任意)", { exact: true }).fill("1.65");
+  await page.getByLabel("活動係数(任意)", { exact: true }).blur();
+  await expect(statusOf(page, "活動係数(任意)")).toHaveAttribute("data-state", "networkError");
 
   await page.getByRole("button", { name: "ログアウト" }).click();
   const asking = page.getByRole("dialog", { name: "未送信の変更を破棄してログアウトしますか" });

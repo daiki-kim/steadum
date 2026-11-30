@@ -9,8 +9,7 @@
     "activeLabel": "Session in progress",
     "activeMeta": "Started {time} · {sets, plural, one {# working set} other {# working sets}}",
     "activeHint": "Your sets are saved",
-    "none": "No session in progress",
-    "unavailable": "Could not show the session in progress"
+    "none": "No session in progress"
   },
   "meals": {
     "title": "Today's meals",
@@ -19,7 +18,6 @@
     "notLogged": "Not logged",
     "emptyTitle": "No meals logged today yet",
     "open": "Open the meals screen",
-    "unavailable": "Could not show today's meals",
     "pendingTitle": "Unsaved menu additions"
   },
   "nutrition": {
@@ -30,8 +28,7 @@
     "weight": "Weight",
     "bodyFat": "Body fat",
     "notEntered": "Not entered",
-    "emptyTitle": "No body composition logged today yet",
-    "unavailable": "Could not show today's body composition"
+    "emptyTitle": "No body composition logged today yet"
   },
   "maps": {
     "title": "Contribution maps"

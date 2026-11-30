@@ -271,10 +271,10 @@ test.describe("unavailable reads", () => {
     const failing = ["**/api/v1/food-days/*", "**/api/v1/workout-sessions/active", "**/api/v1/body-records?*"];
     for (const url of failing) await page.route(url, (route) => (route.request().method() === "GET" ? route.abort("internetdisconnected") : route.continue()));
     await page.goto("/today");
-    const mealsAlert = meals(page).getByRole("alert").filter({ hasText: "今日の食事を表示できませんでした" });
-    const nutritionAlert = page.locator(".td-nutrition").getByRole("alert").filter({ hasText: "今日の食事を表示できませんでした" });
-    const workoutAlert = workout(page).getByRole("alert").filter({ hasText: "進行中のセッションを表示できませんでした" });
-    const bodyAlert = body(page).getByRole("alert").filter({ hasText: "今日の体組成を表示できませんでした" });
+    const mealsAlert = meals(page).getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
+    const nutritionAlert = page.locator(".td-nutrition").getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
+    const workoutAlert = workout(page).getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
+    const bodyAlert = body(page).getByRole("alert").filter({ hasText: "通信できなかったため、内容を表示できませんでした。" });
     for (const alert of [mealsAlert, nutritionAlert, workoutAlert, bodyAlert]) await expect(alert).toBeVisible();
 
     await page.unrouteAll();

@@ -85,7 +85,7 @@ export function WorkoutHistoryList({ headingLevel = 2 }: WorkoutHistoryListProps
   const query = useWorkoutHistory();
 
   if (query.isPending) return <Loading label={t("loading")} />;
-  if (query.isError && !query.data) return <Unavailable description={t("unavailableBody")} onRetry={() => void query.refetch()} />;
+  if (query.isError && !query.data) return <Unavailable onRetry={() => void query.refetch()} />;
 
   const sessions = query.data!.pages.flatMap((page) => page.items);
   if (sessions.length === 0) {
@@ -109,7 +109,7 @@ export function WorkoutHistoryList({ headingLevel = 2 }: WorkoutHistoryListProps
         ))}
       </ul>
       {query.isError ? (
-        <Unavailable description={t("unavailableBody")} onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />
+        <Unavailable onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />
       ) : null}
       {query.hasNextPage && !query.isFetchNextPageError ? (
         <Button variant="secondary" onClick={() => void query.fetchNextPage()} busy={query.isFetchingNextPage}>

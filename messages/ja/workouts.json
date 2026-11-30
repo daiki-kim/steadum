@@ -4,7 +4,6 @@
     "resumeActive": "セッションを再開",
     "activeLabel": "進行中のセッション",
     "listTitle": "この日のセッション",
-    "unavailableBody": "セッションを表示できませんでした",
     "emptyTitle": "この日の記録はありません",
     "rowStats": "{exercises} 種目 · 本番 {sets} セット",
     "resume": "再開する",
@@ -15,7 +14,6 @@
     "title": "セッションを開始",
     "empty": "空のセッションを開始",
     "templatesTitle": "テンプレートから開始",
-    "templatesUnavailable": "テンプレートを表示できませんでした",
     "noTemplates": "テンプレートはまだありません",
     "templateEmpty": "種目なし",
     "fromTemplate": "テンプレート「{name}」で開始",
@@ -39,8 +37,6 @@
     "backToDay": "この日のセッション一覧",
     "backToWorkouts": "筋トレへ戻る",
     "notFoundTitle": "セッションが見つかりません",
-    "notFoundBody": "削除されたか、URL が正しくありません",
-    "unavailableBody": "セッションを表示できませんでした",
     "status": {
       "active": "進行中",
       "completed": "完了"
@@ -64,9 +60,9 @@
       "min": "0 以上で入力してください",
       "max": "1000 以下で入力してください",
       "positive": "0 より大きい値を入力してください",
-      "precision": "小数第 3 位までで入力してください",
+      "precision": "小数は 3 桁までです。",
       "integer": "整数で入力してください",
-      "server": "この値は保存できませんでした",
+      "server": "保存できない値です(入力を見直してください)。",
       "nameMax": "{max} 文字以内で入力してください",
       "noteMax": "{max} 文字以内で入力してください"
     },
@@ -96,9 +92,9 @@
       "volume": "{volume} kg",
       "changedElsewhere": "ほかの操作でこのセットが変更されています",
       "mineDelete": "削除する",
-      "deleteTitle": "{exercise} セット{number}を削除しますか?",
-      "deleteBody": "削除するセット: {values}",
-      "deleteConfirm": "セットを削除"
+      "deleteTitle": "{exercise} セット{number}を削除しますか",
+      "deleteBody": "削除するセット: {values}(元に戻せません)",
+      "deleteConfirm": "削除する"
     },
     "targets": {
       "heading": "目標(前回の本番セット)",
@@ -148,9 +144,9 @@
       "perSide": "片側",
       "changedElsewhere": "ほかの操作でこの種目が変更されています",
       "mineDelete": "削除する",
-      "deleteTitle": "{exercise}を削除しますか?",
-      "deleteBody": "記録したセット {count} 件も削除されます",
-      "deleteConfirm": "種目を削除",
+      "deleteTitle": "{exercise}を削除しますか",
+      "deleteBody": "記録したセット {count} 件も削除されます(元に戻せません)",
+      "deleteConfirm": "削除する",
       "orderLabel": "種目の並べ替え",
       "orderChanged": "ほかの操作で種目が変更されています",
       "orderMine": "この並び順にする",
@@ -187,8 +183,8 @@
       "discardAction": "セッションを破棄",
       "changedElsewhere": "ほかの操作でセッションが変更されています",
       "mine": "削除する",
-      "title": "このセッションを削除しますか?",
-      "discardTitle": "このセッションを破棄しますか?",
+      "title": "このセッションを削除しますか",
+      "discardTitle": "このセッションを破棄しますか",
       "body": "本番セット {count} 件も削除されます(元に戻せません)",
       "confirm": "削除する",
       "discardConfirm": "破棄する"

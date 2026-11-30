@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
 import type { MuscleTag } from "@/shared/exercises";
-import { Button, Card, EmptyState, Loading, Unavailable, useToast } from "@/ui";
+import { Button, Card, Loading, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseBadges, ExerciseBrowser } from "./exercise-browser";
@@ -191,18 +191,10 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   if (query.isPending) {
     body = <Loading />;
   } else if (query.isError) {
-    body = <Unavailable description={t("detail.unavailableBody")} onRetry={() => void query.refetch()} />;
+    body = <Unavailable onRetry={() => void query.refetch()} />;
   } else if (query.data === null) {
     body = (
-      <EmptyState
-        title={t("detail.notFoundTitle")}
-        description={t("detail.notFoundBody")}
-        action={
-          <Link className="ui-button ui-button--secondary" href={CATALOG_HREF}>
-            {t("backToCatalog")}
-          </Link>
-        }
-      />
+      <NotFound title={t("detail.notFoundTitle")} backHref={CATALOG_HREF} backLabel={t("backToCatalog")} />
     );
   } else {
     const exercise = query.data;

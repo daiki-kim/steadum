@@ -77,8 +77,6 @@
     "baseUnitHint": "Cannot change after creation",
     "baseUnitFixed": "The base unit cannot change after creation.",
     "nutrients": "Nutrients ({per})",
-    "required": "Required",
-    "optional": "Optional",
     "servings": "Conversions",
     "create": "Create",
     "save": "Save changes",
@@ -93,14 +91,15 @@
         "invalid": "Enter a number of 0 or more.",
         "positive": "Enter a value above 0.",
         "max": "Enter {max} or less.",
-        "decimals": "Use at most {places} decimal places."
+        "decimals": "Use at most {places, plural, one {# decimal place} other {# decimal places}}."
       },
       "label": {
         "required": "Enter a label.",
         "tooLong": "Use at most {max} characters."
       },
       "server": "Some values can't be saved (check your input)."
-    }
+    },
+    "optionalField": "{name} (optional)"
   },
   "servings": {
     "title": "Conversions",
@@ -119,7 +118,7 @@
     "moveDown": "Move “{label}” down",
     "orderLabel": "Order of conversions",
     "deleteTitle": "Delete “{label}”?",
-    "deleteBody": "Past meal records do not change.",
+    "deleteBody": "Past meal records do not change (this can't be undone).",
     "deleteConfirm": "Delete",
     "changed": "The new order was not saved (the latest order is loaded).",
     "deleted": "Deleted “{label}”",
@@ -147,7 +146,6 @@
     "baseUnit": "Base unit",
     "nutrients": "Nutrients ({per})",
     "servings": "Conversions",
-    "notFoundTitle": "Food not found",
-    "notFoundBody": "It was deleted or cannot be shown."
+    "notFoundTitle": "Food not found"
   }
 }
