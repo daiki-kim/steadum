@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
@@ -45,20 +49,49 @@ describe("en counts (ICU plurals)", () => {
   }
 });
 
-/** The delete confirmations: [title, body, confirm button]. */
-const DELETE_DIALOGS = [
-  ["body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"],
-  ["foods.servings.deleteTitle", "foods.servings.deleteBody", "foods.servings.deleteConfirm"],
-  ["meals.delete.title", "meals.delete.description", "meals.delete.confirm"],
-  ["workouts.session.set.deleteTitle", "workouts.session.set.deleteBody", "workouts.session.set.deleteConfirm"],
-  ["workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"],
-  ["workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"],
-] as const;
+/**
+ * Every confirmation dialog of the features, by call site (`file titleKey`),
+ * read from the source so a new dialog fails until it is classified here.
+ * Irreversible deletes name their catalog keys and confirm button.
+ */
+type DeleteDialog = { title: string; body: string; confirm: string; label: { ja: string; en: string } };
+const DELETE = (title: string, body: string, confirm: string, label = { ja: "削除する", en: "Delete" }): DeleteDialog => ({ title, body, confirm, label });
+const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
+  "body/body-record-form.tsx entry.overwriteTitle": "notDelete",
+  "body/body-record-list.tsx list.deleteTitle": DELETE("body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"),
+  "exercises/screens.tsx archive.title": "notDelete",
+  "foods/screens.tsx archive.title": "notDelete",
+  "foods/servings-editor.tsx servings.deleteTitle": DELETE("foods.servings.deleteTitle", "foods.servings.deleteBody", "foods.servings.deleteConfirm"),
+  "goals/active-goal.tsx active.achieveTitle": "notDelete",
+  "goals/active-goal.tsx active.cancelTitle": "notDelete",
+  "meals/entry-row.tsx delete.title": DELETE("meals.delete.title", "meals.delete.description", "meals.delete.confirm"),
+  "menus/screens.tsx archive.title": "notDelete",
+  "settings/account-section.tsx logoutConfirmTitle": "notDelete",
+  "templates/template-editor.tsx archive.title": "notDelete",
+  "workouts/session/exercise-card.tsx exercise.deleteTitle": DELETE("workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"),
+  "workouts/session/session-screen.tsx emptyAsk.title": DELETE("workouts.session.emptyAsk.title", "workouts.session.emptyAsk.body", "workouts.session.emptyAsk.confirm", { ja: "セッションを削除", en: "Delete session" }),
+  "workouts/session/session-screen.tsx remove.title": DELETE("workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"),
+  "workouts/session/set-row.tsx set.deleteTitle": DELETE("workouts.session.set.deleteTitle", "workouts.session.set.deleteBody", "workouts.session.set.deleteConfirm"),
+};
+const DELETE_DIALOGS = Object.values(CONFIRM_SITES).filter((site): site is DeleteDialog => site !== "notDelete");
+
+function confirmSites(dir: string, root = dir): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const file = path.join(dir, entry);
+    if (statSync(file).isDirectory()) return confirmSites(file, root);
+    if (!entry.endsWith(".tsx") || entry.endsWith(".test.tsx")) return [];
+    const source = readFileSync(file, "utf8");
+    return [...source.matchAll(/<ConfirmDialog\b[\s\S]*?title=\{([^\n]*)\}/g)].map(([, title]) => {
+      const key = /\(\s*"([^"]+)"/.exec(title!)?.[1] ?? title;
+      return `${path.relative(root, file).split(path.sep).join("/")} ${key}`;
+    });
+  });
+}
 
 describe("delete confirmations", () => {
-  it("cover every delete dialog title in the catalog", () => {
-    const titles = keysMatching(/(deleteTitle|delete\.title|remove\.title)$/);
-    expect(titles.sort()).toEqual(DELETE_DIALOGS.map(([title]) => title).sort());
+  it("every confirmation dialog of the features is classified", () => {
+    const sites = confirmSites(fileURLToPath(new URL("../../../src/features/", import.meta.url)));
+    expect(sites.sort()).toEqual(Object.keys(CONFIRM_SITES).sort());
   });
 
   it("no ja confirmation title ends with a question mark", () => {
@@ -67,14 +100,18 @@ describe("delete confirmations", () => {
     expect(titles.filter((key) => /[?？]$/.test(ja.get(key)!)).map((key) => `${key}: ${ja.get(key)}`)).toEqual([]);
   });
 
-  for (const [title, body, confirm] of DELETE_DIALOGS) {
-    it(`${title}: 「削除する」 / "Delete", and says it can't be undone`, () => {
-      expect(ja.get(confirm)).toBe("削除する");
-      expect(en.get(confirm)).toBe("Delete");
+  for (const { title, body, confirm, label } of DELETE_DIALOGS) {
+    it(`${title}: names the delete on its button and says it can't be undone`, () => {
+      expect(ja.get(confirm)).toBe(label.ja);
+      expect(en.get(confirm)).toBe(label.en);
       expect(ja.get(body)).toContain("(元に戻せません)");
       expect(en.get(body)).toContain("(this can't be undone)");
     });
   }
+
+  it("a dialog whose title does not ask to delete names the delete on its button; the others say 「削除する」", () => {
+    for (const { title, label } of DELETE_DIALOGS) expect(label.ja === "削除する", title).toBe(/削除しますか$/.test(ja.get(title)!));
+  });
 
   it("every ja 「元に戻せません」 note reads the same in en", () => {
     const notes = [...ja].filter(([, text]) => text.includes("(元に戻せません)")).map(([key]) => key);
@@ -110,13 +147,20 @@ describe("validation", () => {
   });
 
   it("every server-refused value error has the UX-4 shape (fact, next step in brackets, 「。」)", () => {
-    const keys = [...keysMatching(/errors\.server$/), "save.fieldError"];
-    expect(keys.length).toBe(10);
-    for (const key of keys) {
-      expect(ja.get(key), key).toMatch(/^保存できない値(です|があります)\(入力を見直してください\)。$/);
-      expect(en.get(key), key).toMatch(/^(This value|Some values) can't be saved \(check your input\)\.$/);
+    // Shown under one field only, or also form-wide (then it may cover several values).
+    const FIELD = ["body.errors.server", "goals.errors.server", "save.fieldError", "workouts.session.errors.server"];
+    const FORM = ["exercises.form.errors.server", "foods.form.errors.server", "meals.edit.errors.server", "meals.targets.errors.server", "menus.form.errors.server", "templates.form.errors.server"];
+    expect([...keysMatching(/errors\.server$/), "save.fieldError"].sort()).toEqual([...FIELD, ...FORM].sort());
+    for (const key of FIELD) {
+      expect(ja.get(key), key).toBe("保存できない値です(入力を見直してください)。");
+      expect(en.get(key), key).toBe("This value can't be saved (check your input).");
+    }
+    for (const key of FORM) {
+      expect(ja.get(key), key).toBe("保存できない値があります(入力を見直してください)。");
+      expect(en.get(key), key).toBe("Some values can't be saved (check your input).");
     }
   });
+
 });
 
 describe("optional fields", () => {

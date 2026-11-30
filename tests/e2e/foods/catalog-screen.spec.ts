@@ -158,6 +158,18 @@ test.describe("food details", () => {
   });
 });
 
+/** UI-2: only the optional nutrients carry a mark, the 「(任意)」 / " (optional)" label suffix. */
+async function expectNutrientLabels(form: Locator, required: string[], optional: string[], suffix: (name: string) => string) {
+  for (const name of required) {
+    await expect(form.getByLabel(name, { exact: true })).toBeVisible();
+    await expect(form.getByLabel(suffix(name), { exact: true })).toHaveCount(0);
+  }
+  for (const name of optional) {
+    await expect(form.getByLabel(suffix(name), { exact: true })).toBeVisible();
+    await expect(form.getByLabel(name, { exact: true })).toHaveCount(0);
+  }
+}
+
 test.describe("own foods", () => {
   test("create: field errors, then a ml food with optional values left as no data and two candidates in the chosen order", async ({ page, context }) => {
     await signIn(context);
@@ -165,6 +177,7 @@ test.describe("own foods", () => {
     await page.getByRole("link", { name: "食品を作成" }).first().click();
     await expect(page).toHaveURL(/\/meals\/foods\/new$/);
     const form = page.getByRole("form", { name: "新しい食品" });
+    await expectNutrientLabels(form, ["カロリー", "たんぱく質", "脂質", "炭水化物"], ["糖質", "食物繊維", "塩分"], (name) => `${name}(任意)`);
 
     // Nothing filled in: field errors next to each required input, nothing sent.
     await form.getByRole("button", { name: "作成する" }).click();
@@ -572,6 +585,7 @@ test.describe("English", () => {
 
     await page.goto("/meals/foods/new");
     const form = page.getByRole("form", { name: "New food" });
+    await expectNutrientLabels(form, ["Calories", "Protein", "Fat", "Carbohydrate"], ["Sugar", "Fiber", "Salt"], (name) => `${name} (optional)`);
     await form.getByRole("button", { name: "Create" }).click();
     await expect(form.getByText("Enter a name.")).toBeVisible();
     await expect(form.getByText("Enter a value.")).toHaveCount(4);

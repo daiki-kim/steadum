@@ -195,7 +195,7 @@
     },
     "emptyAsk": {
       "title": "No recorded working sets",
-      "body": "Completing it will not keep it in history",
+      "body": "It won't be kept in history, so it is deleted (this can't be undone)",
       "confirm": "Delete session"
     }
   }
