@@ -12,7 +12,7 @@ import { START_SLOT, useJobs } from "./jobs";
 import { sessionStats, startConflictOf, type WorkoutSession } from "./model";
 import { useActiveSession, useDaySessions } from "./queries";
 import { sessionHref, WORKOUTS_HREF, workoutDayHref } from "./routes";
-import { StartConflict, startTrigger, TemplateList, useStart } from "./start";
+import { StartConflict, startTrigger, TemplateList, useStart, useStartedText } from "./start";
 import { useToday } from "./time";
 
 import "./session.css";
@@ -58,7 +58,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
 export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date?: string; today: string }) {
   const t = useTranslations("workouts.day");
   const ts = useTranslations("workouts.start");
-  const format = useFormatter();
+  const startedText = useStartedText();
   const startJobs = useJobs(START_SLOT);
   const today = useToday(serverToday, startJobs.length > 0);
   const date = fixedDate ?? today;
@@ -105,7 +105,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
             {activeSession ? (
               <div className="wk-active">
                 <p className="wk-active__label">{t("activeLabel")}</p>
-                <p className="wk-active__name">{activeSession.name || format.dateTime(new Date(activeSession.startedAt), { dateStyle: "medium", timeStyle: "short" })}</p>
+                <p className="wk-active__name">{activeSession.name || startedText(activeSession.startedAt)}</p>
               </div>
             ) : null}
             <div className="wk-start">

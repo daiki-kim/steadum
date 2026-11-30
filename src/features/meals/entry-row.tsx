@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
-import { compareDate, isValidLocalDate } from "@/shared/time";
+import { compareDate, formatDay, isValidLocalDate } from "@/shared/time";
 import { Button, Dialog, Loading, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
@@ -21,19 +21,13 @@ function useFormatQuantity() {
   return (quantity: number) => new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(quantity);
 }
 
-function useDateText() {
-  const locale = useLocale();
-  return (date: string) => new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-}
-
 /** "Lunch · 110 g · 2026/06/10": a correction or entry in words, for pending, conflict and confirm texts. */
 export function useCorrectionText() {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const quantity = useFormatQuantity();
-  const dateText = useDateText();
   return (value: Correction, unit: FoodEntry["unit"]) =>
-    t("entry.summary", { meal: t(`meal.${value.meal}`), quantity: quantity(value.quantity), unit: tFoods(`unit.${unit}`), date: dateText(value.localDate) });
+    t("entry.summary", { meal: t(`meal.${value.meal}`), quantity: quantity(value.quantity), unit: tFoods(`unit.${unit}`), date: formatDay(value.localDate) });
 }
 
 type EditBodyProps = {

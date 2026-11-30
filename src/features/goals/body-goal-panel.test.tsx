@@ -70,10 +70,10 @@ describe("BodyGoalPanel", () => {
     renderPanel();
     const weight = await screen.findByTestId("goal-series-weight");
     expect(within(weight).getByTestId("goal-current")).toHaveTextContent("70.5 kg");
-    expect(within(weight).getByTestId("goal-current-date")).toHaveTextContent("2026年6月9日 の記録");
-    expect(within(weight).getByTestId("goal-start-date")).toHaveTextContent("2026年5月1日 開始時点");
+    expect(within(weight).getByTestId("goal-current-date")).toHaveTextContent("2026/06/09 の記録");
+    expect(within(weight).getByTestId("goal-start-date")).toHaveTextContent("2026/05/01 開始時点");
     const bodyFat = screen.getByTestId("goal-series-body-fat");
-    expect(within(bodyFat).getByTestId("goal-current-date")).toHaveTextContent("2026年6月1日 の記録");
+    expect(within(bodyFat).getByTestId("goal-current-date")).toHaveTextContent("2026/06/01 の記録");
   });
 
   it("omits the dates where there is no value", async () => {
@@ -128,14 +128,14 @@ describe("BodyGoalPanel variant=compact (the Today screen, B-042)", () => {
     renderCompact();
     const weight = await screen.findByTestId("goal-series-weight");
     expect(within(weight).getByTestId("goal-current")).toHaveTextContent("70.5 kg");
-    expect(within(weight).getByTestId("goal-current-date")).toHaveTextContent("2026年6月9日 の記録");
+    expect(within(weight).getByTestId("goal-current-date")).toHaveTextContent("2026/06/09 の記録");
     expect(within(weight).getByTestId("goal-to-target")).toHaveTextContent("-2.5 kg");
     expect(within(weight).queryByTestId("goal-start")).toBeNull();
     expect(within(weight).queryByTestId("goal-since-start")).toBeNull();
     const bodyFat = screen.getByTestId("goal-series-body-fat");
-    expect(within(bodyFat).getByTestId("goal-current-date")).toHaveTextContent("2026年6月1日 の記録");
+    expect(within(bodyFat).getByTestId("goal-current-date")).toHaveTextContent("2026/06/01 の記録");
     expect(within(bodyFat).getByTestId("goal-to-target")).toHaveTextContent("-4 %");
-    expect(screen.getByTestId("goal-deadline")).toHaveTextContent("2026年6月20日(あと 10 日)");
+    expect(screen.getByTestId("goal-deadline")).toHaveTextContent("2026/06/20(あと 10 日)");
     expect(screen.getByRole("link", { name: "目標を見る" })).toHaveAttribute("href", "/progress/goals");
   });
 

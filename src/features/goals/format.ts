@@ -5,6 +5,7 @@ import { useCallback } from "react";
 
 import type { BodyGoal } from "@/shared/goals";
 import { daysUntil } from "@/shared/goals";
+import { formatDay } from "@/shared/time";
 
 /** Display helpers of the goal screens: kg / %, signed differences, local dates and goal summaries. */
 export function useGoalFormat() {
@@ -22,11 +23,8 @@ export function useGoalFormat() {
     },
     [format, t],
   );
-  // A local date is a calendar day, not an instant: format it at UTC midnight in UTC.
-  const date = useCallback(
-    (local: string) => format.dateTime(new Date(`${local}T00:00:00Z`), { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }),
-    [format],
-  );
+  /** A local date in the one full-date form (2026/06/15, UI-1). */
+  const date = formatDay;
   const target = useCallback(
     (goal: Pick<BodyGoal, "targetWeightKg" | "targetBodyFatPercent">) =>
       goal.targetBodyFatPercent === null

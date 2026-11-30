@@ -53,7 +53,7 @@ function sessionOf(overrides: Partial<WorkoutSession> = {}, sets: Partial<Workou
 
 type Sent = { job: QueueJob };
 
-function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () => session) {
+function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () => session, locale: "ja" | "en" = "ja") {
   const sent: Sent[] = [];
   const send: QueueSender = async (job) => {
     sent.push({ job: structuredClone(job) });
@@ -79,6 +79,7 @@ function setup(session: WorkoutSession, answer: (job: QueueJob) => unknown = () 
         </ToastProvider>
       </MutationQueueProvider>
     </QueryClientProvider>,
+    { locale },
   );
   const invalidated = (key: unknown[]) => client.getQueryState(key)?.isInvalidated === true;
   /** Every recount a change of a session must trigger, by name (so a failure says which one was left stale). */
@@ -98,6 +99,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("SessionScreen: the start (UI-1)", () => {
+  it("writes the owner's day of the start with its weekday, and the time apart (ja and en)", async () => {
+    // 15:30 UTC is 00:30 of the next day in the owner's Asia/Tokyo: the day is the owner's, not UTC's.
+    const late = sessionOf({ startedAt: "2026-11-28T15:30:00.000Z" });
+    const ja = setup(late, () => late);
+    const parts = async () => Array.from((await screen.findByTestId("session-started")).querySelectorAll(".wk-summary__part"), (el) => el.textContent);
+    expect(await parts()).toEqual(["2026/11/29(日)", "0:30"]);
+    ja.unmount();
+    setup(late, () => late, "en");
+    expect(await parts()).toEqual(["2026/11/29 (Sun)", "12:30 AM"]);
+  });
 });
 
 describe("SessionScreen: the contribution maps, the history and the exercise progress are recounted (B-040, B-015, spec 6.6 / 17.1)", () => {

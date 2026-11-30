@@ -14,11 +14,22 @@ function languageOf(locale: string): "ja" | "en" {
 }
 
 export function formatDayWithWeekday(date: string, locale: string): string {
-  const [year, month, day] = date.split("-");
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const language = languageOf(locale);
   const name = WEEKDAYS[language][weekday];
-  return language === "en" ? `${year}/${month}/${day} (${name})` : `${year}/${month}/${day}(${name})`;
+  return language === "en" ? `${formatDay(date)} (${name})` : `${formatDay(date)}(${name})`;
+}
+
+/**
+ * A calendar day without its weekday, the one form of every other full date
+ * (UI-1): "2026/06/15" in ja and en alike, year first and zero-padded, so an
+ * en table never reads month-first. Chart axes and figure tiles keep their
+ * short month-and-day form instead. Both languages write the same digits, so
+ * it takes no locale.
+ */
+export function formatDay(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${year}/${month}/${day}`;
 }
 
 /**

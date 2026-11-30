@@ -101,6 +101,9 @@ test.describe("種目別プログレス", () => {
     await expect(rows.nth(1)).toHaveAttribute("data-date", dayA);
     await expect(rows.nth(1).locator("td")).toHaveText(["1,920 kg", "80 kg", "2"]);
     await expect(rows.nth(0).locator("td")).toHaveText(["960 kg", "60 kg", "1"]);
+    // The day column in the one full-date form (UI-1), the visible text inside the link's name.
+    await expect(rows.nth(0).locator("th")).toHaveText(dayB.replaceAll("-", "/"));
+    await expect(rows.nth(1).locator("th")).toHaveText(dayA.replaceAll("-", "/"));
 
     // Top weight: 80 → 80 %, 60 → 60 % of 100 kg.
     await page.getByRole("radio", { name: "最高重量" }).click();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDayWithWeekday, spokenDay } from "./day-text";
+import { formatDay, formatDayWithWeekday, spokenDay } from "./day-text";
 
 describe("formatDayWithWeekday", () => {
   it("writes ja as 2026/11/29(日) and en as 2026/11/29 (Sun)", () => {
@@ -38,6 +38,29 @@ describe("formatDayWithWeekday", () => {
       for (const tz of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
         process.env.TZ = tz;
         expect(formatDayWithWeekday("2026-03-12", "ja")).toBe("2026/03/12(木)");
+      }
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+});
+
+describe("formatDay", () => {
+  it("writes the day year first in digits (the same in ja and en, never month-first, UI-1)", () => {
+    expect(formatDay("2026-06-15")).toBe("2026/06/15");
+  });
+
+  it("zero-pads the month and the day", () => {
+    expect(formatDay("2026-03-05")).toBe("2026/03/05");
+    expect(formatDay("2026-12-31")).toBe("2026/12/31");
+  });
+
+  it("keeps the day in any system time zone (the day is not an instant)", () => {
+    const zone = process.env.TZ;
+    try {
+      for (const tz of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
+        process.env.TZ = tz;
+        expect(formatDay("2026-03-12")).toBe("2026/03/12");
       }
     } finally {
       process.env.TZ = zone;
