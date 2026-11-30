@@ -243,8 +243,11 @@ test.describe("/progress/body", () => {
     const dialog = page.getByRole("dialog", { name: /の記録を削除しますか/ });
     await expect(dialog).toContainText("体重 71 kg");
     await dialog.getByRole("button", { name: "削除する" }).click();
+    // The delete's own state: the row's second status (the first is the correction's, UI-6).
+    const statuses = row(page, past).getByRole("status");
+    await expect(statuses).toHaveCount(2);
+    await expect(statuses.nth(1)).toHaveAttribute("data-state", "saved");
     await expect(row(page, past).getByRole("group", { name: /変更されたため/ })).toHaveCount(0);
-    await expect(row(page, past).getByRole("status").first()).toContainText("保存しました");
     await page.unrouteAll();
     expect((await listOf(page)).items).toEqual([]);
   });
