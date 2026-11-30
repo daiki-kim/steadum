@@ -52,7 +52,10 @@ describe("en counts (ICU plurals)", () => {
 /**
  * Every confirmation dialog of the features, by call site (`file titleKey`),
  * read from the source so a new dialog fails until it is classified here.
- * Irreversible deletes name their catalog keys and confirm button.
+ * Irreversible deletes name their catalog keys and confirm button. The scan
+ * covers `<ConfirmDialog>` only: confirmations built on `<Dialog>` (the
+ * discard of a session in progress in workouts/session/start.tsx) are checked
+ * by their own tests.
  */
 type DeleteDialog = { title: string; body: string; confirm: string; label: { ja: string; en: string } };
 const DELETE = (title: string, body: string, confirm: string, label = { ja: "削除する", en: "Delete" }): DeleteDialog => ({ title, body, confirm, label });
@@ -75,18 +78,55 @@ const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
 };
 const DELETE_DIALOGS = Object.values(CONFIRM_SITES).filter((site): site is DeleteDialog => site !== "notDelete");
 
+/** Marks a `<ConfirmDialog>` whose title key the scan cannot read: never a listed site, so the test fails. */
+const UNREADABLE = "<unreadable>";
+
+/**
+ * The title key of each `<ConfirmDialog … />` in `source`, one per element
+ * (a match never runs into the next dialog). A title that is not an
+ * expression holding a quoted key (`title="…"`, a variable), a missing title
+ * or an element the scan cannot bound gives {@link UNREADABLE}.
+ */
+function titleKeys(source: string): string[] {
+  const elements = [...source.matchAll(/<ConfirmDialog\b((?:(?!<ConfirmDialog\b)[\s\S])*?)\/>/g)].map(([, attributes]) => {
+    const at = /\btitle=/.exec(attributes!);
+    if (!at || attributes![at.index + "title=".length] !== "{") return UNREADABLE;
+    let depth = 0;
+    let end = at.index + "title=".length;
+    for (; end < attributes!.length; end++) {
+      if (attributes![end] === "{") depth++;
+      else if (attributes![end] === "}" && --depth === 0) break;
+    }
+    const expression = attributes!.slice(at.index + "title=".length + 1, end);
+    return /\(\s*"([^"]+)"/.exec(expression)?.[1] ?? UNREADABLE;
+  });
+  // Every opening tag must be one parsed element (a dialog with children, or one the pattern missed, fails).
+  const opened = source.match(/<ConfirmDialog\b/g)?.length ?? 0;
+  return elements.length === opened ? elements : [...elements, ...Array<string>(opened - elements.length).fill(UNREADABLE)];
+}
+
 function confirmSites(dir: string, root = dir): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const file = path.join(dir, entry);
     if (statSync(file).isDirectory()) return confirmSites(file, root);
     if (!entry.endsWith(".tsx") || entry.endsWith(".test.tsx")) return [];
-    const source = readFileSync(file, "utf8");
-    return [...source.matchAll(/<ConfirmDialog\b[\s\S]*?title=\{([^\n]*)\}/g)].map(([, title]) => {
-      const key = /\(\s*"([^"]+)"/.exec(title!)?.[1] ?? title;
-      return `${path.relative(root, file).split(path.sep).join("/")} ${key}`;
-    });
+    const name = path.relative(root, file).split(path.sep).join("/");
+    return titleKeys(readFileSync(file, "utf8")).map((key) => `${name} ${key}`);
   });
 }
+
+describe("titleKeys (the ConfirmDialog scan)", () => {
+  it("reads one key per dialog, a multi-line title included", () => {
+    expect(titleKeys(`<ConfirmDialog open title={t("a.title")} onCancel={x} />\n<ConfirmDialog\n  title={\n    done ? t("b.title") : t("b.other")\n  }\n  confirmLabel={t("b.confirm")}\n/>`)).toEqual(["a.title", "b.title"]);
+  });
+
+  it("marks what it cannot read instead of swallowing the next dialog", () => {
+    expect(titleKeys(`<ConfirmDialog title="削除しますか" confirmLabel={t("x.confirm")} />\n<ConfirmDialog title={t("y.title")} />`)).toEqual([UNREADABLE, "y.title"]);
+    expect(titleKeys(`<ConfirmDialog open={o} confirmLabel={t("x.confirm")} />\n<ConfirmDialog title={t("y.title")} />`)).toEqual([UNREADABLE, "y.title"]);
+    expect(titleKeys(`<ConfirmDialog title={label} />`)).toEqual([UNREADABLE]);
+    expect(titleKeys(`<ConfirmDialog title={t("z.title")}>child</ConfirmDialog>`)).toEqual([UNREADABLE]);
+  });
+});
 
 describe("delete confirmations", () => {
   it("every confirmation dialog of the features is classified", () => {
