@@ -77,7 +77,9 @@ test("every interactive part of the kit is at least a 44px tap target", async ({
     const targets = await page.locator("button:visible, input:visible, a:visible, [role=radio]:visible").all();
     expect(targets.length).toBeGreaterThan(10);
     for (const target of targets) {
-      const box = await target.boundingBox();
+      // A checkbox is tapped through its whole label (Checkbox, UI-3).
+      const isCheckbox = (await target.getAttribute("type")) === "checkbox";
+      const box = await (isCheckbox ? target.locator("xpath=ancestor::label[1]") : target).boundingBox();
       const label = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
       expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(44);
       expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(44);
@@ -120,7 +122,8 @@ async function tabAndCollectOutlines(page: import("@playwright/test").Page, step
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return null;
       const style = getComputedStyle(el);
-      const label = `${el.tagName.toLowerCase()}${el.getAttribute("role") ? `[${el.getAttribute("role")}]` : ""} ${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`;
+      const type = el.tagName === "INPUT" ? `[type=${el.getAttribute("type")}]` : "";
+      const label = `${el.tagName.toLowerCase()}${type}${el.getAttribute("role") ? `[${el.getAttribute("role")}]` : ""} ${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`;
       return { label, outline: `${style.outlineStyle} ${style.outlineWidth}` };
     });
     if (info) seen.push(info);
@@ -130,8 +133,9 @@ async function tabAndCollectOutlines(page: import("@playwright/test").Page, step
 
 test("every kind of control shows a focus outline when reached with Tab", async ({ page }) => {
   await page.goto("/ui-fixtures");
-  const seen = await tabAndCollectOutlines(page, 20);
-  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a エリアの記録", "a エリアの項目"];
+  const seen = await tabAndCollectOutlines(page, 24);
+  // UI-3's parts too: the back link, the checkbox and the floating create action.
+  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a ←一覧へ戻る", "input[type=checkbox]", "a 作成する", "a エリアの記録", "a エリアの項目"];
   for (const kind of kinds) expect(seen.some((s) => s.label.includes(kind)), `reached ${kind}`).toBe(true);
   for (const { label, outline } of seen) {
     expect(outline, label).not.toMatch(/^none|\b0px$/);

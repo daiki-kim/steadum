@@ -6,7 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
-import { Button, EmptyState, Loading, NumberField, TextField, Unavailable } from "@/ui";
+import { Button, Checkbox, EmptyState, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
 import { FoodBadges, NutrientList, usePer100 } from "./parts";
@@ -91,7 +91,7 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
         <p className="fd-count" role="status">
           {t("browser.count", { count: items.length })}
         </p>
-        {hasMore ? <p className="fd-notice fd-notice__body">{t("browser.hasMore", { count: Math.min(items.length, FOOD_LIST_LIMIT_MAX) })}</p> : null}
+        {hasMore ? <Notice>{t("browser.hasMore", { count: Math.min(items.length, FOOD_LIST_LIMIT_MAX) })}</Notice> : null}
         {items.length === 0 ? (
           <EmptyState
             headingLevel={3}
@@ -123,10 +123,7 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
       <div className="fd-filters" role="search" aria-label={t("browser.filtersLabel")}>
         <TextField type="search" label={t("browser.search")} value={filters.query} autoComplete="off" onChange={(event) => set({ query: event.target.value })} />
         {allowArchived ? (
-          <label className="fd-check" htmlFor={archivedId}>
-            <input id={archivedId} type="checkbox" checked={filters.archived} onChange={(event) => set({ archived: event.target.checked })} />
-            <span>{t("browser.showArchived")}</span>
-          </label>
+          <Checkbox id={archivedId} label={t("browser.showArchived")} checked={filters.archived} onChange={(event) => set({ archived: event.target.checked })} />
         ) : null}
       </div>
       <Heading className="sr-only" id={listHeadingId}>

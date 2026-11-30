@@ -1,0 +1,133 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { AnchorHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from "react";
+
+import type { SaveState } from "@/client/save-state";
+
+import { Button, type ButtonProps } from "./button";
+
+/*
+ * UI-3: small parts every list, detail and edit screen shares. Each renders
+ * one element with no outer margin of its own beyond what DESIGN.md asks, so
+ * a page frame can place it in a slot.
+ */
+
+export type BackLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+  href: string;
+  /** 「{page title}へ戻る」 / "Back to {title}" (UI-3). */
+  children: ReactNode;
+};
+
+/** The way back to the page above: a hidden ← and body text with a grey underline (DESIGN.md Links, UX-9). */
+export function BackLink({ href, children, className, ...rest }: BackLinkProps) {
+  return (
+    <Link {...rest} href={href} className={["ui-back-link", className].filter(Boolean).join(" ")}>
+      <span aria-hidden="true">←</span>
+      <span className="ui-back-link__text">{children}</span>
+    </Link>
+  );
+}
+
+export type BadgeTone = "own" | "accent" | "archived";
+
+export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
+  /**
+   * `own` in body text, `accent` in the area accent (added, live, current, achieved), `archived` in
+   * the state gold.
+   */
+  tone?: BadgeTone;
+};
+
+/** A small status chip in words, so kind and state never rest on color (spec 14). Group several in `.ui-badges`. */
+export function Badge({ tone, className, ...rest }: BadgeProps) {
+  return <span {...rest} className={["ui-badge", tone && `ui-badge--${tone}`, className].filter(Boolean).join(" ")} />;
+}
+
+export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: ReactNode;
+};
+
+/** A checkbox whose whole label is the tap target (at least var(--tap-target) tall). */
+export function Checkbox({ label, className, ...rest }: CheckboxProps) {
+  return (
+    <label className={["ui-checkbox", className].filter(Boolean).join(" ")}>
+      <input {...rest} type="checkbox" className="ui-checkbox__input" />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export type NoticeProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
+  title?: ReactNode;
+  /** Muted text without the box and the rule (a short hint under a control). */
+  plain?: boolean;
+  /** `alert`: the rule and a faint tint in the error colour (an action was refused and needs the user). */
+  tone?: "alert";
+  /** The way out under the text (a button or two), stacked at the start. */
+  action?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
+};
+
+/**
+ * A short standing note on a surface: a gold rule at the start, muted body
+ * text (paragraphs stack), an optional strong title and an optional action
+ * row under the text.
+ */
+export function Notice({ title, plain = false, tone, action, className, children, ...rest }: NoticeProps) {
+  return (
+    <div {...rest} className={["ui-notice", plain && "ui-notice--plain", tone && `ui-notice--${tone}`, className].filter(Boolean).join(" ")}>
+      {title ? <p className="ui-notice__title">{title}</p> : null}
+      <div className="ui-notice__body">{children}</div>
+      {action ? <div className="ui-notice__action">{action}</div> : null}
+    </div>
+  );
+}
+
+export type FloatingActionProps =
+  | (Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string; children: ReactNode })
+  | (Omit<ButtonProps, "variant" | "block"> & { href?: undefined; children: ReactNode });
+
+/**
+ * A screen's one primary action (create, start, resume): a primary button —
+ * a link with `href`, a button otherwise — placed in the page from 1024px,
+ * floating above the bottom navigation on a phone (thumb reach, B-010U). The
+ * page keeps room below its last row while one is shown.
+ */
+export function FloatingAction(props: FloatingActionProps) {
+  const classes = (extra?: string) => ["ui-floating-action", extra].filter(Boolean).join(" ");
+  if (props.href !== undefined) {
+    const { href, className, ...rest } = props;
+    return <Link {...rest} href={href} className={`ui-button ui-button--primary ${classes(className)}`} />;
+  }
+  const { className, ...rest } = props;
+  return <Button {...rest} variant="primary" className={classes(className)} />;
+}
+
+export type FormSubmitBarProps = HTMLAttributes<HTMLDivElement> & {
+  /** The form's save state; anything but idle adds a one-line state next to the button on a phone. */
+  state: SaveState;
+  /** The submit button (inline, with `busy` while saving). */
+  children: ReactNode;
+};
+
+/**
+ * The submit row of a form: inline on a PC, sticky above the bottom
+ * navigation on a phone with only the button and a one-line state (the
+ * announced state with its reason, retry and discard stays in the form), and
+ * the page scrolls focused controls clear of it (WCAG 2.4.11).
+ */
+export function FormSubmitBar({ state, className, children, ...rest }: FormSubmitBarProps) {
+  const t = useTranslations("save");
+  return (
+    <div {...rest} className={["ui-submit-bar", className].filter(Boolean).join(" ")}>
+      {children}
+      {state === "idle" ? null : (
+        <span className="ui-submit-bar__state" aria-hidden="true" data-state={state}>
+          {t(`state.${state}`)}
+        </span>
+      )}
+    </div>
+  );
+}

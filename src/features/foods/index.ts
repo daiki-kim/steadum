@@ -17,7 +17,7 @@
 export { FoodBrowser, FoodPicker, type FoodBrowserProps, type FoodPick, type FoodPickerProps, type FoodRowAction } from "./food-browser";
 export { FoodForm, type FoodFormProps } from "./food-form";
 export { filtersFromSearchParams, foodName, formatNutrient, NO_FILTERS, servingLabel, type Food, type FoodFilters, type FoodServing } from "./model";
-export { BackLink, FoodBadges, NutrientList, NutrientValue } from "./parts";
+export { FoodBadges, NutrientList, NutrientValue } from "./parts";
 export { FOODS_KEY, useFood, useFoodSearch } from "./queries";
 export { foodHref, FOODS_HREF, NEW_FOOD_HREF, newFoodContext, newFoodHref, resumeAddFromParams, withoutResumeAdd, type ReturnToAdd } from "./routes";
 export { FoodCatalogScreen, FoodDetailScreen, NewFoodScreen } from "./screens";

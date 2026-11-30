@@ -6,6 +6,21 @@ export { Dialog, type DialogProps } from "./dialog";
 export { NumberField, TextField, type NumberFieldProps, type TextFieldProps } from "./field";
 export { Icon, type IconName } from "./icons";
 export { Logo, type LogoProps } from "./logo/logo";
+export {
+  BackLink,
+  Badge,
+  Checkbox,
+  FloatingAction,
+  FormSubmitBar,
+  Notice,
+  type BackLinkProps,
+  type BadgeProps,
+  type BadgeTone,
+  type CheckboxProps,
+  type FloatingActionProps,
+  type FormSubmitBarProps,
+  type NoticeProps,
+} from "./parts";
 export { SegmentedControl, type SegmentOption, type SegmentedControlProps } from "./segmented-control";
 export { EmptyState, Loading, NotFound, Unavailable, type EmptyStateProps, type NotFoundProps, type UnavailableProps } from "./states";
 export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";

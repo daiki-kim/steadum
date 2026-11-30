@@ -1,26 +1,4 @@
 /* Body composition screens (B-030). Tokens only: src/ui/styles/tokens.css. */
-.body-screen__head {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.body-screen__back {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: var(--tap-target);
-  color: var(--color-link);
-  font-weight: var(--weight-strong);
-  text-decoration: underline;
-  text-decoration-color: var(--color-link-underline);
-  text-underline-offset: 3px;
-}
-
-.body-screen__back:hover {
-  text-decoration-color: currentColor;
-}
-
 .body-screen {
   display: grid;
   gap: 16px;
@@ -124,4 +102,3 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-

@@ -406,7 +406,7 @@ test.describe("own foods", () => {
     await archiveButton.click();
     await dialog.getByRole("button", { name: "アーカイブする" }).click();
     // The state is the badge under the name and the restore button (no extra sentence, UX-3).
-    await expect(page.locator(".fd-header .fd-badge--archived")).toHaveText("アーカイブ済み");
+    await expect(page.locator(".fd-header .ui-badge--archived")).toHaveText("アーカイブ済み");
     await expect(page.getByRole("button", { name: "アーカイブを解除" })).toBeVisible();
     expect((await readFood(page, mine.id)).archived).toBe(true);
 
@@ -449,7 +449,7 @@ test.describe("refusals and offline changes", () => {
     await page.getByRole("button", { name: "アーカイブ", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "アーカイブする" }).click();
     // The state is the badge under the name and the restore button (no extra sentence, UX-3).
-    await expect(page.locator(".fd-header .fd-badge--archived")).toHaveText("アーカイブ済み");
+    await expect(page.locator(".fd-header .ui-badge--archived")).toHaveText("アーカイブ済み");
     await expect(page.getByRole("button", { name: "アーカイブを解除" })).toBeVisible();
     expect(await readFood(page, mine.id)).toMatchObject({ archived: true, version: 3 });
   });
@@ -549,7 +549,7 @@ test.describe("mobile (390px)", () => {
     await page.route(`**/api/v1/foods/${mine.id}`, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.continue()));
     await save.click();
     await expect(statusOf(form)).toHaveAttribute("data-state", "networkError");
-    const sticky = form.locator(".fd-form__submit");
+    const sticky = form.locator(".ui-submit-bar");
     expect((await sticky.boundingBox())!.height).toBeLessThanOrEqual(80);
     await expect(sticky).toContainText("通信できず保存できませんでした");
 

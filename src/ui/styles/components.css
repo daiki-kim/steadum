@@ -770,6 +770,197 @@ textarea {
   }
 }
 
+/*
+ * Shared screen parts (UI-3): the back link, badges, the checkbox, notices,
+ * the floating create action and the form submit bar. Feature stylesheets do
+ * not redefine them (checked in src/ui/style-contract.test.ts).
+ */
+
+/* Back link: a hidden ← and body text with a grey underline that brightens on hover (DESIGN.md Links). */
+.ui-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: var(--tap-target);
+  margin-bottom: 8px;
+  color: var(--color-link);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.ui-back-link__text {
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.ui-back-link:hover .ui-back-link__text {
+  text-decoration-color: currentColor;
+}
+
+/* Badges: small uppercase chips in words (pill only for small status chips, DESIGN.md Tokens). */
+.ui-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-highest);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  /* One line: the pill's rounded ends would cut a second line (B-062). */
+  white-space: nowrap;
+}
+
+.ui-badge--own {
+  color: var(--color-text);
+}
+
+.ui-badge--accent {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+
+.ui-badge--archived {
+  background: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
+  color: var(--color-tertiary);
+}
+
+/* Checkbox: the whole label is the tap target. */
+.ui-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  min-height: var(--tap-target);
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.ui-checkbox__input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+/* Notice: a standing note with a gold rule at the start; plain is the muted text alone. */
+.ui-notice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-high);
+  box-shadow: inset 3px 0 0 var(--color-tertiary);
+}
+
+.ui-notice--alert {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-high));
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+
+.ui-notice--plain {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ui-notice__title {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ui-notice__body {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.ui-notice__body > p {
+  margin: 0;
+}
+
+.ui-notice__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Submit bar: inline on a PC. */
+.ui-submit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ui-submit-bar__state {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  /* On a phone the bar stays within thumb reach above the bottom navigation, with only the button and a one-line state. */
+  .ui-submit-bar {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 12px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .ui-submit-bar__state {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: var(--weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ui-submit-bar__state[data-state="validationError"],
+  .ui-submit-bar__state[data-state="networkError"],
+  .ui-submit-bar__state[data-state="conflict"] {
+    color: var(--color-error);
+  }
+
+  /* A control reached with Tab is scrolled clear of the bar and the bottom navigation. */
+  html:has(.ui-submit-bar) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+
+  /* The create action floats above the bottom navigation (thumb reach); from 1024px it sits in the page header. */
+  .ui-floating-action {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    z-index: 25;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  }
+
+  /* Room for the floating button (its height and gap) below the last row. */
+  .ui-main:has(.ui-floating-action) {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 64px);
+  }
+}
+
 /* Dialog / sheet: a bottom sheet on mobile, a centered dialog from 1024px. */
 .ui-dialog {
   width: 100%;

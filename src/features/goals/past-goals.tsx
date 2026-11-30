@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { BodyGoal } from "@/shared/goals";
+import { Badge } from "@/ui";
 
 import { useGoalFormat } from "./format";
 
@@ -16,7 +17,7 @@ export function PastGoals({ goals }: { goals: BodyGoal[] }) {
       {goals.map((goal) => (
         <li key={goal.id} className="goal-past__item">
           <div className="goal-past__head">
-            <span className={`goal-status goal-status--${goal.status}`}>{t(`status.${goal.status}`)}</span>
+            <Badge tone={goal.status === "achieved" ? "accent" : undefined}>{t(`status.${goal.status}`)}</Badge>
             <span className="goal-past__target">{fmt.target(goal)}</span>
           </div>
           <p className="goal-past__meta">

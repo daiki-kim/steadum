@@ -268,7 +268,7 @@ describe("SessionScreen: completion gates (spec 6.6)", () => {
   it("on a completed session without a recorded working set, points to deleting it", async () => {
     setup(sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 60 }, [{ reps: null }]));
     const notice = await screen.findByText("記録された本番セットがありません");
-    expect(notice.closest(".wk-notice")).not.toBeNull();
-    expect(within(notice.closest(".wk-notice") as HTMLElement).getByRole("button", { name: "セッションを削除" })).toBeInTheDocument();
+    expect(notice.closest(".ui-notice")).not.toBeNull();
+    expect(within(notice.closest(".ui-notice") as HTMLElement).getByRole("button", { name: "セッションを削除" })).toBeInTheDocument();
   });
 });

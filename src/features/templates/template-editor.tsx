@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useRefusedChanges, useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
-import { Button, Card, TextField, useToast } from "@/ui";
+import { Button, Card, FormSubmitBar, Notice, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { addExercise, nameError, noteTooLong, sameExercises, TEMPLATE_EXERCISES_MAX, TEMPLATE_NAME_MAX, TEMPLATE_NOTE_MAX, templatePath, exerciseIdsOf, type Template, type TemplateExercise } from "./model";
@@ -134,7 +134,7 @@ function ArchiveControls({ template }: { template: Template }) {
   const stateText = (current: unknown) => ((current as Partial<Template> | undefined)?.archived ? t("archive.stateArchived") : t("archive.stateActive"));
   return (
     <div className="tp-archive">
-      {template.archived ? <p className="tp-notice">{t("archive.archivedNote")}</p> : <p className="tp-hint">{t("archive.hint")}</p>}
+      {template.archived ? <Notice>{t("archive.archivedNote")}</Notice> : <Notice plain>{t("archive.hint")}</Notice>}
       <div className="tp-actions">
         <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
           {showRestore ? t("archive.restore") : t("archive.action")}
@@ -170,7 +170,6 @@ function ArchiveControls({ template }: { template: Template }) {
  */
 export function TemplateEditor({ template }: { template: Template }) {
   const t = useTranslations("templates");
-  const tSave = useTranslations("save");
   const queryClient = useQueryClient();
   const names = useExerciseNames();
   const name = useNameField(template);
@@ -197,7 +196,7 @@ export function TemplateEditor({ template }: { template: Template }) {
       ))}
       <Card title={t("detail.basicsTitle")} region>
         <div className="tp-fields">
-          <p className="tp-hint">{t("detail.basicsHint")}</p>
+          <Notice plain>{t("detail.basicsHint")}</Notice>
           <div>
             <TextField
               label={t("form.name")}
@@ -227,9 +226,9 @@ export function TemplateEditor({ template }: { template: Template }) {
 
       <Card title={exercisesLabel} region>
         <div className="tp-exercises">
-          <p className="tp-hint">{t("exercises.hintAutosave", { max: TEMPLATE_EXERCISES_MAX })}</p>
+          <Notice plain>{t("exercises.hintAutosave", { max: TEMPLATE_EXERCISES_MAX })}</Notice>
           <ExerciseItems exercises={list} onChange={exercises.setDraft} />
-          {full ? <p className="tp-hint">{t("exercises.full", { max: TEMPLATE_EXERCISES_MAX })}</p> : null}
+          {full ? <Notice plain>{t("exercises.full", { max: TEMPLATE_EXERCISES_MAX })}</Notice> : null}
           <SaveStatus state={exercises.state} label={exercisesLabel} reason={exercises.reason} onRetry={exercises.retry} onDiscard={exercises.discard} />
           {exercises.conflict ? (
             <ConflictNotice
@@ -241,16 +240,11 @@ export function TemplateEditor({ template }: { template: Template }) {
             />
           ) : null}
           {/* Sticky on a phone: the screen's main action and a one-line state (the announced one is above). */}
-          <div className="tp-bar">
+          <FormSubmitBar state={exercises.state}>
             <Button variant="primary" disabled={full} onClick={() => setPicking(true)}>
               <span aria-hidden="true">+</span> {t("exercises.add")}
             </Button>
-            {exercises.state === "idle" ? null : (
-              <span className="tp-bar__state" aria-hidden="true" data-state={exercises.state}>
-                {tSave(`state.${exercises.state}`)}
-              </span>
-            )}
-          </div>
+          </FormSubmitBar>
         </div>
       </Card>
 

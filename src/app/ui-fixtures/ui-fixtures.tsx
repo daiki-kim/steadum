@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { AreaNav, Button, Card, Dialog, EmptyState, Loading, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -14,6 +14,7 @@ export function UiFixtures() {
   const [guardedOpen, setGuardedOpen] = useState(false);
   const [closeRequests, setCloseRequests] = useState(0);
   const [period, setPeriod] = useState("week");
+  const [archived, setArchived] = useState(false);
   return (
     <ToastProvider>
       <main id="main" className="ui-main">
@@ -53,6 +54,16 @@ export function UiFixtures() {
             ]}
           />
           <ToastButton />
+        </Card>
+        <Card title="画面の部品" region>
+          <BackLink href="/ui-fixtures">一覧へ戻る</BackLink>
+          <Checkbox label="アーカイブ済みも表示" checked={archived} onChange={(event) => setArchived(event.target.checked)} />
+          <span className="ui-badges">
+            <Badge>共通</Badge>
+            <Badge tone="archived">アーカイブ済み</Badge>
+          </span>
+          <Notice>共通の項目は編集できません</Notice>
+          <FloatingAction href="/ui-fixtures">作成する</FloatingAction>
         </Card>
         <AreaNav
           label="エリアのナビ"

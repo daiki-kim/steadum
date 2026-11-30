@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { dayNavigation } from "@/shared/time";
-import { Button, Card, DayNav, EmptyState, Loading, Unavailable } from "@/ui";
+import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, Loading, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { START_SLOT, useJobs } from "./jobs";
@@ -28,9 +28,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       <Link className="wk-day-row" href={sessionHref(session.id)}>
         <span className="wk-day-row__name">{name}</span>
         <span className="wk-day-row__meta">
-          <span className={["wk-badge", session.status === "active" && "wk-badge--live"].filter(Boolean).join(" ")}>
-            {session.status === "active" ? ts("status.active") : ts("status.completed")}
-          </span>
+          <Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>
           {format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}
           {session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}
         </span>
@@ -77,17 +75,15 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
   const activeSession = active.data ?? null;
 
   const primary = !isToday ? null : activeSession ? (
-    <Link className="ui-button ui-button--primary wk-primary" href={sessionHref(activeSession.id)}>
-      {t("resumeActive")}
-    </Link>
+    <FloatingAction href={sessionHref(activeSession.id)}>{t("resumeActive")}</FloatingAction>
   ) : (
-    <Button className="wk-primary" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => startWith(null)}>
+    <FloatingAction busy={busy} data-start-trigger={startTrigger(null)} onClick={() => startWith(null)}>
       {ts("empty")}
-    </Button>
+    </FloatingAction>
   );
 
   return (
-    <div className={["wk-page", isToday && "wk-page--floating-action"].filter(Boolean).join(" ")}>
+    <div className="wk-page">
       <div className="wk-day-head">
         <h1 className="ui-page-title wk-title">{t("title")}</h1>
         {/* The Meals form of the day navigation (UX-11); `/workouts` is today's own URL. */}

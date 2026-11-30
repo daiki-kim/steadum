@@ -108,7 +108,7 @@ test.describe("template list and creation", () => {
     expect(saved).toMatchObject({ name: "Push", note: "胸の日", version: 1 });
     expect(saved.exercises.map((exercise) => exercise.name)).toEqual([CROSS, BENCH]);
 
-    await page.getByRole("link", { name: "テンプレート一覧へ戻る" }).click();
+    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
     const row = page.getByRole("list", { name: "テンプレート一覧" }).getByRole("listitem").filter({ hasText: "Push" });
     await expect(row).toContainText("2 種目");
     await expect(row).toContainText(`${CROSS} · ${BENCH}`);

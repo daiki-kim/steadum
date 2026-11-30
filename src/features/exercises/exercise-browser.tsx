@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory } from "@/shared/exercises";
-import { Button, EmptyState, Loading, SegmentedControl, TextField, Unavailable } from "@/ui";
+import { Badge, Button, Checkbox, EmptyState, Loading, SegmentedControl, TextField, Unavailable, type BadgeTone } from "@/ui";
 
 import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, type Exercise, type ExerciseFilters } from "./model";
 import { useExerciseCatalog } from "./queries";
@@ -37,22 +37,22 @@ const ANNOUNCE_AFTER_MS = 700;
 /** Badges in words, so kind and state never rest on color (spec 14). */
 export function ExerciseBadges({ exercise, added = false, id }: { exercise: Exercise; added?: boolean; id?: string }) {
   const t = useTranslations("exercises");
-  const badges: Array<{ key: string; text: string; tone?: string }> = [
-    exercise.common ? { key: "common", text: t("badge.common") } : { key: "own", text: t("badge.own"), tone: "own" },
+  const badges: Array<{ key: string; text: string; tone?: BadgeTone }> = [
+    exercise.common ? { key: "common", text: t("badge.common") } : { key: "own", text: t("badge.own"), tone: "own" as const },
     ...(exercise.recordMode === "bodyweight" ? [{ key: "bodyweight", text: t("recordMode.bodyweight") }] : []),
     ...(exercise.sideMultiplier === 2 ? [{ key: "side", text: t("sideBadge") }] : []),
     ...(!exercise.common && exercise.inUse ? [{ key: "inUse", text: t("badge.inUse") }] : []),
-    ...(exercise.archived ? [{ key: "archived", text: t("badge.archived"), tone: "archived" }] : []),
-    ...(added ? [{ key: "added", text: t("badge.added"), tone: "added" }] : []),
+    ...(exercise.archived ? [{ key: "archived", text: t("badge.archived"), tone: "archived" as const }] : []),
+    ...(added ? [{ key: "added", text: t("badge.added"), tone: "accent" as const }] : []),
   ];
   return (
-    <span className="ex-badges" id={id}>
+    <span className="ui-badges" id={id}>
       {badges.map((badge, index) => (
-        <span key={badge.key} className={["ex-badge", badge.tone && `ex-badge--${badge.tone}`].filter(Boolean).join(" ")}>
+        <Badge key={badge.key} tone={badge.tone}>
           {badge.text}
           {/* Read as separate words, not run together (e.g. "Common" and "Bodyweight"). */}
           {index < badges.length - 1 ? <span className="sr-only"> · </span> : null}
-        </span>
+        </Badge>
       ))}
     </span>
   );
@@ -228,10 +228,7 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
           <div className="ex-filters__row">
             <EquipmentSelect value={filters.equipment} onChange={(equipment) => set({ equipment })} />
             {allowArchived ? (
-              <label className="ex-check" htmlFor={archivedId}>
-                <input id={archivedId} type="checkbox" checked={filters.archived} onChange={(event) => set({ archived: event.target.checked })} />
-                <span>{t("browser.showArchived")}</span>
-              </label>
+              <Checkbox id={archivedId} label={t("browser.showArchived")} checked={filters.archived} onChange={(event) => set({ archived: event.target.checked })} />
             ) : null}
           </div>
         </div>

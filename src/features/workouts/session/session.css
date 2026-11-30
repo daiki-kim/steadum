@@ -2,21 +2,6 @@
    (DESIGN.md); every tap target at least var(--tap-target); state in words and
    marks, not color alone. Layout follows the exercise catalog (B-010U). */
 
-.wk-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  margin-bottom: 8px;
-  color: var(--color-text-muted);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-
-.wk-back:hover {
-  color: var(--color-text);
-}
-
 .wk-eyebrow {
   margin: 0 0 4px;
   color: var(--color-workout);
@@ -69,27 +54,9 @@
   font-size: 1.0625rem;
 }
 
-.wk-badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.wk-badge {
-  display: inline-block;
+/* The session's state chip sits in the row's meta line, before the time. */
+.wk-day-row__meta .ui-badge {
   margin-right: 6px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-highest);
-  color: var(--color-text-muted);
-  font-size: 0.6875rem;
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-}
-
-.wk-badge--live {
-  background: color-mix(in srgb, var(--color-workout) 12%, transparent);
-  color: var(--color-workout);
 }
 
 .wk-link-button {
@@ -259,21 +226,9 @@
 /* Mobile: the primary action floats above the bottom navigation (thumb reach);
    from 1024px it sits in the page right below the day navigation (UX-11). */
 @media (max-width: 1023.98px) {
-  .wk-primary {
-    position: fixed;
-    right: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
-    z-index: 25;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-  }
-
   /* The start or resume button is fixed at the bottom here, so its row takes no room in the page. */
   .wk-day-actions {
     display: contents;
-  }
-
-  .wk-page--floating-action {
-    padding-bottom: calc(var(--tap-target) + 32px);
   }
 }
 
@@ -349,7 +304,7 @@
   }
 }
 
-.wk-note {
+.wk-note-field {
   min-height: 88px;
   resize: vertical;
 }
@@ -456,7 +411,6 @@
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
 
-
 /* The set's status lines: empty (idle) live regions take no room, so only the lines with text show. */
 .wk-set__statuses {
   display: grid;
@@ -548,33 +502,6 @@
   padding: 12px;
   border-radius: var(--radius-card);
   background: var(--color-surface);
-}
-
-.wk-notice {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-tertiary) 10%, transparent);
-}
-
-.wk-notice:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.wk-notice--alert {
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
-}
-
-.wk-notice__title {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-
-.wk-notice__body {
-  margin: 0;
-  color: var(--color-text-muted);
 }
 
 .wk-session__danger {

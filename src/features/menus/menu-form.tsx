@@ -10,7 +10,7 @@ import { FoodPicker } from "@/features/foods/food-browser";
 import { foodName } from "@/features/foods/model";
 import { MENU_ITEMS_MAX, MENU_NAME_MAX, MENU_NOTE_MAX } from "@/shared/menus";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX } from "@/shared/nutrition";
-import { Button, Dialog, NumberField, TextField, useToast } from "@/ui";
+import { Badge, Button, Dialog, FormSubmitBar, NumberField, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { addItem, draftFromMenu, draftItemFromFood, draftTotals, EMPTY_DRAFT, itemsChanged, menuPath, MENUS_API, moveItem, toCreateBody, toUpdateBody, validateDraft, type DraftErrors, type Menu, type MenuDraft } from "./model";
@@ -33,7 +33,6 @@ export type MenuFormProps = { mode: "create" } | { mode: "edit"; menu: Menu };
 export function MenuForm(props: MenuFormProps) {
   const t = useTranslations("menus");
   const tFoods = useTranslations("foods");
-  const tSave = useTranslations("save");
   const tAmounts = useTranslations("menuAmounts");
   const locale = useLocale();
   const router = useRouter();
@@ -122,7 +121,11 @@ export function MenuForm(props: MenuFormProps) {
                           {name}
                           {/* Named apart from the adder's input on the detail screen (QA-3). */}
                           <span className="sr-only"> {tAmounts("formFieldName")}</span>
-                          {item.archived ? <span className="fd-badge fd-badge--archived mn-item__badge">{tFoods("badge.archived")}</span> : null}
+                          {item.archived ? (
+                            <Badge tone="archived" className="mn-item__badge">
+                              {tFoods("badge.archived")}
+                            </Badge>
+                          ) : null}
                         </>
                       }
                       unit={unit}
@@ -183,20 +186,15 @@ export function MenuForm(props: MenuFormProps) {
           {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
         </div>
         {/* Sticky on a phone: only the button and a one-line state (the announced one is above). */}
-        <div className="fd-form__submit">
+        <FormSubmitBar state={field.state}>
           <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
             {menu ? t("form.save") : t("form.create")}
           </Button>
-          {field.state === "idle" ? null : (
-            <span className="fd-form__state" aria-hidden="true" data-state={field.state}>
-              {tSave(`state.${field.state}`)}
-            </span>
-          )}
-        </div>
+        </FormSubmitBar>
       </form>
 
       {/* Outside the form: Enter in the dialog's search must not submit the menu. */}
-      <Dialog open={picking} onClose={() => setPicking(false)} title={t("form.pickTitle")} className="mn-dialog">
+      <Dialog open={picking} onClose={() => setPicking(false)} title={t("form.pickTitle")}>
         {picking ? (
           <FoodPicker
             pickLabel={t("form.pickConfirm")}

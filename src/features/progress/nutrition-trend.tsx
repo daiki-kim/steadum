@@ -7,7 +7,7 @@ import { formatNutrient } from "@/features/foods";
 import { TREND_NUTRIENTS, type NutritionTrend, type TrendNutrient } from "@/shared/nutrition-trend";
 import { formatDay } from "@/shared/time";
 import type { ProgressRange } from "@/shared/workouts/progress";
-import { Card, EmptyState, Loading, SegmentedControl, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, Notice, SegmentedControl, Unavailable } from "@/ui";
 
 import { useProgressFormat } from "./format";
 import { targetSteps, type TrendValue } from "./geometry";
@@ -140,7 +140,7 @@ function NutritionBody({ trend, nutrient, range }: { trend: NutritionTrend; nutr
         </figcaption>
       </figure>
       {/* Nothing known in the period: no dot to see, so the screen says so (the caption is for screen readers). */}
-      {latestKnown ? null : <p className="pg-note">{t("nutrition.noData")}</p>}
+      {latestKnown ? null : <Notice plain>{t("nutrition.noData")}</Notice>}
       <NumbersTable trend={trend} />
     </>
   );

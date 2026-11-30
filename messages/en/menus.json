@@ -24,7 +24,6 @@
     "title": "Menu details",
     "editTitle": "Edit menu",
     "addTitle": "Add to meals",
-    "addHint": "Logging to: {date}",
     "notFoundTitle": "Menu not found"
   },
   "form": {
@@ -63,6 +62,7 @@
   "adder": {
     "open": "Add from a menu",
     "title": "Add from a menu",
+    "date": "Logging to: {date}",
     "chooseMenu": "Choose a menu",
     "listLabel": "Menus to add",
     "select": "Choose “{name}”",

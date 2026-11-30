@@ -517,7 +517,8 @@ test.describe("wording and accessible names (QA-3)", () => {
     await page.reload();
     const date = today();
     await page.getByRole("button", { name: "メニューから追加" }).click();
-    await expect(dialog(page)).toHaveAccessibleDescription(`記録先: ${fullDay(date)}`);
+    // The day is a line in the dialog (the same one every screen's 「メニューから追加」 shows), not its description (UI-3).
+    await expect(dialog(page)).toHaveAccessibleDescription("");
     await expect(dialog(page).getByText(`記録先: ${fullDay(date)}`)).toBeVisible();
     await dialog(page).getByRole("button", { name: "閉じる" }).click();
 

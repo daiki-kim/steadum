@@ -467,7 +467,7 @@ test.describe("mobile (390px)", () => {
     await form.getByRole("button", { name: "変更を保存" }).click();
     await expect(statusOf(form)).toHaveAttribute("data-state", "networkError");
 
-    const bar = page.locator(".ex-form__submit");
+    const bar = page.locator(".ui-submit-bar");
     await expect(bar).toContainText("通信できず保存できませんでした");
     expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(80);
     // The reason and the retry button are in the form, not in the bar.

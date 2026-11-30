@@ -1,29 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 
 import { ExercisePicker, useExerciseCatalog } from "@/features/exercises";
-import { Button, Dialog } from "@/ui";
+import { Badge, Button, Dialog, Notice } from "@/ui";
 
 import { exerciseFromCatalog, exerciseIdsOf, moveExercise, removeExercise, type TemplateExercise } from "./model";
 
 import "./templates.css";
 
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link className="tp-back" href={href}>
-      <span aria-hidden="true">←</span> {children}
-    </Link>
-  );
-}
-
 export function ArchivedBadge() {
   const t = useTranslations("templates");
   return (
-    <span className="tp-badges">
-      <span className="tp-badge tp-badge--archived">{t("archivedBadge")}</span>
+    <span className="ui-badges">
+      <Badge tone="archived">{t("archivedBadge")}</Badge>
     </span>
   );
 }
@@ -41,7 +31,7 @@ export function useExerciseNames() {
  */
 export function ExerciseItems({ exercises, onChange }: { exercises: readonly TemplateExercise[]; onChange: (next: TemplateExercise[]) => void }) {
   const t = useTranslations("templates");
-  if (exercises.length === 0) return <p className="tp-hint">{t("exercises.empty")}</p>;
+  if (exercises.length === 0) return <Notice plain>{t("exercises.empty")}</Notice>;
   return (
     <ol className="tp-items" aria-label={t("exercises.label")}>
       {exercises.map((exercise, index) => {
@@ -60,7 +50,7 @@ export function ExerciseItems({ exercises, onChange }: { exercises: readonly Tem
               {exercise.archived ? (
                 <>
                   <ArchivedBadge />
-                  <span className="tp-hint">{t("exercises.archivedHint")}</span>
+                  <Notice plain>{t("exercises.archivedHint")}</Notice>
                 </>
               ) : null}
             </div>

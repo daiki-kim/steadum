@@ -24,7 +24,6 @@
     "title": "メニューの詳細",
     "editTitle": "メニューの編集",
     "addTitle": "食事に追加",
-    "addHint": "記録先: {date}",
     "notFoundTitle": "メニューが見つかりません"
   },
   "form": {
@@ -63,6 +62,7 @@
   "adder": {
     "open": "メニューから追加",
     "title": "メニューから追加",
+    "date": "記録先: {date}",
     "chooseMenu": "メニューを選ぶ",
     "listLabel": "追加するメニュー",
     "select": "「{name}」を選ぶ",

@@ -1,21 +1,6 @@
 /* Exercise catalog (B-010U). Tonal surfaces, no decorative borders (DESIGN.md);
    every tap target at least var(--tap-target); state in words and marks, not color alone. */
 
-.ex-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  margin-bottom: 8px;
-  color: var(--color-text-muted);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-
-.ex-back:hover {
-  color: var(--color-text);
-}
-
 .ex-header {
   display: flex;
   flex-wrap: wrap;
@@ -101,21 +86,6 @@
   box-shadow: inset 0 0 0 2px var(--color-error);
 }
 
-.ex-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--tap-target);
-  padding: 0 4px;
-  cursor: pointer;
-}
-
-.ex-check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--color-primary);
-}
-
 .ex-count {
   margin: 0;
   color: var(--color-text-muted);
@@ -169,38 +139,6 @@
   font-size: 0.875rem;
 }
 
-/* references (workout-tracker): small uppercase tag chips under the name. */
-.ex-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ex-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-highest);
-  color: var(--color-text-muted);
-  font-size: 0.6875rem;
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.ex-badge--own {
-  color: var(--color-text);
-}
-
-.ex-badge--added {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  color: var(--color-primary);
-}
-
-.ex-badge--archived {
-  background: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
-  color: var(--color-tertiary);
-}
-
 .ex-actions {
   display: flex;
   flex-wrap: wrap;
@@ -236,27 +174,6 @@
 .ex-fixed:disabled .ui-segment__option {
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-.ex-notice {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
-  box-shadow: inset 3px 0 0 var(--color-tertiary);
-}
-
-.ex-notice__title {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-
-.ex-notice__body {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
 .ex-tag-group {
@@ -321,74 +238,9 @@
   text-align: center;
 }
 
-.ex-form__submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
 .ex-form__feedback {
   display: grid;
   gap: 8px;
-}
-
-.ex-form__state {
-  display: none;
-}
-
-/* Mobile: the save button stays within thumb reach, just above the bottom
-   navigation. The bar holds only the button and a one-line state, and the
-   page scrolls focused controls clear of it (scroll-padding). */
-@media (max-width: 1023.98px) {
-  .ex-form__submit {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    flex-wrap: nowrap;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  .ex-form__state {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ex-form__state[data-state="validationError"],
-  .ex-form__state[data-state="networkError"] {
-    color: var(--color-error);
-  }
-
-  html:has(.ex-form__submit) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
-}
-
-/* Mobile: the create action floats above the bottom navigation (thumb reach);
-   from 1024px it sits in the page header. */
-@media (max-width: 1023.98px) {
-  .ex-create {
-    position: fixed;
-    right: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
-    z-index: 25;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-  }
-
-  /* Room for the floating button (its height and gap) below the last row. */
-  .ex-page--floating-action {
-    padding-bottom: calc(var(--tap-target) + 32px);
-  }
 }
 
 .ex-stack {

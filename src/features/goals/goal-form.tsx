@@ -7,7 +7,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useOwnerToday } from "@/client/use-owner-today";
 import { useSaveField } from "@/client/use-save-field";
 import type { BodyGoalsView } from "@/shared/goals";
-import { Button, NumberField } from "@/ui";
+import { Button, FormSubmitBar, NumberField } from "@/ui";
 import { SaveStatus } from "@/ui/save";
 
 import { checkGoalDraft, EMPTY_GOAL_DRAFT, toStartBody, type GoalDraft, type GoalProblems } from "./draft";
@@ -136,11 +136,11 @@ export function GoalForm({ view }: { view: BodyGoalsView }) {
         </div>
       </div>
       <SaveStatus state={field.state} label={t("new.label")} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-      <div className="goal-form__submit">
-        <Button type="submit" block>
+      <FormSubmitBar state={field.state}>
+        <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {t("new.submit")}
         </Button>
-      </div>
+      </FormSubmitBar>
     </form>
   );
 }

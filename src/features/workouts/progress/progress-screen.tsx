@@ -8,7 +8,7 @@ import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exe
 import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
 import { formatDay } from "@/shared/time";
 import { PROGRESS_RANGES, type ExerciseProgress, type ProgressRange } from "@/shared/workouts/progress";
-import { Card, EmptyState, Loading, NotFound, SegmentedControl, Unavailable } from "@/ui";
+import { BackLink, Card, EmptyState, Loading, Notice, NotFound, SegmentedControl, Unavailable } from "@/ui";
 
 import type { ChartValue } from "./chart";
 import { isKgMetric, metricFor, metricValues, METRICS, type ProgressMetric } from "./metrics";
@@ -178,11 +178,9 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
     writeUrl(range, next);
   };
 
-  const back = (
-    <Link className="wp-back" href={exerciseHref(exerciseId)}>
-      <span aria-hidden="true">←</span> {t("backToExercise")}
-    </Link>
-  );
+  // Back to the exercise's detail, by its title (the name) once known (UI-3).
+  const loadedName = query.data?.exercise.name;
+  const back = <BackLink href={exerciseHref(exerciseId)}>{loadedName ? t("backToNamed", { name: loadedName }) : t("backToExercise")}</BackLink>;
 
   if (query.isPending) {
     return (
@@ -218,7 +216,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
     <>
       {back}
       <h1 className="ui-page-title">{t("title", { name })}</h1>
-      {progress.exercise.archived ? <p className="wp-note">{t("archived")}</p> : null}
+      {progress.exercise.archived ? <Notice className="wp-archived">{t("archived")}</Notice> : null}
       <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
         <div className="wp-controls">
           <SegmentedControl
@@ -234,7 +232,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
             onChange={onMetric}
           />
         </div>
-        <p className="wp-hint">{t(`metricHint.${metric!}`)}</p>
+        <Notice plain className="wp-hint">{t(`metricHint.${metric!}`)}</Notice>
         <ProgressBody progress={progress} metric={metric!} range={shownRange} />
       </Card>
       {query.isError ? <Unavailable onRetry={() => void query.refetch()} /> : null}

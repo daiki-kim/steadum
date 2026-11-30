@@ -438,7 +438,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
 
     await page.getByRole("button", { name: "Barbell Bench Press セット1を削除" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "削除する" }).click();
-    const notice = page.locator(".wk-notice").filter({ hasText: "記録された本番セットがありません" });
+    const notice = page.locator(".ui-notice").filter({ hasText: "記録された本番セットがありません" });
     await expect(notice).toBeVisible();
     // Without one it is no longer listed as history (spec 6.6, QA-4), as the notice says.
     await expect.poll(historyIds).toEqual([]);

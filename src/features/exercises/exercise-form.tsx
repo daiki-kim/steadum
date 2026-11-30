@@ -7,7 +7,7 @@ import { useEffect, useId, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
-import { Button, SegmentedControl, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, Notice, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { MUSCLE_TAG_GROUPS } from "./labels";
@@ -114,7 +114,6 @@ function MuscleTagPicker({ value, onChange }: { value: readonly MuscleTag[]; onC
  */
 export function ExerciseForm(props: ExerciseFormProps) {
   const t = useTranslations("exercises");
-  const tSave = useTranslations("save");
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -222,10 +221,9 @@ export function ExerciseForm(props: ExerciseFormProps) {
 
       <fieldset className="ex-fieldset ex-fixed" disabled={inUse} aria-describedby={inUse ? inUseId : undefined}>
         {inUse ? (
-          <div className="ex-notice" id={inUseId}>
-            <p className="ex-notice__title">{t("form.inUseTitle")}</p>
-            <p className="ex-notice__body">{t("form.inUseBody")}</p>
-          </div>
+          <Notice id={inUseId} title={t("form.inUseTitle")}>
+            {t("form.inUseBody")}
+          </Notice>
         ) : null}
         <div>
           <SegmentedControl
@@ -269,16 +267,11 @@ export function ExerciseForm(props: ExerciseFormProps) {
       </div>
       {/* Sticky on a phone: only the button and a one-line state (the announced one is above),
           so the bar stays short and never hides the control that has focus (WCAG 2.4.11). */}
-      <div className="ex-form__submit">
+      <FormSubmitBar state={field.state}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {exercise ? t("form.save") : t("form.create")}
         </Button>
-        {field.state === "idle" ? null : (
-          <span className="ex-form__state" aria-hidden="true" data-state={field.state}>
-            {tSave(`state.${field.state}`)}
-          </span>
-        )}
-      </div>
+      </FormSubmitBar>
     </form>
   );
 }

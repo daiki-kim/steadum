@@ -19,7 +19,7 @@ import {
   type NutrientKey,
   type ServingKind,
 } from "@/shared/foods";
-import { Button, NumberField, SegmentedControl, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, NumberField, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import {
@@ -174,7 +174,6 @@ function DraftServings({ servings, unit, errors, onChange }: { servings: Serving
  */
 export function FoodForm(props: FoodFormProps) {
   const t = useTranslations("foods");
-  const tSave = useTranslations("save");
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -305,16 +304,11 @@ export function FoodForm(props: FoodFormProps) {
       </div>
       {/* Sticky on a phone: only the button and a one-line state (the announced one is above),
           so the bar stays short and never hides the control that has focus (WCAG 2.4.11). */}
-      <div className="fd-form__submit">
+      <FormSubmitBar state={field.state}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {food ? t("form.save") : t("form.create")}
         </Button>
-        {field.state === "idle" ? null : (
-          <span className="fd-form__state" aria-hidden="true" data-state={field.state}>
-            {tSave(`state.${field.state}`)}
-          </span>
-        )}
-      </div>
+      </FormSubmitBar>
     </form>
   );
 }

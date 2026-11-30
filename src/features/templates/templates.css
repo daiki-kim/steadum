@@ -2,21 +2,6 @@
    custom menus (B-023): tonal surfaces, no decorative borders (DESIGN.md); every tap
    target at least var(--tap-target); state in words and marks, not color alone. */
 
-.tp-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  margin-bottom: 8px;
-  color: var(--color-text-muted);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-
-.tp-back:hover {
-  color: var(--color-text);
-}
-
 .tp-header {
   display: flex;
   flex-wrap: wrap;
@@ -51,21 +36,6 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
-}
-
-.tp-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--tap-target);
-  padding: 0 4px;
-  cursor: pointer;
-}
-
-.tp-check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--color-primary);
 }
 
 .tp-list,
@@ -111,28 +81,6 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
-}
-
-.tp-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tp-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-highest);
-  color: var(--color-text-muted);
-  font-size: 0.6875rem;
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tp-badge--archived {
-  background: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
-  color: var(--color-tertiary);
 }
 
 /* One exercise of the template: its position, name and badges, then the move/remove buttons. */
@@ -181,22 +129,6 @@
   }
 }
 
-.tp-hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
-.tp-notice {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
-  box-shadow: inset 3px 0 0 var(--color-tertiary);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
 .tp-archive {
   display: grid;
   gap: 12px;
@@ -214,71 +146,6 @@
   gap: 8px;
 }
 
-/* The screen's main action: create (form) or add an exercise (detail). */
-.tp-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.tp-bar__state {
-  display: none;
-}
-
 .tp-dialog {
   width: min(640px, calc(100vw - 32px));
-}
-
-/* Mobile: the main action stays within thumb reach, just above the bottom
-   navigation. The bar holds only the button and a one-line state (the
-   announced state with retry/discard stays in the page), and the page
-   scrolls focused controls clear of it (scroll-padding). */
-@media (max-width: 1023.98px) {
-  .tp-bar {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    flex-wrap: nowrap;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  .tp-bar__state {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .tp-bar__state[data-state="validationError"],
-  .tp-bar__state[data-state="networkError"],
-  .tp-bar__state[data-state="conflict"] {
-    color: var(--color-error);
-  }
-
-  html:has(.tp-bar) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
-
-  /* The create action floats above the bottom navigation; from 1024px it sits in the page header. */
-  .tp-create {
-    position: fixed;
-    right: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
-    z-index: 25;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-  }
-
-  /* Room for the floating button (its height and gap) below the last row. */
-  .tp-page--floating-action {
-    padding-bottom: calc(var(--tap-target) + 32px);
-  }
 }

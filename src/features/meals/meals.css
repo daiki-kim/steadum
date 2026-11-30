@@ -20,18 +20,6 @@
   margin: 0;
 }
 
-.ml-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
-  color: var(--color-accent);
-  font-family: var(--font-body-stack);
-  font-size: 0.75rem;
-  font-weight: var(--weight-strong);
-}
-
 .ml-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -184,19 +172,13 @@
   gap: 2px 8px;
 }
 
-/* "Known values only": words plus a mark, not color alone. */
+/* "Known values only": words plus a mark, not color alone; a text mark in the state gold beside the
+   value, as the menus' totals write it (not a chip: a pill would not fit a tile in English). */
 .ml-partial {
-  /* One line: the pill never wraps (its rounded ends would cut the second line, B-062). */
-  display: inline-block;
-  line-height: 1.4;
-  white-space: nowrap;
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
   color: var(--color-tertiary);
-  font-family: var(--font-body-stack);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: var(--weight-strong);
+  white-space: nowrap;
 }
 
 .ml-partial::before {
@@ -418,17 +400,6 @@
   gap: 8px;
 }
 
-.ml-form__submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.ml-form__state {
-  display: none;
-}
-
 .ml-targets {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -474,39 +445,6 @@
    the catalog's create action (B-010U/B-020U); the page leaves room below the
    last section for it. */
 @media (max-width: 1023.98px) {
-  /* The save button of the targets form stays within thumb reach: only the button and a one-line state. */
-  .ml-form__submit {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    flex-wrap: nowrap;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  .ml-form__state {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ml-form__state[data-state="validationError"],
-  .ml-form__state[data-state="networkError"] {
-    color: var(--color-error);
-  }
-
-  html:has(.ml-form__submit) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
-
   /* A control reached with Tab is scrolled clear of the fixed adds and the bottom navigation (QA-5). */
   html:has(.ml-add-bar--end) {
     scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 48px);
@@ -566,21 +504,5 @@
 
 /* Records left on a future day by a time zone change (spec 7.4, GAP-5): why the day has records and no add. */
 .ml-future-note {
-  display: grid;
-  gap: 4px;
   margin-bottom: 16px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-high);
-}
-
-.ml-future-note__title {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-
-.ml-future-note__body {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }

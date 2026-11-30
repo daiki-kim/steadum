@@ -191,6 +191,118 @@ function mix(a: string, b: string, percent: number): string {
   return `#${[1, 3, 5].map((i) => Math.round(channel(a, i) * p + channel(b, i) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
 }
 
+
+/*
+ * UI-3: the shared screen parts live in src/ui (components.css). A feature sheet may place one
+ * (margins, gaps, alignment) but never draws its own or restyles the shared one: no back link,
+ * badge, checkbox, notice, floating action or submit bar of its own, under any name.
+ */
+const SHARED_PARTS = ["backLink", "badge", "checkbox", "notice", "floatingAction", "submitBar"] as const;
+type SharedPart = (typeof SHARED_PARTS)[number];
+/** The shared part's own classes (and their `__` elements), which only components.css styles. */
+const UI_CLASSES: Record<SharedPart, RegExp> = {
+  backLink: /\.ui-back-link(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  badge: /\.ui-badges?(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  checkbox: /\.ui-checkbox(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  notice: /\.ui-notice(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  floatingAction: /\.ui-floating-action(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+  submitBar: /\.ui-submit-bar(?:(?:--|__)[a-z0-9-]+)*(?![a-z0-9-])/,
+};
+/** A word of a feature class name (between `-`, `__` or the ends) that names a shared part. */
+const word = (words: string) => new RegExp(`(?:^|[-_])(?:${words})(?=$|[-_])`);
+const PART_NAMES: Record<SharedPart, RegExp> = {
+  backLink: word("back|back-?link|backlink"),
+  badge: word("badges?|pills?|status-?chips?"),
+  checkbox: word("check|checkbox|checks"),
+  notice: /(?:^|[-_])(?:notice|hint|callout)(?=$|[-_])|(?:^|[-_])note$/,
+  floatingAction: word("create|floating|floating-action|fab-button|primary"),
+  submitBar: word("submit|submit-?bar|save-?bar|form-?bar|form-submit"),
+};
+/** The four sides of an `inset` shorthand (top, right, bottom, left), CSS's 1–4 value rules. */
+function insetSides(value: string): [string, string, string, string] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of value.trim()) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (/\s/.test(char) && depth === 0) {
+      if (current) parts.push(current);
+      current = "";
+    } else current += char;
+  }
+  if (current) parts.push(current);
+  const [top = "auto", right = top, bottom = top, left = right] = parts;
+  return [top, right, bottom, left];
+}
+/** A length small enough for a chip's vertical padding: 4px or less (0.25rem/em). */
+const smallLength = (value: string) => {
+  const match = /^(\d*\.?\d+)(px|rem|em)?\b/.exec(value.trim());
+  if (!match) return false;
+  const px = Number(match[1]) * (match[2] === "rem" || match[2] === "em" ? 16 : 1);
+  return px <= 4;
+};
+/** A radius that draws a pill: the pill token or 99px/6rem and more. */
+const pillRadius = (value: string) =>
+  /var\(--radius-pill\)/.test(value) || [...value.matchAll(/(\d*\.?\d+)(px|rem|em)/g)].some(([, n, unit]) => Number(n) * (unit === "px" ? 1 : 16) >= 99);
+
+/** Declarations that only place a part in its parent. */
+const placement = /^(?:margin(?:-[a-z]+)*|gap|order|flex(?:-(?:grow|shrink|basis))?|justify-self|align-self|grid-(?:column|row|area))$/;
+/**
+ * Feature rules whose name reads like a part but that are not one, each with the reason. Settings'
+ * status lines are error/result text in a live region, not a standing note (B-007, SEC-7).
+ */
+const NOT_PARTS: Record<string, string> = {
+  "src/features/settings/delete-account.css .settings-delete__warning,\n.settings-delete__notice": "error-coloured status line of the delete flow",
+  "src/features/settings/metabolism.css .settings-metabolism__basis,\n.settings-metabolism__notice": "the calculator's result and status lines",
+};
+
+/** Rules of feature sheets that draw one of the shared parts again (by name or by look), or restyle a shared one. */
+function redefinedParts(list: { file: string; css: string }[]): Array<{ file: string; part: SharedPart; why: string }> {
+  const bad: Array<{ file: string; part: SharedPart; why: string }> = [];
+  for (const { file, css } of list) {
+    for (const [, rawSelector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = rawSelector!.trim();
+      if (selector.startsWith("@")) continue;
+      const own = [...selector.matchAll(/\.((?!ui-)[a-z][a-z0-9_-]*)/g)].map((m) => m[1]!);
+      const found = declarationsIn([{ file, css: `{${body}}` }], "[a-z-]+");
+      const visual = found.filter(({ property }) => !placement.test(property));
+      const has = (property: RegExp, value: RegExp) => found.some((d) => property.test(d.property) && value.test(d.value));
+      const value = (property: string) => found.filter((d) => d.property === property).at(-1)?.value;
+      const nav = /var\(--bottom-nav-height\)/;
+      const inset = value("inset") ? insetSides(value("inset")!) : null;
+      // The bottom edge, however it is written: bottom, inset-block-end or the inset shorthand.
+      const bottomEdge = [value("bottom"), value("inset-block-end"), inset?.[2]].filter(Boolean) as string[];
+      const navBottom = bottomEdge.some((edge) => nav.test(edge));
+      // A left edge pinned to a length (a bar across the width), not auto.
+      const leftEdge = [value("left"), value("inset-inline-start"), inset?.[3], value("inset-inline")?.split(/\s+/)[0]].filter(Boolean) as string[];
+      const pinnedLeft = leftEdge.some((edge) => edge !== "auto");
+      const smallPadding =
+        found.some((d) => /^padding(?:-top|-block|-block-start)?$/.test(d.property) && smallLength(d.value));
+      const pill = found.some((d) => /^border(?:-[a-z]+)*-radius$/.test(d.property) && pillRadius(d.value));
+      const looks: Record<SharedPart, boolean> = {
+        backLink: false,
+        badge: pill && (smallPadding || has(/^text-transform$/, /uppercase/)),
+        checkbox: has(/^accent-color$/, /./) || (/type=["']?checkbox/.test(selector) && visual.length > 0),
+        notice: has(/^box-shadow$/, /^inset 3px 0 0 /) || has(/^border-(?:left|inline-start)(?:-width)?$/, /^3px\b/),
+        floatingAction: has(/^position$/, /^fixed$/) && navBottom && !pinnedLeft,
+        submitBar: has(/^position$/, /^sticky$/) && navBottom,
+      };
+      for (const part of SHARED_PARTS) {
+        const why = UI_CLASSES[part].test(selector) && visual.length > 0
+          ? "restyles the shared part"
+          : own.some((name) => PART_NAMES[part].test(name)) && visual.length > 0
+            ? "named as the part"
+            : looks[part]
+              ? "drawn like the part"
+              : null;
+        if (why && !(`${file} ${selector}` in NOT_PARTS)) bad.push({ file: `${file} ${selector}`, part, why });
+      }
+    }
+  }
+  return bad;
+}
+
 const accentNames = ["--color-primary", "--color-secondary", "--color-tertiary", "--color-error"];
 const surfaceNames = [...tokens.keys()].filter((name) => name === "--color-bg" || name.startsWith("--color-surface"));
 
@@ -462,5 +574,79 @@ describe("style contract", () => {
     expect(accentsOnNeutralParts(one(".x { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }"))).toEqual([]);
     expect(accentsOnNeutralParts(one('.ui-nav__link[aria-current="page"] { color: var(--color-accent); } .ui-skip-link { background: var(--color-primary); }'))).toEqual([]);
     expect(accentsOnNeutralParts(one(".ui-button--primary { background: var(--color-accent); } .badge { color: var(--color-tertiary); }"))).toEqual([]);
+  });
+  it("draws the shared screen parts only in src/ui: feature sheets place them but never redefine them (UI-3)", () => {
+    const featureSheets = sheets.filter((s) => s.file.startsWith("src/features/"));
+    expect(featureSheets.length).toBeGreaterThan(8);
+    expect(redefinedParts(featureSheets)).toEqual([]);
+    // Every exception still names a rule that exists (no stale entry hides a later copy).
+    for (const where of Object.keys(NOT_PARTS)) {
+      const [file, ...selector] = where.split(" ");
+      expect(featureSheets.find((sheet) => sheet.file === file)?.css, where).toContain(`${selector.join(" ")} {`);
+    }
+    for (const part of [".ui-back-link", ".ui-badge", ".ui-checkbox", ".ui-notice", ".ui-floating-action", ".ui-submit-bar"]) {
+      expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*\\{`));
+    }
+  });
+
+  it("catches a feature back link, badge, checkbox, notice, floating action and submit bar: legacy, renamed, restyled or copied (UI-3)", () => {
+    const partsOf = (css: string) => [...new Set(redefinedParts(one(css)).map((d) => d.part))];
+    const cases: Array<[SharedPart, string]> = [
+      // Every class the audit lists (G2, G9, P7), as it was written.
+      ...[".ex-back", ".fd-back", ".tp-back", ".wk-back", ".wp-back", ".goal-screen__back", ".body-screen__back"].map((sel) => ["backLink", `${sel} { color: var(--color-text-muted); }`] as [SharedPart, string]),
+      ...[".ex-badge", ".fd-badge", ".tp-badge", ".wk-badge", ".ml-badge", ".fd-badge--own"].map((sel) => ["badge", `${sel} { padding: 2px 8px; }`] as [SharedPart, string]),
+      ...[".ex-check", ".fd-check", ".tp-check input"].map((sel) => ["checkbox", `${sel} { cursor: pointer; }`] as [SharedPart, string]),
+      ...[".ex-notice", ".fd-notice", ".tp-notice", ".tp-hint", ".wp-hint", ".wk-notice", ".wp-note"].map((sel) => ["notice", `${sel} { color: var(--color-text-muted); }`] as [SharedPart, string]),
+      ...[".ex-create", ".fd-create", ".tp-create", ".wk-primary"].map((sel) => ["floatingAction", `${sel} { z-index: 25; }`] as [SharedPart, string]),
+      ...[".ex-form__submit", ".fd-form__submit", ".ml-form__submit", ".goal-form__submit"].map((sel) => ["submitBar", `${sel} { display: flex; }`] as [SharedPart, string]),
+      // One renamed copy per part.
+      ["backLink", ".ex-backlink { color: var(--color-link); }"],
+      ["badge", ".x-pill { color: var(--color-text-muted); }"],
+      ["checkbox", ".ex-checkbox { min-height: var(--tap-target); }"],
+      ["notice", ".x-callout { padding: 12px 16px; }"],
+      ["floatingAction", ".x-fab-button { position: fixed; }"],
+      ["submitBar", ".goal-form-submit { display: flex; }"],
+      // The same look under a neutral name.
+      ["badge", ".x-status { padding: 2px 10px; border-radius: var(--radius-pill); }"],
+      ["badge", ".x-tagline { border-radius: var(--radius-pill); text-transform: uppercase; }"],
+      ["checkbox", ".x-filter input { accent-color: var(--color-accent); }"],
+      ["checkbox", '.x-filter input[type="checkbox"] { width: 20px; }'],
+      ["notice", ".x-box { box-shadow: inset 3px 0 0 var(--color-tertiary); }"],
+      ["notice", ".x-box { border-left: 3px solid var(--color-tertiary); }"],
+      ["floatingAction", ".x-go { position: fixed; right: 16px; bottom: calc(var(--bottom-nav-height) + 16px); }"],
+      ["submitBar", ".x-save { position: sticky; bottom: calc(var(--bottom-nav-height) + 8px); }"],
+      // Restyling the shared part from a feature sheet, its elements and descendants included.
+      ["badge", ".ex-list .ui-badge { background: red; }"],
+      ["badge", ".x .ui-badges { flex-wrap: nowrap; }"],
+      ["backLink", ".fd-page .ui-back-link { text-decoration: none; }"],
+      ["backLink", ".x .ui-back-link__text { color: red; }"],
+      ["checkbox", ".x .ui-checkbox input { width: 24px; }"],
+      ["notice", ".mn-unsent > .ui-notice__body { display: grid; }"],
+      ["floatingAction", ".x .ui-floating-action { box-shadow: none; }"],
+      ["submitBar", ".x .ui-submit-bar__state { color: red; }"],
+      // Modifiers of the shared parts, one per part.
+      ["backLink", ".x .ui-back-link--quiet { color: red; }"],
+      ["badge", ".x .ui-badge--accent { color: red; }"],
+      ["badge", ".ui-badge--archived { background: none; }"],
+      ["checkbox", ".x .ui-checkbox--large { min-height: 0; }"],
+      ["notice", ".x .ui-notice--alert { background: red; }"],
+      ["notice", ".ui-notice--plain { color: red; }"],
+      ["floatingAction", ".x .ui-floating-action--secondary { box-shadow: none; }"],
+      ["submitBar", ".x .ui-submit-bar--wide { padding: 0; }"],
+      // Other spellings of the looks.
+      ["badge", ".x-status { padding: 2px 10px; border-radius: 999px; }"],
+      ["badge", ".x-status { padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); }"],
+      ["floatingAction", ".x-go { position: fixed; inset: auto 16px calc(var(--bottom-nav-height) + 16px) auto; }"],
+      ["floatingAction", ".x-go { position: fixed; left: auto; right: 16px; bottom: calc(var(--bottom-nav-height) + 16px); }"],
+      ["submitBar", ".x-save { position: sticky; inset-block-end: calc(var(--bottom-nav-height) + 8px); }"],
+    ];
+    for (const [part, css] of cases) expect(partsOf(css), css).toContain(part);
+    // Placing a shared part, other pills (a bar), action bars of several buttons and the session's own sticky bar are fine.
+    expect(partsOf(".mn-item__badge { margin-left: 8px; } .x .ui-badge { margin: 0; } .wk-day-row__meta .ui-badge { margin-right: 6px; }")).toEqual([]);
+    expect(partsOf(".ml-bar { height: 6px; border-radius: var(--radius-pill); } .wk-actionbar { position: sticky; bottom: 16px; }")).toEqual([]);
+    expect(partsOf(".td-actions { position: fixed; right: 16px; left: 16px; bottom: calc(var(--bottom-nav-height) + 16px); }")).toEqual([]);
+    expect(partsOf(".x-bar { position: fixed; inset: auto 16px calc(var(--bottom-nav-height) + 16px) 16px; }")).toEqual([]);
+    expect(partsOf(".ui-badgesque { color: red; } .x .ui-noticeboard { color: red; }")).toEqual([]);
+    expect(partsOf(".ex-tag { border-radius: var(--radius-control); } .ex-tags { display: flex; }")).toEqual([]);
   });
 });

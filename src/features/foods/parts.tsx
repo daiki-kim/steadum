@@ -1,22 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 
 import { NUTRIENT_KEYS, type FoodBaseUnit, type NutrientKey, type Nutrients } from "@/shared/foods";
+import { Badge } from "@/ui";
 
 import { formatNutrient, type Food } from "./model";
 
 import "./foods.css";
-
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link className="fd-back" href={href}>
-      <span aria-hidden="true">←</span> {children}
-    </Link>
-  );
-}
 
 /** A nutrient's unit: kcal for calories, g for the rest. */
 export function nutrientUnitKey(key: NutrientKey): "calories" | "gram" {
@@ -70,10 +61,10 @@ export function usePer100() {
 export function FoodBadges({ food }: { food: Food }) {
   const t = useTranslations("foods");
   return (
-    <span className="fd-badges">
-      <span className={`fd-badge ${food.common ? "" : "fd-badge--own"}`}>{food.common ? t("badge.common") : t("badge.own")}</span>
-      {food.kind ? <span className="fd-badge">{t(`badge.${food.kind}`)}</span> : null}
-      {food.archived ? <span className="fd-badge fd-badge--archived">{t("badge.archived")}</span> : null}
+    <span className="ui-badges">
+      <Badge tone={food.common ? undefined : "own"}>{food.common ? t("badge.common") : t("badge.own")}</Badge>
+      {food.kind ? <Badge>{t(`badge.${food.kind}`)}</Badge> : null}
+      {food.archived ? <Badge tone="archived">{t("badge.archived")}</Badge> : null}
     </span>
   );
 }
