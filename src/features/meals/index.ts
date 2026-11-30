@@ -16,6 +16,6 @@
 export { MealDayScreen } from "./day-screen";
 export { DaySummary } from "./day-summary";
 export { PendingExpansionRow, usePendingExpansions, type PendingExpansion } from "./menu-add";
-export { dayNavigation, mealsHref, MEALS_HREF, TARGETS_HREF } from "./model";
+export { mealsHref, MEALS_HREF, TARGETS_HREF } from "./model";
 export { ENTRY_INVALIDATES, FOOD_DAYS_KEY, foodDayKey, useFoodDay } from "./queries";
 export { NutritionTargetsScreen } from "./targets-screen";

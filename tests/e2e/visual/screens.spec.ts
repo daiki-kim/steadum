@@ -145,7 +145,9 @@ for (const size of WIDTHS) {
         await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "筋トレのメニュー" })).toBeVisible();
         await expect(page.locator(".wk-day-row").first()).toBeVisible();
         await expect(page.locator(".wk-template").first()).toBeVisible();
-        await expect(page.locator(".wk-date")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        // The shared day navigation (UX-11) on the fixed day, as today.
+        await expect(page.locator(".ui-daynav time")).toHaveText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        await expect(page.locator(".ui-daynav__badge")).toBeVisible();
         await snapshot(page, `workouts-${size.name}-${locale}.png`);
       });
 

@@ -57,15 +57,16 @@ async function recordSession(page: Page, date: string, name: string) {
 const dayNav = (page: Page) => page.getByRole("navigation", { name: "日付の移動" });
 const sessions = (page: Page) => page.getByRole("list", { name: "この日のセッション" });
 
-/** The screen shows `date` (in its heading line) and only `name`'s session. */
+/** The screen shows `date` (in its day navigation, not as today) and only `name`'s session. */
 async function showsDay(page: Page, date: string, name: string) {
   await expect(page).toHaveURL(new RegExp(`/workouts/${date}$`));
-  await expect(page.locator(".wk-date")).toBeVisible();
-  await expect(page.locator(".wk-date")).toContainText(dayText(date));
-  await expect(page.locator(".wk-date")).toContainText("日付");
+  await expect(dayNav(page).locator("time")).toBeVisible();
+  await expect(dayNav(page).locator("time")).toHaveText(dayText(date));
+  await expect(dayNav(page).locator("time")).toHaveAttribute("datetime", date);
   await expect(sessions(page).getByRole("link")).toHaveCount(1);
   await expect(sessions(page).getByRole("link")).toContainText(name);
   await expect(sessions(page).getByRole("link")).toBeVisible();
+  await expect(dayNav(page).getByText("今日", { exact: true })).toHaveCount(0);
 }
 
 test("/workouts/<date>: previous/next change the URL; reload, back and forward keep the day and its session", async ({ page }) => {

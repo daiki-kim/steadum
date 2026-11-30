@@ -474,7 +474,8 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     await expect(page.getByRole("button", { name: "空のセッションを開始" })).toHaveCount(0);
     const link = page.getByRole("list", { name: "この日のセッション" }).getByRole("link");
     await expect(link).toContainText("過去の記録");
-    await page.getByRole("link", { name: "次の日" }).focus();
+    // The day navigation, then "Go to today", then the day's sessions (UX-11).
+    await page.getByRole("link", { name: "今日へ", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
@@ -756,20 +757,25 @@ test.describe("the day follows the clock while a choice is open (lessons: 日付
     await page.clock.install({ time: new Date("2026-11-23T14:59:30Z") });
     await signIn(context);
     await page.goto("/workouts/2026-11-24");
-    const header = page.locator(".wk-header");
-    await expect(header).toContainText("日付 2026/11/24(火)");
+    const dayNav = page.getByRole("navigation", { name: "日付の移動" });
+    const todayBadge = dayNav.getByText("今日", { exact: true });
+    await expect(dayNav.locator("time")).toHaveAttribute("datetime", "2026-11-24");
+    await expect(dayNav.locator("time")).toBeVisible();
+    await expect(todayBadge).toHaveCount(0);
     await expect(page.getByRole("link", { name: "今日へ", exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "セッションを開始" })).toHaveCount(0);
 
     await page.clock.fastForward("01:00");
-    await expect(header).toContainText("今日 2026/11/24(火)");
+    await expect(todayBadge).toBeVisible();
+    await expect(dayNav.getByRole("button", { name: "次の日" })).toBeDisabled();
     await expect(page.getByRole("region", { name: "セッションを開始" })).toBeVisible();
     await expect(page.getByRole("button", { name: "空のセッションを開始" })).toBeVisible();
     await expect(page.getByRole("link", { name: "今日へ", exact: true })).toHaveCount(0);
     await expect(page).toHaveURL(/\/workouts\/2026-11-24$/);
 
     await page.clock.fastForward("24:00:00");
-    await expect(header).toContainText("日付 2026/11/24(火)");
+    await expect(dayNav.getByRole("link", { name: /^次の日/ })).toHaveAttribute("href", "/workouts/2026-11-25");
+    await expect(todayBadge).toHaveCount(0);
     await expect(page.getByRole("region", { name: "セッションを開始" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "今日へ", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/workouts\/2026-11-24$/);
@@ -857,13 +863,13 @@ test.describe("the refused start's question (QA-6)", () => {
   test("a session started elsewhere after the screen was read: the pressed primary start is replaced by 「セッションを再開」, and focus goes to the start button that remains", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
-    const primary = page.locator(".wk-header").getByRole("button", { name: "空のセッションを開始" });
+    const primary = page.locator(".wk-day-actions").getByRole("button", { name: "空のセッションを開始" });
     await expect(primary).toBeVisible();
     await post(page, API, { name: "別の端末" });
     await primary.click();
     const dialog = page.getByRole("dialog", { name: "進行中のセッションがあります" });
     await expect(dialog).toContainText("別の端末");
-    await expect(page.locator(".wk-header").getByRole("link", { name: "セッションを再開" })).toHaveCount(1);
+    await expect(page.locator(".wk-day-actions").getByRole("link", { name: "セッションを再開" })).toHaveCount(1);
     await dialog.getByRole("button", { name: "キャンセル" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("region", { name: "セッションを開始" }).getByRole("button", { name: "空のセッションを開始" })).toBeFocused();

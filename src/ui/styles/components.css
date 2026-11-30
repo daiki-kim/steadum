@@ -501,6 +501,68 @@ textarea {
   color: var(--color-text);
 }
 
+/*
+ * Day navigation of a day screen (UX-11, src/ui/day-nav.tsx; the Meals form of B-022, shared with
+ * Workouts): outlined steps around the day on a low surface, the today badge in the area accent.
+ * After the button rules, so the narrower steps on a phone win over the button's padding.
+ */
+.ui-daynav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.ui-daynav__date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.ui-daynav__step {
+  white-space: nowrap;
+}
+
+.ui-daynav__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-high);
+  color: var(--color-accent);
+  font-family: var(--font-body-stack);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+}
+
+/* "Go to today" is a move between days, so it is a button-shaped link (copy guidelines 4), with the reason for holding the day beside it. */
+.ui-daynav-today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.ui-daynav-today__why {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1023.98px) {
+  .ui-daynav__step {
+    padding-inline: 10px;
+  }
+}
+
 /* Fields */
 .ui-field {
   display: grid;

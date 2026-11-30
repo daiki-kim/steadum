@@ -31,43 +31,23 @@
   overflow-wrap: anywhere;
 }
 
-.wk-date {
-  margin: 0 0 8px;
-  color: var(--color-text-muted);
-}
-
-.wk-date .wk-eyebrow {
-  display: inline;
-  margin-right: 6px;
-}
-
-.wk-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+/* The day screen's head (UX-11): the heading, then the shared day navigation, spaced like the
+   Meals day screen so the navigation sits at the same place in both areas. */
+.wk-day-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
-.wk-day-nav {
+.wk-day-head .wk-title {
+  margin: 0;
+}
+
+.wk-day-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.wk-day-nav__link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap-target);
-  color: var(--color-text-muted);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-
-.wk-day-nav__link:hover {
-  color: var(--color-text);
+  justify-content: flex-end;
+  margin-bottom: 16px;
 }
 
 .wk-muted {
@@ -277,7 +257,7 @@
 }
 
 /* Mobile: the primary action floats above the bottom navigation (thumb reach);
-   from 1024px it sits in the page header (B-010U). */
+   from 1024px it sits in the page right below the day navigation (UX-11). */
 @media (max-width: 1023.98px) {
   .wk-primary {
     position: fixed;
@@ -285,6 +265,11 @@
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
     z-index: 25;
     box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  }
+
+  /* The start or resume button is fixed at the bottom here, so its row takes no room in the page. */
+  .wk-day-actions {
+    display: contents;
   }
 
   .wk-page--floating-action {

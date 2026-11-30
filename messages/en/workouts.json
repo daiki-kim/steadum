@@ -1,12 +1,6 @@
 {
   "day": {
     "title": "Workouts",
-    "today": "Today",
-    "otherDay": "Date",
-    "dayNav": "Change day",
-    "previous": "Previous day",
-    "next": "Next day",
-    "backToToday": "Today",
     "resumeActive": "Resume session",
     "activeLabel": "Session in progress",
     "listTitle": "Sessions on this day",

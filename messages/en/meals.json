@@ -1,14 +1,6 @@
 {
   "title": "Meals",
-  "todayBadge": "Today",
   "dayNav": {
-    "label": "Change day",
-    "previous": "Previous day",
-    "previousLabel": "Previous day ({date})",
-    "next": "Next day",
-    "nextLabel": "Next day ({date})",
-    "noFuture": "You cannot move past today.",
-    "toToday": "Go to today",
     "held": "Unsaved changes keep this screen on this day."
   },
   "future": {

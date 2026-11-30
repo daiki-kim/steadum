@@ -1,12 +1,11 @@
 /**
- * Pure logic of the meals screens (spec 7.3–7.7, B-022): day URLs and
- * navigation, the slot a new food goes to by default, target progress, the
- * logged snapshot as a pickable food (for corrections), correction bodies, and
- * the daily target form. No React here, so it is unit-tested directly.
+ * Pure logic of the meals screens (spec 7.3–7.7, B-022): day URLs, the
+ * slot a new food goes to by default, target progress, the logged snapshot
+ * as a pickable food (for corrections), correction bodies, and the daily
+ * target form. No React here, so it is unit-tested directly.
  */
 import { parseAmount, type Food } from "@/shared/foods";
 import type { DayTarget, FoodEntry, Meal } from "@/shared/nutrition";
-import { addDays, compareDate } from "@/shared/time";
 
 
 export const MEALS_HREF = "/meals";
@@ -15,19 +14,6 @@ export const TARGETS_HREF = "/meals/targets";
 /** `/meals` (today) or `/meals/<date>`. */
 export function mealsHref(date?: string): string {
   return date ? `${MEALS_HREF}/${date}` : MEALS_HREF;
-}
-
-export type DayNavigation = {
-  previous: string;
-  /** `null` on today and after: a future day takes no records (spec 7.4). */
-  next: string | null;
-  isToday: boolean;
-  isFuture: boolean;
-};
-
-export function dayNavigation(date: string, today: string): DayNavigation {
-  const order = compareDate(date, today);
-  return { previous: addDays(date, -1), next: order < 0 ? addDays(date, 1) : null, isToday: order === 0, isFuture: order > 0 };
 }
 
 /**

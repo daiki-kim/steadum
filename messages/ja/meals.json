@@ -1,14 +1,6 @@
 {
   "title": "食事",
-  "todayBadge": "今日",
   "dayNav": {
-    "label": "日付の移動",
-    "previous": "前の日",
-    "previousLabel": "前の日({date})",
-    "next": "次の日",
-    "nextLabel": "次の日({date})",
-    "noFuture": "今日より先の日には移動できません。",
-    "toToday": "今日へ",
     "held": "未保存の変更があるため、この日を表示しています。"
   },
   "future": {
