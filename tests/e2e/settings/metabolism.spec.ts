@@ -115,9 +115,10 @@ test("correcting the latest 体組成 record changes BMR and TDEE (client naviga
   await page.getByRole("link", { name: "体組成を記録" }).click();
   const row = page.getByTestId(`body-record-${today}`);
   await row.getByRole("button", { name: /の記録を訂正$/ }).click();
-  await row.getByRole("form").getByLabel("体重").fill("62.5");
-  await row.getByRole("form").getByRole("button", { name: "保存" }).click();
-  await expect(row.getByRole("form")).toHaveCount(0);
+  const edit = page.getByRole("dialog", { name: /の記録を訂正$/ });
+  await edit.getByLabel("体重").fill("62.5");
+  await edit.getByRole("button", { name: "訂正を保存" }).click();
+  await expect(edit).toBeHidden();
   await expect(row).toContainText("62.5");
 
   await navTo(page, "/settings");

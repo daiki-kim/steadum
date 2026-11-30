@@ -101,4 +101,23 @@ test.describe("dialogs in the development build (StrictMode)", () => {
     await expect(page.getByRole("dialog", { name: "進行中のセッションがあります" })).toHaveCount(0);
     await expect(start).toBeFocused();
   });
+
+  test("a body record's 「訂正」 dialog (UI-6) stays open, and Escape closes it back to the button", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/progress/body");
+    const { today } = (await (await page.request.get("/api/v1/body-records")).json()) as { today: string };
+    const past = new Date(Date.parse(`${today}T00:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
+    expect((await page.request.put(`/api/v1/body-records/${past}`, { headers: headers(), data: { weightKg: 72, bodyFatPercent: null, version: null } })).status()).toBe(201);
+    await page.reload();
+    const open = page.getByTestId(`body-record-${past}`).getByRole("button", { name: /の記録を訂正$/ });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: /の記録を訂正$/ });
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("体重")).toHaveValue("72");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+  });
 });

@@ -6,15 +6,14 @@ import { useId, useState } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
-import { Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
+import { ArchiveSection, Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
 import { PageError } from "@/ui/save";
 
-import type { Template } from "./model";
+import { templatePath, type Template } from "./model";
 import { ArchivedBadge } from "./parts";
-import { useTemplate, useTemplateList } from "./queries";
+import { TEMPLATES_KEY, useTemplate, useTemplateList } from "./queries";
 import { NEW_TEMPLATE_HREF, templateHref, TEMPLATES_HREF } from "./routes";
-import { TemplateEditor } from "./template-editor";
-import { CreateTemplateForm } from "./template-form";
+import { TemplateForm } from "./template-form";
 
 import "./templates.css";
 
@@ -83,14 +82,47 @@ export function NewTemplateScreen() {
       ))}
     >
       <Card>
-        <CreateTemplateForm />
+        <TemplateForm mode="create" />
       </Card>
     </Page>
   );
 }
 
 /**
- * `/workouts/templates/[id]`: edit one template, with the archive card last.
+ * The detail's refused archive / restore, once at the top (spec 13). The
+ * refused edit is reported by the form itself: dismissing it also drops the
+ * input, so the template the server holds shows again.
+ */
+function RefusedArchive({ id }: { id: string }) {
+  const refused = useRefusedChanges(`templates:${id}:`).filter((change) => change.slot !== `templates:${id}:edit`);
+  return (
+    <>
+      {refused.map((change) => (
+        <PageError key={change.slot} kind={change.kind} onDismiss={change.discard} />
+      ))}
+    </>
+  );
+}
+
+function TemplateArchive({ template }: { template: Template }) {
+  const t = useTranslations("templates");
+  return (
+    <ArchiveSection
+      item={template}
+      slot={`templates:${template.id}`}
+      path={templatePath(template.id)}
+      invalidates={[[...TEMPLATES_KEY]]}
+      label={t("archive.label")}
+      restoreLabel={t("archive.restoreLabel")}
+      description={t("archive.description")}
+      archivedNote={t("archive.archivedNote")}
+    />
+  );
+}
+
+/**
+ * `/workouts/templates/[id]`: edit one template on the page with an explicit
+ * save (UI-6, like every definition), with the archive card last.
  * Read states come from `ResourceView`: loading, unavailable (retry), not
  * found (404 for unknown and other users' ids alike, spec 4.2).
  */
@@ -99,9 +131,16 @@ export function TemplateDetailScreen({ id }: { id: string }) {
   const query = useTemplate(id);
   const template = query.data ?? null;
   return (
-    <Page back={{ href: TEMPLATES_HREF, label: t("backToList") }} title={template ? template.name : t("detail.title")} meta={template?.archived ? <ArchivedBadge /> : null}>
+    <Page back={{ href: TEMPLATES_HREF, label: t("backToList") }} title={template ? template.name : t("detail.title")} meta={template?.archived ? <ArchivedBadge /> : null} notices={<RefusedArchive id={id} />}>
       <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: TEMPLATES_HREF, backLabel: t("backToList") }}>
-        {(template) => <TemplateEditor template={template} />}
+        {(template) => (
+          <>
+            <Card title={t("detail.editTitle")} region>
+              <TemplateForm mode="edit" template={template} />
+            </Card>
+            <TemplateArchive template={template} />
+          </>
+        )}
       </ResourceView>
     </Page>
   );

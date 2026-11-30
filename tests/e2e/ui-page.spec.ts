@@ -297,7 +297,7 @@ test.describe("read states in the frame (ResourceView)", () => {
     await expect(page.getByRole("status").filter({ hasText: STALE })).toHaveCount(0);
   }
 
-  for (const kind of ["exercise", "food", "menu"] as const) {
+  for (const kind of ["exercise", "food", "menu", "template"] as const) {
     test(`a failed re-fetch keeps the ${kind} detail: unsaved input stays, the next save chains, a newer server version is a conflict, retry recovers`, async ({ page, context }) => {
       await signIn(context);
       const fixture = await seed(page);
@@ -305,6 +305,7 @@ test.describe("read states in the frame (ResourceView)", () => {
         exercise: { path: `/workouts/exercises/${fixture.exercise}`, api: `/api/v1/exercises/${fixture.exercise}`, name: "片手ケーブルカール" },
         food: { path: `/meals/foods/${fixture.food}`, api: `/api/v1/foods/${fixture.food}`, name: "自作グラノーラ" },
         menu: { path: `/meals/menus/${fixture.menu}`, api: `/api/v1/custom-menus/${fixture.menu}`, name: "朝定食" },
+        template: { path: `/workouts/templates/${fixture.template}`, api: `/api/v1/workout-templates/${fixture.template}`, name: "胸の日" },
       }[kind];
       const read = async () => (await (await page.request.get(api)).json()) as { name: string; archived: boolean; version: number };
       await page.goto(path);
@@ -344,43 +345,6 @@ test.describe("read states in the frame (ResourceView)", () => {
       await expect(page.locator("#main .ui-page__header h1")).toHaveText("別端末の名前");
     });
   }
-
-  test("a failed re-fetch keeps the template detail (autosaved name): the next change chains, a newer server version is a conflict, retry recovers", async ({ page, context }) => {
-    await signIn(context);
-    const fixture = await seed(page);
-    const api = `/api/v1/workout-templates/${fixture.template}`;
-    const read = async () => (await (await page.request.get(api)).json()) as { name: string; note: string; version: number };
-    await page.goto(`/workouts/templates/${fixture.template}`);
-    const name = page.getByLabel("名称", { exact: true });
-    const note = page.getByLabel("メモ(任意)", { exact: true });
-    await expect(name).toHaveValue("胸の日");
-    await waitForLayoutSettled(page);
-
-    const reads = await failReads(page, `**${api}`);
-    await name.fill("胸の日A");
-    await name.blur();
-    await expect.poll(async () => (await read()).name).toBe("胸の日A");
-    await expectStaleInView(page);
-    await expect(name).toHaveValue("胸の日A");
-
-    // The next change builds on the name's version.
-    await note.fill("重め");
-    await note.blur();
-    await expect.poll(async () => (await read()).note).toBe("重め");
-    await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toHaveCount(0);
-
-    // Changed elsewhere: a conflict, not an overwrite.
-    const current = await read();
-    expect((await page.request.patch(api, { headers: headers(), data: { version: current.version, name: "別端末" } })).status()).toBe(200);
-    await name.fill("胸の日B");
-    await name.blur();
-    await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toBeVisible();
-    expect((await read()).name).toBe("別端末");
-
-    await reads.settle();
-    await retryStale(page);
-    await expect(page.locator("#main .ui-page__header h1")).toHaveText("別端末");
-  });
 
   test("a failed re-fetch keeps the exercise progress chart, and retry recovers", async ({ page, context }) => {
     await signIn(context);

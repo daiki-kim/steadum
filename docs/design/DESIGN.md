@@ -50,6 +50,14 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 
 Every data-changing surface implements idle, editing, saving, saved, validation error, network error with retained input, retrying, conflict, and destructive confirmation. Every read surface implements loading, populated, empty with next action, partial/unknown nutrition data, and unavailable.
 
+## Create and edit
+
+One rule per kind of thing (UI-6, PO 2026-11-30):
+
+- Definitions (exercises, foods, menus, workout templates, nutrition targets, goals) are created on a page and edited on a page, with an explicit save: the primary button in the form's submit bar (`FormSubmitBar`, sticky on a phone). Nothing is sent before the save, and no "saved automatically" hint is shown. The save carries the item's version; a change made elsewhere meanwhile is a conflict offering the latest or mine. Leaving the page drops input not yet saved without asking; a saved change that could not be sent stays queued, comes back with the page, and leaving the tab asks first.
+- Log rows (meal entries, body records) are corrected in place, in a dialog (`Dialog`, a bottom sheet below 1024px); meal entries are added in one too, while the short body record form stays in its card (Today, Body). The correction's state, conflict and retry stay in the row once the dialog is closed; a delete's conflict is answered in the row as well.
+- The live workout session and Settings save each field as it changes (per-field autosave).
+
 ## Copy
 
 On-screen text is short (PO, 2026-11-29). Information the screen needs (values, states, disclaimers, the reason for an error and the next step) stays; its form gets shorter.
