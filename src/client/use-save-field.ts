@@ -58,6 +58,12 @@ const hasVersion = (value: unknown): boolean => typeof value === "object" && val
 const isResendableRefusal = (job: QueueJob): boolean =>
   job.status === "invalid" || (job.status === "rejected" && job.error?.kind !== "idempotency_reused");
 
+/** The numeric `version` a request body carries, if any. */
+const bodyVersion = (request: MutationRequest): number | undefined => {
+  const version = (request.body as { version?: unknown } | undefined)?.version;
+  return typeof version === "number" ? version : undefined;
+};
+
 const jsonEquals = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 
 export type UseSaveFieldOptions<V, R = undefined> = {
@@ -151,7 +157,8 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
     setAdoptedRecord(null);
   }
   // The record the typed input started from (or its own save's answer); none while nothing is typed.
-  const [held, setHeld] = useState<{ r: R } | null>(null);
+  // `version`: the unsent change the typing started on top of was built on that version.
+  const [held, setHeld] = useState<{ r: R; version?: number } | null>(null);
   if (local === null && held !== null) setHeld(null);
   const shownRecord = (adopted && adoptedRecord ? adoptedRecord.r : options.record) as R;
   const record = held ? held.r : shownRecord;
@@ -165,7 +172,7 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
   const optionsRef = useRef(options);
   const draftRef = useRef(draft);
   // The base `send` builds on: set at once by `setDraft` (an autosave may fire before the next render).
-  const recordRef = useRef<{ held: { r: R } | null; shown: R }>({ held, shown: shownRecord });
+  const recordRef = useRef<{ held: { r: R; version?: number } | null; shown: R }>({ held, shown: shownRecord });
   const pendingRef = useRef<{ v: V } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Whether `submit` has something to send: new input, or an unsent attempt
@@ -187,8 +194,11 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
       const message = current.validate?.(value) ?? null;
       setLocalError(message);
       if (message !== null) return;
-      const base = recordRef.current.held ? recordRef.current.held.r : recordRef.current.shown;
-      queue.enqueue(current.slot, current.toRequest(value, base), { draft: value, label: current.label, invalidates: current.invalidates, href: currentHref() });
+      const { held: start, shown } = recordRef.current;
+      let request = current.toRequest(value, start ? start.r : shown);
+      // Typed over an unsent change: build on the version that change carries (the queue moves it on from there).
+      if (start?.version !== undefined && bodyVersion(request) !== undefined) request = { ...request, body: { ...(request.body as object), version: start.version } };
+      queue.enqueue(current.slot, request, { draft: value, label: current.label, invalidates: current.invalidates, href: currentHref() });
     },
     [queue],
   );
@@ -236,7 +246,16 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
       setLocalError(null);
       // Typing starts from the record shown now; it is held until the input is let go of.
       if (!recordRef.current.held) {
-        const start = { r: recordRef.current.shown };
+        // Shown over an unsent change (input lost by leaving the screen, or after "keep mine"): that change's version.
+        // Only screens that pass their record (`recordOf`) opt into this.
+        const unsent = optionsRef.current.recordOf
+          ? queue
+              .jobs()
+              .filter((job) => job.slot === optionsRef.current.slot)
+              .at(-1)
+          : undefined;
+        const version = unsent ? bodyVersion(unsent.request) : undefined;
+        const start = version === undefined ? { r: recordRef.current.shown } : { r: recordRef.current.shown, version };
         recordRef.current = { ...recordRef.current, held: start };
         setHeld(start);
       }
@@ -251,7 +270,7 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
         if (pending) send(pending.v);
       }, delay);
     },
-    [send],
+    [send, queue],
   );
 
   const submit = useCallback(() => {

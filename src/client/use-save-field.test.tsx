@@ -744,6 +744,25 @@ describe("useSaveField record (the version the draft started from)", () => {
     expect(calls[1]!.job.request.body).toEqual({ name: "Theirs", note: "y", version: 4 });
   });
 
+  it("builds a new edit shown over an unsent change on that change's version, not on a record read since", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.reject(offline()));
+    // Away and back: the typed input is gone, the unsent change is shown, and the record was read again.
+    view.rerender(withQueue(queue, <p>別の画面</p>));
+    view.rerender(withQueue(queue, <RecordForm record={theirs} />));
+    expect(screen.getByLabelText("名称")).toHaveValue("Push");
+    expect(screen.getByLabelText("メモ")).toHaveValue("x");
+    await userEvent.type(screen.getByLabelText("メモ"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    // Queued behind the unsent one (same slot, outcome unknown), on the version that one was built on.
+    const job = queue.jobs().at(-1)!;
+    expect(job.request.body).toEqual({ name: "Push", note: "xy", version: 1 });
+  });
+
   it("lets go of the record once the input is discarded", async () => {
     const { send, calls } = scripted();
     const queue = new MutationQueue({ send, storage: memoryStorage() });
