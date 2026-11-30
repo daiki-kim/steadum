@@ -100,21 +100,40 @@ Then sign in with Google in a private browser window and check the browser conso
 
 ## Cutover from the pre-rebuild app
 
-A host that still runs the pre-rebuild app (tag `legacy-v1`, database `steadum`) is not upgraded in place: nothing is carried over. The cutover stops that stack, deletes its database volume (**all of its data**), and the first `make release` starts on a new volume with an empty `steadum_v1` (only the shared catalog). There is no rollback to the pre-rebuild app. `make release` refuses while an app container that uses another database than `steadum_v1` exists, and while the db container is gone but its volume is still there.
+A host that still runs the pre-rebuild app (tag `legacy-v1`, database `steadum`) is not upgraded in place: nothing is carried over. The cutover stops that stack, deletes its database volume (**all of its data**), and the first `make release` starts on a new volume with an empty `steadum_v1` (only the shared catalog). There is no rollback to the pre-rebuild app. `make release` refuses, changing nothing, while an app container that uses another database than `steadum_v1` exists, while the db runs without `steadum_v1` and no release is installed (the old volume), and while the db container is gone but its volume is still there.
 
-On the host, from `/opt/steadum` (the site is down from the second command until the release is live):
+On the host, run this block as one piece. It first checks that the host still runs the pre-rebuild app: the installed `compose.yaml` and the app container, if there is one, must point at `@db:5432/steadum?`. Otherwise it stops without changing anything, so running it again after the first release cannot delete `steadum_v1`. The site is down from the `docker rm` until the release is live.
 
 ```sh
-host$ project=steadum-production
-host$ docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}  {{.Image}}  {{.Status}}'
-host$ docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f
-host$ docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm
-host$ docker volume ls --filter "label=com.docker.compose.project=$project"   # the database volume is <project>_postgres-data
-host$ docker volume rm steadum-production_postgres-data                     # IRREVERSIBLE: deletes the old data
-host$ docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep postgres-data || echo db-volume-gone
+host$ bash -euo pipefail <<'CUTOVER'
+dir=/opt/steadum
+project=steadum-production
+cd "$dir"
+legacy='@db:5432/steadum?'
+grep -qF "$legacy" compose.yaml || { echo "cutover: $dir/compose.yaml is not the pre-rebuild app's; nothing was changed" >&2; exit 1; }
+app="$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=app | head -n 1)"
+if [ -n "$app" ]; then
+  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | grep -qF "$legacy" \
+    || { echo "cutover: the app container is not the pre-rebuild app; nothing was changed" >&2; exit 1; }
+fi
+docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}  {{.Image}}  {{.Status}}'
+docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f
+docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm
+docker volume ls --filter "label=com.docker.compose.project=$project"
+volume="${project}_postgres-data"
+if docker volume inspect "$volume" >/dev/null 2>&1; then
+  docker volume rm "$volume"          # IRREVERSIBLE: deletes the old data
+fi
+if docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q postgres-data; then
+  echo "cutover: a postgres-data volume is still there; remove it (docker volume ls)" >&2; exit 1
+fi
+echo cutover-ok
+CUTOVER
 ```
 
-Keep the Caddy volumes (`caddy-data`, `caddy-config`): they hold the TLS certificates. Write down the old app image from the first command if you want to remove it later (`docker image rm <image>`).
+It prints the old containers (write down the app image if you want to remove it later with `docker image rm <image>`), removes the containers and networks of the project by label (the old `compose.yaml` needs variables the `.env` does not hold), lists the project's volumes, removes the database volume `<project>_postgres-data` and ends with `cutover-ok`. If `docker volume ls` shows the database volume under another name, remove that one by hand.
+
+The Caddy volumes (`caddy-data`, `caddy-config`) are kept: they hold the TLS certificates.
 
 Then release from your machine as usual (`make release`, see above). It finds no containers and no database volume, deploys like a fresh host (no backup, no rollback target, a leftover `/opt/steadum/rollback/` is removed), and the app creates `steadum_v1`. Check it:
 

@@ -19,13 +19,14 @@
 #      legacy `steadum` database
 #   1. release.sh before the cutover is refused: nothing changes, the legacy
 #      stack stays live with its data
-#   2. the cutover commands of docs/deployment.md: containers and networks
-#      removed, the db volume found with `docker volume ls` and removed (the
-#      legacy data is gone), the Caddy volumes kept
+#   2. the cutover script of docs/deployment.md: containers and networks
+#      removed, the db volume removed (the legacy data is gone), the Caddy
+#      volumes kept
 #   3. first deploy with an image that never becomes healthy: no backup
 #      (fresh host), NOT rolled back to the legacy stack
 #   4. release.sh: new stack live through Caddy on an empty steadum_v1
-#      (catalog seeded, no users), the only database on the volume
+#      (catalog seeded, no users), the only database on the volume; the
+#      cutover script, run again, refuses and changes nothing
 #   5. release.sh again: steadum_v1 backed up first (real pg_dump), no
 #      network change, rollback snapshot = step 4's release
 #   6. an unhealthy image on the new stack: rolled back to step 5's release
@@ -316,18 +317,24 @@ check_version "$legacy_release"
 [[ "$(psql_prod steadum "SELECT v FROM rehearsal_marker")" == legacy ]] || fail "the legacy data is gone"
 say "ok: refused; legacy stack still live with its data"
 
-# 2. The cutover, with the commands of docs/deployment.md.
-say "2. cutover: remove the legacy containers, networks and db volume"
+# 2. The cutover, with the script of docs/deployment.md (taken from the
+# cloned docs, only its directory and project replaced).
+say "2. cutover: the docs' script removes the legacy containers, networks and db volume"
 project="$COMPOSE_PROJECT_NAME"
-docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs docker rm -f >/dev/null
-docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs docker network rm >/dev/null
-db_volume="$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep 'postgres-data$')" \
-  || fail "docker volume ls does not show the db volume"
-[[ "$db_volume" == "${project}_postgres-data" ]] || fail "unexpected db volume name $db_volume"
-docker volume rm "$db_volume" >/dev/null
+cutover="$work/cutover.sh"
+awk '/^host\$ bash -euo pipefail <<.CUTOVER.$/ { on = 1; next } on && /^CUTOVER$/ { exit } on { print }' \
+  "$src/docs/deployment.md" >"$cutover"
+if ! grep -qx 'dir=/opt/steadum' "$cutover" || ! grep -qx 'project=steadum-production' "$cutover"; then
+  fail "could not extract the cutover script from docs/deployment.md"
+fi
+sed -i.bak -e "s|^dir=/opt/steadum\$|dir=$host|" -e "s|^project=steadum-production\$|project=$project|" "$cutover" && rm -f "$cutover.bak"
+run_cutover() { bash -euo pipefail "$cutover"; }
+run_cutover | tee "$work/cutover.log"
+grep -qx cutover-ok "$work/cutover.log" || fail "the cutover script did not finish"
 if docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q postgres-data; then fail "the db volume is still there"; fi
 docker volume ls -q --filter "label=com.docker.compose.project=$project" | grep -q 'caddy-data$' || fail "the Caddy volume was removed"
-say "ok: legacy stack and data removed ($db_volume)"
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ]] || fail "containers of the legacy stack are left"
+say "ok: legacy stack and data removed"
 
 # 3. A failed first deploy on the wiped host has nothing to roll back to.
 say "3. first deploy with an image that never becomes healthy"
@@ -353,6 +360,15 @@ grep -q '^sudo systemctl enable --now steadum-backup.timer' "$calls" || fail "ba
 [[ "$(databases)" == "steadum_v1" ]] || fail "expected only steadum_v1 on the new volume, got $(databases)"
 check_hardening
 say "ok: new stack live on an empty steadum_v1 ($first_image); app connects as steadum_app (DML only), containers hardened"
+
+# The cutover script refuses on the new stack (a second run cannot delete steadum_v1).
+status=0
+run_cutover >/dev/null 2>"$work/cutover-again.log" || status=$?
+[[ $status -ne 0 ]] || fail "the cutover script ran on the new stack"
+grep -q 'not the pre-rebuild app' "$work/cutover-again.log" || fail "the cutover script did not explain its refusal"
+[[ "$(databases)" == "steadum_v1" ]] || fail "the refused cutover changed the databases"
+check_version "$sha"
+say "ok: the cutover script refuses on the new stack"
 
 v1_count_query="SELECT (SELECT count(*) FROM exercises) || '/' || (SELECT count(*) FROM foods)"
 v1_before="$(psql_prod steadum_v1 "$v1_count_query")"

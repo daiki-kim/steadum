@@ -415,6 +415,32 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
       expect(r.stderr + r.stdout).not.toContain("se/cr/et");
     });
 
+    // REL-2 review: a volume the new db container initialised always has
+    // steadum_v1 (POSTGRES_DB), so a running db without it and no installed
+    // release is the pre-rebuild volume; deploying would put steadum_v1 next
+    // to the legacy data.
+    for (const [label, env] of [
+      ["caddy and db run (the legacy app container was removed)", { FAKE_RUNNING: "caddy db", FAKE_DBS: "steadum" }],
+      ["only the db runs", { FAKE_RUNNING: "db", FAKE_DBS: "steadum" }],
+      ["the db runs with no application database at all", { FAKE_RUNNING: "db", FAKE_DBS: "" }],
+    ] as const) {
+      it(`refuses, changing nothing, when ${label} and steadum_v1 is missing without an installed release`, SHELL, () => {
+        const r = release({ FAKE_VOLUMES: "steadum-production_postgres-data", ...env });
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/the db is running without steadum_v1 and no release is installed.*remove the db volume first/);
+        expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
+        expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(LEGACY_COMPOSE);
+        expect(envFile()).toContain(`STEADUM_IMAGE=${PREV_IMAGE}`);
+      });
+    }
+
+    it("refuses, changing nothing, when an app container exists without any db container or db volume", SHELL, () => {
+      const r = release({ FAKE_RUNNING: "app", FAKE_VOLUMES: "" });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/an app container exists but there is no db container and no db volume/);
+      expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
+    });
+
     const wiped: Env = { FAKE_RUNNING: "", FAKE_VOLUMES: "", FAKE_NETWORKS: "" };
 
     it("deploys the wiped host as a fresh host: no backup, no rollback target, the new files installed", SHELL, () => {
@@ -471,7 +497,7 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
       expect(r.status).not.toBe(0);
       expect(r.stderr).toMatch(/release of the new app is installed but steadum_v1 does not exist/);
       expect(r.stderr).toMatch(/STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1/);
-      expect(indexOf(r.calls, /pg_dump|compose up|compose down/)).toBe(-1);
+      expect(indexOf(r.calls, /^docker pull|pg_dump|compose up|compose down/)).toBe(-1);
       expect(readFileSync(path.join(host, "compose.yaml"), "utf8")).toBe(compose);
       expect(envFile()).toContain(`STEADUM_IMAGE=${PREV_IMAGE}`);
       expect(existsSync(path.join(host, "rollback"))).toBe(false);
