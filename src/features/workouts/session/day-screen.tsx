@@ -27,6 +27,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       href={sessionHref(session.id)}
       title={name}
       aside={session.status === "active" ? t("resume") : t("open")}
+      asideAction
       meta={[
         `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
         `${t("rowStats", { exercises: stats.exercises, sets: stats.workingSets })}${stats.volumeKg > 0 ? ` · ${format.number(stats.volumeKg)} kg` : ""}${stats.bodyweightReps > 0 ? ` · ${ts("summary.reps", { reps: stats.bodyweightReps })}` : ""}`,
@@ -106,7 +107,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
               {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
             </div>
             <h3 className="wk-subtitle">{ts("templatesTitle")}</h3>
-            <TemplateList onStart={(template) => startWith(template.id)} busy={busy} />
+            <TemplateList onStart={(template) => startWith(template.id)} busy={busy} headingLevel={4} />
           </Card>
         ) : null}
 
@@ -114,7 +115,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
           {sessions.isPending ? (
             <Loading />
           ) : sessions.isError ? (
-            <Unavailable onRetry={() => void sessions.refetch()} />
+            <Unavailable headingLevel={3} onRetry={() => void sessions.refetch()} />
           ) : sessions.data.length === 0 ? (
             <EmptyState title={t("emptyTitle")} headingLevel={3} />
           ) : (

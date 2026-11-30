@@ -125,7 +125,6 @@
   font-weight: var(--weight-strong);
 }
 
-.wk-template-list,
 .wk-entry-list,
 .wk-set-list,
 .wk-target-list,
@@ -139,39 +138,6 @@
 
 .wk-entry-list {
   gap: 16px;
-}
-
-.wk-template {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.wk-template__body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-/* The start button keeps its one-line label; the name and exercises take the narrowing (B-062: the ja "Start" label broke mid-word at 390px). */
-.wk-template > .ui-button {
-  flex: none;
-  white-space: nowrap;
-}
-
-.wk-template__name {
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.wk-template__meta {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
 }
 
 .wk-no-templates {

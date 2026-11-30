@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useId, type HTMLAttributes, type LiHTMLAttributes, type ReactNode } from "react";
 
+import { Icon } from "./icons";
+
 /*
  * UI-5 (audit P2): one row anatomy for every list of the app — the catalogs,
  * templates, menus, history, the workout day, meal entries and body records.
@@ -30,6 +32,8 @@ export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
   titleAs?: "span" | "h2" | "h3";
   /** A short trailing figure on the name line (kcal, duration) or the word for what the row opens. */
   aside?: ReactNode;
+  /** The aside is the word for what the row opens (「開く」), not a figure: drawn quieter, with a trailing chevron. */
+  asideAction?: boolean;
   /** Muted lines under the name (category · equipment, amount · PFC); several lines as an array. */
   meta?: ReactNode | ReactNode[];
   /** Status chips in words (`Badge`s), under the meta. */
@@ -71,6 +75,7 @@ export function ListRow({
   title,
   titleAs = "span",
   aside,
+  asideAction = false,
   meta,
   badges,
   href,
@@ -105,7 +110,12 @@ export function ListRow({
         <Title className="ui-list-row__title" id={titleId}>
           {title}
         </Title>
-        {aside !== undefined && aside !== null ? <span className="ui-list-row__aside">{aside}</span> : null}
+        {aside !== undefined && aside !== null ? (
+          <span className={asideAction ? "ui-list-row__aside ui-list-row__aside--action" : "ui-list-row__aside"}>
+            {aside}
+            {asideAction ? <Icon name="chevron" className="ui-list-row__chevron" width={16} height={16} /> : null}
+          </span>
+        ) : null}
       </Inline>
       {lines.map((line, index) => (
         <span key={index} className="ui-list-row__meta" id={metaIds[index]}>

@@ -786,7 +786,13 @@ textarea {
   margin-top: 8px;
 }
 
-.ui-list-row:has(> .ui-list-row__target:hover) {
+/* A row that only opens something lights up whole; one with actions lights only its main part, the part that
+   opens (UI-9), so hovering an action never reads as hovering the link. */
+.ui-list-row:has(> .ui-list-row__target--alone:hover) {
+  background: var(--color-surface-high);
+}
+
+.ui-list-row__target:not(.ui-list-row__target--alone):hover {
   background: var(--color-surface-high);
 }
 
@@ -816,6 +822,13 @@ textarea {
 .ui-list-row__target--alone {
   margin-bottom: -14px;
   padding-bottom: 14px;
+}
+
+/* With actions under it, the lit part reaches 8px under the content (the slots' gap) and ends square on them. */
+.ui-list-row__target:not(.ui-list-row__target--alone) {
+  margin-bottom: -8px;
+  padding-bottom: 8px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
 .ui-list-row__head {
@@ -858,6 +871,24 @@ textarea {
   font-size: 0.9375rem;
   font-weight: var(--weight-strong);
   white-space: nowrap;
+}
+
+/* The word for what the row opens (「開く」): quieter than a figure, with a chevron after it (UI-9). */
+.ui-list-row__aside--action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.875rem;
+  font-weight: var(--weight-regular);
+}
+
+.ui-list-row__chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
 }
 
 .ui-list-row__meta {

@@ -72,8 +72,8 @@ export type UnavailableProps = {
   /** Shown as a retry button when given. */
   onRetry?: () => void;
   retryLabel?: ReactNode;
-  /** Level of its title: one below the card or group it sits in (default 2, a page-level read). */
-  headingLevel?: 2 | 3 | 4;
+  /** Level of its title: one below the card, group or subtitle it sits in (default 2, a page-level read). */
+  headingLevel?: 2 | 3 | 4 | 5;
 };
 
 /** A read surface that could not be loaded; a page-level error distinct from field errors (spec 13). */
