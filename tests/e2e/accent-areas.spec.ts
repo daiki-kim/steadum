@@ -134,7 +134,7 @@ test("outlined buttons, links and the focus ring are neutral in the meal and the
   expect(await ring(filters)).toEqual({ matches: true, outline: `solid ${TEXT}` });
 
   await page.goto("/progress/body");
-  const back = page.locator(".body-screen__back");
+  const back = page.locator(".ui-back-link__text");
   const link = await back.evaluate((el) => {
     const s = getComputedStyle(el);
     return { color: s.color, line: s.textDecorationLine };

@@ -1,26 +1,4 @@
 /* Body goal screens (B-031). Tokens only: src/ui/styles/tokens.css. */
-.goal-screen__head {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.goal-screen__back {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: var(--tap-target);
-  color: var(--color-link);
-  font-weight: var(--weight-strong);
-  text-decoration: underline;
-  text-decoration-color: var(--color-link-underline);
-  text-underline-offset: 3px;
-}
-
-.goal-screen__back:hover {
-  text-decoration-color: currentColor;
-}
-
 .goal-screen__end-first {
   margin: 0;
   color: var(--color-text-muted);
@@ -193,24 +171,6 @@ div.goal-form__start > p {
 .goal-form__fields {
   display: grid;
   gap: 16px;
-}
-
-/* Mobile: the start button stays within thumb reach, just above the bottom
-   navigation, while the form is on screen (as the exercise form, B-010U). */
-@media (max-width: 1023.98px) {
-  .goal-form__submit {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  html:has(.goal-form) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
 }
 
 .goal-past {

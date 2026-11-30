@@ -7,11 +7,14 @@
  *   logs one entry per food on `date` (`POST /api/v1/custom-menus/[id]/
  *   food-entries`). Renders no dialog or form: put it in a `Dialog` and close
  *   it from `onAdded`. Invalidates `["food-days", date]` and `["contributions"]`.
+ * - `MenuAddDialog` — that adder in the one 「メニューから追加」 dialog every
+ *   screen opens (Today, the Meals day, the Menus list), with the day it logs to.
  * - `MENU_EXPAND_SLOT_PREFIX` / `menuExpandSlot(id)` — the queue slot of a
  *   menu's expansions, for screens that list unsent ones.
  * - `MenuTotals` — kcal / P / F / C with "Known values only" for incomplete totals.
  * - `useMenus` / `useMenu` — the cached reads; invalidate `MENUS_KEY` after changes.
  */
+export { MenuAddDialog, MenuAddPanel, type MenuAddDialogProps, type MenuAddPanelProps } from "./menu-add-dialog";
 export { MenuAdder, type MenuAdderProps } from "./menu-adder";
 export { MenuForm, type MenuFormProps } from "./menu-form";
 export { MENU_EXPAND_SLOT_PREFIX, menuExpandSlot, type Menu, type MenuItem } from "./model";

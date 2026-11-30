@@ -10,7 +10,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { toLocalDate } from "@/shared/time";
-import { Button, Card, Dialog, EmptyState, Loading, NotFound, TextField, Unavailable, useToast } from "@/ui";
+import { BackLink, Button, Card, Dialog, EmptyState, Loading, NotFound, TextField, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -524,9 +524,7 @@ export function SessionScreen({ id }: { id: string }) {
   else body = <SessionBody session={session} />;
   return (
     <div className="wk-page">
-      <Link className="wk-back" href={back}>
-        <span aria-hidden="true">←</span> {t("backToDay")}
-      </Link>
+      <BackLink href={back}>{t("backToDay")}</BackLink>
       <p className="wk-eyebrow">{session ? (session.status === "active" ? t("status.active") : t("status.completed")) : t("eyebrow")}</p>
       <h1 className="ui-page-title wk-title">{session ? session.name || t("untitled") : t("title")}</h1>
       {body}

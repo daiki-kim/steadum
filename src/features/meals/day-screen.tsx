@@ -16,12 +16,12 @@ import { Button, DayNav, EmptyState, Loading, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
-import { MENU_EXPAND_SLOT_PREFIX } from "../menus";
+import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "../menus";
 import { AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
 import { DayHoldContext } from "./day-hold";
 import { DaySummary, TotalValue } from "./day-summary";
 import { EntryRow } from "./entry-row";
-import { MenuAddDialog, PendingExpansionRow, usePendingExpansions, type PendingExpansion } from "./menu-add";
+import { PendingExpansionRow, usePendingExpansions, type PendingExpansion } from "./menu-add";
 import { mealsHref } from "./model";
 import { FOOD_DAYS_KEY, useFoodDay } from "./queries";
 
@@ -322,7 +322,7 @@ export function MealDayScreen({
         ) : null}
         {body}
         {canAdd ? <AddBar place="end" onMenu={addMenuFromBar} onFood={addFoodFromBar} /> : null}
-        {addingMenu ? <MenuAddDialog key={addingMenu.key} date={date} dateText={dateText(date)} initialMeal={addingMenu.meal} onClose={() => setAddingMenu(null)} /> : null}
+        {addingMenu ? <MenuAddDialog key={addingMenu.key} date={date} initialMeal={addingMenu.meal} onClose={() => setAddingMenu(null)} /> : null}
         {adding ? <AddDialog key={adding.key} date={date} dateText={dateText(date)} initialMeal={adding.meal} initialFoodId={adding.foodId} onClose={() => setAdding(null)} onSlotChange={setDialogSlot} /> : null}
       </div>
     </DayHoldContext.Provider>

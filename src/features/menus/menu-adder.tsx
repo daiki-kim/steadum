@@ -14,7 +14,7 @@ import { foodName } from "@/features/foods/model";
 import type { MenuExpansion } from "@/shared/menus";
 import { defaultMealFor, ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, MEALS, type Meal } from "@/shared/nutrition";
 import { compareDate } from "@/shared/time";
-import { Button, EmptyState, Loading, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
+import { Button, EmptyState, Loading, Notice, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { adjustedItems, expandPath, isAdjusted, menuExpandSlot, type Adjustments, type Menu } from "./model";
@@ -195,13 +195,13 @@ function MenuAmounts({
         <PageError kind={refused} description={refused === "conflict" ? t("adder.changed") : refused === "not_found" ? t("adder.gone") : undefined} onDismiss={action.discard} />
       ) : null}
       {pinned ? (
-        <div ref={noticeRef} tabIndex={-1} className="fd-notice fd-notice__body mn-unsent" role="note">
+        <Notice ref={noticeRef} tabIndex={-1} className="mn-unsent" role="note">
           <p>{tUnsent("unsent", { date: dateText(unsent.localDate), meal: tMeals(`meal.${unsent.meal}`), name: menu.name })}</p>
           <p id={discardHintId}>{tUnsent("discardHint")}</p>
           <Button variant="secondary" aria-describedby={discardHintId} onClick={action.discard}>
             {tUnsent("discard")}
           </Button>
-        </div>
+        </Notice>
       ) : null}
       <div hidden={pinned} className="mn-amounts__inputs">
         <SegmentedControl label={t("adder.meal")} options={MEALS.map((value) => ({ value, label: t(`meal.${value}`) }))} value={meal} onChange={setMeal} />
@@ -247,7 +247,7 @@ function MenuAmounts({
           <p className="ui-field__label">{adjusted ? t("adder.totalsAdjusted") : t("adder.totals")}</p>
           <MenuTotals totals={totals} label={adjusted ? t("adder.totalsAdjusted") : t("adder.totals")} />
         </div>
-        {future ? <p className="fd-notice fd-notice__body">{t("adder.future")}</p> : null}
+        {future ? <Notice>{t("adder.future")}</Notice> : null}
       </div>
       <div className="fd-actions">
         {pinned ? null : (
@@ -317,7 +317,7 @@ export function MenuAdder({ date, initialMenuId, initialMeal, onAdded, headingLe
         />
       ) : (
         <>
-          {chosenId !== null ? <p className="fd-notice fd-notice__body">{t("adder.chosenGone")}</p> : null}
+          {chosenId !== null ? <Notice>{t("adder.chosenGone")}</Notice> : null}
           <ul className="fd-list mn-choices" aria-label={t("adder.listLabel")}>
             {items.map((menu) => (
               <MenuChoice key={menu.id} menu={menu} onSelect={(picked) => setChosenId(picked.id)} />

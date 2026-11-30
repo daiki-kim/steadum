@@ -4,13 +4,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { useDayText } from "@/client/use-day-text";
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
-import { BackLink } from "@/features/foods/parts";
-import { Button, Card, Dialog, EmptyState, Loading, NotFound, Unavailable, useToast } from "@/ui";
+import { BackLink, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, Loading, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
-import { MenuAdder } from "./menu-adder";
+import { MenuAddDialog, MenuAddPanel } from "./menu-add-dialog";
 import { MenuForm } from "./menu-form";
 import { menuPath, type Menu } from "./model";
 import { MenuTotals, useToday } from "./parts";
@@ -32,17 +30,6 @@ function RefusedChanges({ slotPrefix }: { slotPrefix: string }) {
   );
 }
 
-/** "Add from a menu" in a dialog for `date`; `menuId` starts on that menu's amounts. */
-function AdderDialog({ date, menuId, onClose }: { date: string; menuId?: string; onClose: () => void }) {
-  const t = useTranslations("menus");
-  const dayText = useDayText();
-  return (
-    <Dialog open onClose={onClose} title={t("adder.title")} description={t("detail.addHint", { date: dayText(date) })} className="mn-dialog">
-      <MenuAdder date={date} initialMenuId={menuId} onAdded={onClose} />
-    </Dialog>
-  );
-}
-
 function MenuRow({ menu, onAdd }: { menu: Menu; onAdd: (menu: Menu) => void }) {
   const t = useTranslations("menus");
   const tFoods = useTranslations("foods");
@@ -52,8 +39,8 @@ function MenuRow({ menu, onAdd }: { menu: Menu; onAdd: (menu: Menu) => void }) {
         <span className="fd-row__name">{menu.name}</span>
         <span className="fd-row__meta">{t("foodCount", { count: menu.items.length })}</span>
         {menu.archived ? (
-          <span className="fd-badges">
-            <span className="fd-badge fd-badge--archived">{tFoods("badge.archived")}</span>
+          <span className="ui-badges">
+            <Badge tone="archived">{tFoods("badge.archived")}</Badge>
           </span>
         ) : null}
         <MenuTotals totals={menu.totals} label={t("totalsOf", { name: menu.name })} />
@@ -109,29 +96,24 @@ export function MenuListScreen() {
   }
 
   return (
-    <div className="fd-page--floating-action">
+    <>
       <div className="fd-header">
         <div>
           <h1 className="ui-page-title fd-header__title">{t("title")}</h1>
         </div>
-        <Link className="ui-button ui-button--primary fd-create" href={NEW_MENU_HREF}>
-          {t("create")}
-        </Link>
+        <FloatingAction href={NEW_MENU_HREF}>{t("create")}</FloatingAction>
       </div>
       <Card>
         <div className="mn-toolbar">
           <Button variant="secondary" onClick={() => setAdding({})}>
             {t("adder.open")}
           </Button>
-          <label className="fd-check" htmlFor={archivedId}>
-            <input id={archivedId} type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
-            <span>{t("list.showArchived")}</span>
-          </label>
+          <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
         {content}
       </Card>
-      {adding ? <AdderDialog date={today} menuId={adding.menuId} onClose={() => setAdding(null)} /> : null}
-    </div>
+      {adding ? <MenuAddDialog date={today} initialMenuId={adding.menuId} onClose={() => setAdding(null)} /> : null}
+    </>
   );
 }
 
@@ -215,7 +197,6 @@ function ArchiveControls({ menu }: { menu: Menu }) {
 export function MenuDetailScreen({ id }: { id: string }) {
   const t = useTranslations("menus");
   const today = useToday();
-  const dayText = useDayText();
   const tFoods = useTranslations("foods");
   const query = useMenu(id);
   let body: ReactNode;
@@ -235,8 +216,8 @@ export function MenuDetailScreen({ id }: { id: string }) {
           <div>
             <h1 className="ui-page-title fd-header__title">{menu.name}</h1>
             {menu.archived ? (
-              <span className="fd-badges">
-                <span className="fd-badge fd-badge--archived">{tFoods("badge.archived")}</span>
+              <span className="ui-badges">
+                <Badge tone="archived">{tFoods("badge.archived")}</Badge>
               </span>
             ) : null}
           </div>
@@ -244,8 +225,7 @@ export function MenuDetailScreen({ id }: { id: string }) {
         <RefusedChanges slotPrefix={`menus:${menu.id}:`} />
         {menu.archived ? null : (
           <Card title={t("detail.addTitle")} region>
-            <p className="ui-field__hint">{t("detail.addHint", { date: dayText(today) })}</p>
-            <MenuAdder date={today} initialMenuId={menu.id} />
+            <MenuAddPanel date={today} initialMenuId={menu.id} />
           </Card>
         )}
         <Card title={t("detail.editTitle")} region>

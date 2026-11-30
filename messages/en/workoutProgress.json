@@ -1,7 +1,8 @@
 {
   "title": "{name} progress",
   "fallbackTitle": "Exercise progress",
-  "backToExercise": "Back to the exercise",
+  "backToExercise": "Back to exercise details",
+  "backToNamed": "Back to {name}",
   "archived": "Archived exercise",
   "loading": "Loading progress",
   "notFoundTitle": "Exercise not found",

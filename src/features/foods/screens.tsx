@@ -6,13 +6,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
-import { Button, Card, Loading, NotFound, Unavailable, useToast } from "@/ui";
+import { BackLink, Button, Card, FloatingAction, Loading, Notice, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { FoodBrowser } from "./food-browser";
 import { FoodForm } from "./food-form";
 import { filtersToSearchParams, foodName, servingLabel, type Food, type FoodFilters } from "./model";
-import { BackLink, FoodBadges, NutrientList, usePer100 } from "./parts";
+import { FoodBadges, NutrientList, usePer100 } from "./parts";
 import { FOODS_KEY, foodPath, useFood } from "./queries";
 import { foodHref, FOODS_HREF, newFoodHref, resumeAddHref, type ReturnToAdd } from "./routes";
 import { ServingsEditor } from "./servings-editor";
@@ -54,24 +54,25 @@ export function FoodCatalogScreen({ initialFilters }: { initialFilters: FoodFilt
     const query = filtersToSearchParams(next).toString();
     window.history.replaceState(window.history.state, "", query ? `${FOODS_HREF}?${query}` : FOODS_HREF);
   };
-  const createLink = (className: string, query = "") => (
-    <Link className={`ui-button ui-button--primary ${className}`} href={newFoodHref({ name: query })}>
+  // The empty list's create carries the search text (UX-3); it is secondary under the screen's primary create (UI-3).
+  const emptyCreate = (query: string) => (
+    <Link className="ui-button ui-button--secondary" href={newFoodHref({ name: query })}>
       {t("create")}
     </Link>
   );
   // On a phone the create action floats above the bottom navigation (thumb reach); from 1024px it sits in the header.
   return (
-    <div className="fd-page--floating-action">
+    <>
       <div className="fd-header">
         <div>
           <h1 className="ui-page-title fd-header__title">{t("title")}</h1>
         </div>
-        {createLink("fd-create")}
+        <FloatingAction href={newFoodHref({ name: "" })}>{t("create")}</FloatingAction>
       </div>
       <Card>
-        <FoodBrowser filters={filters} onFiltersChange={onFiltersChange} action={{ kind: "link", href: (food) => foodHref(food.id) }} allowArchived emptyAction={(query) => createLink("", query)} />
+        <FoodBrowser filters={filters} onFiltersChange={onFiltersChange} action={{ kind: "link", href: (food) => foodHref(food.id) }} allowArchived emptyAction={emptyCreate} />
       </Card>
-    </div>
+    </>
   );
 }
 
@@ -169,7 +170,7 @@ function CommonFoodDetails({ food }: { food: Food }) {
   ];
   return (
     <>
-      <p className="fd-notice fd-notice__body">{t("detail.commonNote")}</p>
+      <Notice>{t("detail.commonNote")}</Notice>
       <dl className="fd-details">
         {rows.map(([term, value]) => (
           <div key={term}>
@@ -182,7 +183,7 @@ function CommonFoodDetails({ food }: { food: Food }) {
       <NutrientList values={food} exact label={t("detail.nutrients", { per: per100(food.baseUnit) })} />
       <h3 className="fd-subtitle">{t("detail.servings")}</h3>
       {food.servings.length === 0 ? (
-        <p className="fd-notice__body">{t("servings.none")}</p>
+        <Notice plain>{t("servings.none")}</Notice>
       ) : (
         <ul className="fd-serving-list" aria-label={t("detail.servings")}>
           {food.servings.map((serving) => (

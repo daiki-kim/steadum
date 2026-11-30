@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
-import { Button, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, Notice, TextField, useToast } from "@/ui";
 import { SaveStatus } from "@/ui/save";
 
 import { addExercise, EMPTY_DRAFT, TEMPLATE_EXERCISES_MAX, TEMPLATE_NAME_MAX, TEMPLATE_NOTE_MAX, TEMPLATES_API, toCreateBody, validateDraft, type Template, type TemplateDraft } from "./model";
@@ -25,7 +25,6 @@ import "./templates.css";
  */
 export function CreateTemplateForm() {
   const t = useTranslations("templates");
-  const tSave = useTranslations("save");
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -82,10 +81,10 @@ export function CreateTemplateForm() {
           <h2 className="ui-field__label" id="tp-create-exercises">
             {t("exercises.title")}
           </h2>
-          <p className="tp-hint">{t("exercises.hint", { max: TEMPLATE_EXERCISES_MAX })}</p>
+          <Notice plain>{t("exercises.hint", { max: TEMPLATE_EXERCISES_MAX })}</Notice>
           <ExerciseItems exercises={draft.exercises} onChange={(exercises) => set({ exercises })} />
           {exercisesError ? <p className="ui-field__error">{exercisesError}</p> : null}
-          {full ? <p className="tp-hint">{t("exercises.full", { max: TEMPLATE_EXERCISES_MAX })}</p> : null}
+          {full ? <Notice plain>{t("exercises.full", { max: TEMPLATE_EXERCISES_MAX })}</Notice> : null}
           <div>
             <Button variant="secondary" disabled={full} onClick={() => setPicking(true)}>
               <span aria-hidden="true">+</span> {t("exercises.add")}
@@ -98,16 +97,11 @@ export function CreateTemplateForm() {
           {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
         </div>
         {/* Sticky on a phone: only the button and a one-line state (the announced one is above). */}
-        <div className="tp-bar">
+        <FormSubmitBar state={field.state}>
           <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
             {t("form.create")}
           </Button>
-          {field.state === "idle" ? null : (
-            <span className="tp-bar__state" aria-hidden="true" data-state={field.state}>
-              {tSave(`state.${field.state}`)}
-            </span>
-          )}
-        </div>
+        </FormSubmitBar>
       </form>
 
       {/* Outside the form: Enter in the dialog's search must not submit the template. */}

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useRefusedChanges, useSaveAction } from "@/client/use-save-field";
 import type { MuscleTag } from "@/shared/exercises";
-import { Button, Card, Loading, NotFound, Unavailable, useToast } from "@/ui";
+import { BackLink, Button, Card, FloatingAction, Loading, Notice, NotFound, Unavailable, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseBadges, ExerciseBrowser } from "./exercise-browser";
@@ -16,15 +16,6 @@ import { EXERCISES_KEY, exercisePath, useExercise } from "./queries";
 import { CATALOG_HREF, exerciseHref, exerciseProgressHref, NEW_EXERCISE_HREF } from "./routes";
 
 import "./exercises.css";
-
-
-function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link className="ex-back" href={href}>
-      <span aria-hidden="true">←</span> {children}
-    </Link>
-  );
-}
 
 /** Changes of this screen the server refused for a reason no input can show (404, 403...), once at the top (spec 13). */
 function RefusedChanges({ slotPrefix }: { slotPrefix: string }) {
@@ -52,16 +43,11 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
     const query = filtersToSearchParams(next).toString();
     window.history.replaceState(window.history.state, "", query ? `${CATALOG_HREF}?${query}` : CATALOG_HREF);
   };
-  const createLink = (className: string) => (
-    <Link className={`ui-button ui-button--primary ${className}`} href={NEW_EXERCISE_HREF}>
-      {t("create")}
-    </Link>
-  );
   return (
-    <div className="ex-page--floating-action">
+    <>
       <div className="ex-header">
         <h1 className="ui-page-title ex-header__title">{t("title")}</h1>
-        {createLink("ex-create")}
+        <FloatingAction href={NEW_EXERCISE_HREF}>{t("create")}</FloatingAction>
       </div>
       <Card>
         <ExerciseBrowser
@@ -69,10 +55,15 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
           onFiltersChange={onFiltersChange}
           action={{ kind: "link", href: (exercise) => exerciseHref(exercise.id) }}
           allowArchived
-          emptyAction={createLink("")}
+          emptyAction={
+            // The primary create is already on screen (the floating action): this one is secondary (UI-3).
+            <Link className="ui-button ui-button--secondary" href={NEW_EXERCISE_HREF}>
+              {t("create")}
+            </Link>
+          }
         />
       </Card>
-    </div>
+    </>
   );
 }
 
@@ -125,7 +116,7 @@ function ArchiveControls({ exercise }: { exercise: Exercise }) {
   };
   return (
     <div className="ex-archive">
-      {exercise.archived ? <p className="ex-notice ex-notice__body">{t("detail.archivedNote")}</p> : null}
+      {exercise.archived ? <Notice>{t("detail.archivedNote")}</Notice> : null}
       <div className="ex-actions">
         <Button variant={showRestore ? "secondary" : "danger"} onClick={action.run} busy={action.state === "saving" || action.state === "retrying"}>
           {showRestore ? t("archive.restore") : t("archive.action")}
@@ -165,7 +156,7 @@ function CommonExerciseDetails({ exercise }: { exercise: Exercise }) {
   ];
   return (
     <>
-      <p className="ex-notice ex-notice__body">{t("detail.commonNote")}</p>
+      <Notice>{t("detail.commonNote")}</Notice>
       <dl className="ex-details">
         {rows.map(([term, value]) => (
           <div key={term}>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRefusedChanges, useSaveField } from "@/client/use-save-field";
 import type { DayTarget } from "@/shared/nutrition";
 import { compareDate } from "@/shared/time";
-import { Button, Card, EmptyState, Loading, NumberField, Unavailable, useToast } from "@/ui";
+import { Badge, Button, Card, EmptyState, FormSubmitBar, Loading, NumberField, Unavailable, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { formatNutrient } from "../foods";
@@ -59,7 +59,6 @@ const today = (history: TargetHistory) => history.today;
 function TargetForm({ history }: { history: TargetHistory }) {
   const t = useTranslations("meals");
   const tCurrent = useTranslations("nutritionTargets");
-  const tSave = useTranslations("save");
   const toast = useToast();
   const queryClient = useQueryClient();
   const summary = useTargetSummary();
@@ -155,16 +154,11 @@ function TargetForm({ history }: { history: TargetHistory }) {
       <div className="ml-form__feedback">
         <SaveStatus state={field.state} label={t("targets.formLabel")} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
       </div>
-      <div className="ml-form__submit">
+      <FormSubmitBar state={field.state}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {t("targets.save")}
         </Button>
-        {field.state === "idle" ? null : (
-          <span className="ml-form__state" aria-hidden="true" data-state={field.state}>
-            {tSave(`state.${field.state}`)}
-          </span>
-        )}
-      </div>
+      </FormSubmitBar>
     </form>
   );
 }
@@ -181,8 +175,8 @@ function TargetHistoryList({ history }: { history: TargetHistory }) {
         <li key={set.id} className="ml-history__item">
           <p className="ml-history__from">
             <time dateTime={set.effectiveFrom}>{t("targets.from", { date: dateText(set.effectiveFrom) })}</time>
-            {set.id === current?.id ? <span className="ml-badge">{t("targets.current")}</span> : null}
-            {compareDate(set.effectiveFrom, history.today) > 0 ? <span className="ml-badge">{t("targets.upcoming")}</span> : null}
+            {set.id === current?.id ? <Badge tone="accent">{t("targets.current")}</Badge> : null}
+            {compareDate(set.effectiveFrom, history.today) > 0 ? <Badge tone="accent">{t("targets.upcoming")}</Badge> : null}
           </p>
           <p className="ml-history__values">{summary(set)}</p>
         </li>

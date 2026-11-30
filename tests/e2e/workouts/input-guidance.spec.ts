@@ -65,16 +65,16 @@ test.describe("input guidance by equipment and side (spec 6.2)", () => {
     const barbell = card(page, "Barbell Bench Press");
     await expect(barbell.getByText(BARBELL_JA)).toBeVisible();
     await expect(barbell.getByText(PER_SIDE_JA)).toHaveCount(0);
-    await expect(barbell.locator(".wk-badge", { hasText: "片側" })).toHaveCount(0);
+    await expect(barbell.locator(".ui-badge", { hasText: "片側" })).toHaveCount(0);
 
     const dumbbell = card(page, "Dumbbell Bench Press");
-    await expect(dumbbell.locator(".wk-badge", { hasText: "片側" })).toBeVisible();
+    await expect(dumbbell.locator(".ui-badge", { hasText: "片側" })).toBeVisible();
     await expect(dumbbell.getByText(PER_SIDE_JA)).toBeVisible();
     await expect(dumbbell.getByText(BARBELL_JA)).toHaveCount(0);
 
     // A bodyweight exercise (no weight field) has neither.
     const pullUp = card(page, "Pull-Up");
-    await expect(pullUp.locator(".wk-badge", { hasText: "自重" })).toBeVisible();
+    await expect(pullUp.locator(".ui-badge", { hasText: "自重" })).toBeVisible();
     await expect(pullUp.getByText(BARBELL_JA)).toHaveCount(0);
     await expect(pullUp.getByText(PER_SIDE_JA)).toHaveCount(0);
 
@@ -100,7 +100,7 @@ test.describe("input guidance by equipment and side (spec 6.2)", () => {
     await page.goto(`/workouts/sessions/${id}`);
     await expect(card(page, "自作バーベルカール").getByText(BARBELL_JA)).toBeVisible();
     await expect(card(page, "自作マシンカール").getByText(BARBELL_JA)).toHaveCount(0);
-    await expect(card(page, "自作マシンカール").locator(".wk-badge", { hasText: "片側" })).toBeVisible();
+    await expect(card(page, "自作マシンカール").locator(".ui-badge", { hasText: "片側" })).toBeVisible();
     await expect(card(page, "自作マシンカール").getByText(PER_SIDE_JA)).toBeVisible();
   });
 
@@ -119,8 +119,8 @@ test.describe("input guidance by equipment and side (spec 6.2)", () => {
       const dumbbell = card(page, "Dumbbell Bench Press");
       await expect(barbell.getByText(BARBELL_EN)).toBeVisible();
       await expect(dumbbell.getByText(PER_SIDE_EN)).toBeVisible();
-      await expect(dumbbell.locator(".wk-badge", { hasText: "Per side" })).toBeVisible();
-      for (const element of [barbell.getByText(BARBELL_EN), dumbbell.getByText(PER_SIDE_EN), dumbbell.locator(".wk-badge", { hasText: "Per side" })]) {
+      await expect(dumbbell.locator(".ui-badge", { hasText: "Per side" })).toBeVisible();
+      for (const element of [barbell.getByText(BARBELL_EN), dumbbell.getByText(PER_SIDE_EN), dumbbell.locator(".ui-badge", { hasText: "Per side" })]) {
         const { scroll, client } = await element.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
         expect(scroll).toBeLessThanOrEqual(client);
         const box = (await element.boundingBox())!;

@@ -2,9 +2,8 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 
-import { Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { BackLink, Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
 
 import { BodyRecordForm } from "./body-record-form";
 import { BodyRecordList } from "./body-record-list";
@@ -28,12 +27,8 @@ export function BodyRecordsScreen() {
 
   return (
     <>
-      <div className="body-screen__head">
-        <Link className="body-screen__back" href="/progress">
-          {t("backToProgress")}
-        </Link>
-        <h1 className="ui-page-title">{t("title")}</h1>
-      </div>
+      <BackLink href="/progress">{t("backToProgress")}</BackLink>
+      <h1 className="ui-page-title">{t("title")}</h1>
       <BodyRefusedChanges />
       {records.isPending ? (
         <Loading />

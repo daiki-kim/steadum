@@ -1,25 +1,7 @@
 /* Exercise progress (B-015). Tonal surfaces, a lime line on the near-black canvas (DESIGN.md Tokens). */
-.wp-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  margin-bottom: 8px;
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-
-.wp-back:hover {
-  color: var(--color-text);
-}
-
+/* The metric's hint (a plain Notice) keeps its space above the chart. */
 .wp-hint {
   margin: 0 0 16px;
-  color: var(--color-text-muted);
-}
-
-.wp-hint {
-  font-size: 0.875rem;
 }
 
 .wp-note {

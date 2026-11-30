@@ -52,9 +52,9 @@ const COPY = {
 const NOT_FOUND = [
   { path: (id: string) => `/workouts/exercises/${id}`, title: { ja: "種目が見つかりません", en: "Exercise not found" }, back: { ja: "種目カタログへ戻る", en: "Back to the exercise catalog" }, href: "/workouts/exercises" },
   { path: (id: string) => `/workouts/exercises/${id}/progress`, title: { ja: "種目が見つかりません", en: "Exercise not found" }, back: { ja: "種目カタログへ戻る", en: "Back to the exercise catalog" }, href: "/workouts/exercises" },
-  { path: (id: string) => `/workouts/templates/${id}`, title: { ja: "テンプレートが見つかりません", en: "Template not found" }, back: { ja: "テンプレート一覧へ戻る", en: "Back to templates" }, href: "/workouts/templates" },
+  { path: (id: string) => `/workouts/templates/${id}`, title: { ja: "テンプレートが見つかりません", en: "Template not found" }, back: { ja: "トレーニングテンプレートへ戻る", en: "Back to workout templates" }, href: "/workouts/templates" },
   { path: (id: string) => `/workouts/sessions/${id}`, title: { ja: "セッションが見つかりません", en: "Session not found" }, back: { ja: "筋トレへ戻る", en: "Back to workouts" }, href: "/workouts" },
-  { path: (id: string) => `/meals/foods/${id}`, title: { ja: "食品が見つかりません", en: "Food not found" }, back: { ja: "食品カタログへ戻る", en: "Back to food catalog" }, href: "/meals/foods" },
+  { path: (id: string) => `/meals/foods/${id}`, title: { ja: "食品が見つかりません", en: "Food not found" }, back: { ja: "食品カタログへ戻る", en: "Back to the food catalog" }, href: "/meals/foods" },
   { path: (id: string) => `/meals/menus/${id}`, title: { ja: "メニューが見つかりません", en: "Menu not found" }, back: { ja: "カスタムメニューへ戻る", en: "Back to custom menus" }, href: "/meals/menus" },
 ] as const;
 

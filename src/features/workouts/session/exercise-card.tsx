@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutationQueue } from "@/client/provider";
 import { useSaveAction } from "@/client/use-save-field";
 import { useExerciseCatalog } from "@/features/exercises";
-import { Button } from "@/ui";
+import { Badge, Button } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
@@ -205,8 +205,8 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
               {label}
             </h3>
             <span className="wk-badges">
-              {entry.recordMode === "bodyweight" ? <span className="wk-badge">{t("exercise.bodyweight")}</span> : null}
-              {entry.sideMultiplier === 2 ? <span className="wk-badge">{t("exercise.perSide")}</span> : null}
+              {entry.recordMode === "bodyweight" ? <Badge>{t("exercise.bodyweight")}</Badge> : null}
+              {entry.sideMultiplier === 2 ? <Badge>{t("exercise.perSide")}</Badge> : null}
             </span>
           </div>
           <div className="wk-entry__tools">

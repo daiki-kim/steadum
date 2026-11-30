@@ -13,9 +13,9 @@ import { BodyRecordForm, BodyRefusedChanges, bodyDayKey, bodyEntrySlot, fetchBod
 import { BodyGoalPanel } from "@/features/goals";
 import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
-import { MENU_EXPAND_SLOT_PREFIX, MenuAdder } from "@/features/menus";
+import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, Dialog, EmptyState, Loading, Unavailable } from "@/ui";
+import { Button, Card, EmptyState, Loading, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -232,8 +232,6 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
   const t = useTranslations("today");
   const tWorkoutDay = useTranslations("workouts.day");
   const ts = useTranslations("workouts.start");
-  const tMenus = useTranslations("menus");
-  const tMealMenus = useTranslations("mealMenus");
   const dateText = useDayText();
   const [addingMenu, setAddingMenu] = useState<number | null>(null);
   const [bodyConfirming, setBodyConfirming] = useState(false);
@@ -329,12 +327,7 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
 
       <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
       {addingMenu !== null ? (
-        <Dialog key={addingMenu} open onClose={() => setAddingMenu(null)} title={tMenus("adder.title")} className="td-dialog ui-area--meal">
-          <div className="td-menu-add">
-            <p className="td-muted">{tMealMenus("dialog.date", { date: dateText(menuDate) })}</p>
-            <MenuAdder date={menuDate} onAdded={() => setAddingMenu(null)} headingLevel={3} />
-          </div>
-        </Dialog>
+        <MenuAddDialog key={addingMenu} date={menuDate} onClose={() => setAddingMenu(null)} />
       ) : null}
     </div>
   );

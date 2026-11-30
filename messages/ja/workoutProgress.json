@@ -2,6 +2,7 @@
   "title": "{name} のプログレス",
   "fallbackTitle": "種目別プログレス",
   "backToExercise": "種目の詳細へ戻る",
+  "backToNamed": "{name}へ戻る",
   "archived": "アーカイブ済みの種目",
   "loading": "プログレスを読み込み中",
   "notFoundTitle": "種目が見つかりません",

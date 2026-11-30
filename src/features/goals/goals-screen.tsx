@@ -2,9 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 
-import { Card, EmptyState, Loading, Unavailable } from "@/ui";
+import { BackLink, Card, EmptyState, Loading, Unavailable } from "@/ui";
 
 import { ActiveGoal } from "./active-goal";
 import { GoalForm } from "./goal-form";
@@ -26,12 +25,8 @@ export function GoalsScreen() {
 
   return (
     <>
-      <div className="goal-screen__head">
-        <Link className="goal-screen__back" href="/progress">
-          {t("backToProgress")}
-        </Link>
-        <h1 className="ui-page-title">{t("title")}</h1>
-      </div>
+      <BackLink href="/progress">{t("backToProgress")}</BackLink>
+      <h1 className="ui-page-title">{t("title")}</h1>
       <GoalNotices />
       {goals.isPending ? (
         <Loading />

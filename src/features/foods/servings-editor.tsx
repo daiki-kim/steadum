@@ -7,7 +7,7 @@ import { useEffect, useRef, useSyncExternalStore, type FormEvent } from "react";
 import { useMutationQueue } from "@/client/provider";
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { SERVINGS_PER_FOOD_MAX } from "@/shared/foods";
-import { Button, useToast } from "@/ui";
+import { Button, Notice, useToast } from "@/ui";
 import { ConfirmDialog, SaveStatus } from "@/ui/save";
 
 import { EMPTY_SERVING, moveId, servingBody, servingLabel, validateServing, type Food, type FoodServing, type ServingDraft } from "./model";
@@ -162,7 +162,7 @@ export function ServingsEditor({ food }: { food: Food }) {
   return (
     <div className="fd-servings">
       {food.servings.length === 0 ? (
-        <p className="fd-notice__body">{t("servings.none")}</p>
+        <Notice plain>{t("servings.none")}</Notice>
       ) : (
         <ol className="fd-serving-list" aria-label={t("servings.title")}>
           {food.servings.map((serving, index) => (
@@ -176,7 +176,7 @@ export function ServingsEditor({ food }: { food: Food }) {
       <form className="fd-form fd-serving-add" onSubmit={onAdd} noValidate aria-label={t("servings.addLabel")}>
         <h3 className="fd-subtitle">{t("servings.addLabel")}</h3>
         {full ? (
-          <p className="fd-notice fd-notice__body">{t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}</p>
+          <Notice>{t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}</Notice>
         ) : (
           <>
             <ServingInputs value={add.draft} unit={unit} errors={addErrors} onChange={add.setDraft} />

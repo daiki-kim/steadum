@@ -20,18 +20,6 @@
   margin: 0;
 }
 
-.ml-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-high);
-  color: var(--color-accent);
-  font-family: var(--font-body-stack);
-  font-size: 0.75rem;
-  font-weight: var(--weight-strong);
-}
-
 .ml-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -418,17 +406,6 @@
   gap: 8px;
 }
 
-.ml-form__submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.ml-form__state {
-  display: none;
-}
-
 .ml-targets {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -474,39 +451,6 @@
    the catalog's create action (B-010U/B-020U); the page leaves room below the
    last section for it. */
 @media (max-width: 1023.98px) {
-  /* The save button of the targets form stays within thumb reach: only the button and a one-line state. */
-  .ml-form__submit {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    flex-wrap: nowrap;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  .ml-form__state {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ml-form__state[data-state="validationError"],
-  .ml-form__state[data-state="networkError"] {
-    color: var(--color-error);
-  }
-
-  html:has(.ml-form__submit) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
-
   /* A control reached with Tab is scrolled clear of the fixed adds and the bottom navigation (QA-5). */
   html:has(.ml-add-bar--end) {
     scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 48px);

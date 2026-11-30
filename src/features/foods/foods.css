@@ -1,21 +1,6 @@
 /* Food catalog (B-020U). Tonal surfaces, no decorative borders (DESIGN.md);
    every tap target at least var(--tap-target); state in words and marks, not color alone. */
 
-.fd-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  margin-bottom: 8px;
-  color: var(--color-text-muted);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-
-.fd-back:hover {
-  color: var(--color-text);
-}
-
 .fd-header {
   display: flex;
   flex-wrap: wrap;
@@ -42,21 +27,6 @@
 .fd-filters {
   display: grid;
   gap: 12px;
-}
-
-.fd-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--tap-target);
-  padding: 0 4px;
-  cursor: pointer;
-}
-
-.fd-check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--color-accent);
 }
 
 .fd-count {
@@ -124,32 +94,6 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
-}
-
-.fd-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.fd-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-highest);
-  color: var(--color-text-muted);
-  font-size: 0.6875rem;
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.fd-badge--own {
-  color: var(--color-text);
-}
-
-.fd-badge--archived {
-  background: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
-  color: var(--color-tertiary);
 }
 
 .fd-actions {
@@ -261,32 +205,9 @@
   font-weight: var(--weight-strong);
 }
 
-.fd-form__submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
 .fd-archive {
   display: grid;
   gap: 12px;
-}
-
-.fd-notice {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
-  box-shadow: inset 3px 0 0 var(--color-tertiary);
-}
-
-.fd-notice__body {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
 .fd-details {
@@ -432,59 +353,4 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-
-.fd-form__state {
-  display: none;
-}
-
-/* Mobile: the save button stays within thumb reach, just above the bottom
-   navigation. The bar holds only the button and a one-line state, and the
-   page scrolls focused controls clear of it (scroll-padding). */
-@media (max-width: 1023.98px) {
-  .fd-form__submit {
-    position: sticky;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    z-index: 5;
-    flex-wrap: nowrap;
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
-
-  .fd-form__state {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .fd-form__state[data-state="validationError"],
-  .fd-form__state[data-state="networkError"] {
-    color: var(--color-error);
-  }
-
-  html:has(.fd-form__submit) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
-
-  /* The create action floats above the bottom navigation (thumb reach); from 1024px it sits in the page header. */
-  .fd-create {
-    position: fixed;
-    right: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
-    z-index: 25;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
-  }
-
-  /* Room for the floating button (its height and gap) below the last row. */
-  .fd-page--floating-action {
-    padding-bottom: calc(var(--tap-target) + 32px);
-  }
 }

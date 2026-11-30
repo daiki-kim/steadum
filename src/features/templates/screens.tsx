@@ -6,11 +6,11 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
-import { Card, EmptyState, Loading, NotFound, Unavailable } from "@/ui";
+import { BackLink, Card, Checkbox, EmptyState, FloatingAction, Loading, NotFound, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import type { Template } from "./model";
-import { ArchivedBadge, BackLink } from "./parts";
+import { ArchivedBadge } from "./parts";
 import { useTemplate, useTemplateList } from "./queries";
 import { NEW_TEMPLATE_HREF, templateHref, TEMPLATES_HREF } from "./routes";
 import { TemplateEditor } from "./template-editor";
@@ -69,23 +69,18 @@ export function TemplateListScreen() {
   }
 
   return (
-    <div className="tp-page--floating-action">
+    <>
       <div className="tp-header">
         <h1 className="ui-page-title tp-header__title">{t("title")}</h1>
-        <Link className="ui-button ui-button--primary tp-create" href={NEW_TEMPLATE_HREF}>
-          {t("create")}
-        </Link>
+        <FloatingAction href={NEW_TEMPLATE_HREF}>{t("create")}</FloatingAction>
       </div>
       <Card>
         <div className="tp-toolbar">
-          <label className="tp-check" htmlFor={archivedId}>
-            <input id={archivedId} type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
-            <span>{t("list.showArchived")}</span>
-          </label>
+          <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
         {content}
       </Card>
-    </div>
+    </>
   );
 }
 

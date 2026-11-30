@@ -1,5 +1,17 @@
 /* Custom menu screens (B-023). Built on the food catalog's fd-* layout; only menu-specific parts here. */
 
+/* "Add from a menu" (UI-3): the day it logs to, then the adder's steps. */
+.mn-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.mn-add__date {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
 .mn-totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -118,14 +130,10 @@
   display: none;
 }
 
-.mn-unsent {
+.mn-unsent > .ui-notice__body {
   display: grid;
   justify-items: start;
   gap: 12px;
-}
-
-.mn-unsent p {
-  margin: 0;
 }
 
 .mn-choices {
@@ -161,10 +169,6 @@
 .mn-amounts__totals .ui-field__label,
 .mn-amounts__totals .ui-field__hint {
   margin: 0;
-}
-
-.mn-dialog {
-  width: min(560px, calc(100vw - 32px));
 }
 
 .mn-choice__totals {

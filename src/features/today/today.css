@@ -181,11 +181,6 @@
   font-weight: var(--weight-strong);
 }
 
-.td-menu-add {
-  display: grid;
-  gap: 12px;
-}
-
 /* Below 1024px: one column, the current task's actions in a bar above the bottom navigation. */
 @media (max-width: 1023.98px) {
   .td-actions {
