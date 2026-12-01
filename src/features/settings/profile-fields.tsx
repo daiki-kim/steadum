@@ -63,10 +63,12 @@ const sameValue = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(
  *   profile from then on: the save's answer at once, and every later re-read.
  *   A change another device made to this field and that the screen has read is
  *   on screen, so the next edit builds on it (a deliberate override).
- * - A 409 whose latest profile still holds the value this edit started from
- *   (another field changed, or this one changed and changed back) is resent on
- *   the latest version at once, with no conflict shown. Only a change to this
- *   field the screen had not read yet shows the conflict choice.
+ * - A 409 on a change sent on the profile the field shows, whose latest
+ *   profile still holds this field's value from it (another field changed, or
+ *   this one changed and changed back), is resent on the latest version at
+ *   once, with no conflict shown. Any other 409 (a change to this field the
+ *   screen had not read yet, or a change sent on another version than the one
+ *   shown, such as one restored after a reload) shows the conflict choice.
  */
 function useProfileField<V>(profile: Profile, key: Key, options: {
   label: string;
@@ -99,9 +101,10 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
   });
   const conflict = field.conflict;
   const latest = conflict?.current === undefined ? undefined : profileOf(conflict.current);
-  // Only when the edit was built on an older profile than the latest (a job restored after a reload is shown
-  // over a fresher read, so it is never resent unseen) and this field is unchanged between the two.
-  const notThisField = latest !== undefined && field.record.version < latest.version && sameValue(latest[key], field.record[key]);
+  // Only a change sent on the very profile this field shows (typed here on top of it) and refused although this
+  // field is unchanged since. A change sent on another version (restored after a reload, typed over an unsent
+  // change, kept over a conflict, or moved on by the queue) has no shown starting value to compare, so it asks.
+  const notThisField = latest !== undefined && conflict?.sentVersion === field.record.version && sameValue(latest[key], field.record[key]);
   const keepMine = useRef(conflict?.keepMine);
   useEffect(() => {
     keepMine.current = conflict?.keepMine;

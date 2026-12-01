@@ -376,6 +376,58 @@ test.describe("Settings profile fields never overwrite a change to them the user
     expect(await readProfile(page)).toMatchObject({ heightCm: 180, version: 3 });
   });
 
+  for (const then of ["retried", "typed over"] as const) {
+    test(`an unsent edit restored after a reload over another device's change to the field, ${then} after a later change to another field, is a conflict`, async ({ page, context }) => {
+      const patches = await savedOnce(page, context, CASES[0]!);
+      await page.route(`**${PROFILE}`, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
+      await typeAndLeave(height(page), "175");
+      await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "networkError");
+      await otherDevice(page, { heightCm: 180 });
+
+      // The reload reads version 3 (their 180) while the field shows the unsent 175; then another field changes (version 4), unread.
+      await page.reload();
+      await expect(height(page)).toHaveValue("175");
+      await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "networkError");
+      await otherDevice(page, { birthDate: "1985-01-15" });
+      if (then === "typed over") await typeAndLeave(height(page), "176");
+      await page.unroute(`**${PROFILE}`);
+      await statusIn(page, height(page)).getByRole("button", { name: /再試行/ }).click();
+
+      const conflict = conflictIn(page, height(page));
+      await expect(conflict).toBeVisible();
+      await expect(conflict.locator("dd").first()).toContainText("180 cm");
+      expect(patches.filter((body) => body.version === 4)).toEqual([]);
+      expect(await readProfile(page)).toMatchObject({ heightCm: 180, birthDate: "1985-01-15", version: 4 });
+    });
+  }
+
+  test("a save's answer that arrives after a newer read never puts the older profile back on screen", async ({ page, context }) => {
+    await signIn(context);
+    await openSettings(page);
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**${PROFILE}`, async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      const response = await route.fetch();
+      await answer;
+      await route.fulfill({ response });
+    });
+
+    // The save reaches the server (version 2), but its answer is held back.
+    await typeAndLeave(height(page), "172.5");
+    await settled(page, 2);
+    await otherDevice(page, { birthDate: "1985-01-15" });
+    await reconnect(page, context, 3);
+    await expect(birth(page)).toHaveValue("1985-01-15");
+
+    // No read after the answer: only the answer itself could take the screen back to version 2.
+    await blockReads(page);
+    release();
+    await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "saved");
+    await expect(birth(page)).toHaveValue("1985-01-15");
+    await expect(height(page)).toHaveValue("172.5");
+  });
+
   test("a saved field and another field edited while offline both save once the connection is back, with no conflict", async ({ page, context }) => {
     const patches = await savedOnce(page, context, CASES[0]!);
     await page.route(`**${PROFILE}`, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
