@@ -75,6 +75,7 @@ export function NewTemplateScreen() {
   const refused = useRefusedChanges("templates:create");
   return (
     <Page
+      layout="form"
       back={{ href: TEMPLATES_HREF, label: t("backToList") }}
       title={t("newTitle")}
       notices={refused.map((change) => (
@@ -131,7 +132,7 @@ export function TemplateDetailScreen({ id }: { id: string }) {
   const query = useTemplate(id);
   const template = query.data ?? null;
   return (
-    <Page back={{ href: TEMPLATES_HREF, label: t("backToList") }} title={template ? template.name : t("detail.title")} meta={template?.archived ? <ArchivedBadge /> : null} notices={<RefusedArchive id={id} />}>
+    <Page layout="form" back={{ href: TEMPLATES_HREF, label: t("backToList") }} title={template ? template.name : t("detail.title")} meta={template?.archived ? <ArchivedBadge /> : null} notices={<RefusedArchive id={id} />}>
       <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: TEMPLATES_HREF, backLabel: t("backToList") }}>
         {(template) => (
           <>

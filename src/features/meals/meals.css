@@ -20,19 +20,6 @@
   margin: 0;
 }
 
-.ml-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .ml-layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-}
-
 .ml-summary__from {
   margin: 0 0 12px;
   color: var(--color-text-muted);
@@ -318,6 +305,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+  container: ml-form / inline-size;
 }
 
 .ml-target-grid {
@@ -325,7 +313,8 @@
   gap: 16px;
 }
 
-@media (min-width: 640px) {
+/* Two fields a row only where the form is wide enough for them (UI-7): not in the log's left column from 1024px. */
+@container ml-form (min-width: 480px) {
   .ml-target-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -334,19 +323,6 @@
 .ml-form__feedback {
   display: grid;
   gap: 8px;
-}
-
-.ml-targets {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .ml-targets {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
-  }
 }
 
 .ml-history {

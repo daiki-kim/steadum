@@ -75,22 +75,6 @@
 
 /* Day screen */
 
-.wk-day {
-  display: grid;
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .wk-day {
-    grid-template-columns: 2fr 3fr;
-    align-items: start;
-  }
-
-  .wk-day__list:only-child {
-    grid-column: 1 / -1;
-  }
-}
-
 .wk-day__start {
   display: grid;
   gap: 16px;

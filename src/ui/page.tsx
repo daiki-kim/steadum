@@ -38,6 +38,8 @@ export type PageProps = {
   notices?: ReactNode;
   /** An optional action bar after the body (a `FormSubmitBar`: sticky on a phone). */
   bar?: ReactNode;
+  /** UI-7: "form" for a new, detail or edit page: one column at most 720px wide. */
+  layout?: "form";
   children: ReactNode;
 };
 
@@ -50,11 +52,11 @@ export type PageProps = {
  * session, Today and the day screens have their own layout (UX-1) and leave
  * it out.
  */
-export function Page({ back, title, meta, primary, secondary, notices, bar, children }: PageProps) {
+export function Page({ back, title, meta, primary, secondary, notices, bar, layout, children }: PageProps) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
     <NoticesSlot.Provider value={slot}>
-    <div className="ui-page">
+    <div className={layout === "form" ? "ui-page ui-page--form" : "ui-page"}>
       {back ? <BackLink href={back.href}>{back.label}</BackLink> : null}
       <header className="ui-page__header">
         <div className="ui-page__heading">

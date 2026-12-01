@@ -9,7 +9,7 @@ import { BodyGoalPanel } from "@/features/goals";
 import { CONTRIBUTIONS_QUERY_KEY, ContributionMaps } from "@/features/heatmap";
 import type { TrendNutrient } from "@/shared/nutrition-trend";
 import { PROGRESS_RANGES, type ProgressRange } from "@/shared/workouts/progress";
-import { Section, SegmentedControl } from "@/ui";
+import { DashboardLayout, Section, SegmentedControl } from "@/ui";
 
 import { BodyTrendCard } from "./body-trend";
 import { ExerciseProgressLinks } from "./exercise-links";
@@ -72,7 +72,7 @@ export function ProgressScreen({ initialRange, initialNutrient }: ProgressScreen
       <h1 className="ui-page-title pg-title">{tPage("title")}</h1>
       {/* Four groups (UI-8), each a short h2 over its cards: the maps, the trends (the period in the group's
           header row), the goal and the recent exercises. One column on a phone in this order. */}
-      <div className="pg-layout">
+      <DashboardLayout>
         <Section title={tPage("mapsTitle")} className="pg-maps">
           <ContributionMaps headingLevel={3} />
         </Section>
@@ -103,7 +103,7 @@ export function ProgressScreen({ initialRange, initialNutrient }: ProgressScreen
             <ExerciseProgressLinks />
           </Section>
         </div>
-      </div>
+      </DashboardLayout>
     </>
   );
 }

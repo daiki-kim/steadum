@@ -28,3 +28,4 @@ export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";
 export { Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";
 export { List, ListRow, type ListProps, type ListRowProps } from "./list-row";
+export { DashboardLayout, LogLayout, type DashboardLayoutProps, type LogLayoutProps } from "./layouts";

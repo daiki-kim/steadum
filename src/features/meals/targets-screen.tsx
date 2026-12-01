@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRefusedChanges, useSaveField } from "@/client/use-save-field";
 import type { DayTarget } from "@/shared/nutrition";
 import { compareDate, formatDay } from "@/shared/time";
-import { Badge, Button, Card, EmptyState, FormSubmitBar, NumberField, Page, ResourceView, useToast } from "@/ui";
+import { Badge, Button, Card, EmptyState, FormSubmitBar, LogLayout, NumberField, Page, ResourceView, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { formatNutrient } from "../foods";
@@ -192,14 +192,17 @@ export function NutritionTargetsScreen() {
     >
       <ResourceView query={history}>
         {(data) => (
-          <div className="ml-targets">
-            <Card title={t("targets.formTitle")} region feature>
-              <TargetForm history={data} />
-            </Card>
-            <Card title={t("targets.historyTitle")} region>
+          <LogLayout
+            side={
+              <Card title={t("targets.formTitle")} region feature className="ml-targets__form">
+                <TargetForm history={data} />
+              </Card>
+            }
+          >
+            <Card title={t("targets.historyTitle")} region className="ml-targets__history">
               <TargetHistoryList history={data} />
             </Card>
-          </div>
+          </LogLayout>
         )}
       </ResourceView>
       <p className="ml-disclaimer ml-disclaimer--page" role="note">

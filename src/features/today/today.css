@@ -49,13 +49,10 @@
   background: var(--color-surface-low);
 }
 
-/* The three groups (UI-8): 32px apart at every width, as on Progress, so a group heading reads as the start of the
-   next group (from 1024px the 24px grid rows plus the groups' 8px top margin below). */
+/* The three groups (UI-8) on the shared dashboard layout (UI-7): 32px apart at every width, as on Progress, so a group
+   heading reads as the start of the next group (from 1024px the 24px grid rows plus the groups' 8px top margin below,
+   Today's own measured placement, UX-5). */
 .td-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
   /* 24px under the header, as Progress's groups under its title. */
   margin-top: 8px;
 }
