@@ -5,6 +5,7 @@ import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
+import { fixContributions } from "../visual/seed";
 
 /**
  * Progress screen (B-041, spec 7.7, 8.2, 9.2, 11, 14) against the production build,
@@ -411,6 +412,8 @@ test.describe("/progress on a phone", () => {
     const { userId } = await signIn(page.context());
     await page.clock.install({ time: NOON });
     await seed(page, userId);
+    // The maps end on the server's today; fixed to DAY so the layout does not depend on the run date (FIX-10).
+    await fixContributions(page, DAY);
     await page.goto("/progress");
     await expectNoOverflow(page, 390);
   });
@@ -424,6 +427,8 @@ for (const width of [1024, 1280]) {
       const { userId } = await signIn(page.context());
       await page.clock.install({ time: NOON });
       await seed(page, userId);
+      // The maps end on the server's today; fixed to DAY so the layout does not depend on the run date (FIX-10).
+      await fixContributions(page, DAY);
       await page.goto("/progress");
       for (const kind of ["workouts", "meals"]) {
         const scroller = page.getByTestId(`heatmap-${kind}-scroller`);
