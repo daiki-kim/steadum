@@ -134,7 +134,11 @@ export type SaveField<V, R = undefined> = {
   pageError: PageErrorKind | null;
   retry: () => void;
   discard: () => void;
-  conflict: null | { current: unknown; latest: V | undefined; mine: V; useLatest: () => void; keepMine: () => void };
+  /**
+   * `sentVersion`: the `version` the conflicting change was sent on (its body's, as the queue last sent it; undefined
+   * without one). It can be older than `record` (a change restored or typed over, then shown over a newer read).
+   */
+  conflict: null | { current: unknown; latest: V | undefined; mine: V; sentVersion: number | undefined; useLatest: () => void; keepMine: () => void };
 };
 
 /**
@@ -300,6 +304,7 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
       current,
       latest,
       mine: conflictJob.draft as V,
+      sentVersion: bodyVersion(conflictJob.request),
       keepMine: () => {
         setLocal(null);
         recordRef.current = { ...recordRef.current, held: null };

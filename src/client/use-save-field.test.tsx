@@ -675,6 +675,7 @@ function RecordForm({ record }: { record: Rec }) {
       </button>
       {field.conflict ? (
         <>
+          <p data-testid="sent">{String(field.conflict.sentVersion)}</p>
           <button type="button" onClick={field.conflict.useLatest}>
             最新
           </button>
@@ -800,6 +801,51 @@ describe("useSaveField record (the version the draft started from)", () => {
     await userEvent.type(screen.getByLabelText("メモ"), "y");
     await userEvent.click(screen.getByRole("button", { name: "保存" }));
     expect(queue.jobs().at(-1)!.request.body).toEqual({ name: "Push", note: "xy", version: 4 });
+  });
+
+  const conflictAt = (version: number) => new ApiError({ kind: "version_conflict", status: 409, code: "version_conflict", retryable: false, current: { name: "Theirs", note: "", version } });
+
+  it("a conflict names the version its change was sent on", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.reject(conflictAt(3)));
+    expect(screen.getByTestId("sent")).toHaveTextContent("1");
+    expect(screen.getByTestId("base")).toHaveTextContent("1");
+  });
+
+  it("a conflict names the version the queue moved its change to, not the one it was built on", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "a");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await userEvent.type(screen.getByLabelText("メモ"), "b");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.resolve({ name: "Push", note: "a", version: 2 }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[1]!.reject(conflictAt(3)));
+    expect(screen.getByTestId("sent")).toHaveTextContent("2");
+  });
+
+  it("a conflict of an edit typed over an unsent change names that change's version, while the record shown is newer", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <RecordForm record={v1} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await act(async () => calls[0]!.reject(offline()));
+    view.rerender(withQueue(queue, <p>別の画面</p>));
+    view.rerender(withQueue(queue, <RecordForm record={theirs} />));
+    await userEvent.type(screen.getByLabelText("メモ"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    queue.retry("menu:1:edit");
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[1]!.reject(conflictAt(3)));
+    expect(screen.getByTestId("sent")).toHaveTextContent("1");
+    expect(screen.getByTestId("base")).toHaveTextContent("2");
   });
 
   it("lets go of the record once the input is discarded", async () => {

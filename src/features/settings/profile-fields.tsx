@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
@@ -41,11 +41,35 @@ const TYPING_MS = 800;
 
 type Key = Exclude<keyof Profile, "version">;
 
-/** The PATCH that saves one field; the version chains across fields in the queue (src/client). */
-function patchOf(profile: Profile, key: Key, value: unknown) {
-  return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: profile.version } };
+/**
+ * The PATCH that saves one field on top of `base`, the profile as the field
+ * showed it when the edit started (FIX-9). The version chains across the
+ * page's own saves of every field in the queue (src/client).
+ */
+function patchOf(base: Profile, key: Key, value: unknown) {
+  return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: base.version } };
 }
 
+/** The profile in a save's answer or a 409 `current` (both are the full representation). */
+const profileOf = (representation: unknown) => representation as Profile;
+
+const sameValue = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * One profile field, saved on its own (FIX-9). The profile has one version
+ * and every save is a partial PATCH, so a version conflict says only that the
+ * profile changed, not that this field did:
+ * - Once saved, the field lets its input go (`clearOnSaved`) and shows the
+ *   profile from then on: the save's answer at once, and every later re-read.
+ *   A change another device made to this field and that the screen has read is
+ *   on screen, so the next edit builds on it (a deliberate override).
+ * - A 409 on a change sent on the profile the field shows, whose latest
+ *   profile still holds this field's value from it (another field changed, or
+ *   this one changed and changed back), is resent on the latest version at
+ *   once, with no conflict shown. Any other 409 (a change to this field the
+ *   screen had not read yet, or a change sent on another version than the one
+ *   shown, such as one restored after a reload) shows the conflict choice.
+ */
 function useProfileField<V>(profile: Profile, key: Key, options: {
   label: string;
   value: V;
@@ -54,22 +78,45 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
   validate?: (draft: V) => string | null;
   autosaveMs?: number;
   onSaved?: (saved: Profile) => void;
-}): SaveField<V> {
-  return useSaveField<V>({
+}): SaveField<V, Profile> {
+  const queryClient = useQueryClient();
+  const field = useSaveField<V, Profile>({
     slot: `${SLOT}${key}`,
     label: options.label,
     value: options.value,
+    record: profile,
+    recordOf: profileOf,
     autosaveMs: options.autosaveMs,
     validate: options.validate,
-    toRequest: (draft) => patchOf(profile, key, options.toBody(draft)),
+    toRequest: (draft, base) => patchOf(base, key, options.toBody(draft)),
     fromCurrent: (current) => options.fromCurrent(current as Profile),
     invalidates: [PROFILE_QUERY],
-    onSaved: options.onSaved ? (data) => options.onSaved!(data as Profile) : undefined,
+    clearOnSaved: true,
+    onSaved: (data) => {
+      const saved = profileOf(data);
+      // The answer is the profile as it is now: show it before the re-read lands (never over a newer read).
+      queryClient.setQueryData<Profile>(PROFILE_QUERY, (cached) => (cached && cached.version >= saved.version ? cached : saved));
+      options.onSaved?.(saved);
+    },
   });
+  const conflict = field.conflict;
+  const latest = conflict?.current === undefined ? undefined : profileOf(conflict.current);
+  // Only a change sent on the very profile this field shows (typed here on top of it) and refused although this
+  // field is unchanged since. A change sent on another version (restored after a reload, typed over an unsent
+  // change, kept over a conflict, or moved on by the queue) has no shown starting value to compare, so it asks.
+  const notThisField = latest !== undefined && conflict?.sentVersion === field.record.version && sameValue(latest[key], field.record[key]);
+  const keepMine = useRef(conflict?.keepMine);
+  useEffect(() => {
+    keepMine.current = conflict?.keepMine;
+  });
+  useEffect(() => {
+    if (notThisField) keepMine.current?.();
+  }, [notThisField]);
+  return notThisField ? { ...field, conflict: null, state: "saving" } : field;
 }
 
 /** Save state and the conflict choice, placed right under the field (spec 13). */
-function FieldStatus<V>({ field, label, format }: { field: SaveField<V>; label: string; format: (value: V) => ReactNode }) {
+function FieldStatus<V>({ field, label, format }: { field: SaveField<V, Profile>; label: string; format: (value: V) => ReactNode }) {
   return (
     <>
       <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
