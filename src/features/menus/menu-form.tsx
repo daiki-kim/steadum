@@ -42,12 +42,16 @@ export function MenuForm(props: MenuFormProps) {
   const label = menu ? t("form.editLabel", { name: menu.name }) : t("form.createLabel");
   const [picking, setPicking] = useState(false);
 
-  const field = useSaveField<MenuDraft>({
+  const field = useSaveField<MenuDraft, Menu | null>({
     slot: menu ? `menus:${menu.id}:edit` : "menus:create",
     label,
     value: menu ? draftFromMenu(menu) : EMPTY_DRAFT,
+    // The version and the foods compared against are those of the menu the draft was started from (FIX-1).
+    record: menu,
+    recordOf: menu ? (representation) => representation as Menu : undefined,
     validate: (draft) => (Object.keys(validateDraft(draft)).length > 0 ? t("form.errors.server") : null),
-    toRequest: (draft) => (menu ? { method: "PATCH", path: menuPath(menu.id), body: toUpdateBody(draft, menu) } : { method: "POST", path: MENUS_API, body: toCreateBody(draft) }),
+    toRequest: (draft, base) =>
+      menu && base ? { method: "PATCH", path: menuPath(menu.id), body: toUpdateBody(draft, base) } : { method: "POST", path: MENUS_API, body: toCreateBody(draft) },
     fromCurrent: (current) => draftFromMenu(current as Menu),
     invalidates: [[...MENUS_KEY]],
     clearOnSaved: !menu,
@@ -87,10 +91,9 @@ export function MenuForm(props: MenuFormProps) {
   };
 
   const summary = (value: MenuDraft) => t("form.summary", { name: value.name.trim(), count: value.items.length });
-  // The menu the pending edit was built on (kept while it waits): its request carries the foods only
+  // The menu the pending edit was built on: its request carries the foods only
   // when they differ from that menu, so "keep mine" overwrites the name and note alone otherwise.
-  const [base, setBase] = useState(menu);
-  if (menu && menu !== base && (field.state === "idle" || field.state === "saved")) setBase(menu);
+  const base = field.record;
   const mineSummary = (value: MenuDraft) =>
     base && !itemsChanged(value, base) ? t("form.summaryNameOnly", { name: value.name.trim(), note: value.note.trim() || "—" }) : summary(value);
   const full = draft.items.length >= MENU_ITEMS_MAX;
