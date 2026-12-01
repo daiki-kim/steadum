@@ -41,10 +41,18 @@ const TYPING_MS = 800;
 
 type Key = Exclude<keyof Profile, "version">;
 
-/** The PATCH that saves one field; the version chains across fields in the queue (src/client). */
-function patchOf(profile: Profile, key: Key, value: unknown) {
-  return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: profile.version } };
+/**
+ * The PATCH that saves one field on top of `base`, the profile the field's
+ * input started from (FIX-9). The version chains across the page's own saves
+ * of every field in the queue (src/client), so only another device's change
+ * read since is a conflict.
+ */
+function patchOf(base: Profile, key: Key, value: unknown) {
+  return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: base.version } };
 }
+
+/** The profile in a save's answer or a 409 `current` (both are the full representation). */
+const profileOf = (representation: unknown) => representation as Profile;
 
 function useProfileField<V>(profile: Profile, key: Key, options: {
   label: string;
@@ -54,14 +62,16 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
   validate?: (draft: V) => string | null;
   autosaveMs?: number;
   onSaved?: (saved: Profile) => void;
-}): SaveField<V> {
-  return useSaveField<V>({
+}): SaveField<V, Profile> {
+  return useSaveField<V, Profile>({
     slot: `${SLOT}${key}`,
     label: options.label,
     value: options.value,
+    record: profile,
+    recordOf: profileOf,
     autosaveMs: options.autosaveMs,
     validate: options.validate,
-    toRequest: (draft) => patchOf(profile, key, options.toBody(draft)),
+    toRequest: (draft, base) => patchOf(base, key, options.toBody(draft)),
     fromCurrent: (current) => options.fromCurrent(current as Profile),
     invalidates: [PROFILE_QUERY],
     onSaved: options.onSaved ? (data) => options.onSaved!(data as Profile) : undefined,
@@ -69,7 +79,7 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
 }
 
 /** Save state and the conflict choice, placed right under the field (spec 13). */
-function FieldStatus<V>({ field, label, format }: { field: SaveField<V>; label: string; format: (value: V) => ReactNode }) {
+function FieldStatus<V>({ field, label, format }: { field: SaveField<V, Profile>; label: string; format: (value: V) => ReactNode }) {
   return (
     <>
       <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
