@@ -5,7 +5,7 @@ import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
-import { NOW, seedOwner } from "../visual/seed";
+import { fixContributions, NOW, seedOwner } from "../visual/seed";
 
 /**
  * States of docs/design/screen-state-inventory.md that no other E2E
@@ -329,6 +329,9 @@ test.describe("継続マップ on a phone (B-062 review)", () => {
 
   test("scrolled to the latest week, no cell is cut at either edge of the scroller", async ({ page, context }) => {
     await signIn(context);
+    // The maps end on the server's today: fixed to a day whose month begins in the
+    // last week column, which cut a cell before FIX-10 (and to no run date, lesson 54).
+    await fixContributions(page, "2026-12-01");
     for (const path of ["/today", "/progress"]) {
       await page.goto(path);
       const scrollers = page.locator(".hm__scroller");

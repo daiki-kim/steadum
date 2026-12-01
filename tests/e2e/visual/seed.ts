@@ -132,12 +132,12 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
 
 /**
  * The consistency map counts up to the server's today, so its response is fixed to
- * 53 weeks ending on {@link DAY} with a steady pattern of records.
+ * 53 weeks ending on `today` ({@link DAY} unless given) with a steady pattern of records.
  */
-export async function fixContributions(page: Page) {
-  const weeks = last53Weeks(DAY);
-  const days = weeks.flat().filter((date) => date <= DAY);
+export async function fixContributions(page: Page, today: string = DAY) {
+  const weeks = last53Weeks(today);
+  const days = weeks.flat().filter((date) => date <= today);
   const workouts = days.flatMap((date, index) => (index % 3 === 0 ? [{ date, count: 4 + (index % 4) * 3, level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }] : []));
   const meals = days.flatMap((date, index) => (index % 5 === 4 ? [] : [{ date, count: 1 + (index % 4), level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }]));
-  await page.route("**/api/v1/contributions", (route) => route.fulfill({ json: { today: DAY, from: weeks[0]![0]!, workouts, meals } }));
+  await page.route("**/api/v1/contributions", (route) => route.fulfill({ json: { today, from: weeks[0]![0]!, workouts, meals } }));
 }

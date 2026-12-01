@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHeatmap, moveIndex } from "./grid";
+import { buildHeatmap, MONTH_LABEL_MIN_WEEKS, moveIndex } from "./grid";
 
 describe("buildHeatmap", () => {
   // 2026-11-29 is a Sunday: the last week holds only today.
@@ -38,6 +38,68 @@ describe("the first week's month label", () => {
   it("is left out when the next month starts sooner, so the labels do not overlap", () => {
     // Starts 2026-03-15; 2026-04-01 falls in week 2.
     expect(buildHeatmap("2027-03-14").months[0]).toEqual({ week: 2, month: "2026-04" });
+  });
+});
+
+/** `YYYY-MM-DD` shifted by `n` days. */
+const shift = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * FIX-10: on 2026-12-01 the label of the month that had just begun sat in the
+ * last column and its text ran past the 53rd week, so the scroller held more
+ * than the weeks. Whatever today is, the map is 53 weeks and every label stays
+ * inside them.
+ */
+describe("any today: 53 week columns and every month label inside them", () => {
+  // The 1st of a month on each weekday (2026-03-01 is a Sunday … 2026-10-01 a Thursday),
+  // the turn of the year, leap days, and today on a Sunday and on a Monday.
+  const firsts = ["2026-03-01", "2026-06-01", "2026-12-01", "2026-04-01", "2027-01-01", "2026-08-01", "2026-10-01"];
+  const boundaries = [...firsts, "2026-12-31", "2027-12-31", "2028-01-01", "2028-02-29", "2024-02-29", "2026-11-29", "2026-11-30", "2027-02-28", "2028-03-01"];
+
+  it("covers the 1st of a month on every weekday", () => {
+    expect(new Set(firsts.map((date) => new Date(`${date}T00:00:00Z`).getUTCDay())).size).toBe(7);
+  });
+
+  // Every day of two years, the boundaries above among them.
+  const everyDay = Array.from({ length: 731 }, (_, n) => shift("2026-01-01", n));
+  it.each([...boundaries, ...everyDay])("%s", (today) => {
+    const model = buildHeatmap(today);
+    for (const row of model.rows) expect(row).toHaveLength(53);
+    expect(model.dates.at(-1)).toBe(today);
+    expect(model.rows.flat().filter(Boolean)).toHaveLength(model.dates.length);
+    // A label takes MONTH_LABEL_MIN_WEEKS columns from where it starts; one that
+    // starts too close to the end is set against the last column instead.
+    const boxes = model.months.map(({ week, end }) => (end ? 53 - MONTH_LABEL_MIN_WEEKS : week));
+    for (const start of boxes) expect(start + MONTH_LABEL_MIN_WEEKS).toBeLessThanOrEqual(53);
+    for (const [i, { week, end }] of model.months.entries()) {
+      if (end) expect(week).toBeGreaterThan(53 - MONTH_LABEL_MIN_WEEKS);
+      if (i > 0) expect(week - model.months[i - 1]!.week).toBeGreaterThanOrEqual(MONTH_LABEL_MIN_WEEKS);
+    }
+  });
+});
+
+describe("the month that begins in the last weeks", () => {
+  it("2026-12-01 (Tuesday): December starts in the last column, so its label ends there", () => {
+    const model = buildHeatmap("2026-12-01");
+    expect(model.dates[0]).toBe("2025-11-30");
+    expect(model.months[0]).toEqual({ week: 0, month: "2025-12" });
+    expect(model.months.at(-1)).toEqual({ week: 52, month: "2026-12", end: true });
+  });
+
+  it("2027-01-01 (Friday): January begins in the last column too", () => {
+    expect(buildHeatmap("2027-01-01").months.at(-1)).toEqual({ week: 52, month: "2027-01", end: true });
+  });
+
+  it("a month that begins two columns before the end is set against the end too", () => {
+    // 2026-12-01 falls in week 51 when today is in the next week (2026-12-06, a Sunday).
+    expect(buildHeatmap("2026-12-06").months.at(-1)).toEqual({ week: 51, month: "2026-12", end: true });
+  });
+
+  it("a month with room for its label keeps it at its own week", () => {
+    // 2026-11-29 (Sunday): November began at week 48, four columns before the end.
+    expect(buildHeatmap("2026-11-29").months.at(-1)).toEqual({ week: 48, month: "2026-11" });
+    // 2026-12-13 (Sunday): December began at week 50, three columns before the end.
+    expect(buildHeatmap("2026-12-13").months.at(-1)).toEqual({ week: 50, month: "2026-12" });
   });
 });
 
