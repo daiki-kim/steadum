@@ -318,7 +318,8 @@ test.describe("/progress/body", () => {
     await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
     await expect(conflict).toHaveCount(0);
     await expect(row(page, past)).toContainText("71");
-    expect((await listOf(page)).items).toEqual([{ date: past, weightKg: 71, bodyFatPercent: null, version: 3 }]);
+    // The row shows the overwrite as soon as it is queued; the server has it once the send lands (polled, not raced).
+    await expect.poll(async () => (await listOf(page)).items).toEqual([{ date: past, weightKg: 71, bodyFatPercent: null, version: 3 }]);
   });
 
   test("a record changed elsewhere and read again while the correction dialog is open is a conflict, never an overwrite; saving the same input again closes the dialog", async ({ page }) => {

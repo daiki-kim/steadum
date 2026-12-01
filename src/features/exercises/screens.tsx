@@ -67,7 +67,7 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
 export function NewExerciseScreen() {
   const t = useTranslations("exercises");
   return (
-    <Page back={{ href: CATALOG_HREF, label: t("backToCatalog") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="exercises:create" />}>
+    <Page layout="form" back={{ href: CATALOG_HREF, label: t("backToCatalog") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix="exercises:create" />}>
       <Card>
         <ExerciseForm mode="create" />
       </Card>
@@ -129,6 +129,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   const exercise = query.data ?? null;
   return (
     <Page
+      layout="form"
       back={{ href: CATALOG_HREF, label: t("backToCatalog") }}
       title={exercise ? exercise.name : t("detailTitle")}
       meta={exercise ? <ExerciseBadges exercise={exercise} /> : null}

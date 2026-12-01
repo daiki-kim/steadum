@@ -12,7 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, List, Loading, Notice, Unavailable } from "@/ui";
+import { Button, DayNav, EmptyState, List, Loading, LogLayout, Notice, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -247,8 +247,7 @@ export function MealDayScreen({
             {t("future.recordedBody")}
           </Notice>
         ) : null}
-        <div className="ml-layout">
-          <DaySummary day={data} title={t("summary.title")} />
+        <LogLayout side={<DaySummary day={data} title={t("summary.title")} />}>
           <div className="ml-meals">
             {data.meals.map((section) => (
               <MealSection
@@ -264,7 +263,7 @@ export function MealDayScreen({
               />
             ))}
           </div>
-        </div>
+        </LogLayout>
         <p className="ml-disclaimer" role="note">
           {t("disclaimerNote")}
         </p>

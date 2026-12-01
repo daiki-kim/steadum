@@ -13,7 +13,7 @@ import {
 } from "@/shared/contributions";
 
 import { formatDay, formatMonth, spokenDay, weekdayNames } from "./format";
-import { buildHeatmap, moveIndex } from "./grid";
+import { buildHeatmap, MONTH_LABEL_MIN_WEEKS, moveIndex } from "./grid";
 
 export type ContributionHeatmapProps = {
   kind: ContributionKind;
@@ -108,8 +108,13 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
         </div>
         <div className="hm__scroller" ref={scroller} data-testid={`heatmap-${kind}-scroller`}>
           <div className="hm__months" aria-hidden="true">
-            {model.months.map(({ week, month }) => (
-              <span key={month} className="hm__month" style={{ gridColumnStart: week + 1 }}>
+            {model.months.map(({ week, month, end }) => (
+              <span
+                key={month}
+                className={end ? "hm__month hm__month--end" : "hm__month"}
+                // A month that begins in the last columns ends its label at the last one (FIX-10).
+                style={end ? { gridColumn: `span ${MONTH_LABEL_MIN_WEEKS} / -1` } : { gridColumnStart: week + 1 }}
+              >
                 {formatMonth(month, locale)}
               </span>
             ))}

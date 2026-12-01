@@ -831,7 +831,7 @@ for (const width of [1024, 1280]) {
         const overlaps = await page.evaluate(() => {
           const bar = Array.from(document.querySelectorAll(".ml-add-bar")).find((el) => el.checkVisibility())!.getBoundingClientRect();
           const hits = (r: DOMRect) => r.width > 0 && r.height > 0 && r.left < bar.right && bar.left < r.right && r.top < bar.bottom && bar.top < r.bottom;
-          return Array.from(document.querySelectorAll("#main .ml-meal, #main .ml-layout > *, #main .ml-disclaimer, #main .ui-daynav, #main .ml-header"))
+          return Array.from(document.querySelectorAll("#main .ml-meal, #main .ui-layout--log > *, #main .ml-disclaimer, #main .ui-daynav, #main .ml-header"))
             .filter((el) => hits(el.getBoundingClientRect()))
             .map((el) => el.className);
         });

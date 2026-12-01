@@ -15,7 +15,7 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, EmptyState, List, Loading, Section, Unavailable } from "@/ui";
+import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -302,7 +302,7 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
       {/* Three groups (UI-8): today's records, the goal and the maps. Below 1024px one column in this order; from
           1024px the records' two columns side by side, the goal under the right column (or under both while a goal is
           active) and the maps under both. The DOM order stays the reading order. */}
-      <div ref={grid} className={wideGoal ? "td-grid td-grid--wide-goal" : "td-grid"}>
+      <DashboardLayout ref={grid} className={wideGoal ? "td-grid td-grid--wide-goal" : "td-grid"}>
         <Section title={t("groups.records")} className="td-records">
           <div className="td-column td-column--main">
             <div className="td-nutrition ui-area--meal">
@@ -327,7 +327,7 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
         <Section title={t("maps.title")} className="td-maps">
           <ContributionMaps headingLevel={3} />
         </Section>
-      </div>
+      </DashboardLayout>
 
       <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
       {addingMenu !== null ? (

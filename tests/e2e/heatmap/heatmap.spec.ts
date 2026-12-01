@@ -147,34 +147,94 @@ test.describe("/progress 継続マップ", () => {
     await expect(page).toHaveURL(`/workouts/${shift(day, -7)}`);
   });
 
-  test.describe("on a phone", () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    test("starts scrolled to the latest week, with no half cell on the left, and the page itself does not scroll sideways", async ({ page }) => {
-      await signIn(page.context());
-      const day = await today(page);
-      await page.goto("/progress");
-      const scroller = page.getByTestId("heatmap-workouts-scroller");
-      await expect(cell(page, "workouts", day)).toBeVisible();
-      const scroll = await scroller.evaluate((el) => ({ left: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth }));
-      expect(scroll.total).toBeGreaterThan(scroll.width);
-      expect(scroll.left + scroll.width).toBeGreaterThanOrEqual(scroll.total - 1);
-      await expect(cell(page, "workouts", day)).toBeInViewport();
-
-      // The scroller's left edge (inside its padding) falls on the start of a week, not inside a cell (B-062).
-      const edge = await scroller.evaluate((el) => {
-        const left = el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
-        const starts = [...el.querySelectorAll('[role="row"]:first-child > [role="gridcell"]')].map((c) => c.getBoundingClientRect().left);
-        return starts.some((start) => Math.abs(start - left) < 1);
+  /**
+   * FIX-10: on 2026-12-01 the label of the month that had just begun sat in the
+   * last week column and ran past the map, so the scroller held one week more
+   * than it showed (a cut cell on a phone, a scrollbar on a PC). The map's today
+   * is fixed here, so these hold whatever day the run is on (lesson 54): the 1st
+   * of a month in the last column, New Year's Day, a leap day, today on a
+   * Sunday (one cell in the last week) and the day after a month began two
+   * columns before the end.
+   */
+  const boundaries = ["2026-12-01", "2027-01-01", "2028-02-29", "2026-11-29", "2026-12-06"];
+  for (const { width, locales } of [
+    { width: 390, locales: ["ja", "en"] },
+    { width: 1024, locales: ["ja"] },
+    { width: 1280, locales: ["ja", "en"] },
+  ]) {
+    for (const locale of locales) {
+      test(`the map holds its 53 weeks and nothing past them, its month labels inside (${width}px, ${locale})`, async ({ page }) => {
+        test.slow();
+        await page.setViewportSize({ width, height: 900 });
+        const { userId } = await signIn(page.context());
+        await sql`UPDATE profiles SET locale = ${locale} WHERE owner_id = ${userId}`;
+        for (const day of boundaries) {
+          await page.unrouteAll();
+          await fixContributions(page, day);
+          await page.goto("/progress");
+          for (const kind of ["workouts", "meals"] as const) {
+            await expect(cell(page, kind, day)).toBeVisible();
+            const scroller = page.getByTestId(`heatmap-${kind}-scroller`);
+            const measured = await scroller.evaluate((el) => {
+              const style = getComputedStyle(el);
+              const grid = el.querySelector('[role="grid"]')!.getBoundingClientRect();
+              const box = el.getBoundingClientRect();
+              const labels = [...el.querySelectorAll(".hm__month")].map((label) => {
+                // The text's own box, not the grid area it sits in.
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                const text = range.getBoundingClientRect();
+                return { text: label.textContent, left: text.left, right: text.right };
+              });
+              const columns = el.querySelectorAll('[role="row"]:first-child > [role="gridcell"]').length;
+              return {
+                columns,
+                labels,
+                grid: { left: grid.left, right: grid.right, width: grid.width },
+                left: box.left + parseFloat(style.paddingLeft),
+                scrollLeft: el.scrollLeft,
+                clientWidth: el.clientWidth,
+                scrollWidth: el.scrollWidth,
+                padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
+              };
+            });
+            const at = `${kind} on ${day}`;
+            expect(measured.columns, at).toBe(53);
+            // The scroller holds the weeks and its padding, nothing more.
+            expect(measured.scrollWidth, at).toBeLessThanOrEqual(Math.ceil(measured.grid.width + measured.padding));
+            // Every label sits over the weeks, apart from the next one.
+            expect(measured.labels.length, at).toBeGreaterThanOrEqual(12);
+            for (const [i, label] of measured.labels.entries()) {
+              expect(label.left, `${at}: ${label.text}`).toBeGreaterThanOrEqual(measured.grid.left - 0.5);
+              expect(label.right, `${at}: ${label.text}`).toBeLessThanOrEqual(measured.grid.right + 0.5);
+              if (i > 0) expect(label.left, `${at}: ${label.text}`).toBeGreaterThan(measured.labels[i - 1]!.right);
+            }
+            if (width >= 1024) {
+              // The whole year fits: no scrolling at all.
+              expect(measured.scrollWidth, at).toBeLessThanOrEqual(measured.clientWidth);
+            } else {
+              // Scrolled to the latest week, the left edge falls on the start of a week (B-062).
+              expect(measured.scrollWidth, at).toBeGreaterThan(measured.clientWidth);
+              expect(measured.scrollLeft + measured.clientWidth, at).toBeGreaterThanOrEqual(measured.scrollWidth - 1);
+              const edge = await scroller.evaluate((el, left) => {
+                const starts = [...el.querySelectorAll('[role="row"]:first-child > [role="gridcell"]')].map((c) => c.getBoundingClientRect().left);
+                return starts.some((start) => Math.abs(start - left) < 1);
+              }, measured.left);
+              expect(edge, at).toBe(true);
+              await expect(cell(page, kind, day)).toBeInViewport();
+            }
+          }
+          const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          expect(pageScroll, day).toBeLessThanOrEqual(0);
+        }
+        if (width < 1024) {
+          // The workout map starts on the first screen.
+          const top = (await map(page, "workouts").boundingBox())!.y;
+          expect(top).toBeLessThan(900 / 2);
+        }
       });
-      expect(edge).toBe(true);
-      const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(pageScroll).toBeLessThanOrEqual(0);
-      // The workout map starts on the first screen.
-      const top = (await map(page, "workouts").boundingBox())!.y;
-      expect(top).toBeLessThan(844 / 2);
-    });
-  });
+    }
+  }
 
   /**
    * UX-7 (PO): GitHub's contribution graph. Every level is the same square
