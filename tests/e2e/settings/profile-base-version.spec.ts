@@ -6,15 +6,20 @@ import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
 
 /**
- * FIX-9: the Settings profile fields (one autosave per field) send the profile
- * version their typed input started from (FIX-8's `record`/`recordOf`). Once a
- * field has been saved, its input stays on screen built on its own save's
- * answer; when another device then changes the profile and the screen reads it
- * again (here: the connection drops and comes back, and TanStack Query re-reads
- * on reconnect), the field's next save is a 409 with the conflict choice right
- * under it, never a silent overwrite. The page's own saves, one after another,
- * on one field or across fields, never conflict with each other. Run against
- * the production build.
+ * FIX-9: a Settings profile field never silently overwrites a change to it
+ * that the user has not seen. The profile has one version and every save is a
+ * partial PATCH, so:
+ * - once saved, a field follows the profile (its own answer, then every
+ *   re-read): another device's change that the screen has read is on screen,
+ *   and editing over it is a deliberate override that saves;
+ * - a 409 caused only by another field (or before a re-read, by a change to
+ *   another field) is resent on the latest version with no conflict shown;
+ * - a change to this field that the screen has not read yet is a 409 with the
+ *   conflict choice right under the field.
+ * The page's own saves, one after another, never conflict. Re-reads happen
+ * when the connection drops and comes back (TanStack Query re-reads on
+ * reconnect); "not read yet" blocks the screen's GETs. Run against the
+ * production build.
  */
 
 const PROFILE = "/api/v1/profile";
@@ -41,12 +46,23 @@ async function otherDevice(page: Page, change: Partial<Profile>) {
   expect(response.status(), await response.text()).toBe(200);
 }
 
-/** The connection drops and comes back: the screen reads the profile again (and that read lands). */
-async function reconnect(page: Page, context: BrowserContext) {
-  const reread = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === PROFILE && response.ok());
+/** The connection drops and comes back: the screen reads the profile again, and the read of `version` lands. */
+async function reconnect(page: Page, context: BrowserContext, version: number) {
+  const reread = page.waitForResponse(
+    async (response) =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === PROFILE &&
+      response.ok() &&
+      ((await response.json()) as Profile).version === version,
+  );
   await context.setOffline(true);
   await context.setOffline(false);
   await reread;
+}
+
+/** From now on the screen cannot read the profile again (its re-reads fail); its saves still go through. */
+async function blockReads(page: Page) {
+  await page.route(`**${PROFILE}`, (route) => (route.request().method() === "GET" ? route.abort("internetdisconnected") : route.fallback()));
 }
 
 /** Every PATCH body the page itself sends (the other device's requests go through `page.request`, which this does not see). */
@@ -66,25 +82,26 @@ async function openSettings(page: Page) {
   await expect(page.getByLabel(/^(身長\(任意\)|Height \(optional\))$/)).toBeVisible();
 }
 
+type Value = { ui: string; api: unknown };
+
 type Case = {
   name: string;
+  key: keyof Profile;
   /** The field's input (or radio group). */
   control: (page: Page) => Locator;
-  /** The profile key the field saves. */
-  key: keyof Profile;
-  /** The page saves this first (and waits for it to be acknowledged). */
-  first: (page: Page) => Promise<void>;
-  firstValue: unknown;
-  /** Another device's change to the profile. */
-  other: Partial<Profile>;
-  /** What the field still shows after the re-read (the user's input). */
-  shows: (control: Locator) => Promise<void>;
-  /** The page's second edit of the field. */
-  second: (page: Page) => Promise<void>;
-  secondValue: unknown;
-  /** The conflict choice's "latest" and "mine" texts. */
-  latest: string;
-  mine: string;
+  /** Puts `ui` in the field and confirms it (leaves the input, or picks the radio). */
+  set: (page: Page, ui: string) => Promise<void>;
+  /** The field shows `ui`. */
+  shows: (page: Page, ui: string) => Promise<void>;
+  /** The page's first save, another device's change to this field, the page's second edit. */
+  first: Value;
+  theirs: Value;
+  mine: Value;
+  /** How the conflict choice shows `theirs` and `mine`. */
+  theirsText: string;
+  mineText: string;
+  /** Another device's change to a different field. */
+  otherField: Partial<Profile>;
 };
 
 const height = (page: Page) => page.getByLabel("身長(任意)", { exact: true });
@@ -98,169 +115,206 @@ async function typeAndLeave(input: Locator, value: string) {
   await input.blur();
 }
 
+const typed = (control: (page: Page) => Locator) => ({
+  control,
+  set: (page: Page, ui: string) => typeAndLeave(control(page), ui),
+  shows: (page: Page, ui: string) => expect(control(page)).toHaveValue(ui),
+});
+
 const CASES: Case[] = [
   {
     name: "height",
-    control: height,
     key: "heightCm",
-    first: (page) => typeAndLeave(height(page), "172.5"),
-    firstValue: 172.5,
-    other: { heightCm: 180 },
-    shows: (control) => expect(control).toHaveValue("172.5"),
-    second: (page) => typeAndLeave(height(page), "175"),
-    secondValue: 175,
-    latest: "180 cm",
-    mine: "175 cm",
+    ...typed(height),
+    first: { ui: "172.5", api: 172.5 },
+    theirs: { ui: "180", api: 180 },
+    mine: { ui: "175", api: 175 },
+    theirsText: "180 cm",
+    mineText: "175 cm",
+    otherField: { birthDate: "1985-01-15" },
   },
   {
     name: "activity factor",
-    control: factor,
     key: "activityFactor",
-    first: (page) => typeAndLeave(factor(page), "1.55"),
-    firstValue: 1.55,
-    other: { activityFactor: 1.7 },
-    shows: (control) => expect(control).toHaveValue("1.55"),
-    second: (page) => typeAndLeave(factor(page), "1.6"),
-    secondValue: 1.6,
-    latest: "1.7",
-    mine: "1.6",
+    ...typed(factor),
+    first: { ui: "1.55", api: 1.55 },
+    theirs: { ui: "1.7", api: 1.7 },
+    mine: { ui: "1.6", api: 1.6 },
+    theirsText: "1.7",
+    mineText: "1.6",
+    otherField: { heightCm: 180 },
   },
   {
     name: "birth date",
-    control: birth,
     key: "birthDate",
-    first: (page) => typeAndLeave(birth(page), "1990-04-01"),
-    firstValue: "1990-04-01",
-    other: { birthDate: "1985-01-15" },
-    shows: (control) => expect(control).toHaveValue("1990-04-01"),
-    second: (page) => typeAndLeave(birth(page), "1991-02-02"),
-    secondValue: "1991-02-02",
-    latest: "1985-01-15",
-    mine: "1991-02-02",
+    ...typed(birth),
+    first: { ui: "1990-04-01", api: "1990-04-01" },
+    theirs: { ui: "1985-01-15", api: "1985-01-15" },
+    mine: { ui: "1991-02-02", api: "1991-02-02" },
+    theirsText: "1985-01-15",
+    mineText: "1991-02-02",
+    otherField: { heightCm: 180 },
   },
   {
     name: "sex for BMR",
-    control: sex,
     key: "bmrSex",
-    first: (page) => sex(page).getByRole("radio", { name: "女性" }).click(),
-    firstValue: "female",
-    other: { bmrSex: "male" },
-    shows: (control) => expect(control.getByRole("radio", { name: "女性" })).toHaveAttribute("aria-checked", "true"),
-    second: (page) => sex(page).getByRole("radio", { name: "未設定" }).click(),
-    secondValue: null,
-    latest: "男性",
-    mine: "未設定",
+    control: sex,
+    set: (page, ui) => sex(page).getByRole("radio", { name: ui }).click(),
+    shows: (page, ui) => expect(sex(page).getByRole("radio", { name: ui })).toHaveAttribute("aria-checked", "true"),
+    first: { ui: "女性", api: "female" },
+    theirs: { ui: "男性", api: "male" },
+    mine: { ui: "未設定", api: null },
+    theirsText: "男性",
+    mineText: "未設定",
+    otherField: { heightCm: 180 },
   },
   {
     name: "time zone",
-    control: zone,
     key: "timezone",
-    first: async (page) => {
+    control: zone,
+    set: async (page, ui) => {
       await zone(page).focus();
-      await zone(page).selectOption("Pacific/Kiritimati");
+      await zone(page).selectOption(ui);
       await zone(page).blur();
     },
-    firstValue: "Pacific/Kiritimati",
-    other: { timezone: "Europe/London" },
-    shows: (control) => expect(control).toHaveValue("Pacific/Kiritimati"),
-    second: async (page) => {
-      await zone(page).focus();
-      await zone(page).selectOption("Pacific/Pago_Pago");
-      await zone(page).blur();
-    },
-    secondValue: "Pacific/Pago_Pago",
-    latest: "Europe/London",
-    mine: "Pacific/Pago_Pago",
+    shows: (page, ui) => expect(zone(page)).toHaveValue(ui),
+    first: { ui: "Pacific/Kiritimati", api: "Pacific/Kiritimati" },
+    theirs: { ui: "Europe/London", api: "Europe/London" },
+    mine: { ui: "Pacific/Pago_Pago", api: "Pacific/Pago_Pago" },
+    theirsText: "Europe/London",
+    mineText: "Pacific/Pago_Pago",
+    otherField: { heightCm: 180 },
   },
 ];
 
-test.describe("Settings profile fields send the version their input started from (FIX-9)", () => {
+const statusIn = (page: Page, control: Locator) => fieldWith(page, control).locator(".ui-save-status");
+const conflictIn = (page: Page, control: Locator) => fieldWith(page, control).getByRole("group", { name: /ほかの操作で更新されました/ });
+const settled = (page: Page, version: number) => expect.poll(async () => (await readProfile(page)).version).toBe(version);
+
+/** Signs in, opens Settings and saves the field's first value (version 1 → 2). */
+async function savedOnce(page: Page, context: BrowserContext, field: Case) {
+  await signIn(context);
+  await openSettings(page);
+  const patches = sentPatches(page);
+  await field.set(page, field.first.ui);
+  await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "saved");
+  await settled(page, 2);
+  return patches;
+}
+
+test.describe("Settings profile fields never overwrite a change to them the user has not seen (FIX-9)", () => {
   for (const field of CASES) {
-    test(`${field.name}: saved once, then edited again after another device changed it and the screen read it again, is a conflict, not an overwrite`, async ({ page, context }) => {
-      await signIn(context);
-      await openSettings(page);
-      const patches = sentPatches(page);
-      const control = field.control(page);
-      const status = fieldWith(page, control).locator(".ui-save-status");
+    for (const reread of ["read again", "not read yet"] as const) {
+      test(`${field.name}: another device changed another field (${reread}); editing the saved field saves, with no conflict`, async ({ page, context }) => {
+        const patches = await savedOnce(page, context, field);
+        if (reread === "not read yet") await blockReads(page);
+        await otherDevice(page, field.otherField);
+        if (reread === "read again") await reconnect(page, context, 3);
 
-      await field.first(page);
-      await expect(status).toHaveAttribute("data-state", "saved");
-      await expect.poll(async () => (await readProfile(page))[field.key]).toBe(field.firstValue);
+        await field.set(page, field.mine.ui);
+        await settled(page, 4);
+        await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "saved");
+        await expect(conflictIn(page, field.control(page))).toHaveCount(0);
+        expect(await readProfile(page)).toMatchObject({ ...field.otherField, [field.key]: field.mine.api, version: 4 });
+        expect(patches.at(-1)).toEqual({ [field.key]: field.mine.api, version: 3 });
+      });
+    }
 
-      await otherDevice(page, field.other);
-      await reconnect(page, context);
-      await field.shows(control);
+    for (const choice of ["use the latest value", "keep mine"] as const) {
+      test(`${field.name}: another device changed it and the screen has not read it yet; editing is a conflict, and "${choice}" settles it`, async ({ page, context }) => {
+        const patches = await savedOnce(page, context, field);
+        await blockReads(page);
+        await otherDevice(page, { [field.key]: field.theirs.api });
 
-      await field.second(page);
-      const conflict = fieldWith(page, control).getByRole("group", { name: /ほかの操作で更新されました/ });
-      await expect(conflict).toBeVisible();
-      await expect(conflict).toContainText(field.latest);
-      await expect(conflict).toContainText(field.mine);
-      await expect(status).toHaveAttribute("data-state", "conflict");
-      expect(patches).toEqual([
-        { [field.key]: field.firstValue, version: 1 },
-        { [field.key]: field.secondValue, version: 2 },
-      ]);
-      // The other device's change is kept.
-      expect(await readProfile(page)).toMatchObject({ ...field.other, version: 3 });
+        await field.set(page, field.mine.ui);
+        const conflict = conflictIn(page, field.control(page));
+        await expect(conflict).toBeVisible();
+        await expect(conflict.locator("dd").first()).toContainText(field.theirsText);
+        await expect(conflict.locator("dd").last()).toContainText(field.mineText);
+        await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "conflict");
+        expect(patches).toEqual([
+          { [field.key]: field.first.api, version: 1 },
+          { [field.key]: field.mine.api, version: 2 },
+        ]);
+        expect(await readProfile(page)).toMatchObject({ [field.key]: field.theirs.api, version: 3 });
 
-      // Taking the latest value: the next edit builds on it and saves.
-      await conflict.getByRole("button", { name: "最新の値を使う" }).click();
-      await expect(conflict).toHaveCount(0);
-      await field.second(page);
-      await expect(status).toHaveAttribute("data-state", "saved");
-      await expect.poll(async () => (await readProfile(page))[field.key]).toBe(field.secondValue);
-      expect(patches.at(-1)).toEqual({ [field.key]: field.secondValue, version: 3 });
+        if (choice === "use the latest value") {
+          await conflict.getByRole("button", { name: "最新の値を使う" }).click();
+          await expect(conflict).toHaveCount(0);
+          await field.shows(page, field.theirs.ui);
+          await field.set(page, field.mine.ui);
+        } else {
+          await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
+        }
+        await settled(page, 4);
+        await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "saved");
+        await expect(conflict).toHaveCount(0);
+        await field.shows(page, field.mine.ui);
+        expect(await readProfile(page)).toMatchObject({ [field.key]: field.mine.api });
+        expect(patches.at(-1)).toEqual({ [field.key]: field.mine.api, version: 3 });
+      });
+    }
+
+    test(`${field.name}: after its own save the field follows a re-read, and editing over another device's change it shows saves`, async ({ page, context }) => {
+      const patches = await savedOnce(page, context, field);
+      await otherDevice(page, { [field.key]: field.theirs.api });
+      await reconnect(page, context, 3);
+      await field.shows(page, field.theirs.ui);
+
+      await field.set(page, field.mine.ui);
+      await settled(page, 4);
+      await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "saved");
+      await expect(conflictIn(page, field.control(page))).toHaveCount(0);
+      expect(patches.at(-1)).toEqual({ [field.key]: field.mine.api, version: 3 });
+      expect(await readProfile(page)).toMatchObject({ [field.key]: field.mine.api, version: 4 });
     });
   }
 
-  test("language (en): saved once, then edited again after another device changed the profile and the screen read it again, is a conflict", async ({ page, context }) => {
-    await signIn(context);
-    await openSettings(page);
-    const patches = sentPatches(page);
-    const language = page.getByRole("radiogroup", { name: "言語" });
-    await language.getByRole("radio", { name: "English" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-    const english = page.getByRole("radiogroup", { name: "Language" });
-    const status = fieldWith(page, english).locator(".ui-save-status");
-    await expect(status).toHaveAttribute("data-state", "saved");
+  for (const reread of ["read again", "not read yet"] as const) {
+    test(`language (en): another device changed the height (${reread}); switching the language again saves, with no conflict`, async ({ page, context }) => {
+      await signIn(context);
+      await openSettings(page);
+      const patches = sentPatches(page);
+      await page.getByRole("radiogroup", { name: "言語" }).getByRole("radio", { name: "English" }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+      const language = page.getByRole("radiogroup", { name: "Language" });
+      await expect(statusIn(page, language)).toHaveAttribute("data-state", "saved");
+      await settled(page, 2);
 
-    await otherDevice(page, { heightCm: 180 });
-    await reconnect(page, context);
-    await expect(page.getByLabel("Height (optional)", { exact: true })).toHaveValue("180");
+      if (reread === "not read yet") await blockReads(page);
+      await otherDevice(page, { heightCm: 180 });
+      if (reread === "read again") {
+        await reconnect(page, context, 3);
+        await expect(page.getByLabel("Height (optional)", { exact: true })).toHaveValue("180");
+      }
 
-    await english.getByRole("radio", { name: "日本語" }).click();
-    const conflict = fieldWith(page, english).getByRole("group", { name: "Language was changed elsewhere" });
-    await expect(conflict).toBeVisible();
-    await expect(conflict).toContainText("Latest value");
-    expect(patches).toEqual([
-      { locale: "en", version: 1 },
-      { locale: "ja", version: 2 },
-    ]);
-    expect(await readProfile(page)).toMatchObject({ locale: "en", heightCm: 180, version: 3 });
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  });
+      await language.getByRole("radio", { name: "日本語" }).click();
+      await settled(page, 4);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+      await expect(page.getByRole("group", { name: /changed elsewhere|ほかの操作で更新されました/ })).toHaveCount(0);
+      expect(patches.at(-1)).toEqual({ locale: "ja", version: 3 });
+      expect(await readProfile(page)).toMatchObject({ locale: "ja", heightCm: 180, version: 4 });
+    });
+  }
 
-  test("height (en): another device's change after a re-read is a conflict shown in English", async ({ page, context }) => {
+  test("height (en): another device changed it and the screen has not read it yet; the conflict is shown in English", async ({ page, context }) => {
     await signIn(context);
     await otherDevice(page, { locale: "en" });
     await openSettings(page);
     const patches = sentPatches(page);
     const input = page.getByLabel("Height (optional)", { exact: true });
-    const status = fieldWith(page, input).locator(".ui-save-status");
 
     await typeAndLeave(input, "172.5");
-    await expect(status).toHaveAttribute("data-state", "saved");
-    await expect.poll(async () => (await readProfile(page)).heightCm).toBe(172.5);
+    await expect(statusIn(page, input)).toHaveAttribute("data-state", "saved");
+    await settled(page, 3);
+    await blockReads(page);
     await otherDevice(page, { heightCm: 180 });
-    await reconnect(page, context);
-    await expect(input).toHaveValue("172.5");
 
     await typeAndLeave(input, "175");
     const conflict = fieldWith(page, input).getByRole("group", { name: "Height was changed elsewhere" });
     await expect(conflict).toBeVisible();
-    await expect(conflict).toContainText("180 cm");
-    await expect(conflict).toContainText("175 cm");
+    await expect(conflict).toContainText("Latest value180 cm");
+    await expect(conflict).toContainText("Your input175 cm");
     expect(patches).toEqual([
       { heightCm: 172.5, version: 2 },
       { heightCm: 175, version: 3 },
@@ -272,33 +326,73 @@ test.describe("Settings profile fields send the version their input started from
     await signIn(context);
     await openSettings(page);
     const patches = sentPatches(page);
-    const heightStatus = fieldWith(page, height(page)).locator(".ui-save-status");
-    const savedVersion = (version: number) => expect.poll(async () => (await readProfile(page)).version).toBe(version);
 
     // Typing pauses (the autosave delay) on one field, without leaving it.
     await height(page).fill("170");
-    await savedVersion(2);
+    await settled(page, 2);
     await height(page).fill("171");
-    await savedVersion(3);
+    await settled(page, 3);
     await height(page).blur();
 
-    // Another field, then the first again, with a re-read of the profile between them.
+    // Another field, then the first again, with re-reads of the profile between them.
     await typeAndLeave(birth(page), "1990-04-01");
-    await savedVersion(4);
-    await reconnect(page, context);
+    await settled(page, 4);
+    await reconnect(page, context, 4);
     await typeAndLeave(height(page), "172");
-    await savedVersion(5);
+    await settled(page, 5);
     await sex(page).getByRole("radio", { name: "女性" }).click();
-    await savedVersion(6);
+    await settled(page, 6);
     await typeAndLeave(height(page), "173");
-    await savedVersion(7);
-    await reconnect(page, context);
+    await settled(page, 7);
+    await reconnect(page, context, 7);
     await typeAndLeave(birth(page), "1991-02-02");
-    await savedVersion(8);
+    await settled(page, 8);
 
-    await expect(heightStatus).toHaveAttribute("data-state", "saved");
+    await expect(statusIn(page, birth(page))).toHaveAttribute("data-state", "saved");
     await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toHaveCount(0);
     expect(patches.map((body) => body.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(await readProfile(page)).toMatchObject({ heightCm: 173, birthDate: "1991-02-02", bmrSex: "female", version: 8 });
+  });
+
+  test("an unsent edit restored after a reload is never resent over another device's change to the field: a conflict", async ({ page, context }) => {
+    const patches = await savedOnce(page, context, CASES[0]!);
+    await page.route(`**${PROFILE}`, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
+    await typeAndLeave(height(page), "175");
+    await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "networkError");
+    await otherDevice(page, { heightCm: 180 });
+
+    // The reload reads the profile with their change, while the field shows the unsent input.
+    await page.reload();
+    await expect(height(page)).toHaveValue("175");
+    await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "networkError");
+    await page.unroute(`**${PROFILE}`);
+    await statusIn(page, height(page)).getByRole("button", { name: /再試行/ }).click();
+
+    const conflict = conflictIn(page, height(page));
+    await expect(conflict).toBeVisible();
+    await expect(conflict.locator("dd").first()).toContainText("180 cm");
+    await expect(conflict.locator("dd").last()).toContainText("175 cm");
+    expect(patches.filter((body) => body.version === 3)).toEqual([]);
+    expect(await readProfile(page)).toMatchObject({ heightCm: 180, version: 3 });
+  });
+
+  test("a saved field and another field edited while offline both save once the connection is back, with no conflict", async ({ page, context }) => {
+    const patches = await savedOnce(page, context, CASES[0]!);
+    await page.route(`**${PROFILE}`, (route) => (route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback()));
+
+    await typeAndLeave(height(page), "175");
+    await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "networkError");
+    await typeAndLeave(factor(page), "1.45");
+    await expect(statusIn(page, factor(page))).toHaveAttribute("data-state", "networkError");
+    expect((await readProfile(page)).version).toBe(2);
+
+    await page.unroute(`**${PROFILE}`);
+    await page.getByRole("region", { name: /未送信の変更が \d+ 件あります/ }).getByRole("button", { name: "すべて再試行" }).click();
+    await settled(page, 4);
+    await expect(statusIn(page, height(page))).toHaveAttribute("data-state", "saved");
+    await expect(statusIn(page, factor(page))).toHaveAttribute("data-state", "saved");
+    await expect(page.getByRole("group", { name: /ほかの操作で更新されました/ })).toHaveCount(0);
+    expect(await readProfile(page)).toMatchObject({ heightCm: 175, activityFactor: 1.45, version: 4 });
+    expect(patches.at(-1)).toMatchObject({ version: 3 });
   });
 });

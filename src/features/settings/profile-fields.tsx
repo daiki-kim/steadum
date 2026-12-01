@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
@@ -42,10 +42,9 @@ const TYPING_MS = 800;
 type Key = Exclude<keyof Profile, "version">;
 
 /**
- * The PATCH that saves one field on top of `base`, the profile the field's
- * input started from (FIX-9). The version chains across the page's own saves
- * of every field in the queue (src/client), so only another device's change
- * read since is a conflict.
+ * The PATCH that saves one field on top of `base`, the profile as the field
+ * showed it when the edit started (FIX-9). The version chains across the
+ * page's own saves of every field in the queue (src/client).
  */
 function patchOf(base: Profile, key: Key, value: unknown) {
   return { method: "PATCH" as const, path: PATH, body: { [key]: value, version: base.version } };
@@ -54,6 +53,21 @@ function patchOf(base: Profile, key: Key, value: unknown) {
 /** The profile in a save's answer or a 409 `current` (both are the full representation). */
 const profileOf = (representation: unknown) => representation as Profile;
 
+const sameValue = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * One profile field, saved on its own (FIX-9). The profile has one version
+ * and every save is a partial PATCH, so a version conflict says only that the
+ * profile changed, not that this field did:
+ * - Once saved, the field lets its input go (`clearOnSaved`) and shows the
+ *   profile from then on: the save's answer at once, and every later re-read.
+ *   A change another device made to this field and that the screen has read is
+ *   on screen, so the next edit builds on it (a deliberate override).
+ * - A 409 whose latest profile still holds the value this edit started from
+ *   (another field changed, or this one changed and changed back) is resent on
+ *   the latest version at once, with no conflict shown. Only a change to this
+ *   field the screen had not read yet shows the conflict choice.
+ */
 function useProfileField<V>(profile: Profile, key: Key, options: {
   label: string;
   value: V;
@@ -63,7 +77,8 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
   autosaveMs?: number;
   onSaved?: (saved: Profile) => void;
 }): SaveField<V, Profile> {
-  return useSaveField<V, Profile>({
+  const queryClient = useQueryClient();
+  const field = useSaveField<V, Profile>({
     slot: `${SLOT}${key}`,
     label: options.label,
     value: options.value,
@@ -74,8 +89,27 @@ function useProfileField<V>(profile: Profile, key: Key, options: {
     toRequest: (draft, base) => patchOf(base, key, options.toBody(draft)),
     fromCurrent: (current) => options.fromCurrent(current as Profile),
     invalidates: [PROFILE_QUERY],
-    onSaved: options.onSaved ? (data) => options.onSaved!(data as Profile) : undefined,
+    clearOnSaved: true,
+    onSaved: (data) => {
+      const saved = profileOf(data);
+      // The answer is the profile as it is now: show it before the re-read lands (never over a newer read).
+      queryClient.setQueryData<Profile>(PROFILE_QUERY, (cached) => (cached && cached.version >= saved.version ? cached : saved));
+      options.onSaved?.(saved);
+    },
   });
+  const conflict = field.conflict;
+  const latest = conflict?.current === undefined ? undefined : profileOf(conflict.current);
+  // Only when the edit was built on an older profile than the latest (a job restored after a reload is shown
+  // over a fresher read, so it is never resent unseen) and this field is unchanged between the two.
+  const notThisField = latest !== undefined && field.record.version < latest.version && sameValue(latest[key], field.record[key]);
+  const keepMine = useRef(conflict?.keepMine);
+  useEffect(() => {
+    keepMine.current = conflict?.keepMine;
+  });
+  useEffect(() => {
+    if (notThisField) keepMine.current?.();
+  }, [notThisField]);
+  return notThisField ? { ...field, conflict: null, state: "saving" } : field;
 }
 
 /** Save state and the conflict choice, placed right under the field (spec 13). */
