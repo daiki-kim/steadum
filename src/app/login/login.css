@@ -54,6 +54,22 @@
   text-wrap: balance;
 }
 
+/* Focus moves here programmatically when the view changes (INV-0); after a keyboard return the ring is a
+   lighter 1px muted line around the large headline, still 3:1 or more on the card (UI-10, DESIGN.md Focus). */
+.login-headline:focus-visible {
+  outline-width: 1px;
+  outline-color: var(--color-text-muted);
+  outline-offset: 6px;
+  border-radius: var(--radius-control);
+}
+
+/* The ring sits as far from the text at the sides as above and below; the margin keeps the content box
+   (and so the wrapping) as it was. */
+.login-headline {
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+
 .login-privacy,
 .login-dev__hint {
   margin: 0;
@@ -87,6 +103,12 @@
   color: var(--color-text-muted);
   word-break: auto-phrase;
   text-wrap: balance;
+}
+
+/* UI-10: the sentence breaks after 「、」; the phrase after it wraps inside only when it alone is too wide.
+   The closing 「。」 is inside it, so it never ends up alone on a line. */
+.login-coming-soon__phrase {
+  display: inline-block;
 }
 
 .login-google {

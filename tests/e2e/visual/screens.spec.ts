@@ -126,6 +126,23 @@ for (const size of WIDTHS) {
         await snapshot(page, `login-coming-soon-${size.name}-${locale}.png`);
       });
 
+      test("login keyboard return", async ({ page, context }) => {
+        await fakeGoogle(page);
+        await page.route("**/api/v1/auth/login", (route) =>
+          route.fulfill({ status: 403, json: { error: { code: "access_denied", message: "Sign-in was not accepted." } } }),
+        );
+        await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+        await page.goto("/login");
+        await page.getByRole("button", { name: "Google" }).click();
+        // Back from the coming-soon view by keyboard: the headline's lighter ring (UI-10) is in the image.
+        await page.getByRole("button", { name: locale === "en" ? "Sign in with another account" : "別のアカウントでログイン" }).focus();
+        await page.keyboard.press("Enter");
+        const heading = page.getByRole("heading", { level: 1 });
+        await expect(heading).toBeFocused();
+        await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
+        await snapshot(page, `login-keyboard-return-${size.name}-${locale}.png`, [page.locator(".login-google__button")]);
+      });
+
       test("today", async ({ page, context }) => {
         await seedOwner(page, context, locale);
         await page.goto("/today");
