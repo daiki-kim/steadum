@@ -207,7 +207,7 @@ test.describe("種目別プログレス", () => {
 
     await expect(page.getByRole("heading", { name: "この期間の記録はありません" })).toBeVisible();
     await expect(page.getByText("「全期間」で以前の記録も表示できます")).toBeVisible();
-    await expect(page.getByRole("link", { name: "筋トレを記録する" })).toHaveAttribute("href", "/workouts");
+    await expect(page.getByRole("link", { name: "ワークアウトを記録する" })).toHaveAttribute("href", "/workouts");
 
     await page.goto(progressUrl(randomUUID()));
     await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
@@ -258,7 +258,7 @@ test.describe("履歴", () => {
     await signIn(page.context());
     await page.goto("/workouts/history");
     await expect(page.getByRole("heading", { name: "完了したセッションはまだありません" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "筋トレを記録する" })).toHaveAttribute("href", "/workouts");
+    await expect(page.getByRole("link", { name: "ワークアウトを記録する" })).toHaveAttribute("href", "/workouts");
 
     const day = await today(page);
     const bench = await exerciseId(page, "Barbell Bench Press");

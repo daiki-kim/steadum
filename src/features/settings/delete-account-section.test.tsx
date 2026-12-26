@@ -96,7 +96,7 @@ describe("DeleteAccountSection (spec 12.3)", () => {
     expect(nonceCalls).toEqual(["POST"]);
     expect(gis.initialize).toHaveBeenCalledWith(expect.objectContaining({ nonce: expect.stringMatching(/^nonce-\d+$/) }));
 
-    for (const text of ["プロフィール", "筋トレ:", "食事:", "体組成の記録と身体目標", "すべての端末のログイン"]) {
+    for (const text of ["プロフィール", "ワークアウト:", "食事:", "体組成の記録と身体目標", "すべての端末のログイン"]) {
       expect(screen.getByText(text, { exact: false })).toBeTruthy();
     }
     expect(screen.getByText("この操作は取り消せません。")).toBeTruthy();

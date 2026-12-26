@@ -17,7 +17,7 @@ import { signIn } from "../support/login";
 type Locale = "ja" | "en";
 
 const LABELS: Record<Locale, { nav: string; items: [string, string, string, string] }> = {
-  ja: { nav: "筋トレのメニュー", items: ["記録", "履歴", "種目", "テンプレート"] },
+  ja: { nav: "ワークアウトのメニュー", items: ["記録", "履歴", "種目", "テンプレート"] },
   en: { nav: "Workout sections", items: ["Log", "History", "Exercises", "Templates"] },
 };
 const HREFS = ["/workouts", "/workouts/history", "/workouts/exercises", "/workouts/templates"];
@@ -113,14 +113,14 @@ test.describe("area nav", () => {
     const nav = areaNav(page, "ja");
     await nav.getByRole("link", { name: "履歴" }).click();
     await expect(page).toHaveURL("/workouts/history");
-    await expect(page.getByRole("heading", { level: 1, name: "筋トレの履歴" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "ワークアウトの履歴" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "履歴" })).toHaveAttribute("aria-current", "page");
     await nav.getByRole("link", { name: "種目" }).click();
     await expect(page).toHaveURL("/workouts/exercises");
     await expect(page.getByRole("heading", { level: 1, name: "種目カタログ" })).toBeVisible();
     await nav.getByRole("link", { name: "テンプレート" }).click();
     await expect(page).toHaveURL("/workouts/templates");
-    await expect(page.getByRole("heading", { level: 1, name: "トレーニングテンプレート" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "ワークアウトテンプレート" })).toBeVisible();
     await nav.getByRole("link", { name: "記録" }).click();
     await expect(page).toHaveURL("/workouts");
     await expect(nav.getByRole("link", { name: "記録" })).toHaveAttribute("aria-current", "page");
@@ -179,9 +179,9 @@ test.describe("short copy (copy rules)", () => {
     await expect(row.locator(".ui-list-row__meta")).toHaveText(/^5 種目 · .+ · .+ · .+ ほか 2 件$/);
 
     await page.goto("/workouts/history");
-    await expect(page.getByRole("heading", { level: 1, name: "筋トレの履歴" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "ワークアウトの履歴" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "完了したセッションはまだありません" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "筋トレを記録する" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "ワークアウトを記録する" })).toBeVisible();
 
     await page.goto("/workouts/exercises");
     await expect(page.getByRole("heading", { level: 1, name: "種目カタログ" })).toBeVisible();

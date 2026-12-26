@@ -116,7 +116,7 @@ test.describe("account deletion", () => {
     await acceptReauth(page, me.userId, me.token);
     const card = await openConfirmation(page);
 
-    for (const text of ["プロフィール", "筋トレ:", "食事:", "体組成の記録と身体目標", "すべての端末のログイン"]) {
+    for (const text of ["プロフィール", "ワークアウト:", "食事:", "体組成の記録と身体目標", "すべての端末のログイン"]) {
       await expect(card.getByRole("listitem").filter({ hasText: text })).toBeVisible();
     }
     await expect(card.getByText("この操作は取り消せません。")).toBeVisible();

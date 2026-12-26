@@ -72,10 +72,10 @@ test.describe("exercise catalog list", () => {
   test("is reached from Workouts, stays in the Workouts area, and narrows by search, category and equipment kept in the URL", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
-    await page.getByRole("navigation", { name: "筋トレのメニュー" }).getByRole("link", { name: "種目" }).click();
+    await page.getByRole("navigation", { name: "ワークアウトのメニュー" }).getByRole("link", { name: "種目" }).click();
     await expect(page).toHaveURL(/\/workouts\/exercises$/);
     await expect(page.getByRole("heading", { level: 1, name: "種目カタログ" })).toBeVisible();
-    await expect(mainNav(page).getByRole("link", { name: "筋トレ" })).toHaveAttribute("aria-current", "page");
+    await expect(mainNav(page).getByRole("link", { name: "ワークアウト" })).toHaveAttribute("aria-current", "page");
 
     await expect(row(page, "Barbell Bench Press")).toHaveCount(1);
     await expect(row(page, "Pull-Up")).toHaveCount(1);

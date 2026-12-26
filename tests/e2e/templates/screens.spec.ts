@@ -63,10 +63,10 @@ test.describe("template list and creation", () => {
   test("is reached from Workouts, creates a template with exercises in the chosen order, then opens it", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");
-    await page.getByRole("navigation", { name: "筋トレのメニュー" }).getByRole("link", { name: "テンプレート" }).click();
+    await page.getByRole("navigation", { name: "ワークアウトのメニュー" }).getByRole("link", { name: "テンプレート" }).click();
     await expect(page).toHaveURL(/\/workouts\/templates$/);
-    await expect(page.getByRole("heading", { level: 1, name: "トレーニングテンプレート" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "メインナビゲーション" }).getByRole("link", { name: "筋トレ" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1, name: "ワークアウトテンプレート" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "メインナビゲーション" }).getByRole("link", { name: "ワークアウト" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("テンプレートはまだありません")).toBeVisible();
     await page.getByRole("link", { name: "テンプレートを作成" }).first().click();
     await expect(page).toHaveURL(/\/workouts\/templates\/new$/);
@@ -110,7 +110,7 @@ test.describe("template list and creation", () => {
     expect(saved).toMatchObject({ name: "Push", note: "胸の日", version: 1 });
     expect(saved.exercises.map((exercise) => exercise.name)).toEqual([CROSS, BENCH]);
 
-    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
+    await page.getByRole("link", { name: "ワークアウトテンプレートへ戻る" }).click();
     const row = page.getByRole("list", { name: "テンプレート一覧" }).getByRole("listitem").filter({ hasText: "Push" });
     await expect(row).toContainText("2 種目");
     await expect(row).toContainText(`${CROSS} · ${BENCH}`);
@@ -325,7 +325,7 @@ test.describe("template detail", () => {
     const f = form(page, "Push");
     await f.getByLabel("名称", { exact: true }).fill("下書き");
     await f.getByRole("button", { name: `「${BENCH}」をテンプレートから外す` }).click();
-    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
+    await page.getByRole("link", { name: "ワークアウトテンプレートへ戻る" }).click();
     await expect(page).toHaveURL(/\/workouts\/templates$/);
     await expect(page.getByRole("list", { name: "テンプレート一覧" })).toContainText("Push");
     expect(prompts).toEqual([]);
@@ -343,7 +343,7 @@ test.describe("template detail", () => {
     await form(page, "Push").getByLabel("名称", { exact: true }).fill("Push D");
     await form(page, "Push").getByRole("button", { name: "変更を保存", exact: true }).click();
     await expect(form(page, "Push").getByRole("status").first()).toHaveAttribute("data-state", "networkError");
-    await page.getByRole("link", { name: "トレーニングテンプレートへ戻る" }).click();
+    await page.getByRole("link", { name: "ワークアウトテンプレートへ戻る" }).click();
     await expect(page).toHaveURL(/\/workouts\/templates$/);
     expect(prompts).toEqual([]);
     await expect(page.getByRole("region", { name: /未送信の変更が \d+ 件あります/ })).toContainText("テンプレート「Push」");

@@ -32,7 +32,7 @@
   "noAddedWeight": "加重なし",
   "emptyTitle": "この期間の記録はありません",
   "emptyBodyRange": "「全期間」で以前の記録も表示できます",
-  "emptyAction": "筋トレを記録する",
+  "emptyAction": "ワークアウトを記録する",
   "noAddedTitle": "この期間に加重したセットはありません",
   "chartLabel": "{metric}の推移({range})",
   "summary": "{days, number} 日分 · 最新 {latest}({latestDate})· 最大 {max}({maxDate})",

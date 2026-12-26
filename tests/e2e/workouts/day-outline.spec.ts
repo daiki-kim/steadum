@@ -12,7 +12,7 @@ import { fixContributions, NOW, seedOwner, type Locale } from "../visual/seed";
  */
 
 const TEXT = {
-  ja: { start: "セッションを開始", templates: "テンプレートから開始", sessions: "この日のセッション", workout: "筋トレ", unavailable: "表示できません" },
+  ja: { start: "セッションを開始", templates: "テンプレートから開始", sessions: "この日のセッション", workout: "ワークアウト", unavailable: "表示できません" },
   en: { start: "Start a session", templates: "Start from a template", sessions: "Sessions on this day", workout: "Workout", unavailable: "Can't show this right now" },
 } as const;
 
