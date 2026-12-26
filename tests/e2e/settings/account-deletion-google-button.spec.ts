@@ -36,7 +36,7 @@ async function fakeGoogleFrame(page: Page) {
     route.fulfill({
       contentType: "text/javascript",
       body: `window.google = { accounts: { id: {
-        initialize() {},
+        initialize(options) { window.__gisCallback = options.callback; },
         renderButton(host) {
           const wrapper = document.createElement("div");
           wrapper.style.position = "relative";
@@ -46,6 +46,7 @@ async function fakeGoogleFrame(page: Page) {
           const pill = document.createElement("button");
           pill.type = "button";
           pill.textContent = "Fake Google";
+          pill.onclick = () => window.__gisCallback({ credential: "header.payload.signature" });
           Object.assign(pill.style, { display: "block", width: "280px", height: "40px", margin: "0", padding: "0", border: "0", borderRadius: "20px", boxSizing: "border-box" });
           frame.append(pill);
           wrapper.append(frame);
@@ -153,4 +154,29 @@ test("a Google sign-in that cannot be loaded leaves no empty button space", asyn
   await expect(card.getByText("Google ログインを読み込めませんでした(通信を確認して再試行してください)。")).toBeVisible();
   const box = await card.locator(".settings-delete__google").boundingBox();
   expect(box).toBeNull();
+});
+
+test("while Google's button is set up again after a refused attempt, the group says it is loading instead of an empty box", async ({ page, context }) => {
+  await fakeGoogleFrame(page);
+  await signIn(context);
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "退会" });
+  await card.getByRole("button", { name: "退会の手続きを始める" }).click();
+  await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
+  // The next nonce (for the button set up again) is held until the checks below are done.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/auth/reauth-nonce", async (route) => {
+    await held;
+    await route.continue();
+  });
+  // The real reauth route refuses the fake credential (not a Google-signed token).
+  await card.getByRole("button", { name: "Fake Google" }).click();
+  await expect(card.getByText("本人確認できませんでした(ログイン中と同じアカウントを選んでください)。")).toBeVisible();
+  const group = card.getByRole("group", { name: "Google で本人確認" });
+  await expect(group.getByText("Google ログインを読み込み中")).toBeVisible();
+  await expect(group).toHaveAttribute("aria-busy", "true");
+  release();
+  await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
+  await expect(group.getByText("Google ログインを読み込み中")).toHaveCount(0);
 });
