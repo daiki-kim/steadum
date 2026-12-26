@@ -60,6 +60,49 @@ is_release_sha() {
   [[ "$1" =~ ^[0-9a-f]{40}$ ]]
 }
 
+# A release tag (REL-3): vX.Y.Z, no leading zeros, no pre-release or build
+# suffix. The app reports only such a tag (src/app/api/v1/version).
+is_release_tag() {
+  [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+}
+
+# version_gt A B — true when dotted version A > B.
+version_gt() {
+  version_ge "$1" "$2" && ! version_ge "$2" "$1"
+}
+
+# highest_release_tag [EXCEPT] — the highest release tag (vX.Y.Z) among the
+# names on stdin, EXCEPT excluded. Prints nothing when there is none.
+highest_release_tag() {
+  local name best=""
+  while IFS= read -r name; do
+    [[ "$name" != "${1:-}" ]] || continue
+    is_release_tag "$name" || continue
+    if [[ -z "$best" ]] || version_gt "$name" "$best"; then best="$name"; fi
+  done
+  printf '%s' "$best"
+}
+
+# previous_release_tag ROOT TAG — the highest release tag reachable from TAG
+# in the checkout ROOT, TAG itself excluded (the base of TAG's release notes).
+previous_release_tag() {
+  git -C "$1" tag --merged "refs/tags/$2" --list 'v*' | highest_release_tag "$2"
+}
+
+# is_version_body BODY RELEASE — BODY is what /api/v1/version of the app built
+# from commit RELEASE answers: {"release":"<sha>","tag":null} or, for an image
+# built from a release tag, {"release":"<sha>","tag":"vX.Y.Z"}.
+is_version_body() {
+  local prefix="{\"release\":\"$2\",\"tag\":" rest tag
+  [[ "$1" == "$prefix"* ]] || return 1
+  rest="${1#"$prefix"}"
+  [[ "$rest" != 'null}' ]] || return 0
+  [[ "$rest" == '"'*'"}' ]] || return 1
+  tag="${rest#'"'}"
+  tag="${tag%'"}'}"
+  is_release_tag "$tag"
+}
+
 # env_file_value KEY FILE — the last KEY=value in a compose .env file, with one
 # pair of surrounding quotes removed. Prints nothing when absent.
 env_file_value() {

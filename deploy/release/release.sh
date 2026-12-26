@@ -53,17 +53,13 @@ if [[ -n "$dirty" ]]; then
   log "warning: uncommitted changes are included in this dry-run build"
 fi
 
-metadata="$(mktemp)"
-trap 'rm -f "$metadata"' EXIT
 tag="$repository:$sha"
 
-build=(docker buildx build --platform "$platform" --tag "$tag" --metadata-file "$metadata")
-if [[ $dry_run == 1 ]]; then build+=(--load); else build+=(--push); fi
-log "building $tag for $platform"
-"${build[@]}" "$root" || die "image build failed"
-
-digest="$(sed -n 's/.*"containerimage\.digest"[[:space:]]*:[[:space:]]*"\(sha256:[0-9a-f]\{64\}\)".*/\1/p' "$metadata" | head -n 1)"
-[[ -n "$digest" ]] || die "build metadata has no image digest"
+# The same build as the release workflow (build-image.sh); a local release
+# carries no release tag, so its /api/v1/version reports "tag": null.
+mode=--push
+if [[ $dry_run == 1 ]]; then mode=--load; fi
+digest="$(RELEASE_TAG="" RELEASE_PLATFORM="$platform" bash "$here/build-image.sh" "$mode" "$repository")" || die "image build failed"
 reference="$repository@$digest"
 
 if [[ $dry_run == 1 ]]; then
