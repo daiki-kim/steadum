@@ -183,7 +183,7 @@ docker compose up -d --wait --wait-timeout "$timeout" --remove-orphans \
 
 probe="const b='http://127.0.0.1:3000/api/v1/';Promise.all([fetch(b+'health/ready'),fetch(b+'version')]).then(async([r,v])=>{if(!r.ok||!v.ok)process.exit(1);process.stdout.write(await v.text())},()=>process.exit(1))"
 version_body="$(docker compose exec -T app node -e "$probe")" || rollback "the app is not ready"
-[[ "$version_body" == "{\"release\":\"$release\"}" ]] \
+is_version_body "$version_body" "$release" \
   || rollback "the app reports $version_body, expected release $release"
 
 domains="$(env_file_value STEADUM_DOMAIN "$dir/.env")"

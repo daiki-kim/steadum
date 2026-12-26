@@ -184,7 +184,7 @@ test.describe("/progress trends", () => {
     await expect(body(page).getByRole("heading", { name: "この期間の体組成記録はありません" })).toBeVisible();
     await expect(body(page).getByRole("link", { name: "体組成を記録" })).toHaveAttribute("href", "/progress/body");
     const links = page.getByTestId("exercise-progress-links");
-    await expect(links.getByRole("link", { name: "筋トレを記録する" })).toHaveAttribute("href", "/workouts");
+    await expect(links.getByRole("link", { name: "ワークアウトを記録する" })).toHaveAttribute("href", "/workouts");
     await expect(links.getByRole("link", { name: "すべての種目" })).toHaveAttribute("href", "/workouts/exercises");
 
     // A completed session puts its exercise in the list.
@@ -337,7 +337,7 @@ test.describe("/progress trends", () => {
     fail = false;
     await links.getByRole("button", { name: "再試行" }).click();
     await expect(alert).toHaveCount(0);
-    await expect(links.getByRole("link", { name: "筋トレを記録する" })).toBeVisible();
+    await expect(links.getByRole("link", { name: "ワークアウトを記録する" })).toBeVisible();
   });
 
   test("in English the same values carry English words", async ({ page }) => {

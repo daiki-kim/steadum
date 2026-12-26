@@ -71,6 +71,24 @@
   margin-top: 8px;
 }
 
+.login-actions[hidden] {
+  display: none;
+}
+
+/* INV-0: a refused sign-in. One quiet sentence and the way back; no illustration or accent colour. */
+.login-coming-soon {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+}
+
+.login-coming-soon p {
+  margin: 0;
+  color: var(--color-text-muted);
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+
 .login-google {
   display: grid;
   min-height: var(--tap-target);

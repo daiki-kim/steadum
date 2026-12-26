@@ -158,13 +158,33 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
 
   const googleReady = readyLoad === googleLoad;
 
+  /**
+   * Every refused sign-in (not on the allow list, and also a bad or stale token: the server answers them
+   * all alike, spec §2.3) shows "coming soon" in place of the sign-in actions, not an error (INV-0).
+   */
+  const comingSoon = failure === "denied";
+  // The view replaces the control that was used, so focus moves to the heading that changed with it,
+  // both ways (not on the first render).
+  const shownComingSoon = useRef(false);
+  useEffect(() => {
+    if (shownComingSoon.current === comingSoon) return;
+    shownComingSoon.current = comingSoon;
+    heading.current?.focus();
+  }, [comingSoon]);
+
+  const signInAgain = () => {
+    setFailure(null);
+    // Google's button is set up again while it is visible (it was set up behind the view).
+    if (googleClientId) setGoogleLoad((n) => n + 1);
+  };
+
   const retry = () => {
     const current = failure;
     setFailure(null);
     if (current === "googleUnavailable" || current === "nonceUnavailable") setGoogleLoad((n) => n + 1);
     else if (current === "network" && lastAttempt) void send(lastAttempt);
-    // denied / rate limited: clearing the message is the retry; the Google button (already set up again
-    // with a new nonce) stays to pick an account again.
+    // rate limited: clearing the message is the retry; the Google button (already set up again with a
+    // new nonce) stays to pick an account again.
   };
 
   return (
@@ -172,10 +192,19 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
       <p className="login-brand">
         <Logo size={32} />
       </p>
-      <p className="login-eyebrow">{t("eyebrow")}</p>
+      {comingSoon ? null : <p className="login-eyebrow">{t("eyebrow")}</p>}
       <h1 id="login-title" className="login-headline" ref={heading} tabIndex={-1}>
-        {t("headline")}
+        {comingSoon ? t("comingSoonTitle") : t("headline")}
       </h1>
+
+      {comingSoon ? (
+        <div className="login-coming-soon">
+          <p>{t("comingSoonBody")}</p>
+          <Button variant="secondary" onClick={signInAgain}>
+            {t("otherAccount")}
+          </Button>
+        </div>
+      ) : null}
 
       {reason === "deleted" && !failure ? (
         <p className="login-notice" role="status">
@@ -189,7 +218,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
         </p>
       ) : null}
 
-      <div className="login-actions">
+      <div className="login-actions" hidden={comingSoon}>
         {googleClientId ? (
           <div
             className="login-google"
@@ -225,7 +254,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
         </p>
       ) : null}
 
-      {failure ? (
+      {failure && !comingSoon ? (
         <div className="login-error" role="alert">
           <p>{t(failure === "nonceUnavailable" ? "network" : failure)}</p>
           <Button variant="secondary" onClick={retry}>
@@ -234,7 +263,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
         </div>
       ) : null}
 
-      <p className="login-privacy">{t("privacy")}</p>
+      {comingSoon ? null : <p className="login-privacy">{t("privacy")}</p>}
     </section>
   );
 }

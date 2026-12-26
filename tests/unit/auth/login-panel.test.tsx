@@ -86,14 +86,40 @@ describe("LoginPanel", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows the common rejection with a retry that clears it", async () => {
-    const { onSignedIn, user } = setup({}, [json(403, { error: { code: "access_denied" } })]);
-    await user.click(await screen.findByRole("button", { name: "Fake Google" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("このアカウントではログインできません");
-    expect(onSignedIn).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "再試行" }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "Fake Google" })).toBeInTheDocument();
+  describe("a refused sign-in (INV-0)", () => {
+    for (const status of [401, 403]) {
+      it(`${status}: shows the coming-soon view, and its action goes back to the Google button`, async () => {
+        const { onSignedIn, user } = setup({}, [json(status, { error: { code: "access_denied" } })]);
+        await user.click(await screen.findByRole("button", { name: "Fake Google" }));
+        const heading = await screen.findByRole("heading", { level: 1, name: "Steadum はまもなく公開です" });
+        expect(onSignedIn).not.toHaveBeenCalled();
+        expect(heading).toHaveFocus();
+        expect(screen.getByText("いまは招待制で、公開に向けて準備を進めています。")).toBeVisible();
+        // Not an error: no alert, no retry, and the sign-in screen's own lines are gone.
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(screen.queryByRole("button", { name: "再試行" })).toBeNull();
+        expect(screen.queryByText("本人専用")).toBeNull();
+        expect(screen.queryByText("記録は本人だけが閲覧できます。")).toBeNull();
+        expect(screen.queryByRole("group", { name: "Google でログイン" })).toBeNull();
+        expect(document.querySelector(".login-brand .ui-logo__wordmark")).toHaveTextContent("Steadum");
+
+        await user.click(screen.getByRole("button", { name: "別のアカウントでログイン" }));
+        expect(screen.getByRole("heading", { level: 1, name: "日々の記録を、静かな前進へ。" })).toHaveFocus();
+        expect(screen.queryByRole("button", { name: "別のアカウントでログイン" })).toBeNull();
+        expect(await screen.findByRole("button", { name: "Fake Google" })).toBeVisible();
+        expect(screen.getByRole("group", { name: "Google でログイン" })).toBeVisible();
+        expect(screen.getByText("記録は本人だけが閲覧できます。")).toBeInTheDocument();
+      });
+    }
+
+    it("a development sign-in refused the same way shows the same view and leads back to its button", async () => {
+      const { user } = setup({ devLogin: true, googleClientId: null }, [json(403, { error: { code: "access_denied" } })]);
+      await user.click(screen.getByRole("button", { name: "開発用ログイン" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Steadum はまもなく公開です" })).toHaveFocus();
+      expect(screen.queryByRole("button", { name: "開発用ログイン" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "別のアカウントでログイン" }));
+      expect(screen.getByRole("button", { name: "開発用ログイン" })).toBeVisible();
+    });
   });
 
   it("tells a connection failure apart and retries the same credential", async () => {
@@ -168,11 +194,12 @@ describe("LoginPanel", () => {
     it("sets the button up again with a new nonce after a refusal", async () => {
       const { gis, nonceCalls, user } = setup({}, [json(403, { error: { code: "access_denied" } })]);
       await user.click(await screen.findByRole("button", { name: "Fake Google" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("このアカウントではログインできません");
+      expect(await screen.findByRole("heading", { level: 1, name: "Steadum はまもなく公開です" })).toBeInTheDocument();
       await waitFor(() => expect(nonceCalls).toHaveLength(2));
       await waitFor(() => expect(gis.initialize).toHaveBeenCalledTimes(2));
       const nonces = (gis.initialize as ReturnType<typeof vi.fn>).mock.calls.map(([options]) => (options as { nonce: string }).nonce);
       expect(new Set(nonces).size).toBe(2);
+      await user.click(screen.getByRole("button", { name: "別のアカウントでログイン" }));
       expect(await screen.findByRole("button", { name: "Fake Google" })).toBeInTheDocument();
     });
 

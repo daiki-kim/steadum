@@ -26,7 +26,7 @@ describe("readCatalogFiles", () => {
     expect(files.catalogs.ja).toEqual({
       app: { title: "Steadum" },
       meals: { title: "食事" },
-      workouts: { title: "筋トレ", set: { add: "セットを追加" } },
+      workouts: { title: "ワークアウト", set: { add: "セットを追加" } },
     });
     expect(files.catalogs.en).toEqual({
       app: { title: "Steadum" },

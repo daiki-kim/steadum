@@ -92,7 +92,8 @@ test.describe("Content-Security-Policy", () => {
     const violations = await watchViolations(page);
     await page.goto("/login");
     await page.getByRole("button", { name: "Fake Google" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("このアカウントではログインできません");
+    // The fake token is refused: the coming-soon view (INV-0).
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Steadum はまもなく公開です");
     expect(await violations.events()).toEqual([]);
     expect(violations.consoleErrors).toEqual([]);
   });

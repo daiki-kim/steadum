@@ -35,6 +35,11 @@ COPY --chown=root:root deploy/container/entrypoint.sh /usr/local/bin/steadum-ent
 # Code stays root-owned (read-only to the server); only Next's runtime cache
 # (ISR / fetch cache) is writable.
 RUN mkdir -p .next/cache && chown node:node .next/cache
+# The release tag (vX.Y.Z) of an image built by the release workflow (REL-3);
+# empty for other builds. Read by /api/v1/version. Declared last so the layers
+# above are the same for every tag.
+ARG RELEASE_TAG=""
+ENV RELEASE_TAG=${RELEASE_TAG}
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
