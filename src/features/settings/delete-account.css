@@ -36,8 +36,22 @@
   white-space: nowrap;
 }
 
+/* Google's button (FIX-11), laid out as on /login: GIS sizes its own frame (280px button in a
+   300×44 frame with negative margins), so the group never stretches it to the card's width, the
+   host takes no space until GIS has put something in it, and `hidden` (Google could not be
+   loaded) removes the whole group. */
 .settings-delete__google {
   display: grid;
   gap: 8px;
-  min-height: 44px;
+  justify-items: start;
+  align-content: center;
+  min-height: var(--tap-target);
+}
+
+.settings-delete__google[hidden] {
+  display: none;
+}
+
+.settings-delete__google-button:empty {
+  display: none;
 }

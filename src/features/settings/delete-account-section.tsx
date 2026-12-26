@@ -264,6 +264,9 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
       googleUnavailable: t("reauthGoogleUnavailable"),
       expired: t("expired"),
     };
+    // Google's button is being set up — also again after a refused attempt, whose failure stays shown
+    // meanwhile — and nothing has stopped it (Google unavailable, the session ended).
+    const googleLoading = !googleReady && state.failure !== "googleUnavailable" && state.failure !== "expired";
     body = (
       <div className="settings-field">
         <h3 className="settings-delete__step" ref={stepHeading} tabIndex={-1}>
@@ -280,12 +283,12 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
             className="settings-delete__google"
             role="group"
             aria-label={t("reauthGoogleLabel")}
-            aria-busy={!googleReady && !state.failure ? true : undefined}
+            aria-busy={googleLoading ? true : undefined}
             hidden={state.failure === "googleUnavailable"}
           >
-            {!googleReady && !state.failure ? <span className="ui-field__hint">{t("reauthGoogleLoading")}</span> : null}
+            {googleLoading ? <span className="ui-field__hint">{t("reauthGoogleLoading")}</span> : null}
             {/* GIS owns this node's children; React never renders into it. */}
-            <div ref={googleHost} />
+            <div ref={googleHost} className="settings-delete__google-button" />
           </div>
         ) : null}
         {devLogin ? (

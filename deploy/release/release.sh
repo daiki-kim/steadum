@@ -68,29 +68,8 @@ if [[ $dry_run == 1 ]]; then
   exit 0
 fi
 
-read -r -a ssh <<<"${SSH_CMD:-ssh}"
-read -r -a scp <<<"${SCP_CMD:-scp}"
-target="${PRODUCTION_USER:-ubuntu}@$PRODUCTION_HOST"
-remote_dir="${PRODUCTION_DIR:-/opt/steadum}"
-bundle="$remote_dir/releases/$sha"
 log "pushed $reference"
-
-"${ssh[@]}" "$target" "mkdir -p $(printf '%q' "$bundle")" || die "cannot reach $target"
 bundle_files=()
 while IFS= read -r file; do bundle_files+=("$file"); done < <(release_bundle_files "$root")
-"${scp[@]}" "${bundle_files[@]}" "$target:$bundle/" || die "copying the release bundle failed"
-
-log "deploying $sha on $PRODUCTION_HOST"
-status=0
-remote_env="STEADUM_DIR=$(printf '%q' "$remote_dir")"
-if [[ "${STEADUM_DEPLOY_WITHOUT_APP_DATABASE:-}" == 1 ]]; then
-  remote_env+=" STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1"
-fi
-"${ssh[@]}" "$target" "$remote_env bash $(printf '%q' "$bundle/remote-deploy.sh") $(printf '%q' "$reference") $sha" \
-  || status=$?
-case "$status" in
-  0) ;;
-  3) die "release $sha is live, but installing the backup timer failed (see the output above)" ;;
-  *) die "deploy of $sha failed (exit $status); see the output above for whether it was rolled back" ;;
-esac
+deploy_release "$reference" "$sha" "" "${bundle_files[@]}"
 log "released $sha ($reference)"

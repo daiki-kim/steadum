@@ -111,6 +111,16 @@ release:
 tag:
 	deploy/release/tag.sh "$(VERSION)"
 
+# Deploy the released tag vX.Y.Z (REL-4): resolve it to the digest its GitHub
+# Release recorded (steadum-image.env), check that the digest resolves, then
+# the remote steps of `make release` (bundle of the tagged commit over scp,
+# remote-deploy.sh over ssh: backup, health checks, rollback on failure).
+# Builds nothing. Same environment as `make release` (PRODUCTION_HOST,
+# GHCR_IMAGE, ...). Agents never run this target.
+.PHONY: deploy
+deploy:
+	deploy/release/deploy-tag.sh "$(TAG)"
+
 # The real release / rollback / backup / restore path against a fake
 # "production host" on this machine (local registry, local compose project,
 # ssh/scp replaced by local commands). Heavy, so not part of `verify`.

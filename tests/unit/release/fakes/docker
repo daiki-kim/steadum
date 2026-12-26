@@ -25,6 +25,9 @@
 #   FAKE_DUMP_FAIL         database names whose pg_dump fails
 #   FAKE_DUMP_INCOMPLETE   database names whose dump lacks the end marker
 #   FAKE_BUILD_STATUS      exit status of `docker buildx build`
+#   FAKE_IMAGETOOLS_STATUS exit status of `docker buildx imagetools inspect`
+#   FAKE_IMAGETOOLS_DIGEST digest it reports for --format (default: the
+#                          digest of the inspected repository@sha256:... ref)
 set -euo pipefail
 
 printf 'docker %s | image=%s release=%s\n' "$*" "${STEADUM_IMAGE:-}" "${RELEASE_SHA:-}" >>"$FAKE_LOG"
@@ -125,6 +128,13 @@ case "${1:-}" in
   pull)
     ;;
   buildx)
+    if [[ "${2:-}" == imagetools ]]; then
+      status="${FAKE_IMAGETOOLS_STATUS:-0}"
+      [[ "$status" == 0 ]] || { echo "ERROR: not found" >&2; exit "$status"; }
+      ref="${*: -1}"
+      [[ " $* " != *" --format "* ]] || printf '%s\n' "${FAKE_IMAGETOOLS_DIGEST:-${ref#*@}}"
+      exit 0
+    fi
     status="${FAKE_BUILD_STATUS:-0}"
     [[ "$status" == 0 ]] || exit "$status"
     prev=""

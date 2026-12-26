@@ -153,6 +153,102 @@ for (const width of [390, 1024, 1280]) {
   });
 }
 
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
+const inside = (inner: Box, outer: Box) =>
+  inner.x >= outer.x - 0.5 && inner.y >= outer.y - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5;
+
+/**
+ * Narrow phones (FIX-12): the steps, the day and the today badge never run into each other, nothing
+ * is clipped, the steps keep the tap size and the page does not scroll sideways, on both screens.
+ */
+for (const width of [320, 344, 360]) {
+  test.describe(`${width}px`, () => {
+    test.use({ viewport: { width, height: 700 } });
+
+    for (const locale of ["ja", "en"] as const) {
+      test(`${locale}: the day navigation parts do not overlap or clip on Meals and Workouts, today and on a past day`, async ({ page }) => {
+        const today = await setUp(page, locale);
+        const past = shift(today, -3);
+        for (const path of ["/meals", "/workouts", `/meals/${past}`, `/workouts/${past}`]) {
+          await open(page, path, locale);
+          const nav = dayNav(page, locale);
+          await expect(nav).toBeVisible();
+          const navBox = (await nav.boundingBox())!;
+          const parts: [string, Locator][] = [
+            ["previous", nav.locator(".ui-daynav__step").first()],
+            ["day", nav.locator("time")],
+            ["next", nav.locator(".ui-daynav__step").last()],
+          ];
+          if (!path.includes(past)) parts.push(["badge", nav.locator(".ui-daynav__badge")]);
+          const measured: [string, Box][] = [];
+          for (const [name, part] of parts) {
+            await expect(part, `${path} ${name}`).toBeVisible();
+            const box = (await part.boundingBox())!;
+            expect(inside(box, navBox), `${path} ${name} inside the bar: ${JSON.stringify(box)} in ${JSON.stringify(navBox)}`).toBe(true);
+            const size = await part.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+            expect(size.scroll, `${path} ${name} not clipped`).toBeLessThanOrEqual(size.client);
+            measured.push([name, box]);
+          }
+          for (let i = 0; i < measured.length; i++)
+            for (let j = i + 1; j < measured.length; j++)
+              expect(overlaps(measured[i]![1], measured[j]![1]), `${path}: ${measured[i]![0]} ${JSON.stringify(measured[i]![1])} vs ${measured[j]![0]} ${JSON.stringify(measured[j]![1])}`).toBe(false);
+          // The day text itself stays inside its own block (it ran into the previous step, FIX-12).
+          const date = (await nav.locator(".ui-daynav__date").boundingBox())!;
+          expect(inside(measured[1]![1], date), `${path} day inside its block`).toBe(true);
+          for (const step of [measured[0]![1], measured[2]![1]]) expect(step.height).toBeGreaterThanOrEqual(44);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
+      });
+    }
+  });
+}
+
+/**
+ * The form of the bar (FIX-12): below 420px of bar content the day sits on its own row above the two steps,
+ * which share the row; from 420px the steps flank the day on one row. Pinned on both sides of the
+ * breakpoint (467/468px viewports: 16px page padding and 8px bar padding each side) and on PC.
+ */
+for (const [width, stacked] of [
+  [320, true],
+  [390, true],
+  [467, true],
+  [468, false],
+  [1024, false],
+  [1280, false],
+] as const) {
+  test.describe(`${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    for (const locale of ["ja", "en"] as const) {
+      test(`${locale}: the bar is ${stacked ? "stacked (day above the steps)" : "one row"}`, async ({ page }) => {
+        await setUp(page, locale);
+        await open(page, "/workouts", locale);
+        const nav = dayNav(page, locale);
+        const content = await nav.evaluate((el) => el.clientWidth - 16);
+        if (width === 467 || width === 468) expect(content).toBe(width === 467 ? 419 : 420);
+        const [, previous, date, next] = await boxes(nav);
+        const time = (await nav.locator("time").boundingBox())!;
+        expect(Math.abs(previous!.y - next!.y)).toBeLessThan(1);
+        if (stacked) {
+          expect(time.y + time.height).toBeLessThanOrEqual(previous!.y);
+          expect(date!.y + date!.height).toBeLessThanOrEqual(previous!.y);
+          // The two steps share the row edge to edge.
+          const bar = (await nav.locator(".ui-daynav__bar").boundingBox())!;
+          expect(Math.abs(previous!.x - bar.x)).toBeLessThan(1);
+          expect(Math.abs(next!.x + next!.width - (bar.x + bar.width))).toBeLessThan(1);
+          expect(Math.abs(previous!.width - next!.width)).toBeLessThan(1);
+        } else {
+          expect(time.x).toBeGreaterThanOrEqual(previous!.x + previous!.width);
+          expect(time.x + time.width).toBeLessThanOrEqual(next!.x);
+          expect(time.y).toBeLessThan(previous!.y + previous!.height);
+          expect(time.y + time.height).toBeGreaterThan(previous!.y);
+        }
+      });
+    }
+  });
+}
+
 for (const locale of ["ja", "en"] as const) {
   const copy = COPY[locale];
 
