@@ -285,7 +285,7 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
           >
             {!googleReady && !state.failure ? <span className="ui-field__hint">{t("reauthGoogleLoading")}</span> : null}
             {/* GIS owns this node's children; React never renders into it. */}
-            <div ref={googleHost} />
+            <div ref={googleHost} className="settings-delete__google-button" />
           </div>
         ) : null}
         {devLogin ? (

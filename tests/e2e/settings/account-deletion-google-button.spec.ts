@@ -1,0 +1,156 @@
+import type { Page } from "@playwright/test";
+import postgres from "postgres";
+
+import { adminUrl } from "../../support/test-database";
+import { expect, test } from "../fixtures";
+import { signIn } from "../support/login";
+
+/**
+ * The Google button of the withdrawal re-authentication (FIX-11) is shown whole.
+ *
+ * Google's script is replaced by a fake that builds what the real one builds
+ * after its button frame has reported its size (client `renderButton` and the
+ * button frame's resize command, accounts.google.com/gsi): a relatively
+ * positioned wrapper holding a 300×44 frame with -2px / -10px margins, around a
+ * 280×40 pill. The frame's box must lie inside the card, inside every ancestor
+ * that clips, inside the viewport once scrolled to, and nothing on the page may
+ * cover any part of it.
+ */
+
+const GIS = "https://accounts.google.com/gsi/client";
+
+let sql: postgres.Sql;
+
+test.beforeAll(() => {
+  const url = new URL(adminUrl());
+  url.pathname = `/${process.env.E2E_DATABASE_NAME}`;
+  sql = postgres(url.toString(), { max: 2, onnotice: () => {} });
+});
+
+test.afterAll(async () => {
+  await sql.end();
+});
+
+async function fakeGoogleFrame(page: Page) {
+  await page.route(GIS, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { id: {
+        initialize() {},
+        renderButton(host) {
+          const wrapper = document.createElement("div");
+          wrapper.style.position = "relative";
+          const frame = document.createElement("div");
+          frame.setAttribute("data-testid", "gis-frame");
+          Object.assign(frame.style, { display: "block", position: "relative", top: "0", left: "0", width: "300px", height: "44px", margin: "-2px -10px", padding: "2px 10px" });
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.textContent = "Fake Google";
+          Object.assign(pill.style, { display: "block", width: "280px", height: "40px", margin: "0", padding: "0", border: "0", borderRadius: "20px", boxSizing: "border-box" });
+          frame.append(pill);
+          wrapper.append(frame);
+          host.append(wrapper);
+        },
+      } } };`,
+    }),
+  );
+}
+
+type Geometry = {
+  frame: { x: number; y: number; width: number; height: number };
+  viewport: { width: number; height: number };
+  clippedBy: string[];
+  outsideCard: boolean;
+  covered: string[];
+};
+
+/** Where the frame is, which clipping ancestors cut it, and what is painted over it at its corners and centre. */
+async function frameGeometry(page: Page): Promise<Geometry> {
+  return page.getByTestId("gis-frame").evaluate((frame) => {
+    const box = frame.getBoundingClientRect();
+    const clippedBy: string[] = [];
+    for (let e = frame.parentElement; e; e = e.parentElement) {
+      const style = getComputedStyle(e);
+      if (style.overflowX === "visible" && style.overflowY === "visible" && style.clipPath === "none" && style.contain.indexOf("paint") === -1) continue;
+      const r = e.getBoundingClientRect();
+      const inside = box.left >= r.left - 0.5 && box.right <= r.right + 0.5 && box.top >= r.top - 0.5 && box.bottom <= r.bottom + 0.5;
+      if (!inside) clippedBy.push(`${e.tagName.toLowerCase()}.${e.className}`);
+    }
+    const card = frame.closest("[data-testid=account-deletion]")!.getBoundingClientRect();
+    const outsideCard = box.left < card.left || box.right > card.right || box.top < card.top || box.bottom > card.bottom;
+    const covered: string[] = [];
+    const points: [number, number][] = [
+      [box.left + 1, box.top + 1],
+      [box.right - 1, box.top + 1],
+      [box.left + 1, box.bottom - 1],
+      [box.right - 1, box.bottom - 1],
+      [box.left + box.width / 2, box.top + box.height / 2],
+    ];
+    for (const [x, y] of points) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !frame.contains(hit)) covered.push(`${Math.round(x)},${Math.round(y)}: ${hit ? hit.tagName.toLowerCase() + "." + hit.className : "nothing"}`);
+    }
+    return {
+      frame: { x: box.x, y: box.y, width: box.width, height: box.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      clippedBy,
+      outsideCard,
+      covered,
+    };
+  });
+}
+
+for (const locale of ["ja", "en"] as const) {
+  for (const width of [390, 1280]) {
+    test(`the whole Google button is visible in the re-authentication step (${locale}, ${width}px)`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await fakeGoogleFrame(page);
+      const me = await signIn(context);
+      if (locale === "en") {
+        await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
+        await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
+      }
+      await page.goto("/settings");
+      const card = page.getByRole("region", { name: locale === "ja" ? "退会" : "Delete account" });
+      await card.getByRole("button", { name: locale === "ja" ? "退会の手続きを始める" : "Start account deletion" }).click();
+      const group = card.getByRole("group", { name: locale === "ja" ? "Google で本人確認" : "Confirm with Google" });
+      await expect(group).not.toHaveAttribute("aria-busy", "true");
+      const pill = card.getByRole("button", { name: "Fake Google" });
+      await expect(pill).toBeVisible();
+      await page.getByTestId("gis-frame").scrollIntoViewIfNeeded();
+
+      const geometry = await frameGeometry(page);
+      expect(geometry.frame.width).toBe(300);
+      expect(geometry.frame.height).toBe(44);
+      expect(geometry.clippedBy).toEqual([]);
+      expect(geometry.outsideCard).toBe(false);
+      expect(geometry.covered).toEqual([]);
+      expect(geometry.frame.x).toBeGreaterThanOrEqual(0);
+      expect(geometry.frame.y).toBeGreaterThanOrEqual(0);
+      expect(geometry.frame.x + geometry.frame.width).toBeLessThanOrEqual(geometry.viewport.width);
+      expect(geometry.frame.y + geometry.frame.height).toBeLessThanOrEqual(geometry.viewport.height);
+
+      // The button keeps Google's own width: the group does not stretch it to the card.
+      const host = await group.evaluate((g) => (g.lastElementChild as HTMLElement).getBoundingClientRect().width);
+      expect(host).toBe(280);
+      // The text under it starts below the frame (the frame's negative margins pull nothing over it).
+      const below = await group.evaluate((g) => {
+        let next = g.nextElementSibling as HTMLElement | null;
+        while (next && next.getBoundingClientRect().height === 0) next = next.nextElementSibling as HTMLElement | null;
+        return next ? next.getBoundingClientRect().top : Infinity;
+      });
+      expect(below).toBeGreaterThanOrEqual(geometry.frame.y + geometry.frame.height);
+    });
+  }
+}
+
+test("a Google sign-in that cannot be loaded leaves no empty button space", async ({ page, context }) => {
+  await page.route(GIS, (route) => route.abort("internetdisconnected"));
+  await signIn(context);
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "退会" });
+  await card.getByRole("button", { name: "退会の手続きを始める" }).click();
+  await expect(card.getByText("Google ログインを読み込めませんでした(通信を確認して再試行してください)。")).toBeVisible();
+  const box = await card.locator(".settings-delete__google").boundingBox();
+  expect(box).toBeNull();
+});
