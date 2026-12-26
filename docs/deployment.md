@@ -122,7 +122,11 @@ The GitHub Release holds:
 $ gh release download v1.4.0 --pattern steadum-image.env --output -
 ```
 
-The workflow has no default permissions; its job gets only `contents: write` (the release) and `packages: write` (the push), and it uses only the workflow's own `GITHUB_TOKEN`. No secret is stored in GitHub. Actions are pinned by commit SHA and the BuildKit image by digest. One release runs at a time.
+The workflow has no default permissions; its job gets only `contents: write` (the release) and `packages: write` (the push), and it uses only the workflow's own `GITHUB_TOKEN`. No secret is stored in GitHub. Actions are pinned by commit SHA and the BuildKit image by digest. Runs are grouped per tag: a second run of the same tag waits for the first, and tags pushed in a row each get their own run and release.
+
+The main-branch check runs from the tagged commit's own workflow and scripts, so it stops mistakes, not misuse: a tag on a commit off `main` that edits `ci-release.sh` or the workflow would skip it. Restrict who can create release tags with a tag ruleset: on GitHub, "Settings", "Rules", "Rulesets", "New tag ruleset", target `refs/tags/v*` (include pattern `v*`), enable "Restrict creations", "Restrict updates" and "Restrict deletions", and add only the repository admin role to the bypass list. Then only admins can push, move or delete a `v*` tag (delete one after a failed run as an admin).
+
+`:<sha>` is a moving tag: a later `make release` of the same commit pushes `<repository>:<sha>` again, built without the release tag, and it then points at that image (reporting `"tag":null`). `:vX.Y.Z`, the digest in the release notes and `steadum-image.env` keep pointing at the tagged image; deploy a release by its digest, never by `:<sha>`.
 
 If the GHCR package `steadum` already exists (pushed before with a personal token by `make release`), give the repository write access to it once, or the push is denied: on GitHub, open the package, then "Package settings", "Manage Actions access", add the repository with the "Write" role. A package created by the workflow is linked to the repository and private; log in on the host to pull it.
 

@@ -398,8 +398,8 @@ describe("the release workflow (.github/workflows/release.yml)", () => {
     expect(workflow).not.toMatch(/make |npm|npx|playwright|vitest/);
   });
 
-  it("never runs two releases at once", () => {
-    expect(workflow).toMatch(/^concurrency:\n {2}group: release\n {2}cancel-in-progress: false$/m);
+  it("never runs the same tag twice at once, and never drops a tag pushed while another runs", () => {
+    expect(workflow).toMatch(/^concurrency:\n {2}group: release-\$\{\{ github\.ref_name \}\}\n {2}cancel-in-progress: false$/m);
   });
 });
 

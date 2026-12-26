@@ -13,8 +13,11 @@ on:
 
 permissions: {}
 
+# One run per tag: a rerun of the same tag waits for the running one, and
+# several tags pushed in a row each get their own run (a shared group would
+# keep only one pending run and drop the others).
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:

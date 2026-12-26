@@ -16,7 +16,9 @@
 # Environment: GHCR_IMAGE (lower-case repository, no tag) and GITHUB_SHA are
 # required; gh reads GH_TOKEN and GH_REPO. MAIN_REF overrides the main branch
 # ref (default refs/remotes/origin/main). The registry login happens before.
-# Never deploys and needs no production secret.
+# Never deploys and needs no production secret. The checks run from the
+# tagged commit's own copy of this script, so they stop mistakes, not misuse;
+# a tag ruleset restricts who may create v* tags (docs/deployment.md).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
