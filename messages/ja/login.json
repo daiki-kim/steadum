@@ -8,7 +8,7 @@
   "devLoginHint": "開発環境のみ: 許可リストの最初のアドレスでログイン",
   "expired": "有効期限が切れたため、もう一度ログインしてください。",
   "comingSoonTitle": "Steadum はまもなく公開です",
-  "comingSoonBody": "いまは招待制で、公開に向けて準備を進めています。",
+  "comingSoonBody": "いまは招待制で、<phrase>公開に向けて準備を進めています。</phrase>",
   "otherAccount": "別のアカウントでログイン",
   "network": "サーバーに接続できませんでした(通信を確認して再試行してください)。",
   "rateLimited": "試行回数が多すぎます(しばらく待って再試行してください)。",

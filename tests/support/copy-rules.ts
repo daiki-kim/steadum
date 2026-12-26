@@ -9,7 +9,8 @@
  *   sentence ends.
  */
 export function isMultiSentence(text: string): boolean {
-  const flat = text.replace(/\s+/g, " ").trim();
+  // Rich-text tags (`<phrase>…</phrase>`) are markup, not text: 「。</phrase>」 ends one sentence (UI-10).
+  const flat = text.replace(/<\/?[A-Za-z][A-Za-z0-9]*>/g, "").replace(/\s+/g, " ").trim();
   if (/。\s*\S/.test(flat)) return true;
   const withoutAbbreviations = flat.replace(/\b(e\.g|i\.e|etc|vs)\./g, "$1");
   return /[.!?]\s+["“(]?[A-Z]/.test(withoutAbbreviations);

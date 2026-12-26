@@ -94,7 +94,8 @@ describe("LoginPanel", () => {
         const heading = await screen.findByRole("heading", { level: 1, name: "Steadum はまもなく公開です" });
         expect(onSignedIn).not.toHaveBeenCalled();
         expect(heading).toHaveFocus();
-        expect(screen.getByText("いまは招待制で、公開に向けて準備を進めています。")).toBeVisible();
+        // One paragraph, its second phrase in a span of its own (UI-10).
+        expect(screen.getByText((_, node) => node?.tagName === "P" && node.textContent === "いまは招待制で、公開に向けて準備を進めています。")).toBeVisible();
         // Not an error: no alert, no retry, and the sign-in screen's own lines are gone.
         expect(screen.queryByRole("alert")).toBeNull();
         expect(screen.queryByRole("button", { name: "再試行" })).toBeNull();
