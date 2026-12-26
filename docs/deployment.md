@@ -93,10 +93,38 @@ After a release:
 
 ```sh
 $ curl -sS https://example.com/api/v1/health/ready     # {"status":"ready"}
-$ curl -sS https://example.com/api/v1/version          # {"release":"<the released sha>"}
+$ curl -sS https://example.com/api/v1/version          # {"release":"<the released sha>","tag":null}
 ```
 
 Then sign in with Google in a private browser window and check the browser console for Content Security Policy errors.
+
+`/api/v1/version` reports the commit as `release` and, for an image built by the release workflow below, its release tag as `tag` (`"v1.4.0"`); an image built by `make release` reports `"tag":null`. The deploy checks accept only these two forms.
+
+## Tagged releases (GitHub Actions)
+
+Pushing a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` on a GitHub-hosted runner. It builds the same linux/amd64 image as `make release` (`deploy/release/build-image.sh`, with the tag baked in as `RELEASE_TAG`), pushes `ghcr.io/<owner>/steadum:vX.Y.Z` and `:<sha>`, and creates a GitHub Release. It deploys nothing and is not a quality gate: run `make verify` locally before tagging.
+
+```sh
+$ git switch main && git pull --ff-only
+$ make tag VERSION=1.4.0                            # creates and pushes the annotated tag v1.4.0 on HEAD
+```
+
+`make tag` (`deploy/release/tag.sh`) refuses, creating no tag, unless `VERSION` is `X.Y.Z` (a leading `v` is accepted; no pre-release suffix), the working tree is clean, `HEAD` is `origin/main` after a fetch, the tag exists neither locally nor on `origin`, and the version is newer than every `vX.Y.Z` tag. The plain git equivalent is `git tag -a v1.4.0 -m v1.4.0 && git push origin refs/tags/v1.4.0`.
+
+The workflow (`deploy/release/ci-release.sh`) refuses, before building, a tag that is not `vX.Y.Z`, whose commit is not on `main` or is not the checked-out commit, that is not newer than an earlier release tag on `main`, or whose GitHub Release already exists (tag a new version instead of rebuilding one). A failed run creates no release; delete the tag (`git push origin :refs/tags/v1.4.0` and `git tag -d v1.4.0`) before tagging that version again.
+
+The GitHub Release holds:
+
+- the notes: the image tags, digest, digest-pinned reference and commit, then the commits since the previous release tag grouped by conventional commit type (breaking changes, features, fixes, performance, other; merges left out; every commit for the first release);
+- the asset `steadum-image.env` with `RELEASE_TAG`, `RELEASE_SHA` and the digest-pinned `STEADUM_IMAGE`, the record that resolves a tag to its digest.
+
+```sh
+$ gh release download v1.4.0 --pattern steadum-image.env --output -
+```
+
+The workflow has no default permissions; its job gets only `contents: write` (the release) and `packages: write` (the push), and it uses only the workflow's own `GITHUB_TOKEN`. No secret is stored in GitHub. Actions are pinned by commit SHA and the BuildKit image by digest. One release runs at a time.
+
+If the GHCR package `steadum` already exists (pushed before with a personal token by `make release`), give the repository write access to it once, or the push is denied: on GitHub, open the package, then "Package settings", "Manage Actions access", add the repository with the "Write" role. A package created by the workflow is linked to the repository and private; log in on the host to pull it.
 
 ## Cutover from the pre-rebuild app
 

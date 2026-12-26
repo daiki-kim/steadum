@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fake `gh` for tests/unit/release (REL-3): records every call in $FAKE_LOG.
+#   FAKE_GH_RELEASE_EXISTS=1  `gh release view` finds the release
+#   FAKE_GH_CREATE_STATUS     exit status of `gh release create`
+# `gh release create` copies its --notes-file to $FAKE_LOG.notes and its
+# *.env asset to $FAKE_LOG.asset.
+set -euo pipefail
+
+printf 'gh %s\n' "$*" >>"$FAKE_LOG"
+
+case "${1:-} ${2:-}" in
+  "release view")
+    [[ "${FAKE_GH_RELEASE_EXISTS:-0}" == 1 ]] || { echo "release not found" >&2; exit 1; }
+    ;;
+  "release create")
+    prev=""
+    for arg in "$@"; do
+      if [[ "$prev" == --notes-file ]]; then cp "$arg" "$FAKE_LOG.notes"; fi
+      case "$arg" in *.env) cp "$arg" "$FAKE_LOG.asset" ;; esac
+      prev="$arg"
+    done
+    exit "${FAKE_GH_CREATE_STATUS:-0}"
+    ;;
+  *)
+    exit 0
+    ;;
+esac

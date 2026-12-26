@@ -91,7 +91,7 @@ An account that is not in the allow list is refused. Account deletion in Setting
 
 ## Tests
 
-Run `make verify` before you open a pull request. It is the only gate; there is no CI.
+Run `make verify` before you open a pull request. It is the only gate; there is no CI. The only GitHub Actions workflow builds tagged releases ([deployment.md](deployment.md#tagged-releases-github-actions)).
 
 - Integration and E2E runs each create their own database (`steadum_t_<pid>_<rand>`), apply `db/migrations` and the seed, and drop it at the end (`tests/support/test-database.ts`). Databases left behind by a crashed run are removed by the next run. Several checkouts can run `make verify` at the same time.
 - Inside one run, all integration test files share that database and run in parallel. Connect with `getTestDb()` from `tests/support/db.ts`, create owners and addresses with `uniqueTestId()` / `uniqueTestEmail()`, and scope every assertion to your own owner. Treat the seed data as read-only.

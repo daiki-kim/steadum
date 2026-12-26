@@ -1,0 +1,53 @@
+# Tag-driven release build (REL-3). Pushing a tag vX.Y.Z on a commit of main
+# builds the linux/amd64 production image on a GitHub-hosted runner, pushes
+# ghcr.io/<owner>/steadum:vX.Y.Z and :<sha> with this workflow's own token, and
+# creates the GitHub Release (notes and the pushed digest). It deploys nothing
+# and holds no production secret. It is not a quality gate: the local verify
+# target stays the only one. See docs/deployment.md, "Tagged releases".
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up BuildKit
+        run: >-
+          docker buildx create --use --name steadum --driver docker-container
+          --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+
+      - name: Log in to GHCR
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build, push and create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          GHCR_IMAGE="ghcr.io/$owner/steadum" deploy/release/ci-release.sh "$GITHUB_REF_NAME"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
