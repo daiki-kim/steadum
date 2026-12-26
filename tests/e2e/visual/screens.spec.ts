@@ -142,7 +142,7 @@ for (const size of WIDTHS) {
         await seedOwner(page, context, locale);
         await page.goto("/workouts");
         // The area nav (UX-1) above the day, the seeded session and template on the fixed day.
-        await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "筋トレのメニュー" })).toBeVisible();
+        await expect(page.getByRole("navigation", { name: locale === "en" ? "Workout sections" : "ワークアウトのメニュー" })).toBeVisible();
         await expect(page.locator(".wk-day__list .ui-list-row").first()).toBeVisible();
         await expect(page.locator(".wk-day__start .ui-list-row").first()).toBeVisible();
         // The shared day navigation (UX-11) on the fixed day, as today.

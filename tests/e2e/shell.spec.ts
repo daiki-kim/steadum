@@ -6,7 +6,7 @@ import { signIn } from "./support/login";
 
 const areas = [
   { path: "/today", ja: "今日", en: "Today" },
-  { path: "/workouts", ja: "筋トレ", en: "Workouts" },
+  { path: "/workouts", ja: "ワークアウト", en: "Workouts" },
   { path: "/meals", ja: "食事", en: "Meals" },
   { path: "/progress", ja: "進捗", en: "Progress" },
   { path: "/settings", ja: "設定", en: "Settings" },
@@ -114,6 +114,43 @@ test("mobile uses the bottom navigation, 1024px and wider the sidebar", async ({
   await expect(page.locator(".ui-sidebar")).toBeVisible();
   await expect(page.locator(".ui-bottom-nav")).toBeHidden();
 });
+
+// The workout area's ja label grew from 筋トレ to ワークアウト (WK-1): every
+// navigation label stays on one line inside its link, in both languages.
+for (const locale of ["ja", "en"] as const) {
+  test(`navigation labels fit their links at 390px and 1280px (${locale})`, async ({ page }) => {
+    if (locale === "en") {
+      await page.goto("/settings");
+      await page.getByRole("radio", { name: "English" }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    }
+    const nav = page.getByRole("navigation", { name: locale === "en" ? "Main navigation" : "メインナビゲーション" });
+    for (const viewport of [mobile, desktop]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/workouts");
+      const workouts = nav.getByRole("link", { name: locale === "en" ? "Workouts" : "ワークアウト" });
+      await expect(workouts).toBeVisible();
+      await expect(workouts).toHaveAttribute("aria-current", "page");
+      const links = await nav.getByRole("link").all();
+      expect(links).toHaveLength(5);
+      for (const link of links) {
+        const fit = await link.evaluate((el) => {
+          const label = el.querySelector("span")!;
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
+          const box = el.getBoundingClientRect();
+          const text = label.getBoundingClientRect();
+          const inside = text.left >= box.left - 0.5 && text.right <= box.right + 0.5;
+          return { overflow: el.scrollWidth - el.clientWidth, lines: lines.size, inside, text: label.textContent };
+        });
+        expect(fit.overflow, `${fit.text} at ${viewport.width}px`).toBeLessThanOrEqual(0);
+        expect(fit.lines, `${fit.text} at ${viewport.width}px`).toBe(1);
+        expect(fit.inside, `${fit.text} at ${viewport.width}px`).toBe(true);
+      }
+    }
+  });
+}
 
 test("navigation links and the logo are at least 44px tap targets", async ({ page }) => {
   for (const viewport of [mobile, desktop]) {

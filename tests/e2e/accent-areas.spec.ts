@@ -58,7 +58,7 @@ for (const viewport of [
 
     await page.goto("/workouts");
     const currentWorkout = mainNav(page).locator('a[aria-current="page"]');
-    await expect(currentWorkout).toHaveText("筋トレ");
+    await expect(currentWorkout).toHaveText("ワークアウト");
     expect((await style(currentWorkout)).color).toBe(GREEN);
     expect(await accentOf(page.locator("main h1"))).toBe("#5fb88d");
   });

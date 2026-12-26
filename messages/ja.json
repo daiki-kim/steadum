@@ -1,11 +1,11 @@
 {
   "app": {
     "title": "Steadum",
-    "description": "筋トレ・食事・体組成をすばやく記録して推移を振り返る"
+    "description": "ワークアウト・食事・体組成をすばやく記録して推移を振り返る"
   },
   "nav": {
     "today": "今日",
-    "workouts": "筋トレ",
+    "workouts": "ワークアウト",
     "meals": "食事",
     "progress": "進捗",
     "settings": "設定",
@@ -20,7 +20,7 @@
       "title": "今日"
     },
     "workouts": {
-      "title": "筋トレ"
+      "title": "ワークアウト"
     },
     "progress": {
       "title": "進捗",

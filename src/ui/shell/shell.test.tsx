@@ -56,7 +56,7 @@ describe("AppShell", () => {
     for (const nav of navs) {
       const links = within(nav).getAllByRole("link");
       expect(links.map((link) => link.getAttribute("href"))).toEqual(["/today", "/workouts", "/meals", "/progress", "/settings"]);
-      expect(links.map((link) => link.textContent)).toEqual(["今日", "筋トレ", "食事", "進捗", "設定"]);
+      expect(links.map((link) => link.textContent)).toEqual(["今日", "ワークアウト", "食事", "進捗", "設定"]);
       for (const link of links) expect(link).toHaveClass("ui-nav__link");
     }
   });

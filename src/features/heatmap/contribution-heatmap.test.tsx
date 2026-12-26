@@ -60,7 +60,7 @@ describe("ContributionHeatmap", () => {
     const tabbable = grid().querySelectorAll('a[tabindex="0"]');
     expect(tabbable).toHaveLength(1);
     expect(tabbable[0]).toBe(cell(TODAY));
-    expect(grid()).toHaveAccessibleName("筋トレの継続(直近 53 週)");
+    expect(grid()).toHaveAccessibleName("ワークアウトの継続(直近 53 週)");
     expect(grid()).toHaveAccessibleDescription(/矢印キーで日を移動/);
   });
 

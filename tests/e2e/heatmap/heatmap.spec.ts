@@ -315,7 +315,7 @@ test.describe("/progress 継続マップ", () => {
   test("empty maps say what to record next; in English too", async ({ page }) => {
     const { userId } = await signIn(page.context());
     await page.goto("/progress");
-    await expect(map(page, "workouts").getByRole("link", { name: "筋トレを記録する" })).toHaveAttribute("href", "/workouts");
+    await expect(map(page, "workouts").getByRole("link", { name: "ワークアウトを記録する" })).toHaveAttribute("href", "/workouts");
     await expect(map(page, "meals").getByRole("link", { name: "食事を記録する" })).toHaveAttribute("href", "/meals");
 
     await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
