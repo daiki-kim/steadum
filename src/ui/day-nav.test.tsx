@@ -24,6 +24,18 @@ describe("DayNav (UX-11)", () => {
     expect(screen.queryByRole("link", { name: "今日へ" })).toBeNull();
   });
 
+  it("marks which step is which, so a narrow bar can put the day above them (FIX-12)", () => {
+    const { unmount } = renderWithIntl(<DayNav date="2026-06-15" previous="2026-06-14" next={null} isToday href={href} todayHref={null} />);
+    const nav = screen.getByRole("navigation", { name: "日付の移動" });
+    expect(within(nav).getByRole("link", { name: /^前の日/ }).classList.contains("ui-daynav__step--previous")).toBe(true);
+    expect(within(nav).getByRole("button", { name: "次の日" }).classList.contains("ui-daynav__step--next")).toBe(true);
+    unmount();
+    renderWithIntl(<DayNav date="2026-06-10" previous="2026-06-09" next="2026-06-11" isToday={false} href={href} todayHref="/area" />);
+    const past = screen.getByRole("navigation", { name: "日付の移動" });
+    expect(within(past).getByRole("link", { name: /^次の日/ }).classList.contains("ui-daynav__step--next")).toBe(true);
+    expect(within(past).getByRole("link", { name: /^次の日/ }).classList.contains("ui-daynav__step--previous")).toBe(false);
+  });
+
   it("on a past day: next is a link labelled with its date, no badge, and a way back to today", () => {
     renderWithIntl(<DayNav date="2026-06-10" previous="2026-06-09" next="2026-06-11" isToday={false} href={href} todayHref="/area" />);
     const nav = screen.getByRole("navigation", { name: "日付の移動" });

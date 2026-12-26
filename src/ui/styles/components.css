@@ -509,13 +509,17 @@ textarea {
  * After the button rules, so the narrower steps on a phone win over the button's padding.
  */
 .ui-daynav {
+  container: ui-daynav / inline-size;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.ui-daynav__bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-low);
 }
 
 .ui-daynav__date {
@@ -562,6 +566,33 @@ textarea {
 @media (max-width: 1023.98px) {
   .ui-daynav__step {
     padding-inline: 10px;
+  }
+}
+
+/*
+ * Too narrow for the steps and the day on one row (FIX-12: the day ran into "Previous day" at 320px
+ * in ja and at 390px in en): the day takes its own row above the two steps, which share the width.
+ * One width for both languages, so a screen keeps one form whatever the language; it is the longest
+ * one-row content (en, phone padding) plus a margin for font rendering.
+ */
+@container ui-daynav (max-width: 419.98px) {
+  .ui-daynav__bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "date date"
+      "previous next";
+  }
+
+  .ui-daynav__date {
+    grid-area: date;
+  }
+
+  .ui-daynav__step--previous {
+    grid-area: previous;
+  }
+
+  .ui-daynav__step--next {
+    grid-area: next;
   }
 }
 
