@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { waitForLayoutSettled } from "./support/layout";
+import { waitForLayoutSettled, waitForTodayLoaded } from "./support/layout";
 import { signIn } from "./support/login";
 
 /**
@@ -223,7 +223,9 @@ for (const width of [390, 1024, 1280]) {
           await expect(layout, path).toHaveCount(1);
           const groups = layout.locator("> *");
           await expect(groups.first(), path).toBeVisible();
-          await waitForLayoutSettled(page);
+          // Today's cards load their own data; its groups are measured once every card has (TEST-1).
+          if (path === "/today") await waitForTodayLoaded(page);
+          else await waitForLayoutSettled(page);
           expect(await layout.evaluate((el) => getComputedStyle(el).display), path).toBe("grid");
           // The last group (across the page) starts 32px under the lowest of the groups above it, at every width.
           const count = await groups.count();
@@ -286,7 +288,9 @@ for (const locale of ["ja", "en"] as const) {
         }
         const fields = page.locator(grid);
         await expect(fields).toBeVisible();
-        await waitForLayoutSettled(page);
+        // On Today the body card shares its row with cards that load later (TEST-1).
+        if (path === "/today") await waitForTodayLoaded(page);
+        else await waitForLayoutSettled(page);
         expect(await fieldsPerRow(fields)).toBe(perRow);
         // Two a row only where each input still has room.
         for (const input of await fields.locator("input").all()) expect((await box(input)).width).toBeGreaterThanOrEqual(perRow === 2 ? 100 : 160);

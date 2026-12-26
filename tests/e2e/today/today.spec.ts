@@ -177,7 +177,7 @@ test.describe("spec 5.1 contents", () => {
     // UX-5: no shortcut cards (the navigation already links every area).
     await expect(page.getByRole("navigation", { name: "ショートカット" })).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("link", { name: /^進捗/ })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "食事の継続" })).toBeVisible();
     await expect(page.getByText("AI", { exact: false })).toHaveCount(0);
   });
@@ -483,7 +483,7 @@ test.describe("mobile (390px)", () => {
   test("the start and log actions sit within thumb reach above the bottom navigation; the goal and maps are not on the first screen; nothing scrolls sideways", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/today");
-    await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
     // The layout is measured once every card has loaded (FIX-3).
     await waitForTodayLoaded(page);
     const nav = (await page.locator(".ui-bottom-nav").boundingBox())!;
@@ -518,7 +518,7 @@ test.describe("mobile (390px)", () => {
   test("a control reached with Tab is scrolled clear of the fixed action bar", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/today");
-    await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
     // The empty maps' "Log a workout" / "Log a meal" links sit low on the page.
     const targets = page.locator(".td-maps a");
     await expect(targets.first()).toBeVisible();
@@ -613,7 +613,7 @@ test.describe("desktop (1280px)", () => {
       await signIn(context);
       await page.goto("/today");
       await expect(goal(page)).toContainText("進行中の目標はありません");
-      await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
       await expectInRightColumn();
 
       // An active goal (tall) on a day whose left cards are still the tall empty states.
@@ -632,7 +632,7 @@ test.describe("desktop (1280px)", () => {
       await page.goto("/today");
       await expect(goal(page).getByTestId("goal-series-body-fat")).toBeVisible();
       await expect(page.locator('#main a[href^="/workouts/sessions/"]').first()).toBeVisible();
-      await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
       await page.waitForTimeout(300);
       const main = (await page.locator(".td-column--main").boundingBox())!;
       const side = (await body(page).boundingBox())!;
@@ -650,7 +650,7 @@ test.describe("desktop (1280px)", () => {
   test("the actions show a focus outline when reached with Tab", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/today");
-    await expect(page.getByRole("heading", { name: "筋トレの継続" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
     const wanted = ["空のセッションを開始", "食事を記録"];
     const outlines = new Map<string, string>();
     for (let i = 0; i < 120 && outlines.size < wanted.length; i++) {

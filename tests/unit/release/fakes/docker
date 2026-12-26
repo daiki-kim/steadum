@@ -5,6 +5,9 @@
 #   FAKE_CONFIG_STATUS     exit status of `docker compose ... config`
 #   FAKE_BAD_IMAGE         `compose up` fails while STEADUM_IMAGE is this ref
 #   FAKE_APP_RELEASE       release reported by the app (default $RELEASE_SHA)
+#   FAKE_APP_TAG           tag reported by the app (JSON, default null)
+#   FAKE_APP_VERSION_BODY  the whole /api/v1/version body; @RELEASE@ is
+#                          replaced by the release (overrides the two above)
 #   FAKE_RUNNING           services with a running container ("db app caddy")
 #   FAKE_STOPPED           services with a stopped container
 #   FAKE_ONEOFF            services with a one-off (`compose run`) container,
@@ -52,7 +55,12 @@ case "${1:-}" in
       exit 0
     fi
     if [[ "$args" == *" exec "* && "$args" == *" app "* ]]; then
-      printf '{"release":"%s"}' "${FAKE_APP_RELEASE:-${RELEASE_SHA:-}}"
+      app_release="${FAKE_APP_RELEASE:-${RELEASE_SHA:-}}"
+      if [[ -n "${FAKE_APP_VERSION_BODY:-}" ]]; then
+        printf '%s' "${FAKE_APP_VERSION_BODY//@RELEASE@/$app_release}"
+      else
+        printf '{"release":"%s","tag":%s}' "$app_release" "${FAKE_APP_TAG:-null}"
+      fi
       exit 0
     fi
     exit 0

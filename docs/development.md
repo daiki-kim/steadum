@@ -43,7 +43,8 @@ make up
 | --- | --- |
 | `DATABASE_URL` | The development database (`steadum` on the local Postgres) |
 | `DATABASE_ADMIN_URL` | Used by the tests to create and drop a database per run |
-| `RELEASE` | Reported by `GET /api/v1/version`; `local` when unset |
+| `RELEASE` | Reported by `GET /api/v1/version` as `release`; `local` when unset |
+| `RELEASE_TAG` | Reported by `GET /api/v1/version` as `tag` when it is `vX.Y.Z`, otherwise `null`. Baked into images built by the release workflow ([deployment.md](deployment.md#tagged-releases-github-actions)) |
 | `DEV_LOGIN` | `1` enables the development login (development server only) |
 | `STEADUM_ALLOWED_EMAILS` | Comma-separated addresses allowed to sign in, compared case-insensitively. The first one is the development login's account |
 | `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
@@ -91,7 +92,7 @@ An account that is not in the allow list is refused. Account deletion in Setting
 
 ## Tests
 
-Run `make verify` before you open a pull request. It is the only gate; there is no CI.
+Run `make verify` before you open a pull request. It is the only gate; there is no CI. The only GitHub Actions workflow builds tagged releases ([deployment.md](deployment.md#tagged-releases-github-actions)).
 
 - Integration and E2E runs each create their own database (`steadum_t_<pid>_<rand>`), apply `db/migrations` and the seed, and drop it at the end (`tests/support/test-database.ts`). Databases left behind by a crashed run are removed by the next run. Several checkouts can run `make verify` at the same time.
 - Inside one run, all integration test files share that database and run in parallel. Connect with `getTestDb()` from `tests/support/db.ts`, create owners and addresses with `uniqueTestId()` / `uniqueTestEmail()`, and scope every assertion to your own owner. Treat the seed data as read-only.
@@ -139,4 +140,4 @@ New API handlers follow `src/server/http/README.md`. Merged migrations are never
 
 - `GET /api/v1/health/live` returns `200 {"status":"live"}`.
 - `GET /api/v1/health/ready` returns `200 {"status":"ready"}` when the database answers, and `503 {"status":"not_ready"}` when it does not.
-- `GET /api/v1/version` returns `200 {"release":"<RELEASE>"}` (`local` when unset).
+- `GET /api/v1/version` returns `200 {"release":"<RELEASE>","tag":<RELEASE_TAG or null>}`: `release` is `local` when `RELEASE` is unset, and `tag` is the string `"vX.Y.Z"` only when `RELEASE_TAG` is exactly that form, otherwise `null` (for example `{"release":"local","tag":null}`).

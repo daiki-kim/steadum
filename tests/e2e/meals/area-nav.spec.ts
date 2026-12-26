@@ -15,7 +15,7 @@ import { signIn } from "../support/login";
 type Locale = "ja" | "en";
 
 const LABELS: Record<Locale, { nav: string; items: [string, string, string, string]; workouts: string }> = {
-  ja: { nav: "食事のセクション", items: ["記録", "食品", "メニュー", "目標"], workouts: "筋トレのメニュー" },
+  ja: { nav: "食事のセクション", items: ["記録", "食品", "メニュー", "目標"], workouts: "ワークアウトのメニュー" },
   en: { nav: "Meal sections", items: ["Log", "Foods", "Menus", "Targets"], workouts: "Workout sections" },
 };
 const HREFS = ["/meals", "/meals/foods", "/meals/menus", "/meals/targets"];
@@ -162,7 +162,7 @@ test.describe("meal area nav", () => {
     expect(other).not.toBe(BLUE);
 
     await page.goto("/workouts/history");
-    const workout = page.getByRole("navigation", { name: "筋トレのメニュー" }).getByRole("link", { name: "履歴" });
+    const workout = page.getByRole("navigation", { name: "ワークアウトのメニュー" }).getByRole("link", { name: "履歴" });
     await expect(workout).toBeVisible();
     const green = await workout.evaluate((el) => ({ color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow }));
     expect(green.color).toBe(GREEN);

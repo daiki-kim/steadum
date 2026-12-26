@@ -53,7 +53,7 @@ async function backLinkLook(link: Locator) {
 const BACK: Record<Locale, { path: string; text: string; href: string }[]> = {
   ja: [
     { path: "/workouts/exercises/new", text: "種目カタログへ戻る", href: "/workouts/exercises" },
-    { path: "/workouts/templates/new", text: "トレーニングテンプレートへ戻る", href: "/workouts/templates" },
+    { path: "/workouts/templates/new", text: "ワークアウトテンプレートへ戻る", href: "/workouts/templates" },
     { path: "/meals/foods/new", text: "食品カタログへ戻る", href: "/meals/foods" },
     { path: "/meals/menus/new", text: "カスタムメニューへ戻る", href: "/meals/menus" },
     { path: "/progress/goals", text: "進捗へ戻る", href: "/progress" },

@@ -23,7 +23,7 @@ const COPY = {
     today: "今日",
     toToday: "今日へ",
     noFuture: "今日より先の日には移動できません。",
-    workouts: "筋トレ",
+    workouts: "ワークアウト",
     meals: "食事",
     label: (word: string, date: string) => `${word}(${dayText(date)})`,
   },

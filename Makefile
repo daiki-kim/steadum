@@ -104,6 +104,13 @@ release-dry-run:
 release:
 	deploy/release/release.sh
 
+# Create the annotated release tag vX.Y.Z on HEAD (which must be origin/main)
+# and push only that tag (REL-3). The release workflow on GitHub then builds
+# and pushes the image and creates the GitHub Release. Deploys nothing.
+.PHONY: tag
+tag:
+	deploy/release/tag.sh "$(VERSION)"
+
 # The real release / rollback / backup / restore path against a fake
 # "production host" on this machine (local registry, local compose project,
 # ssh/scp replaced by local commands). Heavy, so not part of `verify`.

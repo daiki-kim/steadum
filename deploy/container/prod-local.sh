@@ -94,7 +94,7 @@ check_body() {
 check_all() {
   check_body /api/v1/health/live '{"status":"live"}'
   check_body /api/v1/health/ready '{"status":"ready"}'
-  check_body /api/v1/version "{\"release\":\"$release\"}"
+  check_body /api/v1/version "{\"release\":\"$release\",\"tag\":null}"
 }
 
 check_all
