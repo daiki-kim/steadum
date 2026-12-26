@@ -328,6 +328,8 @@ textarea {
   height: 100%;
   font-size: 0.6875rem;
   letter-spacing: 0.02em;
+  /* One line even when a label is wider than its cell (ワークアウト at 320px, WK-1). */
+  white-space: nowrap;
 }
 
 /* Not by color alone (spec 14): the current item also carries a bar. */
