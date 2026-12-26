@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { describePrivateDir, findPrivateDir } from "./private-dir";
 import { checkSpecCoverage, testNamesIn } from "./spec-coverage";
 
 // HARNESS-5: the second audit found a row of docs/spec-coverage.md still
@@ -11,19 +12,14 @@ import { checkSpecCoverage, testNamesIn } from "./spec-coverage";
 // table names must exist, and the summary must count the rows.
 //
 // The coverage table lives in the private working repository, checked out at
-// <repo>/private/ (git-ignored). Worktrees and public clones do not have it, so
-// the check of the real table is skipped there. STEADUM_PRIVATE_DIR (an
-// absolute path) points at the private checkout from anywhere else.
+// <repo>/private/ (git-ignored) and found from worktrees too (HARNESS-7,
+// ./private-dir.ts). When the private repo is there, the table must be too:
+// a missing file fails. Only a public clone without the private repo skips.
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-function privateDir(env: NodeJS.ProcessEnv = process.env): string {
-  const dir = env.STEADUM_PRIVATE_DIR;
-  if (dir !== undefined && dir !== "") {
-    if (!isAbsolute(dir)) throw new Error(`STEADUM_PRIVATE_DIR must be an absolute path, got ${dir}`);
-    return dir;
-  }
-  return join(ROOT, "private");
-}
-const COVERAGE_FILE = join(privateDir(), "docs", "spec-coverage.md");
+const PRIVATE = findPrivateDir(ROOT);
+const COVERAGE_FILE = PRIVATE.found ? join(PRIVATE.dir, "docs", "spec-coverage.md") : undefined;
+const TITLE = "private/docs/spec-coverage.md";
+// make test prints describePrivateDir(); the title carries it for verbose reporters.
 const read = (path: string): string | undefined => {
   try {
     return readFileSync(ROOT + path, "utf8");
@@ -34,10 +30,14 @@ const read = (path: string): string | undefined => {
 
 // skipIf still runs the describe body to collect the tests, so the file is
 // read only when it exists.
-const coverage = existsSync(COVERAGE_FILE) ? readFileSync(COVERAGE_FILE, "utf8") : undefined;
+const coverage = COVERAGE_FILE !== undefined && existsSync(COVERAGE_FILE) ? readFileSync(COVERAGE_FILE, "utf8") : undefined;
 
-describe.skipIf(coverage === undefined)("private/docs/spec-coverage.md", () => {
+describe.skipIf(!PRIVATE.found)(PRIVATE.found ? TITLE : `${TITLE} (${describePrivateDir(PRIVATE)})`, () => {
   const result = checkSpecCoverage(coverage ?? "", read);
+
+  it("is in the private repo that was found", () => {
+    expect(coverage, `${COVERAGE_FILE} is missing although the private repo is checked out`).toBeDefined();
+  });
 
   it("names only test files and it/test/describe names that exist", () => {
     // Guards against a parser that finds nothing (it would pass vacuously).

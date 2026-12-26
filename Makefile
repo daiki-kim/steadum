@@ -47,7 +47,10 @@ lint:
 db-check:
 	npm run db:check
 
+# The spec-coverage reference check reads <repo>/private, from worktrees too
+# (HARNESS-7); the first line says whether it runs or is skipped, and why.
 test:
+	npx tsx tests/unit/harness/private-dir-cli.ts
 	npm test
 
 test-int: db
