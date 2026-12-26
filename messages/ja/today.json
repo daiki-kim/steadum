@@ -9,7 +9,7 @@
     "recordMeal": "食事を記録"
   },
   "workout": {
-    "title": "筋トレ",
+    "title": "ワークアウト",
     "activeLabel": "進行中のセッション",
     "activeMeta": "{time} 開始 · 本番 {sets} セット",
     "activeHint": "セットは保存済みです",

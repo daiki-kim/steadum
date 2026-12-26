@@ -19,7 +19,7 @@ const srcDir = fileURLToPath(new URL("../../../src/", import.meta.url));
  */
 const DYNAMIC_CALLS: Record<string, readonly string[]> = {
   // `t(failure)`: the sign-in failure kinds.
-  "app/login/login-panel.tsx login": ["login.denied", "login.network", "login.rateLimited", "login.googleUnavailable"],
+  "app/login/login-panel.tsx login": ["login.network", "login.rateLimited", "login.googleUnavailable"],
   // `t(WEIGHT_MESSAGES[...])` / `t(BODY_FAT_MESSAGES[...])`: every key is also reached statically.
   "features/body/body-fields.tsx body.errors": [],
   // `t(problem)`: the set field parse problems.

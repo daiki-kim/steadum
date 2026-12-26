@@ -1,6 +1,6 @@
 {
   "day": {
-    "title": "筋トレ",
+    "title": "ワークアウト",
     "resumeActive": "セッションを再開",
     "activeLabel": "進行中のセッション",
     "listTitle": "この日のセッション",
@@ -32,10 +32,10 @@
   },
   "session": {
     "title": "セッション",
-    "eyebrow": "筋トレ",
+    "eyebrow": "ワークアウト",
     "untitled": "名称未設定のセッション",
     "backToDay": "この日のセッション一覧",
-    "backToWorkouts": "筋トレへ戻る",
+    "backToWorkouts": "ワークアウトへ戻る",
     "notFoundTitle": "セッションが見つかりません",
     "status": {
       "active": "進行中",

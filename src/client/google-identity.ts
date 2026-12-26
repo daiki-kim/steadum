@@ -24,6 +24,17 @@ declare global {
 
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
+/**
+ * This page's CSP nonce (src/proxy.ts), read from the scripts Next.js rendered
+ * with it: browsers hide the attribute's value but keep the `nonce` property.
+ */
+function pageNonce(): string {
+  for (const script of document.querySelectorAll<HTMLScriptElement>("script[nonce]")) {
+    if (script.nonce) return script.nonce;
+  }
+  return "";
+}
+
 /** Loads the GIS script once; rejects when it is blocked or offline. */
 export function loadGoogleIdentityServices(): Promise<GoogleIdentityServices> {
   const ready = () => window.google?.accounts?.id;
@@ -33,6 +44,9 @@ export function loadGoogleIdentityServices(): Promise<GoogleIdentityServices> {
     const script = document.createElement("script");
     script.src = GIS_SRC;
     script.async = true;
+    // GIS copies its own script's nonce onto the stylesheet it inserts for its button; without
+    // the page's nonce the CSP (style-src by nonce) blocks it and the button renders unstyled (FIX-11).
+    script.nonce = pageNonce();
     script.onload = () => {
       const gis = ready();
       if (gis) resolve(gis);

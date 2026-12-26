@@ -228,7 +228,7 @@ test.describe("read states in the frame (ResourceView)", () => {
       { path: `/workouts/exercises/${missing}`, title: "種目の詳細", heading: "種目が見つかりません", back: "種目カタログへ戻る" },
       { path: `/meals/foods/${missing}`, title: "食品の詳細", heading: "食品が見つかりません", back: "食品カタログへ戻る" },
       { path: `/meals/menus/${missing}`, title: "メニューの詳細", heading: "メニューが見つかりません", back: "カスタムメニューへ戻る" },
-      { path: `/workouts/templates/${missing}`, title: "テンプレートの詳細", heading: "テンプレートが見つかりません", back: "トレーニングテンプレートへ戻る" },
+      { path: `/workouts/templates/${missing}`, title: "テンプレートの詳細", heading: "テンプレートが見つかりません", back: "ワークアウトテンプレートへ戻る" },
     ]) {
       await page.goto(path);
       await expect(page.locator("#main .ui-page__header h1")).toHaveText(title);

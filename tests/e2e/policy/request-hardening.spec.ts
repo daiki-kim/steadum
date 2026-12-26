@@ -176,7 +176,7 @@ test.describe("CSP follow-ups (SEC-4)", () => {
     // Set once on the first document: still there after every step, so each step was a client-side navigation.
     await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
     const nav = page.getByRole("navigation", { name: "メインナビゲーション" });
-    for (const [name, path] of [["筋トレ", "/workouts"], ["食事", "/meals"], ["進捗", "/progress"], ["設定", "/settings"], ["今日", "/today"]] as const) {
+    for (const [name, path] of [["ワークアウト", "/workouts"], ["食事", "/meals"], ["進捗", "/progress"], ["設定", "/settings"], ["今日", "/today"]] as const) {
       await nav.getByRole("link", { name }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

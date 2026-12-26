@@ -468,7 +468,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     await patch(page, `${API}/${session.id}`, { version: done.version, startedAt: "2026-01-05T03:00:00Z", endedAt: "2026-01-05T04:00:00Z" });
 
     await page.goto("/workouts/2026-01-05");
-    await expect(page.getByRole("heading", { level: 1, name: "筋トレ" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "ワークアウト" })).toBeVisible();
     await expect(page.getByText("2026/01/05(月)")).toBeVisible();
     // No start on a past day.
     await expect(page.getByRole("button", { name: "空のセッションを開始" })).toHaveCount(0);
