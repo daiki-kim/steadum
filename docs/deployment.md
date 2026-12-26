@@ -98,11 +98,11 @@ $ curl -sS https://example.com/api/v1/version          # {"release":"<the releas
 
 Then sign in with Google in a private browser window and check the browser console for Content Security Policy errors.
 
-`/api/v1/version` reports the commit as `release` and, for an image built by the release workflow below, its release tag as `tag` (`"v1.4.0"`); an image built by `make release` reports `"tag":null`. The deploy checks accept only these two forms.
+`/api/v1/version` reports the commit as `release` and, for an image built by the release workflow below, its release tag as `tag` (`"v1.4.0"`); an image built by `make release` reports `"tag":null`. The deploy checks accept only these two forms; `make deploy` (below) accepts only the tag it deploys.
 
 ## Tagged releases (GitHub Actions)
 
-Pushing a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` on a GitHub-hosted runner. It builds the same linux/amd64 image as `make release` (`deploy/release/build-image.sh`, with the tag baked in as `RELEASE_TAG`), pushes `ghcr.io/<owner>/steadum:vX.Y.Z` and `:<sha>`, and creates a GitHub Release. It deploys nothing and is not a quality gate: run `make verify` locally before tagging.
+Pushing a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml` on a GitHub-hosted runner. It builds the same linux/amd64 image as `make release` (`deploy/release/build-image.sh`, with the tag baked in as `RELEASE_TAG`), pushes `ghcr.io/<owner>/steadum:vX.Y.Z` and `:<sha>`, and creates a GitHub Release. It deploys nothing and is not a quality gate: run `make verify` locally before tagging. Deploy the release with `make deploy` (below).
 
 ```sh
 $ git switch main && git pull --ff-only
@@ -129,6 +129,26 @@ The main-branch check runs from the tagged commit's own workflow and scripts, so
 `:<sha>` is a moving tag: a later `make release` of the same commit pushes `<repository>:<sha>` again, built without the release tag, and it then points at that image (reporting `"tag":null`). `:vX.Y.Z`, the digest in the release notes and `steadum-image.env` keep pointing at the tagged image; deploy a release by its digest, never by `:<sha>`.
 
 If the GHCR package `steadum` already exists (pushed before with a personal token by `make release`), give the repository write access to it once, or the push is denied: on GitHub, open the package, then "Package settings", "Manage Actions access", add the repository with the "Write" role. A package created by the workflow is linked to the repository and private; log in on the host to pull it.
+
+## Deploying a tagged release
+
+`make deploy TAG=vX.Y.Z` (`deploy/release/deploy-tag.sh`) deploys an image the release workflow built, from your machine, without building anything. It needs the same environment and access as `make release` (`PRODUCTION_HOST`, `GHCR_IMAGE`, the optional variables, SSH access to the host), plus `gh` logged in for the repository and, for a private package, `docker login ghcr.io`.
+
+```sh
+$ export PRODUCTION_HOST=<host>
+$ export GHCR_IMAGE=ghcr.io/<owner>/steadum         # repository only, no tag or digest
+$ make deploy TAG=v1.4.0
+```
+
+Before anything reaches the host, it:
+
+1. downloads `steadum-image.env` of the GitHub Release `v1.4.0` and accepts it only with exactly `RELEASE_TAG=v1.4.0`, a 40-hex `RELEASE_SHA` and a digest-pinned `STEADUM_IMAGE` in `GHCR_IMAGE`;
+2. fetches the tag from `origin` and checks that it points at `RELEASE_SHA` (a local tag of that name that differs from `origin`'s is refused, never moved);
+3. checks that the digest resolves in the registry (`docker buildx imagetools inspect`, which reads the manifest and pulls nothing).
+
+Then it runs the remote steps of `make release`: the release bundle taken from the tagged commit (`git archive`, so neither your branch nor uncommitted changes matter) is copied to `/opt/steadum/releases/<sha>/`, and `remote-deploy.sh` backs up, replaces, checks health and rolls back on failure as described above. The health check also requires the app to report the deployed tag (`{"release":"<sha>","tag":"v1.4.0"}`); the bundles of tags created before `make deploy` existed check only the release.
+
+Deploying an older tag the same way is a way back to an earlier release (the database is not reverted; see Rollback).
 
 ## Cutover from the pre-rebuild app
 
