@@ -41,7 +41,9 @@
 #
 # One deploy or rollback at a time: $STEADUM_DIR/.deploy.lock (lib.sh).
 #
-# Environment: STEADUM_DIR (default /opt/steadum), DEPLOY_WAIT_TIMEOUT
+# Environment: STEADUM_RELEASE_TAG (set by deploy-tag.sh, `make deploy`): the
+# release tag vX.Y.Z the app must report in step 6, instead of any tag or
+# null. STEADUM_DIR (default /opt/steadum), DEPLOY_WAIT_TIMEOUT
 # (seconds, default 300), CADDY_HTTPS_PORT (default 443), CADDY_CACERT
 # (optional CA file for the Caddy check; the rehearsal uses Caddy's local CA).
 set -euo pipefail
@@ -55,6 +57,8 @@ image="${1:-}"
 release="${2:-}"
 is_pinned_image "$image" || die "image must be a digest-pinned reference (repository@sha256:...), got '$image'"
 is_release_sha "$release" || die "release must be a 40-hex commit sha, got '$release'"
+release_tag="${STEADUM_RELEASE_TAG:-}"
+[[ -z "$release_tag" ]] || is_release_tag "$release_tag" || die "STEADUM_RELEASE_TAG must be vX.Y.Z, got '$release_tag'"
 
 dir="${STEADUM_DIR:-/opt/steadum}"
 project="$(compose_project)"
@@ -183,8 +187,13 @@ docker compose up -d --wait --wait-timeout "$timeout" --remove-orphans \
 
 probe="const b='http://127.0.0.1:3000/api/v1/';Promise.all([fetch(b+'health/ready'),fetch(b+'version')]).then(async([r,v])=>{if(!r.ok||!v.ok)process.exit(1);process.stdout.write(await v.text())},()=>process.exit(1))"
 version_body="$(docker compose exec -T app node -e "$probe")" || rollback "the app is not ready"
-is_version_body "$version_body" "$release" \
-  || rollback "the app reports $version_body, expected release $release"
+if [[ -n "$release_tag" ]]; then
+  [[ "$version_body" == "{\"release\":\"$release\",\"tag\":\"$release_tag\"}" ]] \
+    || rollback "the app reports $version_body, expected release $release tagged $release_tag"
+else
+  is_version_body "$version_body" "$release" \
+    || rollback "the app reports $version_body, expected release $release"
+fi
 
 domains="$(env_file_value STEADUM_DOMAIN "$dir/.env")"
 domain="${domains%%,*}"
