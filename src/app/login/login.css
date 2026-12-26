@@ -63,6 +63,13 @@
   border-radius: var(--radius-control);
 }
 
+/* The ring sits as far from the text at the sides as above and below; the margin keeps the content box
+   (and so the wrapping) as it was. */
+.login-headline {
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+
 .login-privacy,
 .login-dev__hint {
   margin: 0;
@@ -99,7 +106,7 @@
 }
 
 /* UI-10: the sentence breaks after 「、」; the phrase after it wraps inside only when it alone is too wide.
-   The closing 「。」 sits outside it and never starts a line (it may not follow a break). */
+   The closing 「。」 is inside it, so it never ends up alone on a line. */
 .login-coming-soon__phrase {
   display: inline-block;
 }

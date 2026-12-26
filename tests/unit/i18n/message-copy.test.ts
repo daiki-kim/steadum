@@ -37,6 +37,9 @@ describe("isMultiSentence (copy rule 2)", () => {
     expect(isMultiSentence("Couldn't save (check your input).")).toBe(false);
     expect(isMultiSentence("e.g. Chest and shoulders")).toBe(false);
     expect(isMultiSentence("1.2 (little exercise) to 1.9 (very active)")).toBe(false);
+    // Rich-text tags are not text (UI-10): a closing tag after 「。」 is one sentence, a second sentence in a tag is two.
+    expect(isMultiSentence("いまは招待制で、<phrase>準備を進めています。</phrase>")).toBe(false);
+    expect(isMultiSentence("保存しました。<b>入力を見直してください。</b>")).toBe(true);
   });
 });
 

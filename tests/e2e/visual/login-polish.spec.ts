@@ -81,17 +81,26 @@ test.describe("login coming-soon sentence (UI-10)", () => {
     });
   }
 
-  for (const width of [280, 320, 360, 480, 768, 1024]) {
-    test(`ja ${width}px: no line ends inside 「公開に向けて」, and a wrapped sentence breaks first at 「、」`, async ({ page, baseURL }) => {
+  const WRAPPED = ["いまは招待制で、", "公開に向けて準備を進めています。"];
+  const NARROW = ["いまは招待制で、", "公開に向けて", "準備を進めています。"];
+  /** Every line at each width: never inside 「公開に向けて」, never 「。」 alone; whole where it fits (480px, 768px: the card's narrower padding). */
+  const SWEEP: [number, string[]][] = [
+    [280, NARROW],
+    [320, NARROW],
+    [360, WRAPPED],
+    [480, [COPY.ja.body]],
+    [768, [COPY.ja.body]],
+    [1024, WRAPPED],
+  ];
+  for (const [width, expected] of SWEEP) {
+    test(`ja ${width}px: no line ends inside 「公開に向けて」 or leaves 「。」 alone, and a wrapped sentence breaks first at 「、」`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 844 });
       await refusedSignIn(page, "ja", baseURL!);
       const body = page.getByRole("main").getByText(COPY.ja.body, { exact: true });
       await expect(body).toBeVisible();
       const lines = await renderedLines(body);
-      expect(lines.join("")).toBe(COPY.ja.body);
-      // Where the whole sentence fits (480px and 768px, the card's narrower padding) it stays on one line.
-      if (lines.length > 1) expect(lines[0]).toBe("いまは招待制で、");
-      expect(lines.some((line) => line.includes("公開に向けて"))).toBe(true);
+      expect(lines).not.toContain("。");
+      expect(lines).toEqual(expected);
     });
   }
 });
