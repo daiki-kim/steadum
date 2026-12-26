@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures";
 
 /**
- * Waits until the Today screen (in Japanese) has finished its first load: every card and
+ * Waits until the Today screen (ja or en) has finished its first load: every card and
  * section is on the page, no `Loading` placeholder is left in `#main` (the
  * cards, the nutrition totals, the goal panel and the maps each load their own
  * data), and the page height has settled.
@@ -15,7 +15,8 @@ import { expect } from "../fixtures";
 export async function waitForTodayLoaded(page: Page) {
   for (const card of [
     page.getByTestId("today-workout"),
-    page.getByRole("region", { name: "今日の栄養" }),
+    // Rendered only once the day's food read is in (a loader stands in for it until then).
+    page.getByRole("region", { name: /^(?:今日の栄養|Today's nutrition)$/ }),
     page.getByTestId("today-meals"),
     page.getByTestId("today-body"),
     page.getByTestId("body-goal-panel"),
@@ -27,22 +28,32 @@ export async function waitForTodayLoaded(page: Page) {
 }
 
 /**
- * No `Loading` placeholder in `#main`, web fonts loaded, and the document
- * height unchanged across several consecutive animation frames.
+ * No `Loading` placeholder in `#main` at the start and at the end of a run of
+ * consecutive animation frames, web fonts loaded, and the document height
+ * unchanged across those frames.
+ *
+ * It cannot tell a loader that has not mounted yet from one that is gone: called
+ * right after a navigation it may pass before the screen has rendered anything.
+ * Callers first wait for the screen's data-driven content (the element they
+ * measure, or `waitForTodayLoaded` on Today), then call this (TEST-1).
  */
 export async function waitForLayoutSettled(page: Page) {
-  await expect(page.locator("#main .ui-loading")).toHaveCount(0);
   await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        await document.fonts.ready;
-        const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        const before = document.documentElement.scrollHeight;
-        for (let i = 0; i < 5; i++) await frame();
-        return document.documentElement.scrollHeight === before;
-      }),
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          const loading = () => document.querySelector("#main .ui-loading") !== null;
+          if (loading()) return "loading";
+          const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          const before = document.documentElement.scrollHeight;
+          for (let i = 0; i < 5; i++) await frame();
+          if (loading()) return "loading";
+          return document.documentElement.scrollHeight === before ? "settled" : "moving";
+        }),
+      { message: "no loader in #main and the page height steady" },
     )
-    .toBe(true);
+    .toBe("settled");
 }
 
 /** Scrolls to the very bottom and waits until the viewport has got there. */
