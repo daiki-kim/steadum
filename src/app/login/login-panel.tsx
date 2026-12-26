@@ -199,7 +199,8 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
 
       {comingSoon ? (
         <div className="login-coming-soon">
-          <p>{t("comingSoonBody")}</p>
+          {/* The second phrase moves to its own line whole rather than breaking inside (UI-10; ja tags it, en has no tag). */}
+          <p>{t.rich("comingSoonBody", { phrase: (chunks) => <span className="login-coming-soon__phrase">{chunks}</span> })}</p>
           <Button variant="secondary" onClick={signInAgain}>
             {t("otherAccount")}
           </Button>
