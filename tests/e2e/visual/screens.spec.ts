@@ -53,11 +53,12 @@ async function fakeGoogle(page: Page) {
     route.fulfill({
       contentType: "text/javascript",
       body: `window.google = { accounts: { id: {
-        initialize() {},
+        initialize(options) { window.__gisCallback = options.callback; },
         renderButton(host) {
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = "Google";
+          button.onclick = () => window.__gisCallback({ credential: "header.payload.signature" });
           button.style.cssText = "width:280px;height:44px;border-radius:22px";
           host.replaceChildren(button);
         },
@@ -111,6 +112,18 @@ for (const size of WIDTHS) {
         await page.goto("/login");
         await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
         await snapshot(page, `login-${size.name}-${locale}.png`, [page.locator(".login-google__button")]);
+      });
+
+      test("login coming soon", async ({ page, context }) => {
+        await fakeGoogle(page);
+        await page.route("**/api/v1/auth/login", (route) =>
+          route.fulfill({ status: 403, json: { error: { code: "access_denied", message: "Sign-in was not accepted." } } }),
+        );
+        await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+        await page.goto("/login");
+        await page.getByRole("button", { name: "Google" }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(locale === "en" ? "Steadum is coming soon" : "Steadum はまもなく公開です");
+        await snapshot(page, `login-coming-soon-${size.name}-${locale}.png`);
       });
 
       test("today", async ({ page, context }) => {
