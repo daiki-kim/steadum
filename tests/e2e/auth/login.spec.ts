@@ -59,16 +59,49 @@ test.describe("auth guard", () => {
 });
 
 test.describe("login screen", () => {
-  test("a rejected Google sign-in shows the common error, and retry clears it", async ({ page }) => {
-    await fakeGoogle(page);
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Fake Google" }).click();
-    const alert = page.getByRole("main").getByRole("alert");
-    await expect(alert).toContainText("このアカウントではログインできません");
-    await alert.getByRole("button", { name: "再試行" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Fake Google" })).toBeVisible();
-  });
+  const COMING_SOON = {
+    ja: { title: "Steadum はまもなく公開です", body: "いまは招待制で、公開に向けて準備を進めています。", action: "別のアカウントでログイン", headline: "日々の記録を、静かな前進へ。" },
+    en: { title: "Steadum is coming soon", body: "We're invite-only for now while we get it ready.", action: "Sign in with another account", headline: "Turn daily records into steady progress." },
+  } as const;
+
+  for (const locale of ["ja", "en"] as const) {
+    for (const width of [390, 1280]) {
+      test(`${locale} ${width}px: a refused sign-in shows the coming-soon view, whose action goes back to the Google button (INV-0)`, async ({ page, context, baseURL }) => {
+        const copy = COMING_SOON[locale];
+        await page.setViewportSize({ width, height: 844 });
+        await context.addCookies([{ name: "steadum_locale", value: locale, url: baseURL! }]);
+        await fakeGoogle(page);
+        await page.goto("/login");
+        const main = page.getByRole("main");
+        // The fake token is refused by the real server like an address that is not allowed (one response for both).
+        const refused = page.waitForResponse((res) => res.url().endsWith("/api/v1/auth/login"));
+        await page.getByRole("button", { name: "Fake Google" }).click();
+        const res = await refused;
+        expect(res.status()).toBe(403);
+
+        const heading = main.getByRole("heading", { level: 1 });
+        await expect(heading).toHaveText(copy.title);
+        await expect(heading).toBeVisible();
+        await expect(heading).toBeFocused();
+        await expect(main.getByText(copy.body, { exact: true })).toBeVisible();
+        await expect(main.locator(".login-brand .ui-logo__wordmark")).toBeVisible();
+        await expect(main.getByRole("alert")).toHaveCount(0);
+        await expect(main.getByRole("button", { name: "Fake Google" })).toBeHidden();
+        const action = main.getByRole("button", { name: copy.action, exact: true });
+        await expect(action).toBeVisible();
+        const box = (await action.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(await action.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+
+        await action.click();
+        await expect(heading).toHaveText(copy.headline);
+        await expect(heading).toBeFocused();
+        await expect(main.getByRole("button", { name: "Fake Google" })).toBeVisible();
+        await expect(main.getByRole("button", { name: copy.action })).toHaveCount(0);
+      });
+    }
+  }
 
   test("a connection failure is told apart, and retry sends the credential again", async ({ page }) => {
     await fakeGoogle(page);
@@ -81,8 +114,9 @@ test.describe("login screen", () => {
     const sent = page.waitForRequest((req) => req.url().endsWith("/api/v1/auth/login") && req.method() === "POST");
     await page.getByRole("main").getByRole("alert").getByRole("button", { name: "再試行" }).click();
     expect((await sent).postDataJSON()).toEqual({ credential: "header.payload.signature" });
-    // The server rejects the unsigned token: now the rejection, not the connection error.
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("このアカウントではログインできません");
+    // The server rejects the unsigned token: now the coming-soon view, not the connection error.
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Steadum はまもなく公開です");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   });
 
   test("Google's script failing to load offers a retry", async ({ page }) => {

@@ -80,11 +80,11 @@ test.describe("Authentication", () => {
     await expect(signingIn).toBeVisible();
     await expect(signingIn).toHaveText("ログインしています");
     answer();
-    await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Steadum はまもなく公開です");
     await expect(signingIn).toHaveCount(0);
   });
 
-  test("denied: the refusal is the common message and does not disclose the account that tried", async ({ page }) => {
+  test("denied: the refusal is the common coming-soon view and does not disclose the account that tried", async ({ page }) => {
     await slowGoogle(page, Promise.resolve());
     await page.goto("/login");
     const replies: { status: number; body: string }[] = [];
@@ -97,13 +97,15 @@ test.describe("Authentication", () => {
     await expect.poll(() => replies.length).toBe(1);
     expect(replies[0]!.status).toBe(403);
     expect(replies[0]!.body).not.toContain(ACCOUNT);
-    const alert = page.getByRole("main").getByRole("alert");
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText("このアカウントではログインできません");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Steadum はまもなく公開です");
+    await expect(main.getByText("いまは招待制で、公開に向けて準備を進めています。", { exact: true })).toBeVisible();
     // Neither the address nor the name of the account is shown anywhere on the screen.
     await expect(page.locator("body")).not.toContainText(ACCOUNT);
     await expect(page.locator("body")).not.toContainText("Someone Private");
-    await expect(alert.getByRole("button", { name: "再試行" })).toBeVisible();
+    // INV-0: not an error; the way out is picking another account.
+    await expect(main.getByRole("alert")).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "別のアカウントでログイン", exact: true })).toBeVisible();
   });
 });
 
