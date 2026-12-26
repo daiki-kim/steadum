@@ -192,7 +192,7 @@ check_version() {
   body="$(curl --silent --fail --max-time 10 --retry 12 --retry-delay 2 --retry-all-errors \
     "https://localhost:$PROD_LOCAL_HTTPS_PORT/api/v1/version")" \
     || fail "version through Caddy failed"
-  [[ "$body" == "{\"release\":\"$1\"}" ]] || fail "version is $body, expected $1"
+  is_version_body "$body" "$1" || fail "version is $body, expected $1"
 }
 
 running_image() {
@@ -242,7 +242,7 @@ cat >"$work/legacy-stub/server.js" <<'STUB'
 const http = require("node:http");
 const handler = (req, res) => {
   const body = req.url === "/api/v1/version"
-    ? JSON.stringify({ release: process.env.RELEASE ?? "" })
+    ? JSON.stringify({ release: process.env.RELEASE ?? "", tag: null })
     : req.url.startsWith("/api/v1/health/") ? '{"status":"ready"}' : "legacy";
   res.writeHead(200, { "content-type": "application/json" });
   res.end(body);

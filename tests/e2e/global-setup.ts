@@ -21,6 +21,8 @@ import { createTestAppRole, createTestDatabase, type TestAppRole } from "../supp
  */
 
 export const E2E_RELEASE = "e2e-release";
+// REL-3: the release tag a tagged image carries (RELEASE_TAG, baked in by the Dockerfile).
+export const E2E_RELEASE_TAG = "v9.8.7";
 /** The app's SESSION_SECRET, shared with tests/e2e/support/login.ts to mint sessions. */
 export const E2E_SESSION_SECRET = "e2e5e55105ec2e7a0123456789abcdef0123456789abcdef0123456789abcdef";
 /** The allow-list of the E2E server; tests/e2e/support/login.ts signs users in with it. */
@@ -124,12 +126,13 @@ export default async function globalSetup() {
     role = await createTestAppRole(database.url);
     // UI_FIXTURES serves /ui-fixtures (src/app/ui-fixtures); the db-down server
     // runs without it, which is how the suite sees that route 404 by default.
-    const app = await startServer({ DATABASE_URL: role.url, RELEASE: E2E_RELEASE, UI_FIXTURES: "1" });
+    const app = await startServer({ DATABASE_URL: role.url, RELEASE: E2E_RELEASE, RELEASE_TAG: E2E_RELEASE_TAG, UI_FIXTURES: "1" });
     stops.push(app.stop);
     const closedPort = await freePort();
     const dbDown = await startServer({
       DATABASE_URL: `postgres://steadum:x@127.0.0.1:${closedPort}/steadum`,
       RELEASE: E2E_RELEASE,
+      RELEASE_TAG: E2E_RELEASE_TAG,
     });
     stops.push(dbDown.stop);
 

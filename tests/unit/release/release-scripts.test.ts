@@ -217,6 +217,9 @@ describe("release.sh --dry-run", () => {
     expect(build[0]).toContain("--platform linux/amd64");
     expect(build[0]).toContain("--load");
     expect(build[0]).not.toContain("--push");
+    // REL-3: the same build as the release workflow, with no release tag baked in.
+    expect(build[0]).toContain("--build-arg RELEASE_TAG= ");
+    expect(build[0]?.match(/--tag /g)).toHaveLength(1);
     expect(r.calls.some((c) => /^(ssh|scp) /.test(c))).toBe(false);
     expect(r.stdout).toContain(`tag:    steadum-release:${sha}`);
     expect(r.stdout).toContain(`digest: ${NEW_DIGEST}`);
@@ -300,6 +303,13 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
     expect(indexOf(r.calls, /^docker compose down/)).toBe(-1);
   });
 
+  it("accepts an app that reports the release tag it was built with (REL-3)", SHELL, () => {
+    const r = release({ FAKE_APP_TAG: '"v1.4.0"' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).not.toMatch(/rolled back/);
+    expect(readFileSync(path.join(host, "current-release"), "utf8")).toContain(`STEADUM_IMAGE=${NEW_IMAGE}`);
+  });
+
   it("stops before backup and deploy when Docker Compose is older than 2.20.0", SHELL, () => {
     const r = release({ FAKE_COMPOSE_VERSION: "2.19.1" });
     expect(r.status).not.toBe(0);
@@ -372,6 +382,11 @@ describe("remote deploy (through release.sh on a local fake host)", () => {
   for (const [label, env] of [
     ["the stack does not become healthy", { FAKE_BAD_IMAGE: NEW_IMAGE }],
     ["the app reports another release", { FAKE_APP_RELEASE: "d".repeat(40) }],
+    // REL-3: the version body must be exactly {"release":<sha>,"tag":null|"vX.Y.Z"}.
+    ["the app reports no tag field (an image older than REL-3)", { FAKE_APP_VERSION_BODY: '{"release":"@RELEASE@"}' }],
+    ["the app reports a tag that is not vX.Y.Z", { FAKE_APP_TAG: '"v1.2"' }],
+    ["the app reports a tag that is not a string", { FAKE_APP_TAG: "1" }],
+    ["the app reports more after the tag", { FAKE_APP_VERSION_BODY: '{"release":"@RELEASE@","tag":null,"x":1}' }],
     ["Caddy does not answer ready", { FAKE_CURL_STATUS: "22" }],
   ] as const) {
     it(`rolls back to the previous image and files when ${label}`, SHELL, () => {
@@ -592,6 +607,22 @@ describe("remote deploy: one at a time", () => {
 });
 
 describe("lib.sh helpers", () => {
+  it.each([
+    ['{"release":"@R@","tag":null}', true],
+    ['{"release":"@R@","tag":"v0.1.0"}', true],
+    ['{"release":"@R@","tag":"v10.20.30"}', true],
+    ['{"release":"@R@"}', false],
+    ['{"release":"@R@","tag":"v1.2"}', false],
+    ['{"release":"@R@","tag":"v1.2.3-rc.1"}', false],
+    ['{"release":"@R@","tag":""}', false],
+    ['{"release":"@R@","tag":"v1.2.3","x":1}', false],
+    ['{"release":"@R@","tag":null} ', false],
+    ['{"release":"other","tag":null}', false],
+  ])("is_version_body %s -> %s (REL-3)", SHELL, (body, ok) => {
+    const r = spawnSync("bash", ["-c", '. "$1"; is_version_body "$2" "$3"', "x", path.join(root, "deploy/release/lib.sh"), body.replace("@R@", PREV_RELEASE), PREV_RELEASE]);
+    expect(r.status === 0).toBe(ok);
+  });
+
   const lib = path.join(root, "deploy/release/lib.sh");
   const sh = (script: string, ...args: string[]) =>
     spawnSync("bash", ["-c", `. '${lib}'; ${script}`, "lib", ...args], { encoding: "utf8" });

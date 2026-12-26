@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { E2E_RELEASE_TAG } from "./global-setup";
 
 test.describe("health and version endpoints", () => {
   test("GET /api/v1/health/live returns 200 {status: live}", async ({ request }) => {
@@ -32,6 +33,6 @@ test.describe("health and version endpoints", () => {
   test("GET /api/v1/version returns the RELEASE the server was started with", async ({ request }) => {
     const res = await request.get("/api/v1/version");
     expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ release: "e2e-release" });
+    expect(await res.json()).toEqual({ release: "e2e-release", tag: E2E_RELEASE_TAG });
   });
 });
