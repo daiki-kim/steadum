@@ -241,8 +241,8 @@ ensure_backend_ip_range() {
   mv "$tmp" "$file"
 }
 
-# release_bundle_files ROOT — the files release.sh copies to the host as one
-# release bundle (also staged by the rehearsal).
+# release_bundle_files ROOT — the files release.sh and deploy-tag.sh copy to
+# the host as one release bundle (also staged by the rehearsal).
 release_bundle_files() {
   local root="$1"
   printf '%s\n' \
@@ -255,4 +255,42 @@ release_bundle_files() {
     "$root/deploy/release/backup-production.sh" \
     "$root/deploy/release/restore-backup.sh" \
     "$root/deploy/release/rollback-production.sh"
+}
+
+# deploy_release REFERENCE SHA RELEASE_TAG FILE... — the operator side of
+# `make release` and `make deploy`: copy the release bundle FILE... to
+# <PRODUCTION_DIR>/releases/<SHA>/ over scp, then run its remote-deploy.sh over
+# ssh with the digest-pinned REFERENCE (backup, replace, health checks,
+# rollback on failure). RELEASE_TAG (empty for `make release`) is the tag the
+# app must report. Reads PRODUCTION_HOST, PRODUCTION_USER, PRODUCTION_DIR,
+# SSH_CMD, SCP_CMD and STEADUM_DEPLOY_WITHOUT_APP_DATABASE (release.sh). Dies
+# on failure; returns once the release is live.
+deploy_release() {
+  local reference="$1" sha="$2" release_tag="$3" target remote_dir bundle remote_env status=0
+  shift 3
+  local -a ssh scp
+  read -r -a ssh <<<"${SSH_CMD:-ssh}"
+  read -r -a scp <<<"${SCP_CMD:-scp}"
+  target="${PRODUCTION_USER:-ubuntu}@$PRODUCTION_HOST"
+  remote_dir="${PRODUCTION_DIR:-/opt/steadum}"
+  bundle="$remote_dir/releases/$sha"
+
+  "${ssh[@]}" "$target" "mkdir -p $(printf '%q' "$bundle")" || die "cannot reach $target"
+  "${scp[@]}" "$@" "$target:$bundle/" || die "copying the release bundle failed"
+
+  log "deploying $sha on $PRODUCTION_HOST"
+  remote_env="STEADUM_DIR=$(printf '%q' "$remote_dir")"
+  if [[ "${STEADUM_DEPLOY_WITHOUT_APP_DATABASE:-}" == 1 ]]; then
+    remote_env+=" STEADUM_DEPLOY_WITHOUT_APP_DATABASE=1"
+  fi
+  if [[ -n "$release_tag" ]]; then
+    remote_env+=" STEADUM_RELEASE_TAG=$(printf '%q' "$release_tag")"
+  fi
+  "${ssh[@]}" "$target" "$remote_env bash $(printf '%q' "$bundle/remote-deploy.sh") $(printf '%q' "$reference") $sha" \
+    || status=$?
+  case "$status" in
+    0) ;;
+    3) die "release $sha is live, but installing the backup timer failed (see the output above)" ;;
+    *) die "deploy of $sha failed (exit $status); see the output above for whether it was rolled back" ;;
+  esac
 }

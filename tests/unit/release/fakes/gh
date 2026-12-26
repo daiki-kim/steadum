@@ -2,6 +2,9 @@
 # Fake `gh` for tests/unit/release (REL-3): records every call in $FAKE_LOG.
 #   FAKE_GH_RELEASE_EXISTS=1  `gh release view` finds the release
 #   FAKE_GH_CREATE_STATUS     exit status of `gh release create`
+#   FAKE_GH_ASSET             file that `gh release download ... --dir DIR`
+#                             writes to DIR/steadum-image.env (REL-4)
+#   FAKE_GH_DOWNLOAD_STATUS   exit status of `gh release download`
 # `gh release create` copies its --notes-file to $FAKE_LOG.notes and its
 # *.env asset to $FAKE_LOG.asset.
 set -euo pipefail
@@ -20,6 +23,15 @@ case "${1:-} ${2:-}" in
       prev="$arg"
     done
     exit "${FAKE_GH_CREATE_STATUS:-0}"
+    ;;
+  "release download")
+    status="${FAKE_GH_DOWNLOAD_STATUS:-0}"
+    [[ "$status" == 0 ]] || { echo "release not found" >&2; exit "$status"; }
+    prev=""
+    for arg in "$@"; do
+      if [[ "$prev" == --dir ]]; then cp "${FAKE_GH_ASSET:?}" "$arg/steadum-image.env"; fi
+      prev="$arg"
+    done
     ;;
   *)
     exit 0
