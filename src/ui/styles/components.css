@@ -647,7 +647,7 @@ textarea {
   flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
-  border-radius: calc(var(--radius-control) + 2px);
+  border-radius: var(--radius-card);
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--color-line);
   justify-self: start;

@@ -954,3 +954,180 @@ describe("style contract", () => {
     expect(partsOf(".x-layout .ui-card { display: grid; gap: 20px; }")).toEqual([]);
   });
 });
+
+/*
+ * The mechanical anti-AI rules (STYLE-3, PO 2026-12-26): what makes a screen read as generated
+ * (gradients, glows, glass, bubbly radii, motion on load) is caught here. Every allow list is
+ * explicit, keyed `file selector`, and each entry must still be needed.
+ */
+type RuleDeclaration = Declaration & { selector: string };
+
+/** Every declaration with the selector of the rule it sits in (the innermost one; an @media block's rules keep their own). */
+function ruleDeclarationsIn(list: { file: string; css: string }[], property: string): RuleDeclaration[] {
+  const out: RuleDeclaration[] = [];
+  for (const { file, css } of list) {
+    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const name = selector!.trim().replace(/\s+/g, " ");
+      for (const declaration of declarationsIn([{ file, css: `{${body}}` }], property)) out.push({ ...declaration, selector: name });
+    }
+  }
+  return out;
+}
+const at = ({ file, selector }: RuleDeclaration) => `${file} ${selector}`;
+
+/** Declarations outside `allowed` (keyed `file selector`) whose value is not `none`. */
+function outside(found: RuleDeclaration[], allowed: Record<string, string>): string[] {
+  return found.filter((d) => d.value !== "none" && !(at(d) in allowed)).map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+}
+/** Allow-list entries no declaration uses any more. */
+function stale(found: RuleDeclaration[], allowed: Record<string, string>): string[] {
+  const used = new Set(found.filter((d) => d.value !== "none").map(at));
+  return Object.keys(allowed).filter((key) => !used.has(key));
+}
+
+/** AI-1: any gradient image, in any property (custom properties included). */
+const gradients = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, "[a-z-]+").filter(({ value }) => /(?:^|[^a-z-])(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(value));
+/**
+ * AI-1: no gradient on a surface, button, text or border. The two native selects draw their
+ * chevron from two hard-stop gradients (a shape, not a colour blend) until they share a chevron part.
+ */
+const GRADIENTS_ALLOWED: Record<string, string> = {
+  "src/features/exercises/exercises.css .ex-select": "select chevron (hard stops)",
+  "src/features/foods/foods.css .fd-select": "select chevron (hard stops)",
+};
+
+/** AI-3: blur behind a surface. */
+const backdropBlurs = (list: { file: string; css: string }[]) => ruleDeclarationsIn(list, "(?:-webkit-)?backdrop-filter");
+/** AI-3: translucency only for UI over moving content: the sticky mobile header and the fixed bottom nav. Never a card. */
+const BACKDROP_ALLOWED: Record<string, string> = {
+  "src/ui/styles/components.css .ui-mobile-header": "sticky bar over scrolling content",
+  "src/ui/styles/components.css .ui-bottom-nav": "fixed bar over scrolling content",
+};
+
+/** AI-10: radius values that are not built from the scale (the radius tokens, 0, 50% for a circle, inherit). */
+function offScaleRadii(list: { file: string; css: string }[]): RuleDeclaration[] {
+  const term = /^(?:var\(--radius-(?:control|card|panel|pill)\)|0|50%|inherit)$/;
+  return ruleDeclarationsIn(list, "border(?:-[a-z]+)*-radius").filter(({ value }) =>
+    value.split(/\s+|\s*\/\s*/).some((part) => !term.test(part)),
+  );
+}
+/** AI-10: the 2px rounding of two small marks (a heatmap cell, the bottom nav's current-place bar). */
+const RADII_ALLOWED: Record<string, string> = {
+  "src/features/heatmap/heatmap.css .hm__mark": "heatmap cell",
+  "src/ui/styles/components.css .ui-bottom-nav .ui-nav__link[aria-current=\"page\"]::before": "current-place bar",
+};
+/** AI-10: the pill radius, on chips (badges, the save state's glyph) and the meal bar's track; never a button. */
+const pills = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, "border(?:-[a-z]+)*-radius").filter(({ value }) => /var\(--radius-pill\)/.test(value));
+const PILLS_ALLOWED: Record<string, string> = {
+  "src/ui/styles/components.css .ui-badge": "chip",
+  "src/ui/styles/components.css .ui-daynav__badge": "chip",
+  "src/ui/save/save.css .ui-save-status__glyph": "state mark",
+  "src/features/meals/meals.css .ml-bar": "progress track",
+};
+
+/** AI-14: animations (and keyframes) that run without an action. */
+const animations = (list: { file: string; css: string }[]) => ruleDeclarationsIn(list, "animation(?:-name)?");
+/** AI-14: the loading spinner is the one animation (a status, not decoration). */
+const ANIMATIONS_ALLOWED: Record<string, string> = {
+  "src/ui/styles/components.css .ui-loading__spinner": "loading state",
+};
+const keyframes = (list: { file: string; css: string }[]) => list.flatMap(({ css }) => [...css.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)].map((m) => m[1]!));
+
+/** AI-1/2/3/10/14 in inline styles: the app's components set none of these in a style prop. */
+const INLINE_STYLE = /\b(?:boxShadow|textShadow|backdropFilter|WebkitBackdropFilter|borderRadius|animation(?:Name)?|filter)\s*:|(?:linear|radial|conic)-gradient\(/;
+const components = execFileSync("git", ["ls-files", "src/*.tsx"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter((file) => file && !file.endsWith(".test.tsx"))
+  .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+const inlineStyled = (list: { file: string; source: string }[]) => list.filter(({ source }) => INLINE_STYLE.test(source)).map(({ file }) => file);
+
+describe("anti-AI patterns (mechanical rules)", () => {
+  it("draws no gradient outside the allow list (AI-1)", () => {
+    expect(outside(gradients(sheets), GRADIENTS_ALLOWED)).toEqual([]);
+    expect(stale(gradients(sheets), GRADIENTS_ALLOWED)).toEqual([]);
+  });
+
+  it("catches a linear, radial, conic and repeating gradient, in a token too, and exempts one selector of one sheet (AI-1)", () => {
+    expect(outside(gradients(one(".x { background: linear-gradient(90deg, var(--color-primary), var(--color-meal)); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(outside(gradients(one(".x { background-image: radial-gradient(circle, red, blue); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(outside(gradients(one(".x { border-image: conic-gradient(red, blue) 1; }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(outside(gradients(one(":root { --aurora: repeating-linear-gradient(red, blue 4px); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(outside(gradients(one("@media (min-width: 1px) { .x { background: linear-gradient(red, blue); } }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+    const chevron = ".ex-select { background-image: linear-gradient(45deg, transparent 50%, red 50%); }";
+    expect(outside(gradients([{ file: "src/features/exercises/exercises.css", css: chevron }]), GRADIENTS_ALLOWED)).toEqual([]);
+    expect(outside(gradients([{ file: "src/features/meals/meals.css", css: chevron }]), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(outside(gradients(one(".x { background: var(--color-surface); }")), GRADIENTS_ALLOWED)).toEqual([]);
+  });
+
+  it("casts no coloured shadow or glow, in a shadow token either (AI-2)", () => {
+    const shadowTokens = declarations("--[a-z-]*shadow[a-z-]*").map((d) => ({ file: d.file, css: `.x { box-shadow: ${d.value}; }` }));
+    expect(glowingShadows(shadowTokens)).toEqual([]);
+    expect(glowingShadows(sheets)).toEqual([]);
+    expect(glowingShadows(one(".x { box-shadow: 0 4px 12px var(--color-primary); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { box-shadow: 0 4px 12px color-mix(in srgb, var(--color-meal) 40%, transparent); }"))).toHaveLength(1);
+    expect(glowingShadows(one(".x { box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }"))).toEqual([]);
+  });
+
+  it("blurs behind a surface only on the sticky and fixed bars (AI-3)", () => {
+    expect(outside(backdropBlurs(sheets), BACKDROP_ALLOWED)).toEqual([]);
+    expect(stale(backdropBlurs(sheets), BACKDROP_ALLOWED)).toEqual([]);
+  });
+
+  it("catches a glass card, the prefixed property, and the bars' blur in another sheet (AI-3)", () => {
+    expect(outside(backdropBlurs(one(".ui-card { backdrop-filter: blur(16px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs(one(".x { -webkit-backdrop-filter: saturate(180%) blur(20px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs(one(".ui-bottom-nav { backdrop-filter: blur(12px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-bottom-nav { backdrop-filter: blur(12px); }" }]), BACKDROP_ALLOWED)).toEqual([]);
+    expect(outside(backdropBlurs(one(".x { backdrop-filter: none; }")), BACKDROP_ALLOWED)).toEqual([]);
+  });
+
+  it("takes every radius from the scale (6/8/10px, pill, circle), and the pill only for chips (AI-10)", () => {
+    const radiusTokens = [...tokens.keys()].filter((name) => name.startsWith("--radius-"));
+    expect(Object.fromEntries(radiusTokens.map((name) => [name, tokens.get(name)]))).toEqual({
+      "--radius-control": "6px",
+      "--radius-card": "8px",
+      "--radius-panel": "10px",
+      "--radius-pill": "999px",
+    });
+    expect(outside(offScaleRadii(sheets), RADII_ALLOWED)).toEqual([]);
+    expect(stale(offScaleRadii(sheets), RADII_ALLOWED)).toEqual([]);
+    expect(outside(pills(sheets), PILLS_ALLOWED)).toEqual([]);
+    expect(stale(pills(sheets), PILLS_ALLOWED)).toEqual([]);
+  });
+
+  it("catches an off-scale radius (a literal, a calc, a bubbly token) and a pill button (AI-10)", () => {
+    expect(outside(offScaleRadii(one(".x { border-radius: 8px; }")), RADII_ALLOWED)).toHaveLength(1);
+    expect(outside(offScaleRadii(one(".x { border-radius: calc(var(--radius-control) + 2px); }")), RADII_ALLOWED)).toHaveLength(1);
+    expect(outside(offScaleRadii(one(".x { border-top-left-radius: var(--radius-bubble); }")), RADII_ALLOWED)).toHaveLength(1);
+    expect(outside(offScaleRadii(one(".x { border-radius: 4px / 2px; }")), RADII_ALLOWED)).toHaveLength(1);
+    expect(outside(offScaleRadii(one(".hm__mark { border-radius: 2px; }")), RADII_ALLOWED)).toHaveLength(1);
+    expect(outside(offScaleRadii(one(".x { border-radius: var(--radius-card) var(--radius-card) 0 0; } .y { border-radius: 50%; }")), RADII_ALLOWED)).toEqual([]);
+    expect(outside(pills(one(".ui-button { border-radius: var(--radius-pill); }")), PILLS_ALLOWED)).toHaveLength(1);
+    expect(outside(pills([{ file: "src/ui/styles/components.css", css: ".ui-badge { border-radius: var(--radius-pill); }" }]), PILLS_ALLOWED)).toEqual([]);
+  });
+
+  it("animates nothing on its own but the loading spinner (AI-14)", () => {
+    expect(outside(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
+    expect(stale(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
+    expect(keyframes(sheets)).toEqual(["ui-spin"]);
+  });
+
+  it("catches a fade-in on load, a named animation, a shimmer keyframe and the spinner's animation on another part (AI-14)", () => {
+    expect(outside(animations(one(".ui-card { animation: fade-in-up 120ms ease-out; }")), ANIMATIONS_ALLOWED)).toHaveLength(1);
+    expect(outside(animations(one(".x { animation-name: shimmer; }")), ANIMATIONS_ALLOWED)).toHaveLength(1);
+    expect(outside(animations(one(".ui-loading__spinner { animation: ui-spin 0.8s linear infinite; }")), ANIMATIONS_ALLOWED)).toHaveLength(1);
+    expect(keyframes(one("@keyframes shimmer { from { opacity: 0; } to { opacity: 1; } }"))).toEqual(["shimmer"]);
+    expect(outside(animations(one("* { animation: none !important; }")), ANIMATIONS_ALLOWED)).toEqual([]);
+  });
+
+  it("sets no shadow, blur, radius, filter, animation or gradient in a component's inline style (AI-1, AI-2, AI-3, AI-10, AI-14)", () => {
+    expect(components.length).toBeGreaterThan(20);
+    expect(inlineStyled(components)).toEqual([]);
+    for (const source of ["style={{ borderRadius: 16 }}", "style={{ boxShadow: \"0 0 8px red\" }}", "style={{ backdropFilter: \"blur(8px)\" }}", "style={{ animation: \"pulse 1s\" }}", "style={{ background: \"linear-gradient(red, blue)\" }}"]) {
+      expect(inlineStyled([{ file: "x.tsx", source }]), source).toEqual(["x.tsx"]);
+    }
+    expect(inlineStyled([{ file: "x.tsx", source: "style={{ width: \"40%\" }}" }])).toEqual([]);
+  });
+});
