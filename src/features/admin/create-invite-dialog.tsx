@@ -12,11 +12,41 @@ import { leaveIfAccessLost, mayBeAccessLost } from "./access";
 import { useAdminDate } from "./format";
 import { INVITES_KEY, INVITES_PATH, inviteLink, type CreatedInvite, type Invite } from "./model";
 
+/**
+ * Why a create failed. `invalid`: the address, shown at the field. `network`,
+ * `server`, `conflict` (409), `rateLimited` (429): another try may pass, so
+ * the submit button becomes the retry. `refused`: any other refusal (a 422
+ * on something other than the address, 400/403/415): nothing on screen can fix it.
+ */
+type CreateFailure = "invalid" | "network" | "server" | "conflict" | "rateLimited" | "refused";
+
 type CreateState =
-  | { phase: "form"; email: string; sending: boolean; error: "invalid" | "network" | "server" | null }
+  | { phase: "form"; email: string; sending: boolean; error: CreateFailure | null }
   | { phase: "created"; invite: Invite; link: string; copy: "idle" | "copied" | "failed" };
 
 const initial: CreateState = { phase: "form", email: "", sending: false, error: null };
+
+function failureOf(error: unknown): CreateFailure {
+  if (!(error instanceof ApiError)) return "network";
+  if (error.status === 429) return "rateLimited";
+  switch (error.kind) {
+    case "validation":
+      return error.fields?.email !== undefined ? "invalid" : "refused";
+    case "network":
+    // A 401 here means the session could not be asked about (./access.ts): most likely offline.
+    case "unauthenticated":
+      return "network";
+    case "server":
+      return "server";
+    case "conflict":
+    case "version_conflict":
+      return "conflict";
+    default:
+      return "refused";
+  }
+}
+
+const RETRYABLE: ReadonlySet<CreateFailure> = new Set(["network", "server", "conflict", "rateLimited"]);
 
 export type CreateInviteDialogProps = {
   open: boolean;
@@ -52,10 +82,10 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
       setState({ phase: "created", invite: data.invite, link: inviteLink(window.location.origin, data.path), copy: "idle" });
     } catch (error) {
       if (mayBeAccessLost(error) && (await leaveIfAccessLost())) return;
-      const invalid = error instanceof ApiError && error.kind === "validation" && error.fields?.email !== undefined;
-      setState({ phase: "form", email, sending: false, error: invalid ? "invalid" : error instanceof ApiError && error.kind === "server" ? "server" : "network" });
+      const failure = failureOf(error);
+      setState({ phase: "form", email, sending: false, error: failure });
       // A create whose answer was lost may still have issued a link nobody saw: re-read the list so it shows up and can be revoked.
-      if (!invalid) void queryClient.invalidateQueries({ queryKey: INVITES_KEY });
+      if (failure !== "invalid") void queryClient.invalidateQueries({ queryKey: INVITES_KEY });
     }
   };
 
@@ -80,6 +110,8 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
     }
   };
 
+  const retryable = state.phase === "form" && state.error !== null && RETRYABLE.has(state.error);
+
   return (
     <Dialog
       open={open}
@@ -99,15 +131,18 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
             onChange={(event) => setState({ ...state, email: event.target.value, error: state.error === "invalid" ? null : state.error })}
             error={state.error === "invalid" ? t("emailInvalid") : undefined}
           />
-          {/* The one way to try again is the submit button, which says so (no second retry). */}
-          <SaveStatus
-            state={state.error === "network" || state.error === "server" ? "networkError" : "idle"}
-            label={t("title")}
-            reason={state.error === "server" ? "server" : state.error === "network" ? "network" : undefined}
-          />
           <div className="admin-issue__actions">
+            {/* In the button row, so it takes no room while idle. The one way to try again is the submit button, which says so (no second retry). */}
+            <SaveStatus
+              className="admin-issue__status"
+              state={retryable ? "networkError" : state.error === "refused" ? "validationError" : "idle"}
+              label={t("title")}
+              message={t("failed")}
+              reason={state.error === "server" || state.error === "network" ? state.error : undefined}
+              detail={state.error === "conflict" ? t("conflict") : state.error === "rateLimited" ? t("rateLimited") : state.error === "refused" ? t("refused") : undefined}
+            />
             <Button type="submit" busy={state.sending}>
-              {state.sending ? t("submitting") : state.error === "network" || state.error === "server" ? t("retry") : t("submit")}
+              {state.sending ? t("submitting") : retryable ? t("retry") : t("submit")}
             </Button>
           </div>
         </form>
@@ -118,19 +153,13 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
           <p className="ui-field__hint">{t("shownOnce")}</p>
           <div className="admin-issue__actions">
             {/* In the button row, so it takes no room while empty; mounted before any text goes in. */}
-            <p className="admin-issue__copy" role="status" data-state={state.copy}>
-              {state.copy === "copied" ? (
-                <>
-                  <span aria-hidden="true">✓ </span>
-                  {t("copied")}
-                </>
-              ) : state.copy === "failed" ? (
-                <>
-                  <span aria-hidden="true">! </span>
-                  {t("copyFailed")}
-                </>
-              ) : null}
-            </p>
+            <SaveStatus
+              className="admin-issue__status"
+              state={state.copy === "copied" ? "saved" : state.copy === "failed" ? "networkError" : "idle"}
+              label={t("link")}
+              message={state.copy === "copied" ? t("copied") : t("copyFailed")}
+              detail={state.copy === "failed" ? t("copyFailedHint") : undefined}
+            />
             <Button variant="secondary" onClick={onClose}>
               {t("done")}
             </Button>

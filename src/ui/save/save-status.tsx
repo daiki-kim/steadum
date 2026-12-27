@@ -25,6 +25,14 @@ export type SaveStatusProps = {
   onRetry?: () => void;
   /** Shown on a refused change, which retrying cannot fix. */
   onDiscard?: () => void;
+  /**
+   * The outcome in the caller's own words, for an action that is not a save
+   * (a revoke, a create, a copy): replaces the state's text, whose fixed
+   * phrases ("saved", "your input is kept") would not be true of it.
+   */
+  message?: string;
+  /** The line under the state, in the caller's own words; replaces the reason's. Shown in any state but idle. */
+  detail?: string;
   className?: string;
 };
 
@@ -48,7 +56,7 @@ const GLYPHS: Record<SaveState, string> = {
  * reinforces it. Saving and saved fade in once the state changed after it
  * mounted (`data-changed`, DESIGN.md Motion); failures appear at once.
  */
-export function SaveStatus({ state, label, reason, onRetry, onDiscard, className }: SaveStatusProps) {
+export function SaveStatus({ state, label, reason, onRetry, onDiscard, message, detail, className }: SaveStatusProps) {
   const t = useTranslations("save");
   const refused = reason === "refused";
   const changed = useChangedSinceMount(state);
@@ -66,8 +74,12 @@ export function SaveStatus({ state, label, reason, onRetry, onDiscard, className
           <span className="ui-save-status__glyph" aria-hidden="true">
             {GLYPHS[state]}
           </span>
-          <span className="ui-save-status__text">{t(`state.${state}`)}</span>
-          {state === "networkError" && reason ? <span className="ui-save-status__reason">{t(`reason.${reason}`)}</span> : null}
+          <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
+          {detail !== undefined ? (
+            <span className="ui-save-status__reason">{detail}</span>
+          ) : state === "networkError" && reason ? (
+            <span className="ui-save-status__reason">{t(`reason.${reason}`)}</span>
+          ) : null}
           {state === "networkError" && !refused && onRetry ? (
             <button
               type="button"

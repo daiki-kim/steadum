@@ -61,6 +61,29 @@ describe("SaveStatus", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it("names an action that is not a save with the caller's own words, which replace the state text and the reason", async () => {
+    const onRetry = vi.fn();
+    renderWithIntl(<SaveStatus state="networkError" label="招待" reason="network" message="取り消せませんでした" detail="あとで試す" onRetry={onRetry} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("data-state", "networkError");
+    expect(status.querySelector(".ui-save-status__glyph")).toHaveTextContent("⚠");
+    expect(status.querySelector(".ui-save-status__text")).toHaveTextContent(/^取り消せませんでした$/);
+    expect(status.querySelector(".ui-save-status__reason")).toHaveTextContent(/^あとで試す$/);
+    expect(status).not.toHaveTextContent(ja.save.state.networkError);
+    expect(status).not.toHaveTextContent(ja.save.reason.network);
+    await userEvent.click(screen.getByRole("button", { name: "招待を再試行" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("shows a caller's detail under any state, and nothing of it while idle", () => {
+    const { rerender } = renderWithIntl(<SaveStatus state="saved" label="リンク" message="コピーしました" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^✓コピーしました$/);
+    rerender(<SaveStatus state="validationError" label="リンク" message="発行できませんでした" detail="再読み込みしてください" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^!発行できませんでした再読み込みしてください$/);
+    rerender(<SaveStatus state="idle" label="リンク" message="発行できませんでした" detail="再読み込みしてください" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+  });
+
   it("shows no retry while a retry is in flight", () => {
     renderWithIntl(<SaveStatus state="retrying" label="表示名" onRetry={() => {}} />);
     expect(screen.queryByRole("button")).toBeNull();
