@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useListPresence, type ListPresence } from "./list-presence";
+import { MARK_HOLD_MS, useListPresence, type ListPresence } from "./list-presence";
 import { MOTION_EXIT_MS } from "./motion";
 
 /*
@@ -27,10 +27,16 @@ const presence = {
   markRemoved: (key: string) => handle.current!.markRemoved(key),
 };
 
+/** The rows of every commit, in order (what reached the screen, frame by frame). */
+const commits: string[][] = [];
+
 function Rows({ items }: { items: Item[] }) {
   const presence = useListPresence(items, (item) => item.id);
   useEffect(() => {
     handle.current = presence;
+  });
+  useLayoutEffect(() => {
+    commits.push(presence.rows.map(({ key, index }) => `${key}@${index}`));
   });
   return (
     <ul>
@@ -54,6 +60,7 @@ const marked = (attribute: "data-entered" | "data-leaving") =>
     .map((row) => row.dataset.testid);
 
 beforeEach(() => {
+  commits.length = 0;
   vi.useFakeTimers();
   prefersReducedMotion(false);
 });
@@ -82,11 +89,13 @@ describe("useListPresence", () => {
   it("keeps a row the user removed where it was, leaving, until its exit has run; then unmounts it", () => {
     const view = render(<Rows items={[a, b, c]} />);
     act(() => presence.markRemoved("b"));
-    // Marked while the list still holds it (the delete was confirmed, the re-read is on its way): it starts to fade.
-    expect(marked("data-leaving")).toEqual(["b"]);
+    // The delete was confirmed and the re-read is on its way: the list still holds it, so it is still shown as it is.
+    expect(marked("data-leaving")).toEqual([]);
     view.rerender(<Rows items={[a, c]} />);
     expect(order()).toEqual(["a", "b", "c"]);
     expect(marked("data-leaving")).toEqual(["b"]);
+    // It keeps the place it had; the rows after it keep their own.
+    expect(commits.at(-1)).toEqual(["a@0", "b@1", "c@1"]);
     act(() => vi.advanceTimersByTime(MOTION_EXIT_MS));
     expect(order()).toEqual(["a", "b", "c"]);
     act(() => vi.advanceTimersByTime(17));
@@ -149,11 +158,35 @@ describe("useListPresence", () => {
     expect(order()).toEqual(["a", "b"]);
   });
 
-  it("under reduced motion, unmounts a removed row at once (M7)", () => {
+  it("under reduced motion, unmounts a removed row in the same commit the list drops it (M7: no blank gap)", () => {
     prefersReducedMotion(true);
     const view = render(<Rows items={[a, b]} />);
     act(() => presence.markRemoved("b"));
+    commits.length = 0;
     view.rerender(<Rows items={[a]} />);
     expect(order()).toEqual(["a"]);
+    expect(commits.length).toBeGreaterThan(0);
+    expect(commits.every((rows) => rows.join() === "a@0")).toBe(true);
+  });
+
+  it("leaves a removed row shown when the re-read after the delete fails, and lets go of the mark after MARK_HOLD_MS", () => {
+    const view = render(<Rows items={[a, b]} />);
+    act(() => presence.markRemoved("b"));
+    // The re-read failed: the list still holds the row, so it stays shown, never an invisible row.
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS - 1));
+    expect(order()).toEqual(["a", "b"]);
+    expect(marked("data-leaving")).toEqual([]);
+    act(() => vi.advanceTimersByTime(1));
+    // Later another device deletes it: a re-read drops it, and it leaves at once, unmarked (M6).
+    view.rerender(<Rows items={[a]} />);
+    expect(order()).toEqual(["a"]);
+  });
+
+  it("lets go of an added mark whose row never shows, so a later re-read does not enter it", () => {
+    const view = render(<Rows items={[a]} />);
+    act(() => presence.markAdded("b"));
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS));
+    view.rerender(<Rows items={[a, b]} />);
+    expect(marked("data-entered")).toEqual([]);
   });
 });

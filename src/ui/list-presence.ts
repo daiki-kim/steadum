@@ -2,19 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { afterExit } from "./motion";
+import { afterExit, prefersReducedMotion } from "./motion";
 
 /*
  * DESIGN.md Motion, list insert and remove (DESIGN-4): a list's rows with the marks ListRow (`entered`,
  * `leaving`) and ListItem take. Only the user's own action in this tab marks a row (M6): `markAdded` for
  * a row they just added (by its key, once known: the id a create answered), `markRemoved` for one they
- * just removed. A removed row fades out at once and, once the list no longer holds it, stays where it
- * was until its exit has run (afterExit: at once under reduced motion, M7), then unmounts; the rows
- * below close up without animation. Rows a first render, a re-read or a cache restore brings or drops
- * are never marked.
+ * just removed. A removed row stays as it is while the list still holds it (a re-read that fails leaves
+ * it shown, never an invisible row); once the list drops it, it stays where it was, inert, fading out
+ * until its exit has run, then unmounts; the rows below close up without animation. Under reduced motion
+ * it is gone in the same commit (M7). Rows a first render, a re-read or a cache restore brings or drops
+ * are never marked, and a mark whose row never comes (or never goes) is let go of after MARK_HOLD_MS.
  */
 
-export type PresenceRow<T> = { key: string; item: T; entered: boolean; leaving: boolean };
+export type PresenceRow<T> = {
+  key: string;
+  item: T;
+  /** The row's place in the list; a leaving row keeps the place it had. */
+  index: number;
+  entered: boolean;
+  leaving: boolean;
+};
 
 export type ListPresence<T> = {
   /** The list's items, plus the rows the user removed that are still running their exit, in place. */
@@ -30,6 +38,8 @@ type Removed<T> = { item: T; index: number };
 
 /** How long an `entered` mark stays after its row has shown: well past --motion-base, so a later move of the row does not replay it. */
 const ENTERED_HOLD_MS = 1000;
+/** How long a mark waits for its row to show (an add) or to leave the list (a removal) before it is let go of: a re-read that fails or never comes. */
+export const MARK_HOLD_MS = 10_000;
 
 const without = (set: ReadonlySet<string>, key: string): ReadonlySet<string> => {
   if (!set.has(key)) return set;
@@ -102,6 +112,18 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
     };
   }, []);
 
+  // A mark whose row has not shown (an add) or not left the list (a removal) by MARK_HOLD_MS is let go of.
+  const waitingMarks = [...keys.filter((key) => removed.has(key)), ...[...added].filter((key) => !present.has(key))].join(" ");
+  useEffect(() => {
+    if (waitingMarks === "") return;
+    const waitingKeys = waitingMarks.split(" ");
+    const timer = setTimeout(() => {
+      setAdded((current) => waitingKeys.reduce(without, current));
+      setRemoved((current) => waitingKeys.reduce(withoutKey, current));
+    }, MARK_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [waitingMarks]);
+
   // An entered mark is let go of once its row has shown and entered.
   const enteredShown = keys.filter((key) => added.has(key)).join(" ");
   useEffect(() => {
@@ -111,12 +133,12 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
     return () => clearTimeout(timer);
   }, [enteredShown]);
 
-  const rows: PresenceRow<T>[] = items.map((item, index) => {
-    const key = keys[index]!;
-    return { key, item, entered: added.has(key), leaving: removed.has(key) };
-  });
-  for (const [key, { item, index }] of gone.sort(([, x], [, y]) => x.index - y.index)) {
-    rows.splice(Math.min(index, rows.length), 0, { key, item, entered: false, leaving: true });
+  const rows: PresenceRow<T>[] = items.map((item, index) => ({ key: keys[index]!, item, index, entered: added.has(keys[index]!), leaving: false }));
+  // Under reduced motion a removed row is not drawn at all once the list drops it (its mark is cleared after this commit).
+  if (gone.length > 0 && !prefersReducedMotion()) {
+    for (const [key, { item, index }] of gone.sort(([, x], [, y]) => x.index - y.index)) {
+      rows.splice(Math.min(index, rows.length), 0, { key, item, index, entered: false, leaving: true });
+    }
   }
   return { rows, markAdded, markRemoved };
 }

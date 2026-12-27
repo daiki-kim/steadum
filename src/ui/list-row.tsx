@@ -38,7 +38,7 @@ export type ListItemProps = LiHTMLAttributes<HTMLLIElement> & {
  * leaves as a ListRow does (DESIGN.md Motion). Mark it from `useListPresence` (`src/ui/list-presence.ts`).
  */
 export function ListItem({ entered = false, leaving = false, className, ...rest }: ListItemProps) {
-  return <li {...rest} className={["ui-list-item", className].filter(Boolean).join(" ")} data-entered={entered ? "" : undefined} data-leaving={leaving ? "" : undefined} />;
+  return <li {...rest} className={["ui-list-item", className].filter(Boolean).join(" ")} data-entered={entered ? "" : undefined} data-leaving={leaving ? "" : undefined} inert={leaving || undefined} />;
 }
 
 export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
@@ -164,6 +164,7 @@ export function ListRow({
       className={["ui-list-row", tone && `ui-list-row--${tone}`, className].filter(Boolean).join(" ")}
       data-entered={entered ? "" : undefined}
       data-leaving={leaving ? "" : undefined}
+      inert={leaving || undefined}
     >
       {href !== undefined ? (
         <Link className={targetClass} href={href} prefetch={prefetch} {...naming}>

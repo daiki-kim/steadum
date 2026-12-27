@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
-import { Badge, Button, List, ListRow } from "./index";
+import { Badge, Button, List, ListItem, ListRow } from "./index";
 
 /** UI-5 (audit P2): one row anatomy for every list — name line, meta, badges, body, nested list, actions. */
 describe("List", () => {
@@ -154,5 +154,27 @@ describe("ListRow", () => {
     const figure = screen.getByTestId("figure").querySelector(".ui-list-row__aside")!;
     expect(figure.className).toBe("ui-list-row__aside");
     expect(figure.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("a leaving row (DESIGN-4)", () => {
+  it("is inert while it fades out, so its controls leave the tab order and the accessibility tree", () => {
+    renderWithIntl(
+      <List>
+        <ListRow title="鶏むね" actions={<Button variant="secondary">削除</Button>} leaving />
+        <ListItem leaving>
+          <button type="button">セットを削除</button>
+        </ListItem>
+        <ListRow title="ごはん" actions={<Button variant="secondary">訂正</Button>} />
+      </List>,
+    );
+    const [chicken, set, rice] = screen.getAllByRole("listitem", { hidden: true });
+    expect(chicken).toHaveAttribute("inert");
+    expect(set).toHaveAttribute("inert");
+    expect(rice).not.toHaveAttribute("inert");
+    // jsdom does not apply inert; the browser does (tests/e2e/motion.spec.ts checks the tab order).
+    expect(screen.getByRole("button", { name: "削除" }).closest("[inert]")).toBe(chicken);
+    expect(screen.getByRole("button", { name: "セットを削除" }).closest("[inert]")).toBe(set);
+    expect(screen.getByRole("button", { name: "訂正" }).closest("[inert]")).toBeNull();
   });
 });
