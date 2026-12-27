@@ -18,6 +18,8 @@ const srcDir = fileURLToPath(new URL("../../../src/", import.meta.url));
  * the check never silently stops seeing a namespace.
  */
 const DYNAMIC_CALLS: Record<string, readonly string[]> = {
+  // `t.raw(doc.sections)`: the sections of the two policy pages (INV-4), rendered in catalog order.
+  "features/legal/policy-document.tsx legal": ["legal.privacy.sections.", "legal.terms.sections."],
   // `t(failure)`: the sign-in failure kinds.
   "app/login/login-panel.tsx login": ["login.network", "login.rateLimited", "login.googleUnavailable"],
   // `t(WEIGHT_MESSAGES[...])` / `t(BODY_FAT_MESSAGES[...])`: every key is also reached statically.
