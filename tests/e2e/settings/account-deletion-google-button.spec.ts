@@ -3,6 +3,7 @@ import postgres from "postgres";
 
 import { adminUrl } from "../../support/test-database";
 import { expect, test } from "../fixtures";
+import { settledBox } from "../support/layout";
 import { signIn } from "../support/login";
 
 /**
@@ -123,7 +124,17 @@ for (const locale of ["ja", "en"] as const) {
       // Measured once the page's fonts are in: a late font swap moved the frame by a fraction of a pixel
       // after it had been scrolled to, past the viewport's bottom edge, under a loaded machine.
       await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
-      await page.getByTestId("gis-frame").scrollIntoViewIfNeeded();
+      // Start from the frame half under the fold, as the click above sometimes left it (FIX-22). From there
+      // Playwright's scrollIntoViewIfNeeded (Chromium's scroll-if-needed) only aligns the frame's nearest
+      // edge with the viewport's: its page offset is fractional (….34px) and the scroll offset snaps to a
+      // whole pixel, so the frame stayed 0.34px past the bottom (behind the bottom navigation on a phone).
+      // Centred, the frame is in view whatever the scroll position before.
+      await page.getByTestId("gis-frame").evaluate((frame) => {
+        const box = frame.getBoundingClientRect();
+        window.scrollBy(0, box.top + box.height / 2 - window.innerHeight);
+      });
+      await page.getByTestId("gis-frame").evaluate((frame) => frame.scrollIntoView({ block: "center", inline: "nearest" }));
+      await settledBox(page.getByTestId("gis-frame"));
 
       // Google is asked for no more than the group's row: 280px where it has room, the row's width below that.
       const row = await group.evaluate((g) => g.clientWidth);
