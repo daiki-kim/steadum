@@ -241,6 +241,7 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
           <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
             <div className="wp-controls">
               <SegmentedControl
+                className="wp-range"
                 label={t("rangeLabel")}
                 options={PROGRESS_RANGES.map((value) => ({ value, label: t(`range.${value}`) }))}
                 value={range}

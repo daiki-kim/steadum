@@ -18,12 +18,36 @@
   margin: 0;
 }
 
-/* Each switch is one row of equal options on a 390px screen ("All time" does not drop to a second row). */
+/*
+ * Each switch is one row of equal options where every label fits whole (FIX-22). Below that a switch wraps
+ * into balanced rows instead of cutting its labels: the period two by two, the values one under the other.
+ * The switch point is the width of the controls (a container query): 306px holds the longest labels of
+ * either locale ("90 days" in a row of four, "トータルボリューム" in a row of two) with their padding,
+ * from a 390px screen up; 375px and narrower wrap.
+ */
+.wp-controls {
+  container-type: inline-size;
+}
+
 .wp-controls .ui-segment__options {
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
   justify-self: stretch;
+  border-radius: var(--radius-panel);
+}
+
+.wp-controls .wp-range .ui-segment__options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 306px) {
+  .wp-controls .ui-segment__options,
+  .wp-controls .wp-range .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
 }
 
 .wp-controls .ui-segment__option {
