@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, type FormEvent } from "react";
+import { useEffect, useId, useRef, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
@@ -151,6 +151,17 @@ export function ExerciseForm(props: ExerciseFormProps) {
   const set = (changes: Partial<ExerciseDraft>) => field.setDraft({ ...draft, ...changes });
   const inUse = exercise?.inUse ?? false;
   const recordMode: RecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
+  // The record-mode options scroll sideways when narrow (exercises.css): keep the checked one fully in view,
+  // also when the category picked it. Only the track scrolls, never the page.
+  const recordModesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const checked = recordModesRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+    const track = checked?.parentElement;
+    if (!checked || !track) return;
+    const left = checked.offsetLeft - track.offsetLeft;
+    if (left < track.scrollLeft) track.scrollLeft = left;
+    else if (left + checked.offsetWidth > track.scrollLeft + track.clientWidth) track.scrollLeft = left + checked.offsetWidth - track.clientWidth;
+  }, [recordMode]);
   const side = inUse && exercise ? (String(exercise.sideMultiplier) as "1" | "2") : draft.sideMultiplier;
 
   // The API refused a record-mode or side-multiplier change: the exercise was
@@ -229,7 +240,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
             {t("form.inUseBody")}
           </Notice>
         ) : null}
-        <div>
+        <div ref={recordModesRef}>
           <SegmentedControl
             className="ex-record-modes"
             label={t("form.recordMode")}

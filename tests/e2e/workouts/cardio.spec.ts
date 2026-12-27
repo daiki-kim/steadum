@@ -228,6 +228,61 @@ test.describe("cardio in a session (spec 6.2, 6.4)", () => {
     await expect(conflict).toHaveCount(0);
   });
 
+  test("a time changed elsewhere while the distance is edited is no conflict: both values are kept (FIX-9)", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session, entry } = await runningSession(page, [{ durationSeconds: 1815, distanceM: 5250 }]);
+    const set = session.exercises[0]!.sets[0]!;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const distance = page.getByLabel("Running 記録1の距離(km)");
+    await expect(distance).toHaveValue("5.25");
+    await send(page, "patch", `${API}/${session.id}/exercises/${entry.id}/sets/${set.id}`, { version: set.version, durationSeconds: 2000 });
+    const statuses: number[] = [];
+    page.on("response", (response) => {
+      if (response.request().method() === "PATCH" && response.url().endsWith(`/sets/${set.id}`)) statuses.push(response.status());
+    });
+
+    await distance.fill("6");
+    await distance.blur();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 2000, distanceM: 6000 });
+    await expect(page.getByRole("group", { name: /ほかの操作で更新されました$/ })).toHaveCount(0);
+    await expect(page.getByLabel("Running 記録1の時間(分)")).toHaveValue("33");
+    await expect(page.getByLabel("Running 記録1の時間(秒)")).toHaveValue("20");
+    expect(statuses).toEqual([409, 200]);
+  });
+
+  test("a distance changed elsewhere while the distance is edited is a conflict with both distances; each choice resolves it (FIX-9)", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session, entry } = await runningSession(page, [{ durationSeconds: 1815, distanceM: 5250 }]);
+    const set = session.exercises[0]!.sets[0]!;
+    const setUrl = `${API}/${session.id}/exercises/${entry.id}/sets/${set.id}`;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const distance = page.getByLabel("Running 記録1の距離(km)");
+    await expect(distance).toHaveValue("5.25");
+    await send(page, "patch", setUrl, { version: set.version, distanceM: 7000 });
+
+    const conflict = page.getByRole("group", { name: "Running 記録1の距離(km)はほかの操作で更新されました" });
+    await distance.fill("6");
+    await distance.blur();
+    await expect(conflict).toContainText("7\u00a0km");
+    await expect(conflict).toContainText("6\u00a0km");
+    await conflict.getByRole("button", { name: "最新の値を使う" }).click();
+    await expect(conflict).toHaveCount(0);
+    await expect(distance).toHaveValue("7");
+    expect((await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 1815, distanceM: 7000 });
+
+    const latest = (await readSession(page, session.id)).exercises[0]!.sets[0]!;
+    await send(page, "patch", setUrl, { version: latest.version, distanceM: 8000 });
+    await distance.fill("9.5");
+    await distance.blur();
+    await expect(conflict).toContainText("8\u00a0km");
+    await expect(conflict).toContainText("9.5\u00a0km");
+    await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 1815, distanceM: 9500 });
+    await expect(conflict).toHaveCount(0);
+  });
+
   test("offline: time and distance of one entry edited offline are both saved after reconnecting", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts");

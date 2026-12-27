@@ -85,9 +85,12 @@ function useEntryField<V>(
   useEffect(() => {
     keepMine.current = conflict?.keepMine;
   });
+  // Keyed on the conflicting answer (the version it reports), not on a boolean: a second hidden conflict
+  // right after the first (the entry moved on again before the resend landed) is resent too.
+  const hiddenConflict = notThisValue ? `${conflict?.sentVersion}:${latest.version}` : null;
   useEffect(() => {
-    if (notThisValue) keepMine.current?.();
-  }, [notThisValue]);
+    if (hiddenConflict !== null) keepMine.current?.();
+  }, [hiddenConflict]);
   return notThisValue ? { ...field, conflict: null, state: "saving" } : field;
 }
 

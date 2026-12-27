@@ -666,6 +666,19 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
         expect(new Set(tops).size).toBe(1);
         await group.getByRole("radio").last().click();
         await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
+        // The checked option is scrolled fully into view, also when it was picked through the category.
+        const fullyInside = () =>
+          group.getByRole("radio", { checked: true }).evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const track = el.parentElement!.getBoundingClientRect();
+            return box.left >= track.left - 0.5 && box.right <= track.right + 0.5;
+          });
+        await expect.poll(fullyInside).toBe(true);
+        await group.getByRole("radio").first().click();
+        await expect.poll(fullyInside).toBe(true);
+        await page.getByLabel(locale === "en" ? "Category" : "大分類").selectOption({ label: locale === "en" ? "Cardio" : "有酸素" });
+        await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
+        await expect.poll(fullyInside).toBe(true);
         const groupBox = (await group.boundingBox())!;
         expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
