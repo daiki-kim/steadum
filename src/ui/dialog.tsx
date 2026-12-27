@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "./icons";
 import { afterExit } from "./motion";
@@ -38,7 +38,7 @@ export type DialogProps = {
  * until its exit transition has ended (at once under reduced motion), drawing
  * the title and body it had when it closed, so a caller that clears its body on
  * close does not collapse the surface mid-exit; then it calls `onExited`.
- * Opening it again meanwhile shows the same element again.
+ * Opening it again meanwhile shows the same element again, with a fresh body.
  */
 export function Dialog({ open, onClose, title, description, children, className, returnFocusTo, onExited }: DialogProps) {
   const t = useTranslations("ui");
@@ -48,6 +48,8 @@ export function Dialog({ open, onClose, title, description, children, className,
   const onCloseRef = useRef(onClose);
   const returnFocusRef = useRef(returnFocusTo);
   const lastFocusedInside = useRef<HTMLElement | null>(null);
+  // Where focus went on close, put back after the native close() (which restores focus to what had it before showModal).
+  const focusAfterClose = useRef<HTMLElement | null>(null);
   const [closedByBrowser, setClosedByBrowser] = useState(0);
   const [present, setPresent] = useState(open);
   if (open && !present) setPresent(true);
@@ -55,6 +57,10 @@ export function Dialog({ open, onClose, title, description, children, className,
   const [shown, setShown] = useState({ title, description, children });
   if (open && (shown.title !== title || shown.description !== description || shown.children !== children)) setShown({ title, description, children });
   const content = open ? { title, description, children } : shown;
+  // Each opening starts a fresh body, as when the dialog unmounted on close: one opened
+  // again mid-exit must not keep the state its last body had (a picker on its last step).
+  const [openings, setOpenings] = useState({ open, count: 0 });
+  if (openings.open !== open) setOpenings({ open, count: open ? openings.count + 1 : openings.count });
   const onExitedRef = useRef(onExited);
 
   useEffect(() => {
@@ -78,7 +84,10 @@ export function Dialog({ open, onClose, title, description, children, className,
     return () => {
       lastFocusedInside.current = null;
       const target = returnFocusRef.current?.current ?? opener;
-      if (target?.isConnected) target.focus();
+      if (target?.isConnected) {
+        target.focus();
+        focusAfterClose.current = target;
+      }
     };
   }, [open]);
 
@@ -117,7 +126,14 @@ export function Dialog({ open, onClose, title, description, children, className,
       dialog.removeEventListener("focusin", onFocusIn);
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
-      if (dialog.open) dialog.close();
+      if (dialog.open) {
+        // A dialog that stays in the page for its exit is closed while connected, so the browser
+        // moves focus back to what had it before showModal (often <body>): put it where it belongs.
+        dialog.close();
+        const target = focusAfterClose.current;
+        if (target?.isConnected && document.activeElement !== target) target.focus();
+      }
+      focusAfterClose.current = null;
     };
   }, [open, closedByBrowser]);
 
@@ -146,7 +162,9 @@ export function Dialog({ open, onClose, title, description, children, className,
           {content.description}
         </p>
       ) : null}
-      <div className="ui-dialog__body">{content.children}</div>
+      <div className="ui-dialog__body">
+        <Fragment key={openings.count}>{content.children}</Fragment>
+      </div>
     </dialog>
   );
 }

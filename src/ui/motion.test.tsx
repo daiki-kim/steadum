@@ -94,6 +94,30 @@ function Harness({ initial = true }: { initial?: boolean }) {
   );
 }
 
+function Steps() {
+  const [step, setStep] = useState(1);
+  return (
+    <>
+      <p>手順 {step}</p>
+      <Button onClick={() => setStep(2)}>次へ</Button>
+    </>
+  );
+}
+
+/** A dialog whose body has its own state (a picker's step). */
+function StepHarness() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>開く</Button>
+      <Button onClick={() => setOpen(false)}>外から閉じる</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="選ぶ">
+        <Steps />
+      </Dialog>
+    </>
+  );
+}
+
 /** A caller that clears the body and title when it closes (`{editing ? … : null}`). */
 function ClearingHarness() {
   const [editing, setEditing] = useState<string | null>("訂正の入力");
@@ -227,6 +251,17 @@ describe("Dialog exit", () => {
     expect(dialog.open).toBe(true);
     expect(dialog).not.toHaveAttribute("aria-hidden");
     expect(dialog).not.toHaveAttribute("inert");
+  });
+
+  it("opened again mid-exit, starts a fresh body: no state is kept from the last opening", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    renderWithIntl(<StepHarness />);
+    act(() => screen.getByRole("button", { name: "次へ" }).click());
+    expect(screen.getByText("手順 2")).toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "外から閉じる", hidden: true }).click());
+    act(() => screen.getByRole("button", { name: "開く" }).click());
+    expect(screen.getByText("手順 1")).toBeInTheDocument();
   });
 
   it("unmounts at once under prefers-reduced-motion (M7)", async () => {
