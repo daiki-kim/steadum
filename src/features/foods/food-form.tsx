@@ -19,7 +19,7 @@ import {
   type NutrientKey,
   type ServingKind,
 } from "@/shared/foods";
-import { Button, FormSubmitBar, NumberField, SegmentedControl, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, NumberField, SegmentedControl, SelectField, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import {
@@ -64,20 +64,14 @@ const newServingKey = () => `serving-${Date.now().toString(36)}-${(nextKey += 1)
 /** A select in the field look of `src/ui` (label always visible). */
 export function ServingKindSelect({ value, onChange }: { value: ServingKind; onChange: (kind: ServingKind) => void }) {
   const t = useTranslations("foods");
-  const id = useId();
   return (
-    <div className="ui-field">
-      <label className="ui-field__label" htmlFor={id}>
-        {t("servings.kind")}
-      </label>
-      <select id={id} className="ui-field__input fd-select" value={value} onChange={(event) => onChange(event.target.value as ServingKind)}>
-        {SERVING_KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {t(`servingKind.${kind}`)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField label={t("servings.kind")} value={value} onChange={(event) => onChange(event.target.value as ServingKind)}>
+      {SERVING_KINDS.map((kind) => (
+        <option key={kind} value={kind}>
+          {t(`servingKind.${kind}`)}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 

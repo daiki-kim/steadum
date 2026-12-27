@@ -27,11 +27,6 @@
   gap: 20px;
 }
 
-.settings-select {
-  appearance: auto;
-  cursor: pointer;
-}
-
 .settings-account__email {
   margin: 0;
   font-size: 1rem;

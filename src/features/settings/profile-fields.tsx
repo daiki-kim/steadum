@@ -22,7 +22,7 @@ import {
   type TimeZoneChoice,
 } from "@/shared/profile";
 import { normalizeTimeZone, todayIn } from "@/shared/time";
-import { NumberField, SegmentedControl, TextField } from "@/ui";
+import { NumberField, SegmentedControl, SelectField, TextField } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import "./settings.css";
@@ -248,31 +248,23 @@ export function TimeZoneField({
       <p className="ui-field__hint" role="status" aria-live="polite" data-testid="time-zone-search-result">
         {noMatch ? t("timeZoneNoMatch") : null}
       </p>
-      <div className="ui-field">
-        <label className="ui-field__label" htmlFor="settings-time-zone">
-          {label}
-        </label>
-        <select
-          id="settings-time-zone"
-          className="ui-field__input settings-select"
-          value={field.draft}
-          aria-describedby="settings-time-zone-today"
-          onChange={(event) => field.setDraft(event.target.value)}
-          onBlur={field.submit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") field.submit();
-          }}
-        >
-          {options.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-        <p className="ui-field__hint" id="settings-time-zone-today" data-testid="time-zone-today">
-          {t("timeZoneToday", { date: todayLabel })}
-        </p>
-      </div>
+      <SelectField
+        id="settings-time-zone"
+        label={label}
+        hint={<span data-testid="time-zone-today">{t("timeZoneToday", { date: todayLabel })}</span>}
+        value={field.draft}
+        onChange={(event) => field.setDraft(event.target.value)}
+        onBlur={field.submit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") field.submit();
+        }}
+      >
+        {options.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </SelectField>
       <FieldStatus field={field} label={label} format={labelOf} />
     </div>
   );

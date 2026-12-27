@@ -5,7 +5,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
-import { Button, NumberField, SegmentedControl, TextField } from "./index";
+import { Button, NumberField, SegmentedControl, SelectField, TextField } from "./index";
 
 describe("Button", () => {
   it("is a non-submitting button by default with the tap-target class", () => {
@@ -171,5 +171,43 @@ describe("SegmentedControl", () => {
 
     const tabStops = screen.getAllByRole("radio").filter((radio) => radio.tabIndex === 0);
     expect(tabStops).toHaveLength(1);
+  });
+});
+
+describe("SelectField (FIX-13)", () => {
+  function Kind({ error }: { error?: string }) {
+    const [value, setValue] = useState("count");
+    return (
+      <SelectField label="単位" value={value} error={error} onChange={(event) => setValue(event.target.value)}>
+        <option value="count">個</option>
+        <option value="grams">g</option>
+      </SelectField>
+    );
+  }
+
+  it("is a native select named by its visible label, in the shared field look", async () => {
+    renderWithIntl(<Kind />);
+    const select = screen.getByRole("combobox", { name: "単位" });
+    expect(select.tagName).toBe("SELECT");
+    expect(select).toHaveClass("ui-field__input", "ui-field__input--select");
+    await userEvent.selectOptions(select, "grams");
+    expect(select).toHaveValue("grams");
+  });
+
+  it("draws its arrow as one decorative icon beside the select, not a background", () => {
+    renderWithIntl(<Kind />);
+    const select = screen.getByRole("combobox", { name: "単位" });
+    const arrows = select.parentElement!.querySelectorAll(".ui-field__arrow");
+    expect(arrows).toHaveLength(1);
+    expect(arrows[0]!.tagName.toLowerCase()).toBe("svg");
+    expect(arrows[0]).toHaveAttribute("aria-hidden", "true");
+    expect(select.nextElementSibling).toBe(arrows[0]);
+  });
+
+  it("marks an error and reads it as the description", () => {
+    renderWithIntl(<Kind error="選んでください" />);
+    const select = screen.getByRole("combobox", { name: "単位" });
+    expect(select).toHaveAttribute("aria-invalid", "true");
+    expect(select).toHaveAccessibleDescription("選んでください");
   });
 });
