@@ -18,12 +18,98 @@
   margin: 0;
 }
 
-/* Each switch is one row of equal options on a 390px screen ("All time" does not drop to a second row). */
+/*
+ * Each switch is one row of equal options wherever its own labels fit whole (FIX-22). Below that it wraps
+ * instead of cutting its labels: the period and the three cardio values into two columns, a two-option
+ * switch one per row. Each switch point is a width of the controls (a container query), per switch and
+ * locale: its options times its longest label (selected weight, 8px padding each side) plus the track's
+ * gaps and padding, rounded up. Phones lose 74px to the page and card padding (246px of controls at 320).
+ */
+.wp-controls {
+  container-type: inline-size;
+}
+
 .wp-controls .ui-segment__options {
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
   justify-self: stretch;
+  border-radius: var(--radius-panel);
+}
+
+.wp-controls .wp-switch--period .ui-segment__options,
+.wp-controls .wp-switch--cardio .ui-segment__options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 「最大追加重量」 106px × 2 */
+@container (min-width: 220px) {
+  :lang(ja) .wp-controls .wp-switch--bodyweight .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* "Total volume" 107.3px × 2 */
+@container (min-width: 222px) {
+  :lang(en) .wp-controls .wp-switch--weighted .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* 「全期間」 61px × 4 */
+@container (min-width: 256px) {
+  :lang(ja) .wp-controls .wp-switch--period .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* "Total time" 86.1px × 3 */
+@container (min-width: 268px) {
+  :lang(en) .wp-controls .wp-switch--cardio .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* 「平均ペース」 89.1px × 3 */
+@container (min-width: 276px) {
+  :lang(ja) .wp-controls .wp-switch--cardio .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* "Top added weight" 144px × 2 */
+@container (min-width: 296px) {
+  :lang(en) .wp-controls .wp-switch--bodyweight .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
+}
+
+/* "90 days" 73.6px × 4; 「トータルボリューム」 149.2px × 2 */
+@container (min-width: 306px) {
+  :lang(en) .wp-controls .wp-switch--period .ui-segment__options,
+  :lang(ja) .wp-controls .wp-switch--weighted .ui-segment__options {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-radius: var(--radius-card);
+  }
 }
 
 .wp-controls .ui-segment__option {
@@ -224,10 +310,13 @@
     padding: 0 18px;
   }
 
+  /* Side by side where both fit whole; otherwise the value switch goes under the period (FIX-22: at
+     1024px the Japanese "トータルボリューム" beside the period squeezed "全期間" and "30 days"). */
   .wp-controls {
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 12px 24px;
   }
 
   .wp-chart__area {
