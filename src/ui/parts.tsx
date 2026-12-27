@@ -7,6 +7,7 @@ import type { AnchorHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNo
 import type { SaveState } from "@/client/save-state";
 
 import { Button, type ButtonProps } from "./button";
+import { useChangedSinceMount } from "./motion";
 
 /*
  * UI-3: small parts every list, detail and edit screen shares. Each renders
@@ -120,11 +121,13 @@ export type FormSubmitBarProps = HTMLAttributes<HTMLDivElement> & {
  */
 export function FormSubmitBar({ state, className, children, ...rest }: FormSubmitBarProps) {
   const t = useTranslations("save");
+  // Saving and saved fade in once the state changed after the form opened (DESIGN.md Motion, M6).
+  const changed = useChangedSinceMount(state);
   return (
     <div {...rest} className={["ui-submit-bar", className].filter(Boolean).join(" ")}>
       {children}
       {state === "idle" ? null : (
-        <span className="ui-submit-bar__state" aria-hidden="true" data-state={state}>
+        <span key={state} className="ui-submit-bar__state" aria-hidden="true" data-state={state} data-changed={changed ? "" : undefined}>
           {t(`state.${state}`)}
         </span>
       )}

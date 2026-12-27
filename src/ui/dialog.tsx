@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "./icons";
+import { afterExit } from "./motion";
 
 export type DialogProps = {
   open: boolean;
@@ -15,6 +16,8 @@ export type DialogProps = {
   className?: string;
   /** Where focus goes on close; defaults to the element focused when the dialog opened. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Called once a closed dialog has finished its exit and left the page (`useDialogPresence`). */
+  onExited?: () => void;
 };
 
 /**
@@ -30,8 +33,14 @@ export type DialogProps = {
  * control inside the dialog that had it. On close, focus returns to
  * `returnFocusTo` when given, otherwise to the element that had it when the
  * dialog opened.
+ *
+ * Motion (DESIGN.md, DESIGN-3): once closed it stays mounted, closed and inert,
+ * until its exit transition has ended (at once under reduced motion), drawing
+ * the title and body it had when it closed, so a caller that clears its body on
+ * close does not collapse the surface mid-exit; then it calls `onExited`.
+ * Opening it again meanwhile shows the same element again, with a fresh body.
  */
-export function Dialog({ open, onClose, title, description, children, className, returnFocusTo }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, className, returnFocusTo, onExited }: DialogProps) {
   const t = useTranslations("ui");
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -39,12 +48,34 @@ export function Dialog({ open, onClose, title, description, children, className,
   const onCloseRef = useRef(onClose);
   const returnFocusRef = useRef(returnFocusTo);
   const lastFocusedInside = useRef<HTMLElement | null>(null);
+  // Where focus went on close, put back after the native close() (which restores focus to what had it before showModal).
+  const focusAfterClose = useRef<HTMLElement | null>(null);
   const [closedByBrowser, setClosedByBrowser] = useState(0);
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+  // What it shows while open, kept for its exit.
+  const [shown, setShown] = useState({ title, description, children });
+  if (open && (shown.title !== title || shown.description !== description || shown.children !== children)) setShown({ title, description, children });
+  const content = open ? { title, description, children } : shown;
+  // Each opening starts a fresh body, as when the dialog unmounted on close: one opened
+  // again mid-exit must not keep the state its last body had (a picker on its last step).
+  const [openings, setOpenings] = useState({ open, count: 0 });
+  if (openings.open !== open) setOpenings({ open, count: open ? openings.count + 1 : openings.count });
+  const onExitedRef = useRef(onExited);
+
+  useEffect(() => {
+    if (open || !present) return;
+    return afterExit(() => {
+      setPresent(false);
+      onExitedRef.current?.();
+    }, ref.current);
+  }, [open, present]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
     returnFocusRef.current = returnFocusTo;
-  }, [onClose, returnFocusTo]);
+    onExitedRef.current = onExited;
+  }, [onClose, returnFocusTo, onExited]);
 
   // Declared before the showModal effect so it sees the opener still focused.
   useEffect(() => {
@@ -53,7 +84,10 @@ export function Dialog({ open, onClose, title, description, children, className,
     return () => {
       lastFocusedInside.current = null;
       const target = returnFocusRef.current?.current ?? opener;
-      if (target?.isConnected) target.focus();
+      if (target?.isConnected) {
+        target.focus();
+        focusAfterClose.current = target;
+      }
     };
   }, [open]);
 
@@ -92,33 +126,45 @@ export function Dialog({ open, onClose, title, description, children, className,
       dialog.removeEventListener("focusin", onFocusIn);
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
-      if (dialog.open) dialog.close();
+      if (dialog.open) {
+        // A dialog that stays in the page for its exit is closed while connected, so the browser
+        // moves focus back to what had it before showModal (often <body>): put it where it belongs.
+        dialog.close();
+        const target = focusAfterClose.current;
+        if (target?.isConnected && document.activeElement !== target) target.focus();
+      }
+      focusAfterClose.current = null;
     };
   }, [open, closedByBrowser]);
 
-  if (!open) return null;
+  if (!open && !present) return null;
 
   return (
     <dialog
       ref={ref}
       className={["ui-dialog", className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
+      aria-describedby={content.description ? descriptionId : undefined}
+      // Leaving (closed, still drawn for its exit): out of the accessibility tree and not interactive.
+      aria-hidden={open ? undefined : true}
+      inert={!open}
     >
       <div className="ui-dialog__header">
         <h2 className="ui-dialog__title" id={titleId}>
-          {title}
+          {content.title}
         </h2>
         <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
-      {description ? (
+      {content.description ? (
         <p className="ui-dialog__description" id={descriptionId}>
-          {description}
+          {content.description}
         </p>
       ) : null}
-      <div className="ui-dialog__body">{children}</div>
+      <div className="ui-dialog__body">
+        <Fragment key={openings.count}>{content.children}</Fragment>
+      </div>
     </dialog>
   );
 }

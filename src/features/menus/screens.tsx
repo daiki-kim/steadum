@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useRefusedChanges } from "@/client/use-save-field";
-import { ArchiveSection, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
+import { ArchiveSection, Badge, Button, Card, Checkbox, EmptyState, FloatingAction, List, ListRow, Page, ResourceView, useDialogPresence } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { MenuAddDialog, MenuAddPanel } from "./menu-add-dialog";
@@ -60,6 +60,8 @@ export function MenuListScreen() {
   const today = useToday();
   const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState<{ menuId?: string } | null>(null);
+  // The dialog stays mounted while it leaves, so it runs its exit (DESIGN.md Motion).
+  const addPresence = useDialogPresence(adding);
   const archivedId = useId();
   const menus = useMenus(showArchived);
 
@@ -94,7 +96,9 @@ export function MenuListScreen() {
           }
         </ResourceView>
       </Card>
-      {adding ? <MenuAddDialog date={today} initialMenuId={adding.menuId} onClose={() => setAdding(null)} /> : null}
+      {addPresence.shown ? (
+        <MenuAddDialog open={addPresence.open} onExited={addPresence.onExited} date={today} initialMenuId={addPresence.shown.menuId} onClose={() => setAdding(null)} />
+      ) : null}
     </Page>
   );
 }

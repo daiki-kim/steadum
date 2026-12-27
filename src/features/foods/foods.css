@@ -264,6 +264,11 @@
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .fd-chip:hover {
@@ -276,6 +281,13 @@
   box-shadow: inset 0 0 0 1px var(--color-accent);
   color: var(--color-accent);
   font-weight: var(--weight-medium);
+}
+
+/* Press (DESIGN.md Motion): the chip scale and one fill step. */
+.fd-chip:active {
+  background: var(--color-surface-high);
+  transform: scale(var(--press-scale-small));
+  transition-duration: var(--motion-press);
 }
 
 .fd-chip__mark {

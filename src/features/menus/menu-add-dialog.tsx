@@ -35,6 +35,9 @@ export function MenuAddPanel({ date, initialMenuId, initialMeal, onAdded }: Menu
 export type MenuAddDialogProps = Omit<MenuAddPanelProps, "onAdded"> & {
   /** Called for the close button, Escape, and once the server has the foods. */
   onClose: () => void;
+  /** False while it leaves (`useDialogPresence`): the dialog runs its exit, then calls `onExited`. */
+  open?: boolean;
+  onExited?: () => void;
 };
 
 /**
@@ -44,11 +47,11 @@ export type MenuAddDialogProps = Omit<MenuAddPanelProps, "onAdded"> & {
  * foods to another day). It closes once the server has the foods. It is drawn
  * in the meal accent wherever it opens (UX-8).
  */
-export function MenuAddDialog({ date: openedOn, initialMenuId, initialMeal, onClose }: MenuAddDialogProps) {
+export function MenuAddDialog({ date: openedOn, initialMenuId, initialMeal, onClose, open = true, onExited }: MenuAddDialogProps) {
   const t = useTranslations("menus");
   const [date] = useState(openedOn);
   return (
-    <Dialog open onClose={onClose} title={t("adder.title")} className="mn-add-dialog ui-area--meal">
+    <Dialog open={open} onExited={onExited} onClose={onClose} title={t("adder.title")} className="mn-add-dialog ui-area--meal">
       <MenuAddPanel date={date} initialMenuId={initialMenuId} initialMeal={initialMeal} onAdded={onClose} />
     </Dialog>
   );
