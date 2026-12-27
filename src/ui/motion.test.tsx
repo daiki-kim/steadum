@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
 import { Button, Dialog, FormSubmitBar, List, ListRow, PressFeedback, ToastProvider, useToast } from "./index";
-import { afterExit, MOTION_EXIT_MS } from "./motion";
+import { afterExit, MOTION_EXIT_MS, useDialogPresence } from "./motion";
 import { SaveStatus } from "./save";
 
 /*
@@ -31,13 +31,35 @@ afterEach(() => {
 describe("afterExit", () => {
   beforeEach(() => vi.useFakeTimers());
 
-  it("runs after --motion-exit when motion is allowed", () => {
+  it("with no surface, runs after --motion-exit plus one frame", () => {
     prefersReducedMotion(false);
     const done = vi.fn();
     afterExit(done);
-    vi.advanceTimersByTime(MOTION_EXIT_MS - 1);
+    vi.advanceTimersByTime(MOTION_EXIT_MS);
     expect(done).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(17);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("runs when the surface's own transition ends (not a child's), once, and not again on the fallback", () => {
+    prefersReducedMotion(false);
+    const surface = document.createElement("div");
+    const child = surface.appendChild(document.createElement("span"));
+    const done = vi.fn();
+    afterExit(done, surface);
+    child.dispatchEvent(new Event("transitionend", { bubbles: true }));
+    expect(done).not.toHaveBeenCalled();
+    surface.dispatchEvent(new Event("transitionend", { bubbles: true }));
+    surface.dispatchEvent(new Event("animationend", { bubbles: true }));
+    vi.advanceTimersByTime(MOTION_EXIT_MS + 17);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to the timer when the surface reports no end", () => {
+    prefersReducedMotion(false);
+    const done = vi.fn();
+    afterExit(done, document.createElement("div"));
+    vi.advanceTimersByTime(MOTION_EXIT_MS + 17);
     expect(done).toHaveBeenCalledOnce();
   });
 
@@ -51,8 +73,10 @@ describe("afterExit", () => {
   it("can be cancelled", () => {
     prefersReducedMotion(false);
     const done = vi.fn();
-    afterExit(done)();
-    vi.advanceTimersByTime(MOTION_EXIT_MS);
+    const surface = document.createElement("div");
+    afterExit(done, surface)();
+    surface.dispatchEvent(new Event("transitionend"));
+    vi.advanceTimersByTime(MOTION_EXIT_MS + 17);
     expect(done).not.toHaveBeenCalled();
   });
 });
@@ -70,6 +94,81 @@ function Harness({ initial = true }: { initial?: boolean }) {
   );
 }
 
+/** A caller that clears the body and title when it closes (`{editing ? … : null}`). */
+function ClearingHarness() {
+  const [editing, setEditing] = useState<string | null>("訂正の入力");
+  return (
+    <>
+      <Button onClick={() => setEditing(null)}>外から閉じる</Button>
+      <Dialog open={editing !== null} onClose={() => setEditing(null)} title={editing ? "記録を訂正" : ""}>
+        {editing ? <p>{editing}</p> : null}
+      </Dialog>
+    </>
+  );
+}
+
+/** A caller that unmounts its dialog with its state, kept mounted for the exit by useDialogPresence. */
+function PresenceHarness({ onExited }: { onExited: () => void }) {
+  const [adding, setAdding] = useState<{ key: number } | null>({ key: 1 });
+  const presence = useDialogPresence(adding);
+  return (
+    <>
+      <Button onClick={() => setAdding({ key: 2 })}>開く</Button>
+      <p data-testid="adding">{adding ? "追加中" : "なし"}</p>
+      {presence.shown ? (
+        <Dialog
+          key={presence.shown.key}
+          open={presence.open}
+          onExited={() => {
+            onExited();
+            presence.onExited();
+          }}
+          onClose={() => setAdding(null)}
+          title={`追加 ${presence.shown.key}`}
+        >
+          本文
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+describe("useDialogPresence", () => {
+  it("keeps a dialog whose value was cleared mounted until its exit ends, then drops it", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    const onExited = vi.fn();
+    renderWithIntl(<PresenceHarness onExited={onExited} />);
+    const dialog = document.querySelector("dialog")!;
+    act(() => screen.getByRole("button", { name: "閉じる" }).click());
+    expect(screen.getByTestId("adding")).toHaveTextContent("なし");
+    expect(dialog.isConnected).toBe(true);
+    expect(dialog.open).toBe(false);
+    act(() => vi.advanceTimersByTime(MOTION_EXIT_MS + 17));
+    expect(onExited).toHaveBeenCalledOnce();
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("opens a new value at once, even while the last one is leaving", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    renderWithIntl(<PresenceHarness onExited={() => {}} />);
+    act(() => screen.getByRole("button", { name: "閉じる" }).click());
+    act(() => screen.getByRole("button", { name: "開く" }).click());
+    const dialog = screen.getByRole("dialog", { name: "追加 2" }) as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    act(() => vi.advanceTimersByTime(MOTION_EXIT_MS + 17 * 2));
+    expect(screen.getByRole("dialog", { name: "追加 2" })).toBe(dialog);
+  });
+
+  it("drops it at once under prefers-reduced-motion (M7)", async () => {
+    prefersReducedMotion(true);
+    renderWithIntl(<PresenceHarness onExited={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+});
+
 describe("Dialog exit", () => {
   it("stays mounted, closed, for --motion-exit so its exit runs, then unmounts", async () => {
     prefersReducedMotion(false);
@@ -83,7 +182,35 @@ describe("Dialog exit", () => {
     expect(dialog).toHaveAttribute("aria-hidden", "true");
     expect(dialog).toHaveAttribute("inert");
     expect(screen.queryByRole("dialog")).toBeNull();
+    // No transitionend in jsdom: the fallback, --motion-exit plus one frame.
     act(() => vi.advanceTimersByTime(MOTION_EXIT_MS));
+    expect(dialog.isConnected).toBe(true);
+    act(() => vi.advanceTimersByTime(17));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("unmounts as soon as its own exit transition ends", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    renderWithIntl(<Harness />);
+    const dialog = document.querySelector("dialog")!;
+    act(() => screen.getByRole("button", { name: "外から閉じる", hidden: true }).click());
+    act(() => {
+      dialog.dispatchEvent(new Event("transitionend", { bubbles: true }));
+    });
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("keeps drawing the title and body it had while it leaves, though the caller cleared them", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    renderWithIntl(<ClearingHarness />);
+    const dialog = document.querySelector("dialog")!;
+    act(() => screen.getByRole("button", { name: "外から閉じる", hidden: true }).click());
+    expect(dialog.isConnected).toBe(true);
+    expect(dialog.querySelector(".ui-dialog__title")).toHaveTextContent("記録を訂正");
+    expect(dialog.querySelector(".ui-dialog__body")).toHaveTextContent("訂正の入力");
+    act(() => vi.advanceTimersByTime(MOTION_EXIT_MS + 17));
     expect(document.querySelector("dialog")).toBeNull();
   });
 
@@ -181,8 +308,25 @@ describe("Toast exit", () => {
     expect(toast).not.toHaveAttribute("data-leaving");
     act(() => (toast.querySelector("button") as HTMLButtonElement).click());
     expect(toast).toHaveAttribute("data-leaving");
-    act(() => vi.advanceTimersByTime(MOTION_EXIT_MS));
+    act(() => vi.advanceTimersByTime(MOTION_EXIT_MS + 17));
     expect(screen.queryByText("保存しました")).toBeNull();
+  });
+
+  it("cancels the exit of a toast still leaving when the provider unmounts, and a second dismiss starts no second exit", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    const { unmount } = renderWithIntl(
+      <ToastProvider>
+        <ToastHarness />
+      </ToastProvider>,
+    );
+    act(() => screen.getByRole("button", { name: "出す" }).click());
+    const close = screen.getByText("保存しました").closest(".ui-toast")!.querySelector("button") as HTMLButtonElement;
+    act(() => close.click());
+    act(() => close.click());
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("leaves at once under prefers-reduced-motion (M7)", async () => {

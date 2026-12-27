@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { entryRow, logFood, ownerToday } from "./meals/support";
 import { signIn } from "./support/login";
 
 /**
@@ -42,6 +43,48 @@ const BAR_SOLID = { background: "rgb(29, 32, 36)", blur: "none" };
 async function reduceTransparency(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+}
+
+/** What a dialog looked like when its exit transition started, after its own close button was pressed. */
+type ExitSample = { property: string; open: boolean; connected: boolean; running: boolean; before: number; during: number; body: number } | null;
+
+/**
+ * Presses the open dialog's close button and reads the dialog when its own exit transition starts:
+ * whether it is still in the page, closed, with a transition running, and as tall as before with its
+ * body still there. Event-driven, so a slow machine cannot miss the exit; null when no exit started.
+ */
+async function closeAndCatchExit(page: Page): Promise<ExitSample> {
+  return page.evaluate(
+    () =>
+      new Promise<ExitSample>((resolve) => {
+        const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+        const before = dialog.getBoundingClientRect().height;
+        dialog.addEventListener("transitionstart", (event) => {
+          if (event.target !== dialog || !["transform", "opacity"].includes(event.propertyName)) return;
+          resolve({
+            property: event.propertyName,
+            open: dialog.open,
+            connected: dialog.isConnected,
+            running: dialog.getAnimations().some((animation) => animation.playState === "running"),
+            before,
+            during: dialog.getBoundingClientRect().height,
+            body: dialog.querySelector(".ui-dialog__body")!.textContent!.trim().length,
+          });
+        });
+        setTimeout(() => resolve(null), 3000);
+        dialog.querySelector<HTMLButtonElement>(".ui-dialog__header .ui-icon-button")!.click();
+      }),
+  );
+}
+
+function expectExitRan(sample: ExitSample) {
+  expect(sample, "an exit transition started").not.toBeNull();
+  expect(sample!.connected).toBe(true);
+  expect(sample!.open).toBe(false);
+  expect(sample!.running).toBe(true);
+  // The surface keeps its content and size while it leaves (no collapse mid-exit).
+  expect(sample!.body).toBeGreaterThan(0);
+  expect(Math.abs(sample!.during - sample!.before)).toBeLessThan(1);
 }
 
 test.describe("layers", () => {
@@ -216,7 +259,7 @@ test.describe("dialog and sheet", () => {
     await expect(dialog).toBeVisible();
     // The closed state transitions display and overlay discretely so the exit can be seen.
     expect(await style(dialog, "transition-behavior")).toContain("allow-discrete");
-    await page.getByRole("dialog").getByRole("button", { name: "閉じる" }).click();
+    expectExitRan(await closeAndCatchExit(page));
     await expect(dialog).toHaveCount(0);
   });
 });
@@ -265,5 +308,38 @@ test.describe("prefers-reduced-motion (M7)", () => {
 
     await page.getByRole("button", { name: "行 1 を削除" }).click();
     await expect(page.getByTestId("motion-row-1")).toHaveCount(0);
+  });
+});
+
+test.describe("dialog exit on the real screens", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: the Meals add-food dialog, unmounted by its screen, still runs its exit, then leaves`, async ({ page, context }) => {
+      await page.setViewportSize(viewport);
+      await signIn(context);
+      await page.goto("/meals");
+      await page.getByRole("button", { name: "朝食に追加", exact: true }).first().click();
+      const dialog = page.getByRole("dialog", { name: "食品を追加" });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => style(dialog, "opacity")).toBe("1");
+      expectExitRan(await closeAndCatchExit(page));
+      await expect(page.locator("dialog")).toHaveCount(0);
+    });
+  }
+
+  test("390px: the meal entry correction sheet keeps its form while it slides out", async ({ page, context }) => {
+    await page.setViewportSize(mobile);
+    await signIn(context);
+    await page.goto("/meals");
+    const today = await ownerToday(page);
+    await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
+    await page.reload();
+    const row = entryRow(page, "昼食", "ごはん(精白米)");
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "ごはん(精白米)を訂正" }).click();
+    const dialog = page.getByRole("dialog", { name: "記録を訂正" });
+    await expect(dialog.getByLabel("摂取量")).toBeVisible();
+    await expect.poll(() => style(dialog, "transform")).toBe("none");
+    expectExitRan(await closeAndCatchExit(page));
+    await expect(page.locator("dialog")).toHaveCount(0);
   });
 });

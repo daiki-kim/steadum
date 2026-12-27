@@ -16,6 +16,8 @@ export type DialogProps = {
   className?: string;
   /** Where focus goes on close; defaults to the element focused when the dialog opened. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Called once a closed dialog has finished its exit and left the page (`useDialogPresence`). */
+  onExited?: () => void;
 };
 
 /**
@@ -33,10 +35,12 @@ export type DialogProps = {
  * dialog opened.
  *
  * Motion (DESIGN.md, DESIGN-3): once closed it stays mounted, closed and inert,
- * for --motion-exit so its exit transition runs (at once under reduced motion);
- * opening it again meanwhile shows the same element again.
+ * until its exit transition has ended (at once under reduced motion), drawing
+ * the title and body it had when it closed, so a caller that clears its body on
+ * close does not collapse the surface mid-exit; then it calls `onExited`.
+ * Opening it again meanwhile shows the same element again.
  */
-export function Dialog({ open, onClose, title, description, children, className, returnFocusTo }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, className, returnFocusTo, onExited }: DialogProps) {
   const t = useTranslations("ui");
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -47,16 +51,25 @@ export function Dialog({ open, onClose, title, description, children, className,
   const [closedByBrowser, setClosedByBrowser] = useState(0);
   const [present, setPresent] = useState(open);
   if (open && !present) setPresent(true);
+  // What it shows while open, kept for its exit.
+  const [shown, setShown] = useState({ title, description, children });
+  if (open && (shown.title !== title || shown.description !== description || shown.children !== children)) setShown({ title, description, children });
+  const content = open ? { title, description, children } : shown;
+  const onExitedRef = useRef(onExited);
 
   useEffect(() => {
     if (open || !present) return;
-    return afterExit(() => setPresent(false));
+    return afterExit(() => {
+      setPresent(false);
+      onExitedRef.current?.();
+    }, ref.current);
   }, [open, present]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
     returnFocusRef.current = returnFocusTo;
-  }, [onClose, returnFocusTo]);
+    onExitedRef.current = onExited;
+  }, [onClose, returnFocusTo, onExited]);
 
   // Declared before the showModal effect so it sees the opener still focused.
   useEffect(() => {
@@ -115,25 +128,25 @@ export function Dialog({ open, onClose, title, description, children, className,
       ref={ref}
       className={["ui-dialog", className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
+      aria-describedby={content.description ? descriptionId : undefined}
       // Leaving (closed, still drawn for its exit): out of the accessibility tree and not interactive.
       aria-hidden={open ? undefined : true}
       inert={!open}
     >
       <div className="ui-dialog__header">
         <h2 className="ui-dialog__title" id={titleId}>
-          {title}
+          {content.title}
         </h2>
         <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
-      {description ? (
+      {content.description ? (
         <p className="ui-dialog__description" id={descriptionId}>
-          {description}
+          {content.description}
         </p>
       ) : null}
-      <div className="ui-dialog__body">{children}</div>
+      <div className="ui-dialog__body">{content.children}</div>
     </dialog>
   );
 }

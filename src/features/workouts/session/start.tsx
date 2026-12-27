@@ -125,13 +125,13 @@ export function StartConflict({
     onSaved: onStart,
   });
 
-  if (!open) return null;
+  // Always rendered and driven by `open`, so closing runs the dialog's exit (DESIGN.md Motion).
   const cancel = () => {
     discard.discard();
     start.discard();
   };
   return (
-    <Dialog open onClose={cancel} title={t("conflictTitle")} description={t("conflictBody")} returnFocusTo={returnFocus}>
+    <Dialog open={open} onClose={cancel} title={t("conflictTitle")} description={t("conflictBody")} returnFocusTo={returnFocus}>
       {active.isFetching && !session ? (
         <Loading />
       ) : session ? (

@@ -24,14 +24,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  // The exits under way, by toast: cancelled on unmount, and a second dismiss does not start another.
+  const exits = useRef(new Map<number, () => void>());
 
   // A dismissed toast fades out for --motion-exit before it leaves (at once under reduced motion).
   const dismiss = useCallback((id: number) => {
     const timer = timers.current.get(id);
     if (timer) clearTimeout(timer);
     timers.current.delete(id);
+    if (exits.current.has(id)) return;
     setToasts((current) => current.map((toast) => (toast.id === id ? { ...toast, leaving: true } : toast)));
-    afterExit(() => setToasts((current) => current.filter((toast) => toast.id !== id)));
+    const leave = () => {
+      exits.current.delete(id);
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    };
+    exits.current.set(id, () => {});
+    const cancel = afterExit(leave);
+    if (exits.current.has(id)) exits.current.set(id, cancel);
   }, []);
 
   const show = useCallback(
@@ -48,9 +57,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const pending = timers.current;
+    const leaving = exits.current;
     return () => {
       for (const timer of pending.values()) clearTimeout(timer);
       pending.clear();
+      for (const cancel of leaving.values()) cancel();
+      leaving.clear();
     };
   }, []);
 

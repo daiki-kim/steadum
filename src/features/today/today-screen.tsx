@@ -15,7 +15,7 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable } from "@/ui";
+import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -236,6 +236,8 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
   const ts = useTranslations("workouts.start");
   const dateText = useDayText();
   const [addingMenu, setAddingMenu] = useState<number | null>(null);
+  // The dialog stays mounted while it leaves, so it runs its exit (DESIGN.md Motion).
+  const menuPresence = useDialogPresence(addingMenu);
   const [bodyConfirming, setBodyConfirming] = useState(false);
   // The day shown last: a held screen keeps it, so its body record entry is the one that holds.
   const [shown, setShown] = useState(serverToday);
@@ -330,8 +332,8 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
       </DashboardLayout>
 
       <StartConflict start={start} onStart={() => run(lastTemplate.current)} returnFocus={returnFocus} />
-      {addingMenu !== null ? (
-        <MenuAddDialog key={addingMenu} date={menuDate} onClose={() => setAddingMenu(null)} />
+      {menuPresence.shown !== null ? (
+        <MenuAddDialog key={menuPresence.shown} open={menuPresence.open} onExited={menuPresence.onExited} date={menuDate} onClose={() => setAddingMenu(null)} />
       ) : null}
     </div>
   );

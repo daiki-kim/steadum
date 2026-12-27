@@ -366,6 +366,11 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 /* An outlined toggle (STYLE-1): the accent is the line and the text, with the check mark. */
@@ -373,6 +378,13 @@
   background: color-mix(in srgb, var(--color-tertiary) 8%, transparent);
   box-shadow: inset 0 0 0 1px var(--color-tertiary);
   color: var(--color-tertiary);
+}
+
+/* Press (DESIGN.md Motion): the chip scale and one fill step. */
+.wk-kind:active {
+  background: var(--color-surface-high);
+  transform: scale(var(--press-scale-small));
+  transition-duration: var(--motion-press);
 }
 
 .wk-set__values,

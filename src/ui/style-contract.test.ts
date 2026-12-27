@@ -1352,9 +1352,63 @@ function overshootingEasings(css: string): string[] {
 /** M3: on :active only the press scales, each on its own kind of part; no translate or rotate. */
 const PRESS_SCALES: Array<{ value: string; parts: RegExp }> = [
   { value: "scale(var(--press-scale))", parts: /^\.ui-button(?:--[a-z]+)?:active|^\.ui-save-status__action:active|^\.ui-unsent__action:active/ },
-  { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active/ },
+  { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active|^\.fd-chip:active|^\.wk-kind:active/ },
   { value: "scale(0.9)", parts: /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/ },
 ];
+/** The "Press:" rows of the DESIGN.md Motion table, each part they name (a parenthesised list names parts too). */
+function pressPartsNamed(md: string): string[] {
+  return [...md.matchAll(/^\| Press: ([^|]+?) \|/gm)].flatMap(([, cell]) =>
+    cell!
+      .replace(/\(([^)]*)\)/g, ",$1")
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean),
+  );
+}
+/** Where each part DESIGN.md names is pressed: the :active selectors and what they must set. */
+const PRESS_PARTS: Record<string, Array<{ selector: string; property: "transform" | "background"; value?: string }>> = {
+  buttons: [{ selector: ".ui-button:active:not(:disabled)", property: "transform", value: "scale(var(--press-scale))" }],
+  primary: [{ selector: ".ui-button--primary:active:not(:disabled)", property: "background" }],
+  secondary: [{ selector: ".ui-button--secondary:active:not(:disabled)", property: "background" }],
+  ghost: [{ selector: ".ui-button--ghost:active:not(:disabled)", property: "background" }],
+  danger: [{ selector: ".ui-button--danger:active:not(:disabled)", property: "background" }],
+  "save-status actions": [
+    { selector: ".ui-save-status__action:active", property: "transform", value: "scale(var(--press-scale))" },
+    { selector: ".ui-unsent__action:active", property: "transform", value: "scale(var(--press-scale))" },
+  ],
+  chips: [
+    { selector: ".fd-chip:active", property: "transform", value: "scale(var(--press-scale-small))" },
+    { selector: ".fd-chip:active", property: "background" },
+    { selector: ".wk-kind:active", property: "transform", value: "scale(var(--press-scale-small))" },
+    { selector: ".wk-kind:active", property: "background" },
+  ],
+  "segment options": [
+    { selector: ".ui-segment__option:active", property: "transform", value: "scale(var(--press-scale-small))" },
+    { selector: ".ui-segment__option:active", property: "background" },
+  ],
+  "area-nav items": [
+    { selector: ".ui-area-nav__link:active", property: "transform", value: "scale(var(--press-scale-small))" },
+    { selector: ".ui-area-nav__link:active", property: "background" },
+  ],
+  "list rows": [
+    { selector: ".ui-list-row:has(> .ui-list-row__target--alone:active)", property: "background" },
+    { selector: ".ui-list-row__target:not(.ui-list-row__target--alone):active", property: "background" },
+  ],
+  "sidebar items": [{ selector: ".ui-sidebar .ui-nav__link:active", property: "background" }],
+  "bottom-navigation item": [{ selector: ".ui-bottom-nav .ui-nav__link:active .ui-nav__icon", property: "transform", value: "scale(0.9)" }],
+};
+/** Press rules DESIGN.md asks for that no sheet has (`part: selector { property }`). */
+function missingPresses(list: { file: string; css: string }[]): string[] {
+  const missing: string[] = [];
+  for (const [part, rules] of Object.entries(PRESS_PARTS)) {
+    for (const { selector, property, value } of rules) {
+      const found = ruleDeclarationsIn(list, property).some((d) => layers(d.selector).includes(selector) && (value === undefined || d.value === value));
+      if (!found) missing.push(`${part}: ${selector} { ${property}${value ? `: ${value}` : ""} }`);
+    }
+  }
+  return missing;
+}
+const designMd = readFileSync(`${root}/docs/design/DESIGN.md`, "utf8");
 function offContractPresses(list: { file: string; css: string }[]): string[] {
   return ruleDeclarationsIn(list, `${VENDOR}(?:transform|translate|rotate|scale)`)
     .filter((d) => /:active\b/.test(d.selector) && d.value !== "none")
@@ -1533,11 +1587,28 @@ describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
     expect(((1 - pressed("--press-scale")) * 358) / 2).toBeLessThanOrEqual(4);
     expect(((1 - pressed("--press-scale-small")) * 100) / 2).toBeLessThanOrEqual(4);
     expect(((1 - 0.9) * 20) / 2).toBeLessThanOrEqual(4);
-    // Every part DESIGN.md names has its press.
-    const presses = ruleDeclarationsIn(sheets, "transform").filter((d) => /:active\b/.test(d.selector)).flatMap((d) => layers(d.selector));
-    for (const part of [/^\.ui-button:active/, /^\.ui-segment__option:active/, /^\.ui-area-nav__link:active/, /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/, /^\.ui-save-status__action:active/, /^\.ui-unsent__action:active/]) {
-      expect(presses.some((selector) => part.test(selector)), part.source).toBe(true);
-    }
+  });
+
+  it("gives every part the DESIGN.md Motion table names its press, chips included (M3)", () => {
+    // Read from the table, so a part added there without a press here fails.
+    expect(pressPartsNamed(designMd).sort()).toEqual(Object.keys(PRESS_PARTS).sort());
+    expect(missingPresses(sheets)).toEqual([]);
+  });
+
+  it("catches a part the table names with no press, and a part added to the table (M3)", () => {
+    const without = (selector: string) =>
+      sheets.map((s) => {
+        let css = s.css;
+        for (let at = css.indexOf(`${selector} {`); at !== -1; at = css.indexOf(`${selector} {`)) css = css.slice(0, at) + css.slice(css.indexOf("}", at) + 1);
+        return { ...s, css };
+      });
+    expect(missingPresses(without(".fd-chip:active"))).toEqual([
+      "chips: .fd-chip:active { transform: scale(var(--press-scale-small)) }",
+      "chips: .fd-chip:active { background }",
+    ]);
+    expect(missingPresses(without(".wk-kind:active"))).toHaveLength(2);
+    expect(pressPartsNamed("| Press: toggles, chips | x | same |\n| Press: buttons (primary, save-status actions) | x | y |")).toEqual(["toggles", "chips", "buttons", "primary", "save-status actions"]);
+    expect(pressPartsNamed(`${designMd}\n| Press: toggles | x | same |`).sort()).not.toEqual(Object.keys(PRESS_PARTS).sort());
   });
 
   it("catches a translate, a rotate, a bigger scale, a chip scale on a button and a scale on a row (M3)", () => {

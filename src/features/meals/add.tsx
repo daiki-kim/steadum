@@ -64,6 +64,8 @@ export function AddDialog({
   initialFoodId,
   onClose,
   onSlotChange,
+  open = true,
+  onExited,
 }: {
   date: string;
   dateText: string;
@@ -72,6 +74,9 @@ export function AddDialog({
   initialFoodId?: string;
   onClose: () => void;
   onSlotChange: (slot: string | null) => void;
+  /** False while it leaves (`useDialogPresence`): the dialog runs its exit, then calls `onExited`. */
+  open?: boolean;
+  onExited?: () => void;
 }) {
   const t = useTranslations("meals");
   const locale = useLocale();
@@ -146,7 +151,7 @@ export function AddDialog({
     />
   );
   return (
-    <Dialog open onClose={onClose} title={t("add.title")} className="ml-dialog" returnFocusTo={initialFoodId ? resumedFrom : undefined}>
+    <Dialog open={open} onExited={onExited} onClose={onClose} title={t("add.title")} className="ml-dialog" returnFocusTo={initialFoodId ? resumedFrom : undefined}>
       <div className="ml-add">
         <p className="ml-add__date">{t("add.date", { date: dateText })}</p>
         <SegmentedControl label={t("add.meal")} options={MEALS.map((value) => ({ value, label: t(`meal.${value}`) }))} value={meal} onChange={setMeal} />
