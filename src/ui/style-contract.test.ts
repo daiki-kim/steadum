@@ -1058,7 +1058,8 @@ function offScaleRadii(list: { file: string; css: string }[]): RuleDeclaration[]
 /** AI-10: the 2px rounding of two small marks (a heatmap cell, the bottom nav's current-place bar). */
 const RADII_ALLOWED: Allowed = {
   "src/features/heatmap/heatmap.css .hm__mark": { value: /^2px$/, reason: "heatmap cell" },
-  "src/ui/styles/components.css .ui-bottom-nav .ui-nav__link[aria-current=\"page\"]::before": { value: /^0 0 2px 2px$/, reason: "current-place bar" },
+  // The current item's bar: the item's own page, or the area a screen outside the five belongs to (INV-3, aria-current="true").
+  "src/ui/styles/components.css .ui-bottom-nav .ui-nav__link[aria-current=\"page\"]::before, .ui-bottom-nav .ui-nav__link[aria-current=\"true\"]::before": { value: /^0 0 2px 2px$/, reason: "current-place bar" },
 };
 /** AI-10: the pill radius, on chips (badges, the save state's glyph) and the meal bar's track; never a button. */
 const pills = (list: { file: string; css: string }[]) =>

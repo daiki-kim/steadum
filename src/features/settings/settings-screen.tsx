@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import { apiFetch } from "@/client/api";
 import { useRefusedChanges } from "@/client/use-save-field";
@@ -34,6 +35,8 @@ export type SettingsScreenProps = {
   /** For the withdrawal's re-authentication (B-051): Google, or development login. */
   googleClientId?: string | null;
   devLogin?: boolean;
+  /** The 管理 card (spec 12.1), rendered by the server page for the admin only. */
+  adminEntry?: ReactNode;
 };
 
 function RefusedChanges() {
@@ -53,7 +56,7 @@ function RefusedChanges() {
  * follows the body card and recalculates from its fields as they save; export
  * and withdrawal (B-050/B-051) go after the account card.
  */
-export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false }: SettingsScreenProps) {
+export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false, adminEntry = null }: SettingsScreenProps) {
   const t = useTranslations();
   const profile = useQuery({
     queryKey: PROFILE_QUERY,
@@ -104,6 +107,7 @@ export function SettingsScreen({ timeZones, today, googleClientId = null, devLog
         <AccountSection />
         <ExportSection />
         <DeleteAccountSection googleClientId={googleClientId} devLogin={devLogin} />
+        {adminEntry}
       </div>
       <p className="settings-privacy">{t("settings.privacy")}</p>
       <PolicyLinks align="start" />

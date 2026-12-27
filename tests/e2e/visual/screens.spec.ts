@@ -2,6 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
+import { fixLists } from "../admin/support";
+import { signIn } from "../support/login";
 import { DAY, fixContributions, NOW, seedOwner, type Locale } from "./seed";
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
@@ -215,6 +217,19 @@ for (const size of WIDTHS) {
         const exportLink = page.locator(".settings-delete__link");
         await expectOneLineInside(exportLink, exportLink.locator("xpath=.."));
         await snapshot(page, `settings-${size.name}-${locale}.png`);
+      });
+
+      test("admin", async ({ page, context }) => {
+        await signIn(context);
+        if (locale === "en") {
+          const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { version: 1, locale: "en" } });
+          expect(res.ok()).toBe(true);
+        }
+        // Every invite state and a long address, fixed (INV-3).
+        await fixLists(page);
+        await page.goto("/admin");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(7);
+        await snapshot(page, `admin-${size.name}-${locale}.png`);
       });
     });
   }

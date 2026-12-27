@@ -52,6 +52,8 @@ const PAGES_OUTSIDE_APP = new Set([
   "page.tsx", // `/` redirects to /today
   "login/page.tsx",
   "invite/page.tsx", // INV-2: hands the invite link's token over and goes to /login; shows nothing
+  // INV-3: its layout lets only the admin in (anyone else gets the unknown-address 404) and wraps it in the (app) layout.
+  "admin/page.tsx",
   "ui-fixtures/page.tsx", // 404 unless the E2E server sets UI_FIXTURES=1; shows no user data
   // Spec 15 (INV-4): readable without signing in; static policy text, no user data.
   "(public)/privacy/page.tsx",

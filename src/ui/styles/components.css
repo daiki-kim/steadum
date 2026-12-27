@@ -307,7 +307,8 @@ textarea {
   color: var(--color-text);
 }
 
-.ui-nav__link[aria-current="page"] {
+.ui-nav__link[aria-current="page"],
+.ui-nav__link[aria-current="true"] {
   color: var(--color-accent);
   font-weight: var(--weight-medium);
 }
@@ -375,7 +376,8 @@ textarea {
 }
 
 /* Not by color alone (spec 14): the current item also carries a bar. */
-.ui-bottom-nav .ui-nav__link[aria-current="page"]::before {
+.ui-bottom-nav .ui-nav__link[aria-current="page"]::before,
+.ui-bottom-nav .ui-nav__link[aria-current="true"]::before {
   content: "";
   position: absolute;
   top: 0;
@@ -434,7 +436,8 @@ textarea {
   }
 
   /* Not by color alone (spec 14): a quiet fill and a thin primary bar mark it. */
-  .ui-sidebar .ui-nav__link[aria-current="page"] {
+  .ui-sidebar .ui-nav__link[aria-current="page"],
+  .ui-sidebar .ui-nav__link[aria-current="true"] {
     background: var(--color-surface);
     box-shadow: inset 2px 0 0 var(--color-accent);
   }
