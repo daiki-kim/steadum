@@ -37,6 +37,8 @@ export type SettingsScreenProps = {
   devLogin?: boolean;
   /** The 管理 card (spec 12.1), rendered by the server page for the admin only. */
   adminEntry?: ReactNode;
+  /** The card that shows the first-run intro again (spec 4.5, 12.1), from the onboarding feature. */
+  onboardingEntry?: ReactNode;
 };
 
 function RefusedChanges() {
@@ -56,7 +58,7 @@ function RefusedChanges() {
  * follows the body card and recalculates from its fields as they save; export
  * and withdrawal (B-050/B-051) go after the account card.
  */
-export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false, adminEntry = null }: SettingsScreenProps) {
+export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false, adminEntry = null, onboardingEntry = null }: SettingsScreenProps) {
   const t = useTranslations();
   const profile = useQuery({
     queryKey: PROFILE_QUERY,
@@ -105,6 +107,7 @@ export function SettingsScreen({ timeZones, today, googleClientId = null, devLog
       <div className="settings-layout">
         {body}
         <AccountSection />
+        {onboardingEntry}
         <ExportSection />
         <DeleteAccountSection googleClientId={googleClientId} devLogin={devLogin} />
         {adminEntry}

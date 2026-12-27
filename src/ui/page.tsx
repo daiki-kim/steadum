@@ -24,6 +24,32 @@ export function PageNotices({ children }: { children: ReactNode }) {
   return slot ? createPortal(children, slot) : null;
 }
 
+/** A notice the app frame gives every screen (the area's first-visit hint), placed under the screen's title row. */
+const FrameNotice = createContext<ReactNode>(null);
+
+/** Gives the screens below the frame's notice (`FrameNotices` places it). */
+export function FrameNoticeProvider({ notice, children }: { notice: ReactNode; children: ReactNode }) {
+  return <FrameNotice.Provider value={notice}>{children}</FrameNotice.Provider>;
+}
+
+function FrameNoticeContent() {
+  return <>{useContext(FrameNotice)}</>;
+}
+
+/**
+ * The frame's notice, in the frame order (DESIGN.md: title row, then
+ * notices): `Page` places it first in its notices slot; a screen with its
+ * own layout (Today, the day screens, Progress) places this right under its
+ * title row, in its own grid (it takes no room while there is no notice).
+ */
+export function FrameNotices() {
+  return (
+    <div className="ui-frame-notices">
+      <FrameNoticeContent />
+    </div>
+  );
+}
+
 export type PageProps = {
   /** The way back to the page above (UI-3 wording): a detail, edit or new page has one, a top page does not. */
   back?: { href: string; label: ReactNode };
@@ -71,6 +97,7 @@ export function Page({ back, title, meta, primary, secondary, notices, bar, layo
         ) : null}
       </header>
       <div className="ui-page__notices" ref={setSlot}>
+        <FrameNoticeContent />
         {notices}
       </div>
       <div className="ui-page__body">{children}</div>

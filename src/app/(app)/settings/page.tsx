@@ -2,6 +2,7 @@ import { getTimeZone, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 
 import { AdminEntry } from "@/features/admin/admin-entry";
+import { OnboardingReplay } from "@/features/onboarding";
 import { SettingsScreen } from "@/features/settings/settings-screen";
 import { devLoginEnabled, getPageSession, googleClientId, isAdminEmail } from "@/server/auth";
 import { timeZoneChoices } from "@/shared/profile";
@@ -33,6 +34,7 @@ export default async function SettingsPage() {
       googleClientId={googleClientId() ?? null}
       devLogin={devLoginEnabled()}
       adminEntry={admin ? <AdminEntry /> : null}
+      onboardingEntry={<OnboardingReplay />}
     />
   );
 }

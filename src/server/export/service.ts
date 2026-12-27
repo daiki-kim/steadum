@@ -12,6 +12,7 @@ import {
   foodServings,
   foods,
   nutritionTargets,
+  onboardingStates,
   profiles,
   users,
   workoutSessionExercises,
@@ -47,6 +48,7 @@ export const EXPORT_SCHEMA_VERSION = 4;
  */
 export const exportedTables: readonly OwnedTable[] = [
   profiles,
+  onboardingStates,
   exercises,
   workoutTemplates,
   workoutTemplateExercises,
@@ -106,6 +108,7 @@ export async function buildExport(db: Executor, ownerId: string, now: Date, sess
     : [];
   const email = session?.email ?? null;
   const [profile] = await db.select().from(profiles).where(eq(profiles.ownerId, ownerId));
+  const [onboarding] = await db.select().from(onboardingStates).where(eq(onboardingStates.ownerId, ownerId));
 
   const ownExercises = await db
     .select()
@@ -199,6 +202,7 @@ export async function buildExport(db: Executor, ownerId: string, now: Date, sess
       exportedAt: now.toISOString(),
       account: user ? { email, createdAt: user.createdAt } : null,
       profile: profile ? withoutOwner(profile) : null,
+      onboarding: onboarding ? withoutOwner(onboarding) : null,
       exercises: ownExercises.map((row) => withoutOwner(row)),
       workoutTemplates: templates.map((template) => ({
         ...withoutOwner(template),

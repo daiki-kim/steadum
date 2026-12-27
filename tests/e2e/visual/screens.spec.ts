@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
-import { signIn } from "../support/login";
+import { signIn, signUp } from "../support/login";
 import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, fixStrengthProgress, NOW, seedCardioSession, seedOwner, STRENGTH_EXERCISE_ID, type Locale } from "./seed";
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
@@ -257,6 +257,40 @@ for (const size of WIDTHS) {
         const exportLink = page.locator(".settings-delete__link");
         await expectOneLineInside(exportLink, exportLink.locator("xpath=.."));
         await snapshot(page, `settings-${size.name}-${locale}.png`);
+      });
+
+      test.describe("onboarding", () => {
+      // The profile step starts from the browser's zone (ONB-2): the owner's default, so nothing is saved.
+      test.use({ timezoneId: "Asia/Tokyo" });
+
+      test("onboarding intro", async ({ page, context }) => {
+        await signUp(context, { locale });
+        await page.goto("/today");
+        const titles = locale === "en" ? ["Welcome to Steadum", "Profile", "Today", "Workouts and meals", "Progress"] : ["Steadum へようこそ", "プロフィール", "今日", "ワークアウトと食事", "進捗"];
+        const heading = page.getByRole("heading", { level: 1 });
+        await expect(heading).toHaveText(titles[0]!);
+        await snapshot(page, `onboarding-welcome-${size.name}-${locale}.png`);
+        await page.getByRole("button", { name: locale === "en" ? "Start" : "はじめる", exact: true }).click();
+        await expect(heading).toHaveText(titles[1]!);
+        await expect(page.getByTestId("time-zone-today")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        // The heading takes focus at a step change; the image is of the step, not of the ring.
+        await heading.blur();
+        await snapshot(page, `onboarding-profile-${size.name}-${locale}.png`);
+        for (const title of titles.slice(2)) {
+          await page.getByRole("button", { name: locale === "en" ? "Next" : "次へ", exact: true }).click();
+          await expect(heading).toHaveText(title);
+        }
+        await heading.blur();
+        await snapshot(page, `onboarding-tour-${size.name}-${locale}.png`);
+      });
+
+      test("today hint", async ({ page, context }) => {
+        await signUp(context, { locale, introSkipped: true });
+        await page.goto("/today");
+        await expect(page.locator("#main").getByRole("note", { name: locale === "en" ? "Tip" : "ヒント" })).toBeVisible();
+        await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);
+        await snapshot(page, `today-hint-${size.name}-${locale}.png`);
+      });
       });
 
       test("admin", async ({ page, context }) => {

@@ -9,6 +9,7 @@ const EXPECTED_TABLES = [
   "users",
   "auth_sessions",
   "profiles",
+  "onboarding_states",
   "exercises",
   "workout_templates",
   "workout_template_exercises",

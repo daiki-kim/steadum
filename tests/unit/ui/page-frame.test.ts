@@ -35,8 +35,8 @@ const FRAMED = [
 ];
 /** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
 const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen", "SettingsScreen"];
-/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card). */
-const SLOTS = ["AdminEntry"];
+/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card; ONB-2: the intro's replay card). */
+const SLOTS = ["AdminEntry", "OnboardingReplay"];
 /** Routes of the signed-in app that draw no feature screen. */
 const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
 /** The screens whose read states come from ResourceView (P5). */
@@ -141,6 +141,15 @@ describe("the page frame (UI-4)", () => {
       const file = definitionOf(screen);
       expect(count(functionBody(read(file), screen), /<Page\b/g), `${file} ${screen}`).toBe(0);
     }
+  });
+
+  it("places the frame's notices (the area hint, ONB-2) under the title of every screen with its own layout but Settings", () => {
+    // Page places them in its notices slot; a screen with its own layout places them itself. Settings has no area hint.
+    for (const screen of OWN_LAYOUT.filter((name) => name !== "SettingsScreen")) {
+      const file = definitionOf(screen);
+      expect(count(read(file), /<FrameNotices\b/g), `${file} ${screen}`).toBe(1);
+    }
+    expect(count(read("src/ui/page.tsx"), /<FrameNoticeContent \/>/g)).toBe(2);
   });
 
   it("reads through ResourceView (loading, unavailable, not found, kept data), never its own read states", () => {

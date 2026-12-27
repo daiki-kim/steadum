@@ -61,6 +61,21 @@ export async function signIn(context: BrowserContext, options: { email?: string 
   return { userId: user!.id, email, token };
 }
 
+/**
+ * Signs a browser context in as a brand-new account, as the first sign-up
+ * leaves it (`findOrCreateUser`, pinned by tests/integration/onboarding): the
+ * user, the default profile and the first-run onboarding state (ONB-2), with
+ * the intro pending and every area hint to show. `signIn` users have no
+ * onboarding row, like accounts made before onboarding existed. With
+ * `introSkipped`, the intro is already over and only the hints remain.
+ */
+export async function signUp(context: BrowserContext, options: { locale?: "ja" | "en"; introSkipped?: boolean } = {}): Promise<SignedInUser> {
+  const me = await signIn(context);
+  await db()`INSERT INTO onboarding_states (owner_id, intro) VALUES (${me.userId}, ${options.introSkipped ? "skipped" : "pending"})`;
+  if (options.locale) await db()`UPDATE profiles SET locale = ${options.locale} WHERE owner_id = ${me.userId}`;
+  return me;
+}
+
 /** Signs `context` in again as an existing user, with a new session (a fresh login). */
 export async function signInAgain(context: BrowserContext, userId: string, email: string = E2E_ALLOWED_EMAIL): Promise<string> {
   return addSession(context, userId, email);
