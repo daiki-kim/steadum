@@ -10,6 +10,7 @@
   "volume": "{value} kg",
   "reps": "{value} 回",
   "noWorkingSets": "本番セットなし",
+  "noCardioEntries": "記録なし",
   "sessionVolume": "合計ボリューム {value} kg",
   "progressLink": "{name} のプログレス",
   "loadMore": "さらに表示",

@@ -352,8 +352,8 @@ test.describe("cardio in a template, its targets and history (spec 6.3, 6.5, 6.6
     await page.goto("/workouts/history");
     const line = page.locator(".wh-exercise").filter({ hasText: "Running" }).first();
     await expect(line).toContainText("記録 1 件 · 30:15 · 5.25\u00a0km");
-    // No progress chart for cardio yet (WK-5): the name is not a link.
-    await expect(line.getByRole("link")).toHaveCount(0);
+    // The name opens its progress (WK-5).
+    await expect(line.getByRole("link", { name: "Running のプログレス" })).toBeVisible();
 
     // Correction: the completed session opens with its entry, and the change reaches history.
     await page.goto(`/workouts/sessions/${id}`);

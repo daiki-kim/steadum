@@ -135,8 +135,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
       title={exercise ? exercise.name : t("detailTitle")}
       meta={exercise ? <ExerciseBadges exercise={exercise} /> : null}
       secondary={
-        // A cardio exercise has no progress chart yet (WK-5).
-        exercise && exercise.recordMode !== "cardio" ? (
+        exercise ? (
           <Link className="ui-button ui-button--secondary" href={exerciseProgressHref(exercise.id)}>
             {tp("progressLink")}
           </Link>

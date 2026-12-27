@@ -247,6 +247,15 @@
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 
+/*
+ * A day's amount (sets, cardio minutes): a number keeps its unit (no-break
+ * spaces in the messages) and Japanese breaks at a phrase, never inside
+ * 「有酸素」; a long amount may still wrap inside a part at 320px (WK-5).
+ */
+.hm__table td:last-child {
+  word-break: auto-phrase;
+}
+
 .hm__table th:first-child {
   padding-left: 12px;
 }

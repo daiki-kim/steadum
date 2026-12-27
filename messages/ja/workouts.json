@@ -5,9 +5,14 @@
     "activeLabel": "進行中のセッション",
     "listTitle": "この日のセッション",
     "emptyTitle": "この日の記録はありません",
-    "rowStats": "{exercises} 種目 · 本番 {sets} セット",
+    "rowExercises": "{exercises} 種目",
     "resume": "再開する",
     "open": "開く"
+  },
+  "counts": {
+    "sets": "本番 {count} セット",
+    "entries": "記録 {count} 件",
+    "cardioTime": "有酸素 {time}"
   },
   "start": {
     "label": "セッションの開始",
@@ -25,7 +30,11 @@
     "resume": "進行中のセッションを再開",
     "discardAndStart": "破棄して新しく開始",
     "cancel": "キャンセル",
-    "discardHint": "本番セット {count} 件も削除されます(元に戻せません)",
+    "discardHint": {
+      "sets": "本番セット {sets} 件も削除されます(元に戻せません)",
+      "entries": "記録 {entries} 件も削除されます(元に戻せません)",
+      "both": "本番セット {sets} 件と記録 {entries} 件も削除されます(元に戻せません)"
+    },
     "discardLabel": "進行中のセッションの破棄",
     "discardMine": "破棄する",
     "createTemplate": "テンプレートを作成"
@@ -51,6 +60,7 @@
       "duration": "所要時間",
       "minutes": "{minutes} 分",
       "workingSets": "記録済みの本番セット",
+      "cardioEntries": "有酸素の記録",
       "volume": "ボリューム",
       "bodyweightReps": "自重の回数",
       "reps": "{reps} 回",
@@ -191,16 +201,23 @@
       "mine": "削除する",
       "title": "このセッションを削除しますか",
       "discardTitle": "このセッションを破棄しますか",
-      "body": "本番セット {count} 件も削除されます(元に戻せません)",
+      "body": {
+        "sets": "本番セット {sets} 件も削除されます(元に戻せません)",
+        "entries": "記録 {entries} 件も削除されます(元に戻せません)",
+        "both": "本番セット {sets} 件と記録 {entries} 件も削除されます(元に戻せません)"
+      },
       "confirm": "削除する",
       "discardConfirm": "破棄する"
     },
     "emptyCompleted": {
       "title": "記録された本番セットがありません",
-      "body": "本番セットのないセッションは履歴に残りません"
+      "body": "本番セットのないセッションは履歴に残りません",
+      "cardioTitle": "有酸素の記録がありません",
+      "cardioBody": "記録のないセッションは履歴に残りません"
     },
     "emptyAsk": {
       "title": "記録された本番セットがありません",
+      "cardioTitle": "有酸素の記録がありません",
       "body": "履歴に残らないため削除します(元に戻せません)",
       "confirm": "セッションを削除"
     },

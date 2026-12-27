@@ -14,7 +14,9 @@ import {
   moveId,
   parseReps,
   parseWeight,
+  recordedCounts,
   recordedWorkingSets,
+  recordKind,
   sessionStats,
   startConflictOf,
   completionGate,
@@ -376,5 +378,30 @@ describe("sameDuration", () => {
     expect(sameDuration({ minutes: "30", seconds: "" }, { minutes: "30", seconds: "00" })).toBe(true);
     expect(sameDuration({ minutes: "30", seconds: "6" }, { minutes: "30", seconds: "05" })).toBe(false);
     expect(sameDuration({ minutes: "x", seconds: "" }, { minutes: "x", seconds: "" })).toBe(true);
+  });
+});
+
+describe("recordedCounts and recordKind (WK-5: a cardio entry is counted as 記録, never as 本番セット)", () => {
+  const strength = () => entry({ sets: [set({ weightKg: 60, reps: 8 }), set({ weightKg: 60, reps: null }), set({ kind: "warmup", weightKg: 20, reps: 10 })] });
+  const cardio = () => entry({ recordMode: "cardio", sets: [set({ durationSeconds: 1800 }), set({ distanceM: 5000 })] });
+
+  it("counts strength working sets and cardio entries with a result apart", () => {
+    expect(recordedCounts(session([strength(), cardio(), entry({ recordMode: "bodyweight", sets: [set({ reps: 10 })] })]))).toEqual({ sets: 2, entries: 1 });
+    expect(recordedCounts(session([cardio()]))).toEqual({ sets: 0, entries: 1 });
+    expect(recordedCounts(session([]))).toEqual({ sets: 0, entries: 0 });
+  });
+
+  it("says which counts a session's copy names: sets, entries or both", () => {
+    expect(recordKind(session([strength()]))).toBe("sets");
+    expect(recordKind(session([cardio()]))).toBe("entries");
+    expect(recordKind(session([strength(), cardio()]))).toBe("both");
+    // A cardio exercise without an entry yet next to recorded sets names only the sets.
+    expect(recordKind(session([strength(), entry({ recordMode: "cardio" })]))).toBe("sets");
+  });
+
+  it("with nothing recorded, a cardio-only session still speaks of entries; any other of sets", () => {
+    expect(recordKind(session([entry({ recordMode: "cardio" })]))).toBe("entries");
+    expect(recordKind(session([entry({ recordMode: "cardio" }), entry()]))).toBe("sets");
+    expect(recordKind(session([]))).toBe("sets");
   });
 });

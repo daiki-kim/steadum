@@ -17,7 +17,8 @@ import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save"
 import { ExerciseCard } from "./exercise-card";
 import { FieldStore, FieldStoreContext, useGateField } from "./gate";
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
-import { completionGate, moveId, recordedWorkingSets, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type WorkoutSession } from "./model";
+import { useCountRows } from "./counts";
+import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type WorkoutSession } from "./model";
 import { EXERCISES_INVALIDATES, SESSION_DELETE_INVALIDATES, SESSION_INVALIDATES, sessionKey, sessionPath, useSession, useTargets } from "./queries";
 import { WORKOUTS_HREF, workoutDayHref } from "./routes";
 import { useUserTimeZone } from "./time";
@@ -131,7 +132,8 @@ function Summary({ session }: { session: WorkoutSession }) {
   const locale = useLocale();
   const timeZone = useUserTimeZone();
   const stats = sessionStats(session);
-  const cardioOnly = session.exercises.length > 0 && session.exercises.every((entry) => entry.recordMode === "cardio");
+  const countRows = useCountRows();
+  const cardioOnly = isCardioOnly(session);
   const started = new Date(session.startedAt);
   const items: Array<[string, ReactNode]> = [
     [
@@ -144,7 +146,8 @@ function Summary({ session }: { session: WorkoutSession }) {
       </time>,
     ],
     ...(session.durationSeconds !== null ? ([[t("summary.duration"), t("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })]] as Array<[string, ReactNode]>) : []),
-    [t("summary.workingSets"), String(stats.workingSets)],
+    // Working sets and cardio entries apart: an entry is not a 本番セット in the copy (WK-5).
+    ...countRows(session),
     // A session of cardio alone has no volume to show (not "0 kg").
     ...(cardioOnly ? [] : ([[t("summary.volume"), `${format.number(stats.volumeKg)} kg`]] as Array<[string, ReactNode]>)),
     ...(stats.bodyweightReps > 0 ? ([[t("summary.bodyweightReps"), t("summary.reps", { reps: stats.bodyweightReps })]] as Array<[string, ReactNode]>) : []),
@@ -410,14 +413,14 @@ function SessionBody({ session }: { session: WorkoutSession }) {
         {completed && recorded === 0 ? (
           <Notice
             role="status"
-            title={t("emptyCompleted.title")}
+            title={isCardioOnly(session) ? t("emptyCompleted.cardioTitle") : t("emptyCompleted.title")}
             action={
               <Button variant="danger" onClick={remove.run}>
                 {t("remove.action")}
               </Button>
             }
           >
-            {t("emptyCompleted.body")}
+            {isCardioOnly(session) ? t("emptyCompleted.cardioBody") : t("emptyCompleted.body")}
           </Notice>
         ) : null}
 
@@ -497,7 +500,7 @@ function SessionBody({ session }: { session: WorkoutSession }) {
       </Dialog>
       <ConfirmDialog
         open={emptyOpen}
-        title={t("emptyAsk.title")}
+        title={!isCardioOnly(session) ? t("emptyAsk.title") : t("emptyAsk.cardioTitle")}
         description={t("emptyAsk.body")}
         confirmLabel={t("emptyAsk.confirm")}
         onConfirm={() => {
@@ -509,7 +512,7 @@ function SessionBody({ session }: { session: WorkoutSession }) {
       <ConfirmDialog
         open={remove.confirming}
         title={completed ? t("remove.title") : t("remove.discardTitle")}
-        description={t("remove.body", { count: recorded })}
+        description={t(`remove.body.${recordKind(session)}`, recordedCounts(session))}
         confirmLabel={completed ? t("remove.confirm") : t("remove.discardConfirm")}
         onConfirm={remove.confirm}
         onCancel={remove.cancel}
