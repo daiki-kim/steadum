@@ -97,8 +97,9 @@ for (const locale of ["ja", "en"] as const) {
       await page.goto("/login");
       const brand = page.locator(".login-brand");
       await expectBesideWordmark(brand, locale, width);
-      // Read with the brand (not hidden from assistive technology).
-      await expect(brand).toHaveText(locale === "ja" ? "Steadumベータ" : "SteadumBeta");
+      // Read with the brand (not hidden from assistive technology), as two words (FIX-18: a visually hidden space).
+      await expect(brand).toHaveText(locale === "ja" ? "Steadum ベータ" : "Steadum Beta");
+      await expect(brand).toMatchAriaSnapshot(`- paragraph: Steadum ${locale === "ja" ? "ベータ" : "Beta"}`);
       await noSidewaysScroll(page);
     });
   }
