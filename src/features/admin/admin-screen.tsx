@@ -23,7 +23,7 @@ function AllowlistCard() {
           list.length === 0 ? (
             <EmptyState headingLevel={3} title={t("emptyTitle")} />
           ) : (
-            <List aria-label={t("listLabel")}>
+            <List columns={2} aria-label={t("listLabel")}>
               {list.map((account) => (
                 <ListRow key={account.email} title={account.email} meta={t("registered", { date: date(account.createdAt) })} />
               ))}
@@ -54,7 +54,7 @@ export function AdminScreen() {
       title={t("title")}
       primary={<FloatingAction onClick={openCreate}>{t("invites.create")}</FloatingAction>}
     >
-      <div className="admin-layout">
+      <div className="admin-cards">
         <Card title={t("invites.title")} region>
           <ResourceView query={invites} headingLevel={3}>
             {(list) =>

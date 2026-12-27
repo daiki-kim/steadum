@@ -1,18 +1,5 @@
-/* The admin screen (INV-3): two equal columns of cards from 1024px, like Settings. */
-.admin-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .admin-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.admin-layout .ui-card {
+/* The admin screen (INV-3): the invites card above the allowlist; the lists take two columns from 1024px. */
+.admin-cards {
   display: grid;
   gap: 16px;
 }
@@ -23,24 +10,24 @@
   font-size: 0.875rem;
 }
 
-.admin-create {
+.admin-issue {
   display: grid;
   gap: 16px;
 }
 
-.admin-create__target,
-.admin-create__copy {
+.admin-issue__target,
+.admin-issue__copy {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
-.admin-create__failed {
+.admin-issue__failed {
   margin: 0;
 }
 
-.admin-create__actions {
+.admin-issue__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

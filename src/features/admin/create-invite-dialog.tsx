@@ -84,7 +84,7 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
       onExited={() => setState(initial)}
     >
       {state.phase === "form" ? (
-        <form className="admin-create" noValidate onSubmit={submit}>
+        <form className="admin-issue" noValidate onSubmit={submit}>
           <TextField
             type="email"
             label={t("email")}
@@ -96,7 +96,7 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
           />
           <div role="alert">
             {state.error === "failed" ? (
-              <p className="ui-field__error admin-create__failed">
+              <p className="ui-field__error admin-issue__failed">
                 {t("failed")}{" "}
                 <Button variant="ghost" onClick={() => void create()} disabled={state.sending}>
                   {t("retry")}
@@ -104,21 +104,21 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
               </p>
             ) : null}
           </div>
-          <div className="admin-create__actions">
+          <div className="admin-issue__actions">
             <Button type="submit" busy={state.sending}>
               {state.sending ? t("submitting") : t("submit")}
             </Button>
           </div>
         </form>
       ) : (
-        <div className="admin-create">
-          <p className="admin-create__target">{t("target", { name: state.invite.email ?? t("anyAddress"), expires: date(state.invite.expiresAt) })}</p>
+        <div className="admin-issue">
+          <p className="admin-issue__target">{t("target", { name: state.invite.email ?? t("anyAddress"), expires: date(state.invite.expiresAt) })}</p>
           <TextField id={linkId} label={t("link")} readOnly value={state.link} onFocus={(event) => event.target.select()} />
           <p className="ui-field__hint">{t("shownOnce")}</p>
-          <p className="admin-create__copy" role="status">
+          <p className="admin-issue__copy" role="status">
             {state.copy === "copied" ? t("copied") : state.copy === "failed" ? t("copyFailed") : ""}
           </p>
-          <div className="admin-create__actions">
+          <div className="admin-issue__actions">
             <Button variant="secondary" onClick={onClose}>
               {t("done")}
             </Button>

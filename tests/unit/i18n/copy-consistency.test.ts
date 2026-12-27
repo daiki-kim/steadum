@@ -60,6 +60,8 @@ describe("en counts (ICU plurals)", () => {
 type DeleteDialog = { title: string; body: string; confirm: string; label: { ja: string; en: string } };
 const DELETE = (title: string, body: string, confirm: string, label = { ja: "削除する", en: "Delete" }): DeleteDialog => ({ title, body, confirm, label });
 const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
+  // INV-3: revoking an invite keeps it, listed as revoked.
+  "admin/invite-list.tsx confirmTitle": "notDelete",
   "body/body-record-form.tsx entry.overwriteTitle": "notDelete",
   "body/body-record-list.tsx list.deleteTitle": DELETE("body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"),
   "foods/servings-editor.tsx servings.deleteTitle": DELETE("foods.servings.deleteTitle", "foods.servings.deleteBody", "foods.servings.deleteConfirm"),

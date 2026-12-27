@@ -113,7 +113,7 @@ function InviteRow({ invite, entered }: { invite: Invite; entered: boolean }) {
 export function InviteList({ invites, enteredId }: { invites: Invite[]; enteredId: string | null }) {
   const t = useTranslations("admin.invites");
   return (
-    <List aria-label={t("listLabel")}>
+    <List columns={2} aria-label={t("listLabel")}>
       {invites.map((invite) => (
         <InviteRow key={invite.id} invite={invite} entered={invite.id === enteredId} />
       ))}
