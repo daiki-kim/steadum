@@ -6,7 +6,8 @@ import { getDb } from "@/server/db/client";
 import { allowedAccounts, authSessions } from "@/server/db/schema";
 import type { Transaction } from "@/server/http";
 
-import { isAllowedEmail, sessionSecret } from "./config";
+import { isEnvironmentEmail } from "./access";
+import { sessionSecret } from "./config";
 import { readSessionCookie } from "./cookie";
 import { hashSessionTokenWith, newSessionToken, SESSION_TTL_DAYS } from "./session-token";
 
@@ -52,7 +53,8 @@ export type SessionState =
 
 /**
  * The live session for a cookie token. Access is checked on every request:
- * the address the session signed in with is in `STEADUM_ALLOWED_EMAILS`, or
+ * the address the session signed in with is the admin's or in
+ * `STEADUM_ALLOWED_EMAILS`, or
  * the account is on the database allowlist (INV-2). An account on neither
  * (its address removed from the environment before it was ever recorded, or
  * its allowlist row gone) loses every session at once.
@@ -64,7 +66,7 @@ export async function resolveSessionToken(token: string | undefined): Promise<Se
     .from(authSessions)
     .leftJoin(allowedAccounts, eq(allowedAccounts.ownerId, authSessions.ownerId))
     .where(and(eq(authSessions.tokenHash, hashSessionToken(token)), gt(authSessions.expiresAt, new Date())));
-  if (!row || !(isAllowedEmail(row.email) || row.listed !== null)) return { state: "expired" };
+  if (!row || !(row.listed !== null || isEnvironmentEmail(row.email))) return { state: "expired" };
   return { state: "active", sessionId: row.sessionId, userId: row.userId, email: row.email };
 }
 

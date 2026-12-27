@@ -39,8 +39,9 @@ export const invites = pgTable(
 
 /**
  * The allowlist (spec 2.3, 4.4): the accounts that may sign in besides the
- * addresses in `STEADUM_ALLOWED_EMAILS`. One row per user, written when an
- * invite is used, or when an address from the environment signs in (the
+ * admin (`STEADUM_ADMIN_EMAIL`) and the addresses in `STEADUM_ALLOWED_EMAILS`.
+ * One row per user, written when an invite is used, or when an address
+ * from the environment signs in (the
  * environment is also the allowlist's initial registration). `email` is the
  * address the account registered with, the only thing the admin sees with the
  * date. Withdrawal deletes the row (owner cascade).

@@ -5,19 +5,26 @@ import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { allowedAccounts, invites } from "@/server/db/schema";
 import type { Transaction } from "@/server/http";
 
-import { isAllowedEmail } from "./config";
+import { adminEmail, isAllowedEmail } from "./config";
 import { hashInviteToken, isInviteTokenShape } from "./invite-token";
 
 /**
- * Who may sign in (spec 2.3, 4.4, INV-2): the addresses in
- * `STEADUM_ALLOWED_EMAILS`, which are also the admins, and the accounts on
- * the database allowlist, which an invite puts there.
+ * Who may sign in (spec 2.3, 4.4, INV-2): the one admin
+ * (`STEADUM_ADMIN_EMAIL`), the addresses in `STEADUM_ALLOWED_EMAILS` (the
+ * allowlist's initial registration, no admin rights) and the accounts on the
+ * database allowlist, which an invite puts there.
  */
 
 const normalize = (email: string) => email.trim().toLowerCase();
 
-/** Admins are exactly the environment's addresses; nothing on screen adds or changes one. */
-export const isAdminEmail = (email: string): boolean => isAllowedEmail(email);
+/** The admin is exactly the `STEADUM_ADMIN_EMAIL` address; nothing on screen adds or changes one. */
+export function isAdminEmail(email: string): boolean {
+  const admin = adminEmail();
+  return admin !== undefined && email.trim().toLowerCase() === admin;
+}
+
+/** An address the environment lets in: the admin's, or one of the bootstrap allowlist. */
+export const isEnvironmentEmail = (email: string): boolean => isAdminEmail(email) || isAllowedEmail(email);
 
 /** Puts the account on the allowlist with the address it signed in with (no-op when it is already there). */
 export async function recordAllowedAccount(tx: Transaction, userId: string, email: string): Promise<void> {

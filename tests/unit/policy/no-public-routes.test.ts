@@ -51,6 +51,7 @@ const PROFILE_OF_SOMEONE = /^profiles?\/\[/i;
 const PAGES_OUTSIDE_APP = new Set([
   "page.tsx", // `/` redirects to /today
   "login/page.tsx",
+  "invite/page.tsx", // INV-2: hands the invite link's token over and goes to /login; shows nothing
   "ui-fixtures/page.tsx", // 404 unless the E2E server sets UI_FIXTURES=1; shows no user data
 ]);
 
@@ -71,8 +72,10 @@ const API_WITHOUT_SESSION: readonly { file: string; methods: readonly string[] }
   { file: "api/v1/auth/dev-reauth/route.ts", methods: ["POST"] }, // 404 in production
   { file: "api/v1/auth/logout/route.ts", methods: ["POST"] },
   { file: "api/v1/auth/session/route.ts", methods: ["GET"] }, // says only that the caller has no session
-  // The invite link (INV-2): sets the invite cookie and redirects to /login; reads nothing.
-  { file: "api/v1/auth/invite/[token]/route.ts", methods: ["GET"] },
+  // The invite page hands the link's token over (INV-2): sets the invite cookie; reads nothing.
+  { file: "api/v1/auth/invite/route.ts", methods: ["POST"] },
+  // Every address no route serves: the plain JSON 404 (INV-2, spec 4.4).
+  { file: "api/v1/[...rest]/route.ts", methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] },
   // Public so a re-sent withdrawal still answers 200 after the account is gone; it checks the
   // session inside its transaction (401 without one: tests/integration/account).
   { file: "api/v1/account/deletion/route.ts", methods: ["POST"] },
@@ -176,8 +179,8 @@ describe("no public, shared or ranking addresses (spec 15-1)", () => {
       }
     }
     expect(answered).toEqual([]);
-    // Four route files, each exporting every method, so this is not vacuous.
-    expect(checked).toBe(4 * METHODS.length);
+    // Three route files, each exporting every method, so this is not vacuous.
+    expect(checked).toBe(3 * METHODS.length);
   });
 
   it("every handler of every API route answers 401 without a session, but for the listed data-free routes", async () => {

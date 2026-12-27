@@ -70,11 +70,23 @@ const withCookie = (token: string) =>
   new Request(`${ORIGIN}/api/v1/account`, { method: "DELETE", headers: { host: HOST, origin: ORIGIN, cookie: `steadum_session=${token}` } });
 
 describe("POST /api/v1/auth/reauth", () => {
-  it("accepts an invited account (on the allowlist, not in the environment) and refuses it once it is on neither (INV-2)", async () => {
+  it("accepts an invited account (on the allowlist, not in the environment) (INV-2)", async () => {
     const me = await signedIn();
     await getTestDb().insert(allowedAccounts).values({ ownerId: me.user.id, email: me.email });
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", uniqueTestEmail("admin"));
     expect((await signInWithGoogle(me)).status).toBe(200);
+  });
+
+  it("refuses a Google sign-in whose address is in neither the environment nor, for this account, the allowlist (INV-2)", async () => {
+    // The session signed in with an environment address; the account's Google address has changed since.
+    const me = await signedIn();
+    const changed = { ...me, email: uniqueTestEmail("changed") };
+    const res = await signInWithGoogle(changed);
+    expect(res.status).toBe(403);
+    expect(res.json?.error.code).toBe("access_denied");
+    // The same sign-in passes once the account is on the allowlist, so the refusal was that check.
+    await getTestDb().insert(allowedAccounts).values({ ownerId: me.user.id, email: me.email });
+    expect((await signInWithGoogle(changed)).status).toBe(200);
   });
 
   it("issues a short-lived token after a fresh Google sign-in as the same account", async () => {

@@ -9,7 +9,7 @@ import { verifyGoogleIdToken } from "@/server/auth/google";
 import { hashInviteToken, INVITE_COOKIE_MAX_AGE_SECONDS } from "@/server/auth/invite-token";
 import { issueLoginNonce } from "@/server/auth/login-nonce";
 import { createRateLimiter, type RateLimiter } from "@/server/auth/rate-limit";
-import { inviteLandingRoute, loginRoute, sessionRoute } from "@/server/auth/routes";
+import { inviteCookieRoute, loginRoute, sessionRoute } from "@/server/auth/routes";
 import { closeAllDbClients } from "@/server/db/client";
 import { allowedAccounts, authSessions, invites, users } from "@/server/db/schema";
 import { defineRoute, ok } from "@/server/http";
@@ -52,7 +52,7 @@ async function issueInvite(email?: string | null): Promise<{ id: string; token: 
   const res = await callAuth(admin.createInvite, "/api/v1/admin/invites", { session: adminToken, body: email === undefined ? {} : { email } });
   expect(res.status).toBe(201);
   const path = res.json!.path as string;
-  return { id: res.json!.invite.id as string, token: path.split("/").pop()! };
+  return { id: res.json!.invite.id as string, token: path.split("#")[1]! };
 }
 
 const newcomer = (label = "invitee") => ({ sub: `sub-${randomUUID()}`, email: uniqueTestEmail(label) });
@@ -65,7 +65,8 @@ beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   adminEmail = uniqueTestEmail("admin");
-  vi.stubEnv("STEADUM_ALLOWED_EMAILS", adminEmail);
+  vi.stubEnv("STEADUM_ADMIN_EMAIL", adminEmail);
+  vi.stubEnv("STEADUM_ALLOWED_EMAILS", uniqueTestEmail("bootstrap"));
   adminToken = (await userWithSession(adminEmail)).token;
 });
 
@@ -75,30 +76,37 @@ afterAll(async () => {
   await closeTestDb();
 });
 
-describe("GET /api/v1/auth/invite/[token] (the invite link)", () => {
-  const land = (token: string) =>
-    inviteLandingRoute(new Request(`http://steadum.test/api/v1/auth/invite/${token}`, { headers: { host: "steadum.test" } }), {
-      params: Promise.resolve({ token }),
-    });
+describe("POST /api/v1/auth/invite { token } (the /invite page hands the link's token over)", () => {
+  const handOver = (body: unknown, headers: Record<string, string> = {}) =>
+    callAuth(inviteCookieRoute, "/api/v1/auth/invite", { body, headers });
 
-  it("keeps the token in an httpOnly cookie and sends the browser to /login, without looking the token up", async () => {
+  it("keeps the token in an httpOnly cookie, without looking it up", async () => {
     const token = "A".repeat(20) + "b".repeat(23);
-    const res = await land(token);
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/login");
+    const res = await handOver({ token });
+    expect(res.status).toBe(204);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-    const cookie = res.headers.getSetCookie();
-    expect(cookie).toEqual([`steadum_invite=${token}; Path=/; Max-Age=${INVITE_COOKIE_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax`]);
+    expect(res.headers.getSetCookie()).toEqual([`steadum_invite=${token}; Path=/; Max-Age=${INVITE_COOKIE_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax`]);
   });
 
-  it("answers a malformed token with the same redirect and sets no cookie", async () => {
-    for (const token of ["short", "x".repeat(44), "A".repeat(42) + "!", ""]) {
-      const res = await land(token);
-      expect(res.status, token).toBe(303);
-      expect(res.headers.get("location")).toBe("/login");
+  it("answers a token without the token's shape the same way and sets no cookie", async () => {
+    for (const token of ["short", "x".repeat(44), "A".repeat(42) + "!", "", 42, null]) {
+      const res = await handOver({ token });
+      expect(res.status, String(token)).toBe(204);
+      expect(res.text).toBe("");
       expect(res.headers.getSetCookie()).toEqual([]);
     }
+  });
+
+  it("refuses a cross-site post, a non-JSON body and an oversized one", async () => {
+    const token = "A".repeat(43);
+    expect((await callAuth(inviteCookieRoute, "/api/v1/auth/invite", { body: { token }, origin: "https://evil.example" })).status).toBe(403);
+    const form = await inviteCookieRoute(
+      new Request("http://steadum.test/api/v1/auth/invite", { method: "POST", headers: { host: "steadum.test", origin: "http://steadum.test", "content-type": "text/plain" }, body: JSON.stringify({ token }) }),
+      { params: Promise.resolve({}) },
+    );
+    expect(form.status).toBe(415);
+    expect(form.headers.getSetCookie()).toEqual([]);
+    expect((await handOver({ token, pad: "x".repeat(2000) })).status).toBe(413);
   });
 });
 
@@ -265,8 +273,39 @@ describe("signing in with an invite (POST /api/v1/auth/login)", () => {
   });
 });
 
-describe("the environment's addresses (admin and bootstrap allowlist)", () => {
-  it("an address from the environment signs in as before and is recorded on the allowlist once", async () => {
+describe("the environment's addresses (the one admin and the bootstrap allowlist)", () => {
+  it("of two bootstrap addresses and the admin's, only the admin's session is an admin's (spec 4.4: one admin)", async () => {
+    const first = uniqueTestEmail("bootstrap-1");
+    const second = uniqueTestEmail("bootstrap-2");
+    vi.stubEnv("STEADUM_ALLOWED_EMAILS", `${first},${second}`);
+    const results: Array<[string, boolean, number]> = [];
+    for (const email of [first, second, adminEmail]) {
+      const res = await login({ sub: `sub-${randomUUID()}`, email });
+      expect(res.status, email).toBe(200);
+      const token = sessionTokenFrom(res.headers);
+      const me = await callAuth(sessionRoute, "/api/v1/auth/session", { method: "GET", session: token });
+      const list = await callAuth(admin.listInvites, "/api/v1/admin/invites", { method: "GET", session: token });
+      results.push([email, me.json!.user.isAdmin as boolean, list.status]);
+    }
+    expect(results).toEqual([
+      [first, false, 404],
+      [second, false, 404],
+      [adminEmail, true, 200],
+    ]);
+  });
+
+
+  it("a bootstrap address signs in as before and is recorded on the allowlist once", async () => {
+    const bootstrap = uniqueTestEmail("bootstrap");
+    vi.stubEnv("STEADUM_ALLOWED_EMAILS", bootstrap);
+    const sub = `sub-${randomUUID()}`;
+    expect((await login({ sub, email: bootstrap })).status).toBe(200);
+    expect((await login({ sub, email: bootstrap.toUpperCase() })).status).toBe(200);
+    const rows = await getTestDb().select().from(allowedAccounts).where(eq(allowedAccounts.ownerId, (await userBySub(sub))!.id));
+    expect(rows.map((row) => row.email)).toEqual([bootstrap]);
+  });
+
+  it("the admin's address signs in without being in STEADUM_ALLOWED_EMAILS and is recorded on the allowlist once", async () => {
     const sub = `sub-${randomUUID()}`;
     expect((await login({ sub, email: adminEmail })).status).toBe(200);
     expect((await login({ sub, email: adminEmail.toUpperCase() })).status).toBe(200);

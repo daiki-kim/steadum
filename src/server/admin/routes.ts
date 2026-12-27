@@ -2,10 +2,20 @@ import "server-only";
 
 import { z } from "zod";
 
-import { created, defineRoute, idParam, notFound, ok, versionField, type AuthResolver } from "@/server/http";
+import { created, defineRoute, idParam, notFound, ok, versionField, type AuthResolver, type NextRouteHandler } from "@/server/http";
 
 import { adminAuth } from "./auth";
 import { createInvite, listAllowedAccounts, listInvites, revokeInvite } from "./invites";
+
+/**
+ * Every /api/v1 address no route serves (`src/app/api/v1/[...rest]`): the
+ * `notFound()` response a `defineRoute` route sends, byte for byte and with
+ * the same headers, so an admin address answered to a non-admin cannot be
+ * told apart from one that does not exist (spec 4.4). Needs no session and
+ * no database, so it answers the same while the database is down.
+ */
+export const unknownApiRoute: NextRouteHandler = async () =>
+  new Response(JSON.stringify(notFound().toBody()), { status: 404, headers: { "Cache-Control": "no-store", "content-type": "application/json" } });
 
 /** RFC 5321 caps an address at 254 characters. */
 const EMAIL_MAX = 254;

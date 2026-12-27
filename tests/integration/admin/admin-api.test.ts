@@ -29,7 +29,8 @@ beforeAll(() => {
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   adminEmail = uniqueTestEmail("admin");
-  vi.stubEnv("STEADUM_ALLOWED_EMAILS", adminEmail);
+  vi.stubEnv("STEADUM_ADMIN_EMAIL", adminEmail);
+  vi.stubEnv("STEADUM_ALLOWED_EMAILS", uniqueTestEmail("bootstrap"));
   adminToken = (await userWithSession(adminEmail)).token;
 });
 
@@ -66,6 +67,11 @@ describe("admin routes refuse everyone else with the not-found response", () => 
     }],
     ["a signed-in account on the allowlist that is not an admin", async () => (await memberSession()).token],
     ["the admin's own account signed in with another address", async () => (await userWithSession(uniqueTestEmail("admin-alias"), { allowlisted: true })).token],
+    ["a bootstrap address from STEADUM_ALLOWED_EMAILS", async () => {
+      const email = uniqueTestEmail("bootstrap-session");
+      vi.stubEnv("STEADUM_ALLOWED_EMAILS", email);
+      return (await userWithSession(email)).token;
+    }],
   ])("%s: every route and method answers the same 404 body as an unknown admin address", async (_label, sessionOf) => {
     const session = await sessionOf();
     for (const call of calls(session)) {
@@ -94,8 +100,9 @@ describe("POST /api/v1/admin/invites", () => {
     const res = await create();
     expect(res.status).toBe(201);
     const path = res.json!.path as string;
-    expect(path).toMatch(/^\/api\/v1\/auth\/invite\/[A-Za-z0-9_-]{43}$/);
-    const token = path.split("/").pop()!;
+    // The token is in the fragment, which no request line (or log) carries.
+    expect(path).toMatch(/^\/invite#[A-Za-z0-9_-]{43}$/);
+    const token = path.split("#")[1]!;
     expect(Buffer.from(token, "base64url")).toHaveLength(32);
 
     const invite = res.json!.invite;
@@ -200,12 +207,24 @@ describe("DELETE /api/v1/admin/invites/[id] { version } (revoke)", () => {
     expect((await inviteRow(id))!.revokedAt).toBeNull();
   });
 
-  it("revoking an already revoked invite again answers it unchanged", async () => {
+  it("revoking an already revoked invite again is 409 version_conflict with the revoked invite", async () => {
     const { id } = (await create()).json!.invite;
     expect((await revokeById(id, { version: 1 })).status).toBe(200);
     const again = await revokeById(id, { version: 2 });
-    expect(again.status).toBe(200);
-    expect(again.json).toMatchObject({ id, status: "revoked", version: 2 });
+    expect(again.status).toBe(409);
+    expect(again.json?.error.current).toMatchObject({ id, status: "revoked", version: 2 });
+  });
+
+  it("a retry with the same Idempotency-Key replays the first answer", async () => {
+    const { id } = (await create()).json!.invite;
+    const key = randomUUID();
+    const send = () => callAuth(admin.revokeInvite, `/api/v1/admin/invites/${id}`, { params: { id }, method: "DELETE", session: adminToken, body: { version: 1 }, headers: { "idempotency-key": key } });
+    const first = await send();
+    const retry = await send();
+    expect(first.status).toBe(200);
+    expect(retry.status).toBe(200);
+    expect(retry.headers.get("idempotent-replayed")).toBe("true");
+    expect(retry.json).toEqual(first.json);
   });
 
   it("answers an unknown or malformed id with the one 404, and requires the version", async () => {

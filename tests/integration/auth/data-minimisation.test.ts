@@ -103,7 +103,7 @@ describe("data minimisation (SEC-7)", () => {
     // The settings screen reads the address of its own session.
     for (const [response, email] of [[one, first], [two, second]] as const) {
       const me = await callAuth(sessionRoute, "/api/v1/auth/session", { method: "GET", session: sessionTokenFrom(response.headers) });
-      expect(me.json).toEqual({ user: { id: user!.id, email, isAdmin: true } });
+      expect(me.json).toEqual({ user: { id: user!.id, email, isAdmin: false } });
     }
   });
 

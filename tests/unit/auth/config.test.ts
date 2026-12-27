@@ -2,9 +2,38 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { randomBytes } from "node:crypto";
 
-import { devLoginEnabled, isAllowedEmail, parseAllowedEmails, sessionSecret, sessionSecretProblem } from "@/server/auth/config";
+import { adminEmail, adminEmailProblem, devLoginEnabled, isAllowedEmail, parseAllowedEmails, sessionSecret, sessionSecretProblem } from "@/server/auth/config";
+
+import { startupProblems } from "../../../deploy/container/bootstrap";
 
 afterEach(() => vi.unstubAllEnvs());
+
+describe("STEADUM_ADMIN_EMAIL (INV-2: exactly one admin)", () => {
+  it("is one address, trimmed and lower-cased; unset or empty means no admin", () => {
+    vi.stubEnv("STEADUM_ADMIN_EMAIL", " Owner@Example.com ");
+    expect(adminEmail()).toBe("owner@example.com");
+    vi.stubEnv("STEADUM_ADMIN_EMAIL", "");
+    expect(adminEmail()).toBeUndefined();
+    expect(adminEmailProblem(undefined)).toBeNull();
+  });
+
+  it("refuses more than one address, or something that is not an address, without quoting it", () => {
+    for (const value of ["a@example.com,b@example.com", "a@example.com, ,b@example.com", "not-an-address"]) {
+      const problem = adminEmailProblem(value);
+      expect(problem, value).toMatch(/^STEADUM_ADMIN_EMAIL /);
+      expect(problem).not.toContain("example.com");
+      vi.stubEnv("STEADUM_ADMIN_EMAIL", value);
+      expect(() => adminEmail()).toThrow(/STEADUM_ADMIN_EMAIL/);
+    }
+    expect(adminEmailProblem("a@example.com,")).toBeNull();
+  });
+
+  it("stops the container at start-up when it holds more than one address", () => {
+    const base = { DATABASE_URL: "postgres://x@db/steadum", SESSION_SECRET: randomBytes(32).toString("hex") };
+    expect(startupProblems({ ...base, STEADUM_ADMIN_EMAIL: "owner@example.com" })).toEqual([]);
+    expect(startupProblems({ ...base, STEADUM_ADMIN_EMAIL: "owner@example.com,second@example.com" })).toEqual(["STEADUM_ADMIN_EMAIL must hold exactly one address"]);
+  });
+});
 
 describe("allow-list", () => {
   it("is comma separated, trimmed and case-insensitive", () => {

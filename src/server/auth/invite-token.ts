@@ -27,5 +27,10 @@ export function hashInviteToken(token: string): string {
  */
 export const INVITE_COOKIE_MAX_AGE_SECONDS = 60 * 60;
 
-/** Path of the invite link for `token` (`GET` sets the invite cookie and redirects to /login). */
-export const invitePath = (token: string) => `/api/v1/auth/invite/${token}`;
+/**
+ * The invite link for `token`: the /invite page, with the token in the URL
+ * fragment, which browsers never send to a server. No access log (Caddy's
+ * or the app's) and no Referer sees it; the page posts it to
+ * `POST /api/v1/auth/invite` in a request body, then goes to /login.
+ */
+export const invitePath = (token: string) => `/invite#${token}`;

@@ -46,17 +46,18 @@ make up
 | `RELEASE` | Reported by `GET /api/v1/version` as `release`; `local` when unset |
 | `RELEASE_TAG` | Reported by `GET /api/v1/version` as `tag` when it is `vX.Y.Z`, otherwise `null`. Baked into images built by the release workflow ([deployment.md](deployment.md#tagged-releases-github-actions)) |
 | `DEV_LOGIN` | `1` enables the development login (development server only) |
-| `STEADUM_ALLOWED_EMAILS` | Comma-separated admin addresses, compared case-insensitively. They can always sign in, are added to the allowlist on sign-in, and may use the admin API. The first one is the development login's account |
+| `STEADUM_ALLOWED_EMAILS` | Comma-separated addresses allowed to sign in, compared case-insensitively: the allowlist's first entries (each is added to the database allowlist when it signs in). No admin rights. Without `STEADUM_ADMIN_EMAIL`, the first one is the development login's account |
+| `STEADUM_ADMIN_EMAIL` | The one admin address (exactly one; more is refused). It may sign in, issue invites and read the allowlist through `/api/v1/admin/*`, and is the development login's account. Add it to an existing `.env` by hand (`dev@steadum.local`) |
 | `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
 | `SESSION_SECRET` | Optional outside production; a fixed development value is used when unset |
 
 ## Sign in
 
-Open `http://localhost:3000`. You are redirected to `/login`; press the development login button. It signs in as the first address in `STEADUM_ALLOWED_EMAILS` (`dev@steadum.local` by default) and opens `/today`.
+Open `http://localhost:3000`. You are redirected to `/login`; press the development login button. It signs in as `STEADUM_ADMIN_EMAIL`, or else the first address in `STEADUM_ALLOWED_EMAILS` (`dev@steadum.local` by default), and opens `/today`.
 
 The development login works only in the development server with `DEV_LOGIN=1`. Production builds (`make prod-local`, the production image) never show the button, and its API answers 404, whatever `DEV_LOGIN` says.
 
-To sign in as another user, put another address first (for example `STEADUM_ALLOWED_EMAILS=other@steadum.local,dev@steadum.local`), restart `make up`, sign out and sign in again.
+To sign in as another user, empty `STEADUM_ADMIN_EMAIL` and put another address first in `STEADUM_ALLOWED_EMAILS` (for example `STEADUM_ALLOWED_EMAILS=other@steadum.local,dev@steadum.local`), restart `make up`, sign out and sign in again.
 
 ### Real Google sign-in
 
@@ -66,11 +67,11 @@ The tests verify Google ID tokens against a fake key set. To try a real Google a
 2. Set `GOOGLE_CLIENT_ID` to the client ID and add your Google address to `STEADUM_ALLOWED_EMAILS` in `.env`, then restart `make up`.
 3. Open `http://localhost:3000/login` (not `127.0.0.1`, which is not a registered origin and fails with `origin_mismatch`) and sign in with Google.
 
-An account that is neither in `STEADUM_ALLOWED_EMAILS` nor on the allowlist, and brings no usable invite, is refused. Account deletion in Settings asks you to sign in with Google again first.
+An account that is not the admin, not in `STEADUM_ALLOWED_EMAILS`, not on the allowlist, and brings no usable invite, is refused. Account deletion in Settings asks you to sign in with Google again first.
 
 ### Invites and the allowlist
 
-Other accounts join through an invite link, which an admin (an address in `STEADUM_ALLOWED_EMAILS`; the development login is one) issues with `POST /api/v1/admin/invites` (body `{}` or `{ "email": "..." }` to bind it to one address). The response's `path` is the link, `/api/v1/auth/invite/<token>`, and is the only time the token is shown: the database keeps only its hash. Opening the link stores the token in an httpOnly cookie and redirects to `/login`; the next Google sign-in uses the invite (once, within 7 days, unless revoked with `DELETE /api/v1/admin/invites/<id>` and `{ "version": n }`) and puts the account on the allowlist (`GET /api/v1/admin/allowlist`). Trying it end to end needs the real Google sign-in above with a second Google account. Every `/api/v1/admin/*` address answers 404 to anyone but an admin.
+Other accounts join through an invite link, which the admin (`STEADUM_ADMIN_EMAIL`; the development login by default) issues with `POST /api/v1/admin/invites` (body `{}` or `{ "email": "..." }` to bind it to one address). The response's `path` is the link, `/invite#<token>`, and is the only time the token is shown: the database keeps only its hash. The token is in the URL fragment, so no request line or access log carries it: the `/invite` page posts it to `POST /api/v1/auth/invite`, which keeps it in an httpOnly cookie, then clears the fragment and goes to `/login`; the next Google sign-in uses the invite (once, within 7 days, unless revoked with `DELETE /api/v1/admin/invites/<id>` and `{ "version": n }`) and puts the account on the allowlist (`GET /api/v1/admin/allowlist`). Trying it end to end needs the real Google sign-in above with a second Google account. Every `/api/v1/admin/*` address answers anyone but the admin with the same JSON 404 as an `/api/v1` address that does not exist.
 
 ## Make targets
 

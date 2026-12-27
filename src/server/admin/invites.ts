@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { hashInviteToken, invitePath, newInviteToken } from "@/server/auth/invite-token";
 import { allowedAccounts, invites } from "@/server/db/schema";
-import { notFound, updateVersioned, type Transaction } from "@/server/http";
+import { updateVersioned, type Transaction } from "@/server/http";
 
 /** An invite is usable for this many days after it is issued (spec 4.4). */
 export const INVITE_TTL_DAYS = 7;
@@ -90,14 +90,12 @@ export async function listInvites(tx: Transaction) {
 }
 
 /**
- * Revokes an unused invite at `version`. Revoking one that is already revoked
- * at that version answers it unchanged; a stale version, or an invite used
- * meanwhile, is 409 `version_conflict` with the current invite.
+ * Revokes an unused, unrevoked invite at `version`. A stale version, or an
+ * invite used or revoked meanwhile, is 409 `version_conflict` with the
+ * current invite; an unknown id is the one 404. A retried request with the
+ * same Idempotency-Key replays the first answer.
  */
 export async function revokeInvite(tx: Transaction, id: string, version: number) {
-  const current = await loadInvite(tx, id);
-  if (!current) throw notFound();
-  if (current.revokedAt && current.version === version) return presentInvite(current);
   const row = await updateVersioned({
     update: () =>
       tx

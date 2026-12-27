@@ -6,9 +6,9 @@ import { z } from "zod";
 import { authSessions, users } from "@/server/db/schema";
 import { defineRoute, HttpError, internalError, notFound, ok, safeError, unauthenticated, type NextRouteHandler, type Transaction } from "@/server/http";
 
-import { isAdminEmail, isOnAllowlist, recordAllowedAccount, redeemInvite } from "./access";
+import { isAdminEmail, isEnvironmentEmail, isOnAllowlist, recordAllowedAccount, redeemInvite } from "./access";
 import { clientIpOf } from "./client-ip";
-import { allowedEmails, devLoginEnabled, googleClientId } from "./config";
+import { adminEmail, allowedEmails, devLoginEnabled, googleClientId } from "./config";
 import {
   clearInviteCookie,
   clearLoginCookie,
@@ -101,7 +101,7 @@ async function startSession(tx: Transaction, request: Request, user: { id: strin
 /**
  * The account a verified sign-in may use, or `null` (spec 2.3, 4.1, 4.4):
  *
- * 1. An address in `STEADUM_ALLOWED_EMAILS` (the admins): found or created,
+ * 1. The admin's address or one in `STEADUM_ALLOWED_EMAILS`: found or created,
  *    and recorded on the allowlist (the environment is its initial registration).
  * 2. An existing account on the allowlist. An invite the browser carries is
  *    left unused.
@@ -119,7 +119,7 @@ async function admit(
   identity: GoogleIdentity,
   limits: { invites: RateLimiter; client: string },
 ): Promise<{ id: string } | null> {
-  if (isAdminEmail(identity.email)) {
+  if (isEnvironmentEmail(identity.email)) {
     const user = await findOrCreateUser(tx, identity);
     await recordAllowedAccount(tx, user.id, identity.email);
     return user;
@@ -195,19 +195,42 @@ export function loginRoute(deps: { verify?: Verify; limiter?: RateLimiter; invit
   };
 }
 
+/** The largest body `POST /api/v1/auth/invite` reads: `{ "token": "<43 characters>" }` with room to spare. */
+const INVITE_BODY_MAX_BYTES = 1024;
+
 /**
- * GET /api/v1/auth/invite/[token]: the invite link (INV-2). Keeps the token in
- * the httpOnly invite cookie and sends the browser to /login (303), where
- * Google's sign-in runs as usual; the login request then carries the cookie.
- * The token is not looked up here, so the answer is the same for every token
- * (a malformed one only sets no cookie), and the link's address is not
- * passed on as a referrer. No database, like the login nonce.
+ * POST /api/v1/auth/invite `{ token }` → 204: the /invite page hands over the
+ * token from the link's fragment (INV-2), and it is kept in the httpOnly
+ * invite cookie until the next Google sign-in uses it. The token is not
+ * looked up here, so the answer is the same for every token (one without
+ * the token's shape only sets no cookie). No database, like the login nonce;
+ * the same JSON error shape, `no-store` and Origin check.
  */
-export const inviteLandingRoute: NextRouteHandler = async (_request, context) => {
-  const { token } = await context.params;
-  const headers = new Headers({ Location: "/login", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-  if (isInviteTokenShape(token)) headers.append("Set-Cookie", inviteCookie(token, INVITE_COOKIE_MAX_AGE_SECONDS));
-  return new Response(null, { status: 303, headers });
+export const inviteCookieRoute: NextRouteHandler = async (request) => {
+  const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  try {
+    assertSameOrigin(request);
+    const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") throw new HttpError(415, "unsupported_media_type", "The request body must be sent as application/json.");
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (declared > INVITE_BODY_MAX_BYTES) throw new HttpError(413, "payload_too_large", "The request body is too large.");
+    const text = await request.text();
+    if (text.length > INVITE_BODY_MAX_BYTES) throw new HttpError(413, "payload_too_large", "The request body is too large.");
+    let token: unknown;
+    try {
+      token = (JSON.parse(text) as { token?: unknown } | null)?.token;
+    } catch {
+      throw new HttpError(400, "invalid_json", "The request body is not valid JSON.");
+    }
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (isInviteTokenShape(token)) headers.append("Set-Cookie", inviteCookie(token, INVITE_COOKIE_MAX_AGE_SECONDS));
+    return new Response(null, { status: 204, headers });
+  } catch (error) {
+    if (error instanceof HttpError) return json(error.status, error.toBody());
+    console.error("[auth] invite cookie failed", safeError(error));
+    const internal = internalError();
+    return json(internal.status, internal.toBody());
+  }
 };
 
 /**
@@ -322,7 +345,7 @@ export function reauthRoute(deps: { verify?: Verify; limiter?: RateLimiter; now?
       const reauthenticatedAt = await reauthenticatedAtOf(tx, sessionId, true);
       const [row] = await tx.select({ sub: users.googleSub }).from(users).where(eq(users.id, user.id));
       const now = clock();
-      const allowed = identity !== null && (isAdminEmail(identity.email) || (await isOnAllowlist(tx, user.id)));
+      const allowed = identity !== null && (isEnvironmentEmail(identity.email) || (await isOnAllowlist(tx, user.id)));
       const reason = !identity
         ? "token"
         : !row || row.sub !== identity.sub
@@ -364,14 +387,14 @@ function devOnly(handler: NextRouteHandler): NextRouteHandler {
   return (request, context) => (devLoginEnabled() ? handler(request, context) : notFoundRoute(request, context));
 }
 
-/** POST /api/v1/auth/dev-login: signs in as the first allow-listed email (development only). */
+/** POST /api/v1/auth/dev-login: signs in as the admin, or else the first allow-listed email (development only). */
 export const devLoginRoute = devOnly(
   defineRoute({
     auth: "public",
     handler: async ({ request, tx }) => {
       assertSameOrigin(request);
-      const email = allowedEmails()[0];
-      if (!email) throw new HttpError(503, "dev_login_unconfigured", "Set STEADUM_ALLOWED_EMAILS to use development login.");
+      const email = adminEmail() ?? allowedEmails()[0];
+      if (!email) throw new HttpError(503, "dev_login_unconfigured", "Set STEADUM_ADMIN_EMAIL or STEADUM_ALLOWED_EMAILS to use development login.");
       // Users are found by sub only (no email is stored, SEC-7): the development user is `dev:<email>`.
       const user = await findOrCreateUser(tx, { sub: `dev:${email}` });
       await recordAllowedAccount(tx, user.id, email);
