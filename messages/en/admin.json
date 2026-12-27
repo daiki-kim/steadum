@@ -18,7 +18,9 @@
     "revoke": "Revoke",
     "revokeLabel": "Revoke the invite link for {name}",
     "confirmTitle": "Revoke this invite link?",
-    "confirmBody": "{name} · Expires {expires}"
+    "confirmBody": "{name} · Expires {expires}",
+    "revoking": "Revoking…",
+    "revokeFailed": "Couldn't revoke"
   },
   "create": {
     "title": "Create invite link",
@@ -28,13 +30,18 @@
     "submit": "Create",
     "submitting": "Creating…",
     "retry": "Retry",
+    "failed": "Couldn't create the link",
+    "conflict": "Clashed with another change (create it again)",
+    "rateLimited": "Too many requests (wait a moment, then retry)",
+    "refused": "This can't be created (reload the page and try again)",
     "anyAddress": "Any address",
     "target": "{name} · Expires {expires}",
     "link": "Invite link",
     "shownOnce": "This link is shown only now",
     "copy": "Copy",
     "copied": "Copied",
-    "copyFailed": "Could not copy (select the link and copy it)",
+    "copyFailed": "Couldn't copy",
+    "copyFailedHint": "Select the link and copy it",
     "done": "Done"
   },
   "allowlist": {

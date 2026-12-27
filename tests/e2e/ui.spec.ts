@@ -41,6 +41,22 @@ test.describe("Dialog in a real browser", () => {
     await expect(opener).toBeFocused();
   });
 
+  test("on close, focus lands on returnFocusTo, not the opener the browser would restore, and stays there after the exit", async ({ page }) => {
+    await page.goto("/ui-fixtures");
+    const opener = page.getByRole("button", { name: "戻り先つきで開く" });
+    const target = page.getByTestId("return-target");
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "戻り先を指定" });
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("dialog")).toHaveCount(1);
+
+    await dialog.getByRole("button", { name: "閉じる" }).click();
+    // The exit has ended once the closed dialog has left the page.
+    await expect(page.locator("dialog")).toHaveCount(0);
+    await expect(target).toBeFocused();
+    await expect(opener).not.toBeFocused();
+  });
+
   test("a parent that keeps it open stays in sync through repeated Escape", async ({ page }) => {
     await page.goto("/ui-fixtures");
     const opener = page.getByRole("button", { name: "閉じない確認を開く" });
