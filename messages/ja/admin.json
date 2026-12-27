@@ -1,0 +1,46 @@
+{
+  "title": "管理",
+  "backToSettings": "設定へ戻る",
+  "entry": "招待リンクと許可リスト",
+  "invites": {
+    "title": "招待リンク",
+    "listLabel": "招待リンクの一覧",
+    "create": "招待リンクを発行",
+    "emptyTitle": "招待リンクはまだありません",
+    "anyAddress": "宛先指定なし",
+    "dates": "発行 {created} · 期限 {expires}",
+    "status": {
+      "active": "有効",
+      "used": "使用済み",
+      "expired": "期限切れ",
+      "revoked": "取り消し済み"
+    },
+    "revoke": "取り消す",
+    "revokeLabel": "{name}の招待リンクを取り消す",
+    "confirmTitle": "招待リンクを取り消しますか",
+    "confirmBody": "{name} · 期限 {expires}"
+  },
+  "create": {
+    "title": "招待リンクを発行",
+    "createdTitle": "招待リンクを発行しました",
+    "email": "メールアドレス(任意)",
+    "emailInvalid": "メールアドレスの形式で入力してください",
+    "submit": "発行する",
+    "submitting": "発行しています…",
+    "retry": "再試行",
+    "anyAddress": "宛先指定なし",
+    "target": "{name} · 期限 {expires}",
+    "link": "招待リンク",
+    "shownOnce": "このリンクは今だけ表示されます",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした(リンクを選択してコピーしてください)",
+    "done": "完了"
+  },
+  "allowlist": {
+    "title": "許可リスト",
+    "listLabel": "許可リストのアカウント",
+    "emptyTitle": "登録済みのアカウントはありません",
+    "registered": "登録 {date}"
+  }
+}
