@@ -17,6 +17,37 @@ import { hashInviteToken, isInviteTokenShape } from "./invite-token";
 
 const normalize = (email: string) => email.trim().toLowerCase();
 
+/**
+ * An invite that was never used keeps the address the admin typed into it
+ * only this many days after it ended (expired, or revoked if earlier): the
+ * privacy policy says so (INV-4, tests/unit/legal/policy-numbers.test.ts).
+ * A used invite stays with the account it registered and goes with it.
+ */
+export const ENDED_INVITE_RETENTION_DAYS = 30;
+
+/** Ended invites deleted per call (bounded, like the expired-session sweep). */
+const INVITE_PURGE_BATCH = 100;
+
+/**
+ * Housekeeping run when an invite is created or redeemed: deletes up to a
+ * batch of unused invites that ended at least ENDED_INVITE_RETENTION_DAYS
+ * ago, oldest first. Rows another call is deleting are skipped, so concurrent
+ * calls never wait on each other.
+ */
+export async function purgeEndedInvites(tx: Transaction): Promise<void> {
+  await tx.execute(sql`
+    DELETE FROM ${invites}
+    WHERE id IN (
+      SELECT id FROM ${invites}
+      WHERE used_at IS NULL
+        AND LEAST(COALESCE(revoked_at, expires_at), expires_at) <= now() - make_interval(days => ${ENDED_INVITE_RETENTION_DAYS})
+      ORDER BY LEAST(COALESCE(revoked_at, expires_at), expires_at)
+      LIMIT ${INVITE_PURGE_BATCH}
+      FOR UPDATE SKIP LOCKED
+    )
+  `);
+}
+
 /** The admin is exactly the `STEADUM_ADMIN_EMAIL` address; nothing on screen adds or changes one. */
 export function isAdminEmail(email: string): boolean {
   const admin = adminEmail();
@@ -44,6 +75,7 @@ export async function isOnAllowlist(tx: Transaction, userId: string): Promise<bo
  * invite registers at most one account. Every way to fail is the same `false`.
  */
 export async function redeemInvite(tx: Transaction, token: string, account: { userId: string; email: string }): Promise<boolean> {
+  await purgeEndedInvites(tx);
   if (!isInviteTokenShape(token)) return false;
   const rows = await tx
     .update(invites)

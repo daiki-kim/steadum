@@ -26,6 +26,8 @@ const COPY = {
     privacySections: ["保存する情報", "Google ログイン", "利用目的", "第三者への提供", "Cookie", "保管と安全管理", "エクスポートと削除", "改定", "お問い合わせ"],
     termsSections: ["サービス", "アカウント", "健康に関する情報", "記録と栄養値", "禁止事項", "利用の終了", "免責", "規約の変更", "お問い合わせ"],
     noAds: "健康データを公開プロフィール、広告、ランキングに使いません。",
+    admin: "サービスの管理者が見られるのは、各アカウントのログイン用メールアドレスと登録日だけで、記録は見られません。",
+    contact: "お問い合わせ",
     medical: "医療診断、治療、専門家の助言の代わりにはなりません。",
   },
   en: {
@@ -37,6 +39,8 @@ const COPY = {
     privacySections: ["What we store", "Google sign-in", "How we use it", "Sharing", "Cookies", "Storage and security", "Export and deletion", "Changes", "Contact"],
     termsSections: ["The service", "Your account", "Health information", "Records and nutrition values", "Not allowed", "Leaving", "Disclaimer", "Changes to these terms", "Contact"],
     noAds: "We never use health data for public profiles, advertising or rankings.",
+    admin: "The administrator of the service can see only each account's sign-in email address and registration date, never your records.",
+    contact: "Contact",
     medical: "They do not replace medical diagnosis, treatment or professional advice.",
   },
 } as const;
@@ -85,10 +89,14 @@ for (const locale of LOCALES) {
         await expect(page).toHaveTitle(`${copy[doc.title]} | Steadum`);
         const headings = page.locator("main").getByRole("heading", { level: 2 });
         await expect(headings).toHaveText([...copy[doc.sections]]);
-        // Every section has at least one point.
+        // Every section has at least one point: a list, or a plain paragraph when it has only one.
         for (const name of copy[doc.sections]) {
-          await expect(page.getByRole("region", { name, exact: true }).getByRole("listitem").first()).toBeVisible();
+          const region = page.getByRole("region", { name, exact: true });
+          await expect(region.locator("li, p").first()).toBeVisible();
+          if ((await region.getByRole("listitem").count()) === 1) throw new Error(`${name}: a one-point section is a paragraph, not a list`);
         }
+        // No intro line between the title and the sections (copy rule 1).
+        await expect(title.locator("+ *")).toHaveClass("legal-body");
         expect(await multiSentenceLines(page.locator("main")), doc.path).toEqual([]);
         // Signed out, the way back is the login screen.
         const back = page.getByRole("link", { name: copy.backToLogin, exact: true });
@@ -101,6 +109,12 @@ for (const locale of LOCALES) {
       await useLocaleCookie(context, locale);
       await page.goto("/privacy");
       await expect(page.getByRole("listitem").filter({ hasText: copy.noAds })).toBeVisible();
+      // What the administrator sees of an account (spec 4.4), and nothing else.
+      await expect(page.getByRole("listitem").filter({ hasText: copy.admin })).toBeVisible();
+      // The one-point contact section is a paragraph.
+      const contact = page.getByRole("region", { name: copy.contact, exact: true });
+      await expect(contact.getByRole("listitem")).toHaveCount(0);
+      await expect(contact.locator("p")).toHaveCount(1);
       await page.goto("/terms");
       await expect(page.getByRole("listitem").filter({ hasText: copy.medical })).toBeVisible();
     });

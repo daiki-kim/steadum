@@ -28,6 +28,22 @@ function noncurrentDays(main: string): number {
   return value;
 }
 
+/** The privacy policy's two backup periods (INV-4): how long backups live, and when deleted data leaves them. */
+function weeksInPolicy(): { ja: number[]; en: number[] } {
+  const ja = JSON.parse(read("messages/ja/legal.json")).privacy.sections;
+  const en = JSON.parse(read("messages/en/legal.json")).privacy.sections;
+  const weeks = (texts: string[], pattern: RegExp) =>
+    texts.map((text) => {
+      const match = pattern.exec(text);
+      if (!match) throw new Error(`the policy's backup copy does not name weeks: ${text}`);
+      return Number(match[1]);
+    });
+  return {
+    ja: weeks([ja.security.items.backups, ja.rights.items.backups], /約\s(\d+)\s週間/),
+    en: weeks([en.security.items.backups, en.rights.items.backups], /about (\d+)\sweeks/),
+  };
+}
+
 function weeksInCopy(): { ja: number; en: number } {
   const ja = JSON.parse(read("messages/ja/accountDeletion.json")).backups as string;
   const en = JSON.parse(read("messages/en/accountDeletion.json")).backups as string;
@@ -46,6 +62,13 @@ describe("the withdrawal copy's backup retention (SEC-7)", () => {
     const copy = weeksInCopy();
     expect(copy.ja).toBe(copy.en);
     expect(copy.ja).toBe(weeksFor(days));
+  });
+
+  it("matches the privacy policy's backup periods too, in ja and en (INV-4)", () => {
+    const days = retentionDefault(read("deploy/terraform/variables.tf")) + noncurrentDays(read("deploy/terraform/main.tf"));
+    const policy = weeksInPolicy();
+    expect(policy.ja).toEqual([weeksFor(days), weeksFor(days)]);
+    expect(policy.en).toEqual([weeksFor(days), weeksFor(days)]);
   });
 
   it("reads the settings it is checked against (a longer stay changes the weeks)", () => {

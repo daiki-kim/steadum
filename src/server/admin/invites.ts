@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
+import { purgeEndedInvites } from "@/server/auth/access";
 import { hashInviteToken, invitePath, newInviteToken } from "@/server/auth/invite-token";
 import { allowedAccounts, invites } from "@/server/db/schema";
 import { updateVersioned, type Transaction } from "@/server/http";
@@ -76,6 +77,7 @@ async function loadInvite(tx: Transaction, id: string): Promise<InviteRow | unde
  * not stored, so it cannot be shown again later.
  */
 export async function createInvite(tx: Transaction, email: string | null) {
+  await purgeEndedInvites(tx);
   const token = newInviteToken();
   const [row] = await tx
     .insert(invites)

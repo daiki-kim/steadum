@@ -147,7 +147,7 @@ for (const size of WIDTHS) {
         test(`${doc} policy page`, async ({ page, context }) => {
           await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
           await page.goto(`/${doc}`);
-          await expect(page.locator(".legal-section").last().getByRole("listitem").first()).toBeVisible();
+          await expect(page.locator(".legal-section").last().locator("li, p").first()).toBeVisible();
           await snapshot(page, `${doc}-${size.name}-${locale}.png`);
         });
       }

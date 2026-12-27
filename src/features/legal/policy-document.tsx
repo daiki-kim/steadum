@@ -18,9 +18,10 @@ export type PolicyDocumentProps = {
 };
 
 /**
- * One policy page (INV-4): the back link, the title, a one-line lead, then
- * each section as an h2 region with a list of one-sentence points (copy rule
- * 2: no runs of sentences in one block), and the links to both pages. The
+ * One policy page (INV-4): the back link, the title, then each section as an
+ * h2 region with its one-sentence points (copy rule 2: no runs of sentences in
+ * one block) as a list, or as a paragraph when there is only one, and the
+ * links to both pages. The
  * sections come in the order of the message catalog (`legal.<doc>.sections`),
  * so the text can be reworded or reordered there alone.
  */
@@ -34,18 +35,21 @@ export function PolicyDocument({ doc, back }: PolicyDocumentProps) {
         <h1 id="legal-title" className="ui-page-title">
           {t(`${doc}.title`)}
         </h1>
-        <p className="legal-lead">{t(`${doc}.lead`)}</p>
         <div className="legal-body">
           {Object.entries(sections).map(([key, section]) => (
             <section key={key} className="legal-section" aria-labelledby={`legal-${key}`}>
               <h2 id={`legal-${key}`} className="legal-section__title">
                 {section.title}
               </h2>
-              <ul className="legal-section__items">
-                {Object.entries(section.items).map(([item, text]) => (
-                  <li key={item}>{text}</li>
-                ))}
-              </ul>
+              {Object.keys(section.items).length === 1 ? (
+                <p className="legal-section__text">{Object.values(section.items)[0]}</p>
+              ) : (
+                <ul className="legal-section__items">
+                  {Object.entries(section.items).map(([item, text]) => (
+                    <li key={item}>{text}</li>
+                  ))}
+                </ul>
+              )}
             </section>
           ))}
         </div>

@@ -8,25 +8,13 @@
   background: var(--color-bg);
 }
 
+/* No gap: the back link and the title bring their own bottom margins (8px, 24px), which a gap would stack on. */
 .legal {
   display: grid;
   align-content: start;
-  gap: 16px;
   width: 100%;
   max-width: 720px;
   min-width: 0;
-}
-
-.legal-lead {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
-/* Japanese breaks between phrases, so no line ends in a lone 「す。」. */
-.legal-lead,
-.legal-section__items {
-  word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 .legal-body {
@@ -56,8 +44,21 @@
   gap: 8px;
   margin: 0;
   padding-left: 1.25em;
+}
+
+/* A section with a single point reads as a sentence, not a one-bullet list. */
+.legal-section__text {
+  margin: 0;
+}
+
+.legal-section__items,
+.legal-section__text {
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.legal-body + .legal-links {
+  margin-top: 16px;
 }
 
 /* The links: small body-text links with the grey underline (DESIGN.md Links), each a full tap target. */
