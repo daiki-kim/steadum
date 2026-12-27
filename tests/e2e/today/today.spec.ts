@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { addDays, headers, logFood, ownerToday } from "../meals/support";
+import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { scrollToBottom, waitForTodayLoaded } from "../support/layout";
 import { signIn } from "../support/login";
 import { NOW as VISUAL_NOW, seedOwner } from "../visual/seed";
@@ -536,6 +537,53 @@ test.describe("mobile (390px)", () => {
   });
 });
 
+/**
+ * FIX-14: below 1024px the two floating actions sit on one opaque container (the high surface,
+ * DESIGN.md: floating surfaces are opaque), so the gap between them never shows the cards that
+ * scroll under them, and a tap in the gap does not reach the content beneath. With or without a
+ * session in progress, a label that wraps is centred and breaks only between phrases.
+ */
+const PHRASES = {
+  ja: { start: ["空の", "セッションを", "開始"], resume: ["セッションを", "再開"], meal: ["食事を", "記録"] },
+  en: { start: ["Start", "an", "empty", "session"], resume: ["Resume", "session"], meal: ["Log", "a", "meal"] },
+} as const;
+
+for (const width of [390, 320]) {
+  for (const locale of ["ja", "en"] as const) {
+    for (const session of [false, true]) {
+      test(`${width}px ${locale}, ${session ? "a session in progress" : "no session"}: the floating actions share one opaque container over scrolled content`, async ({ page, context }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await signIn(context);
+        if (locale === "en") {
+          const response = await page.request.patch("/api/v1/profile", { headers: headers(), data: { version: 1, locale: "en" } });
+          expect(response.status()).toBe(200);
+        }
+        if (session) await post(page, "/api/v1/workout-sessions", {});
+        await page.goto("/today");
+        await waitForTodayLoaded(page);
+        const phrases = PHRASES[locale];
+        const group = page.getByRole("group", { name: locale === "en" ? "Today's actions" : "今日の操作" });
+        const workoutLabel = (session ? phrases.resume : phrases.start).join(locale === "en" ? " " : "");
+        const workout = group.getByRole(session ? "link" : "button", { name: workoutLabel, exact: true });
+        const meal = group.getByRole("link", { name: phrases.meal.join(locale === "en" ? " " : ""), exact: true });
+        await expect(workout).toBeVisible();
+        await expect(meal).toBeVisible();
+        // Cards pass under the bar.
+        await page.evaluate(() => window.scrollTo(0, 300));
+
+        const { buttons } = await expectOpaqueFloatingBar(page, group, [workout, meal]);
+        await expectTapTarget(workout);
+        await expectTapTarget(meal);
+        // The buttons stay where they were: 16px from the edges.
+        expect(buttons[0].x).toBe(16);
+        expect(buttons[1].x + buttons[1].width).toBe(width - 16);
+        await expectPhraseBreaks(workout, [...(session ? phrases.resume : phrases.start)]);
+        await expectPhraseBreaks(meal, [...phrases.meal]);
+      });
+    }
+  }
+}
+
 test.describe("desktop (1280px)", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -670,9 +718,10 @@ test.describe("desktop (1280px)", () => {
 });
 
 /**
- * STYLE-2 (PO, 2026-11-29): both actions are outlined on the page's own background (no filled
- * button), the workout one in the primary accent and the meal one in the secondary. Their text
- * reads at 4.5:1 and their line at 3:1 against that background.
+ * STYLE-2 (PO, 2026-11-29): both actions are outlined with no fill of their own (they take the
+ * surface they sit on: the page from 1024px, the opaque bar below it, FIX-14), the workout one in
+ * the primary accent and the meal one in the secondary. Their text reads at 4.5:1 and their line
+ * at 3:1 against that surface.
  */
 async function outlined(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -698,7 +747,8 @@ async function outlined(locator: Locator) {
       return value;
     };
     const style = getComputedStyle(el);
-    const page = getComputedStyle(document.body).backgroundColor;
+    const bar = getComputedStyle(el.closest(".td-actions")!).backgroundColor;
+    const page = /^rgba\(.*,\s*0\)$/.test(bar) ? getComputedStyle(document.body).backgroundColor : bar;
     const line = style.boxShadow.match(/rgba?\([^)]*\)/)?.[0] ?? "";
     return {
       background: style.backgroundColor,
@@ -717,7 +767,7 @@ for (const width of [390, 1280]) {
   test.describe(`${width}px: the actions`, () => {
     test.use({ viewport: { width, height: width === 390 ? 844 : 900 } });
 
-    test("are outlined on the page background, workout in the primary accent and meal in the secondary", async ({ page, context }) => {
+    test("are outlined on the surface they sit on, workout in the primary accent and meal in the secondary", async ({ page, context }) => {
       await signIn(context);
       await page.goto("/today");
       await waitForTodayLoaded(page);

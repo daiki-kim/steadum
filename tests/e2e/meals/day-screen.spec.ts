@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
+import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { signIn } from "../support/login";
 import { addDays, entryRow, headers, logFood, meal, nutrient, ownerToday, patchEntry, readDay, summary, total } from "./support";
 
@@ -795,6 +796,49 @@ test.describe("mobile (390px)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
+
+/**
+ * FIX-14: below 1024px 「メニューから追加」 and 「食品を追加」 sit on one opaque container (the high surface, as Today's
+ * actions), so the gap between them never shows the meals scrolled under them and a tap there does not reach them.
+ */
+for (const width of [390, 320]) {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${width}px ${locale}: the adds share one opaque container over scrolled meals`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(context);
+      const today = await ownerToday(page);
+      for (const slot of ["breakfast", "lunch", "dinner", "snack"]) {
+        await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: slot, quantity: 150 });
+      }
+      if (locale === "en") {
+        const response = await page.request.patch("/api/v1/profile", { headers: headers(), data: { version: 1, locale: "en" } });
+        expect(response.status()).toBe(200);
+      }
+      await page.goto(`/meals/${today}`);
+      await expect(page.locator(".ml-meal .ui-list-row").first()).toBeVisible();
+      const bar = page.locator(".ml-add-bar--end");
+      const fromMenu = bar.getByRole("button", { name: locale === "en" ? "Add from a menu" : "メニューから追加", exact: true });
+      const add = bar.getByRole("button", { name: locale === "en" ? "Add food" : "食品を追加", exact: true });
+      await expect(fromMenu).toBeVisible();
+      await expect(add).toBeVisible();
+      // Meals pass under the bar.
+      await page.evaluate(() => window.scrollTo(0, 300));
+
+      const { buttons } = await expectOpaqueFloatingBar(page, bar, [fromMenu, add]);
+      await expectTapTarget(fromMenu);
+      await expectTapTarget(add);
+      // "Add food" stays the right one, 16px from the edge, within thumb reach.
+      expect(buttons[1].x + buttons[1].width).toBe(width - 16);
+      expect(buttons[1].y + buttons[1].height).toBeGreaterThan(844 - 160);
+      // The outlined one has no fill of its own: it takes the bar's surface.
+      const fills = await fromMenu.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.parentElement!).backgroundColor]);
+      expect(fills[0]).toBe(fills[1]);
+      await expectPhraseBreaks(fromMenu, locale === "en" ? ["Add", "from", "a", "menu"] : ["メニューから", "追加"]);
+      await expectPhraseBreaks(add, locale === "en" ? ["＋", "Add", "food"] : ["＋", "食品を", "追加"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+}
 
 for (const width of [1024, 1280]) {
   test.describe(`PC (${width}px)`, () => {

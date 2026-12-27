@@ -27,9 +27,9 @@
   gap: 8px;
 }
 
-/* STYLE-2 (PO): neither action is filled. Both are lines on the page's own background (opaque, so
-   the cards scrolling under the fixed bar below 1024px do not show through), told apart by accent:
-   workout in the primary, meal in the secondary. Line and text are the accent (DESIGN.md Accents). */
+/* STYLE-2 (PO): neither action is filled. Both are lines on the surface they sit on (the page from 1024px, the
+   opaque bar below it, FIX-14), told apart by accent: workout in the primary, meal in the secondary. Line and text
+   are the accent (DESIGN.md Accents). */
 .td-actions .td-actions__workout,
 .td-actions .td-actions__meal {
   background: var(--color-bg);
@@ -183,23 +183,47 @@
 
 /* Below 1024px: one column, the current task's actions in a bar above the bottom navigation. */
 @media (max-width: 1023.98px) {
+  /* FIX-14: the pair sits on one opaque container on the high surface (DESIGN.md: floating surfaces are opaque),
+     so the cards scrolling beneath never read through the gap between them. Its 1px line and 7px padding keep the
+     buttons 16px from the edges and the bottom navigation, where they were. */
   .td-actions {
     position: fixed;
-    right: 16px;
-    left: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    right: 8px;
+    left: 8px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
     z-index: 25;
-    pointer-events: none;
+    padding: 7px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-high);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
   }
 
+  /* A label too long for half the bar wraps centred, balanced, and in Japanese only between phrases
+     (checked against 空のセッションを開始 / セッションを再開 / 食事を記録 and the en labels at 320 and 390px). */
   .td-actions > * {
     flex: 1 1 0;
     min-width: 0;
-    pointer-events: auto;
+    text-align: center;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+
+  .td-actions .td-actions__workout,
+  .td-actions .td-actions__meal {
+    background: var(--color-surface-high);
+  }
+
+  /* Hover and the press's fill step go one surface up, as the page's own step does from the canvas. */
+  .td-actions .td-actions__workout:hover:not(:disabled),
+  .td-actions .td-actions__meal:hover:not(:disabled),
+  .td-actions .td-actions__workout:active:not(:disabled),
+  .td-actions .td-actions__meal:active:not(:disabled) {
+    background: var(--color-surface-highest);
   }
 
   .td-page {
-    padding-bottom: calc(var(--tap-target) + 32px);
+    padding-bottom: calc(var(--tap-target) + 40px);
   }
 }
 
