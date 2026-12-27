@@ -29,7 +29,7 @@ npm ci
 make up
 ```
 
-`make up` starts Postgres, creates `.env` from `.env.example` if it is missing, applies the migrations and the seed data, and starts `next dev`. Open `http://localhost:3000`, then press the development login button on `/login`. It signs you in as the first address in `STEADUM_ALLOWED_EMAILS` (`dev@steadum.local` by default). The development login only exists in the development server; production builds never show it.
+`make up` starts Postgres, creates `.env` from `.env.example` if it is missing, applies the migrations and the seed data, and starts `next dev`. Open `http://localhost:3000`, then press the development login button on `/login`. It signs you in as `STEADUM_ADMIN_EMAIL`, or else the first address in `STEADUM_ALLOWED_EMAILS` (`dev@steadum.local` by default, which is also the admin). The development login only exists in the development server; production builds never show it.
 
 Stop with Ctrl+C, and `make down` to stop Postgres (the data is kept).
 

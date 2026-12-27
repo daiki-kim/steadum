@@ -98,7 +98,7 @@ test.describe("Content-Security-Policy", () => {
     expect(violations.consoleErrors).toEqual([]);
   });
 
-  for (const path of ["/today", "/workouts", "/meals", "/progress", "/settings"]) {
+  for (const path of ["/today", "/workouts", "/meals", "/progress", "/settings", "/admin"]) {
     test(`${path} runs without violations`, async ({ page, context }) => {
       await fakeGoogle(page);
       await signIn(context);

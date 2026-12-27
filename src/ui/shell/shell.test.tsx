@@ -69,6 +69,19 @@ describe("AppShell", () => {
     }
   });
 
+  it("marks the area a screen outside the five belongs to as current (true, not page), and only when the URL names none", () => {
+    navigation.pathname = "/admin";
+    renderWithIntl(
+      <AppShell currentArea="settings">
+        <h1>本文</h1>
+      </AppShell>,
+    );
+    for (const nav of screen.getAllByRole("navigation")) {
+      const marked = within(nav).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
+      expect(marked.map((link) => [link.textContent, link.getAttribute("aria-current")])).toEqual([["設定", "true"]]);
+    }
+  });
+
   it("puts the meals item in the meal accent area, and no other item (UX-8)", () => {
     renderShell("/today");
     for (const nav of screen.getAllByRole("navigation")) {

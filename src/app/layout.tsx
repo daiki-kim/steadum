@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
@@ -47,11 +47,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // prerendered at build time would ship scripts the policy blocks (SEC-4).
   await connection();
   const locale = await getLocale();
+  // Every page's client gets the catalog but the admin screen's words (spec 4.4: nothing tells
+  // anyone else the admin screen exists); the admin page adds them for its own screen.
+  const clientMessages = Object.fromEntries(Object.entries(await getMessages()).filter(([namespace]) => namespace !== "admin"));
   return (
     <html lang={locale} className={bodyFont.variable}>
       <body>
         <PressFeedback />
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages}>{children}</NextIntlClientProvider>
       </body>
     </html>
   );

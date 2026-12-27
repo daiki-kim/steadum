@@ -35,6 +35,8 @@ const FRAMED = [
 ];
 /** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
 const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen", "SettingsScreen"];
+/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card). */
+const SLOTS = ["AdminEntry"];
 /** Routes of the signed-in app that draw no feature screen. */
 const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
 /** The screens whose read states come from ResourceView (P5). */
@@ -99,7 +101,7 @@ describe("the page frame (UI-4)", () => {
   it("places every route's screen on one side: framed or with its own layout", () => {
     const all = routes();
     expect(all.length).toBeGreaterThan(20);
-    const listed = new Set([...FRAMED, ...OWN_LAYOUT]);
+    const listed = new Set([...FRAMED, ...OWN_LAYOUT, ...SLOTS]);
     for (const { page, screens } of all) {
       if (NOT_SCREENS.includes(page)) {
         expect(screens, page).toEqual([]);

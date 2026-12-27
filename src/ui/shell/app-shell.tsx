@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { BrandHome } from "./brand-home";
+import type { NavArea } from "./nav";
 import { NavLinks } from "./nav-links";
 
 /**
@@ -9,9 +10,10 @@ import { NavLinks } from "./nav-links";
  * bottom navigation below 1024px, a sidebar from 1024px. Both navigations are
  * rendered and CSS shows one, so the server markup never depends on the
  * viewport. Used by `src/app/(app)/layout.tsx`, which stays mounted across the
- * five routes so only `children` changes on navigation.
+ * five routes so only `children` changes on navigation. `currentArea` marks
+ * the area a screen outside the five belongs to (`aria-current="true"`).
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, currentArea }: { children: ReactNode; currentArea?: NavArea }) {
   const t = useTranslations("nav");
   return (
     <div className="ui-shell">
@@ -21,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="ui-sidebar">
         <BrandHome tagline />
         <nav aria-label={t("sidebarLabel")}>
-          <NavLinks />
+          <NavLinks currentArea={currentArea} />
         </nav>
       </aside>
       <div>
@@ -33,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <nav className="ui-bottom-nav" aria-label={t("bottomLabel")}>
-        <NavLinks />
+        <NavLinks currentArea={currentArea} />
       </nav>
     </div>
   );

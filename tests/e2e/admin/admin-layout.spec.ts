@@ -1,0 +1,78 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "../fixtures";
+import { waitForLayoutSettled } from "../support/layout";
+import { signIn } from "../support/login";
+import { tapSpacingViolations } from "../support/tap-targets";
+import { fixLists, invite, LONG } from "./support";
+
+/**
+ * The admin screen's layout (INV-3) in both locales from the narrowest phone
+ * to the desktop: nothing runs past the screen (a long address included), no
+ * button clips its label, the create button floats within thumb reach on a
+ * phone, and tap targets keep their spacing. The lists are fixed responses,
+ * so every state of a row is on screen at once.
+ */
+
+/** Elements wider than they are allowed to be: the page itself, and any button or link whose label is clipped. */
+async function overflowing(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) found.push(`page ${root.scrollWidth} > ${root.clientWidth}`);
+    for (const element of document.querySelectorAll<HTMLElement>("#main .ui-button, dialog[open] .ui-button, #main .ui-badge")) {
+      if (element.scrollWidth > element.clientWidth + 1) found.push(`${element.textContent} ${element.scrollWidth} > ${element.clientWidth}`);
+    }
+    for (const element of document.querySelectorAll<HTMLElement>("#main .ui-card, dialog[open]")) {
+      const box = element.getBoundingClientRect();
+      if (box.right > root.clientWidth + 0.5 || box.left < -0.5) found.push(`${element.className} ${box.left}-${box.right}`);
+    }
+    return found;
+  });
+}
+
+const WIDTHS = [320, 344, 360, 390, 1024, 1280];
+
+for (const locale of ["ja", "en"] as const) {
+  for (const width of WIDTHS) {
+    test(`${locale} at ${width}px: nothing overflows, labels fit, the create button is in reach`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(context);
+      if (locale === "en") {
+        const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { version: 1, locale: "en" } });
+        expect(res.ok()).toBe(true);
+      }
+      await fixLists(page);
+      await page.goto("/admin");
+      await expect(page.locator('[data-invite-id="00000000-0000-4000-8000-000000000005"]')).toBeVisible();
+      await expect(page.locator("#main .ui-list-row")).toHaveCount(7);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+      expect(await tapSpacingViolations(page)).toEqual([]);
+
+      const create = page.locator("#main .ui-page__actions .ui-floating-action");
+      const box = (await create.boundingBox())!;
+      if (width < 1024) {
+        // Floating above the bottom navigation, in the lower part of the screen.
+        const nav = (await page.locator(".ui-bottom-nav").boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(nav.y + 0.5);
+        expect(box.y).toBeGreaterThan(844 * 0.6);
+      } else {
+        // In the title row, at the top right of the content.
+        const title = (await page.locator("#main h1").boundingBox())!;
+        expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThan(24);
+      }
+
+      // The created link in its dialog (a bottom sheet on a phone) stays inside the screen.
+      await page.route("**/api/v1/admin/invites", (route) =>
+        route.request().method() === "POST" ? route.fulfill({ status: 201, json: { invite: invite(6, LONG, "active"), path: `/invite#${"A".repeat(43)}` } }) : route.fallback(),
+      );
+      await create.click();
+      await page.locator("dialog[open]").getByRole("textbox").fill(LONG);
+      await page.locator("dialog[open]").locator('button[type="submit"]').click();
+      await expect(page.locator("dialog[open] input[readonly]")).toHaveValue(/#A{43}$/);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+    });
+  }
+}
