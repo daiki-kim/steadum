@@ -1,3 +1,4 @@
+export { isAdminEmail } from "./access";
 export { clientIpOf } from "./client-ip";
 export { devLoginEnabled, googleClientId } from "./config";
 export { assertSameOrigin } from "./csrf";

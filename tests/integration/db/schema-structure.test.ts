@@ -24,7 +24,12 @@ const EXPECTED_TABLES = [
   "body_records",
   "body_goals",
   "idempotency_records",
+  "invites",
+  "allowed_accounts",
 ].sort();
+
+/** Tables with no owner: the users themselves, and invites (the admin's, not the invited account's; INV-2). */
+const UNOWNED_TABLES = ["users", "invites"];
 
 /** Tables whose rows can be edited through the API and therefore carry an optimistic-lock version. */
 const VERSIONED_TABLES = [
@@ -40,6 +45,7 @@ const VERSIONED_TABLES = [
   "nutrition_targets",
   "body_records",
   "body_goals",
+  "invites",
 ].sort();
 
 // A database with migrations only (no seed), so this file also proves that
@@ -92,8 +98,8 @@ describe("ownership", () => {
   it("ownedTables lists exactly the tables with an owner_id column", async () => {
     const listed = ownedTables.map((table) => getTableName(table)).sort();
     expect(listed).toEqual(await tablesWithColumn("owner_id"));
-    // Everything except the users table itself is owned.
-    expect(listed).toEqual(EXPECTED_TABLES.filter((name) => name !== "users"));
+    // Everything except the users table itself and the admin's invites is owned.
+    expect(listed).toEqual(EXPECTED_TABLES.filter((name) => !UNOWNED_TABLES.includes(name)));
   });
 
   it("exportExcludedTables names owned tables only, each with a reason", () => {
@@ -104,7 +110,7 @@ describe("ownership", () => {
     }
     const names = exportExcludedTables.map(({ table }) => getTableName(table));
     expect(new Set(names).size).toBe(names.length);
-    expect(names.sort()).toEqual(["auth_sessions", "idempotency_records"]);
+    expect(names.sort()).toEqual(["allowed_accounts", "auth_sessions", "idempotency_records"]);
   });
 
   it("every owner_id references users(id) ON DELETE CASCADE", async () => {

@@ -22,6 +22,26 @@ export function isAllowedEmail(email: string, list: readonly string[] = allowedE
   return normalized.length > 0 && list.includes(normalized);
 }
 
+/**
+ * Why `value` cannot be `STEADUM_ADMIN_EMAIL`, or `null` (INV-2, spec 4.4/16:
+ * one admin). Unset or empty means no admin; more than one address is
+ * refused, at container start (deploy/container/bootstrap.ts) and on use.
+ */
+export function adminEmailProblem(value: string | undefined): string | null {
+  const list = parseAllowedEmails(value);
+  if (list.length > 1) return "STEADUM_ADMIN_EMAIL must hold exactly one address";
+  if (list.length === 1 && !/^[^@\s]+@[^@\s]+$/.test(list[0]!)) return "STEADUM_ADMIN_EMAIL is not an email address";
+  return null;
+}
+
+/** The one admin address (lower case), or `undefined` when none is set. Throws when the setting is invalid. */
+export function adminEmail(): string | undefined {
+  const value = process.env.STEADUM_ADMIN_EMAIL;
+  const problem = adminEmailProblem(value);
+  if (problem) throw new Error(problem);
+  return parseAllowedEmails(value)[0];
+}
+
 /** The OAuth client id: the audience of Google ID tokens, and what the login page initializes GIS with. */
 export function googleClientId(): string | undefined {
   const value = process.env.GOOGLE_CLIENT_ID?.trim();

@@ -6,13 +6,25 @@ import { z } from "zod";
 import { authSessions, users } from "@/server/db/schema";
 import { defineRoute, HttpError, internalError, notFound, ok, safeError, unauthenticated, type NextRouteHandler, type Transaction } from "@/server/http";
 
+import { isAdminEmail, isEnvironmentEmail, isOnAllowlist, recordAllowedAccount, redeemInvite } from "./access";
 import { clientIpOf } from "./client-ip";
-import { allowedEmails, devLoginEnabled, googleClientId, isAllowedEmail } from "./config";
-import { clearLoginCookie, clearSessionCookie, loginCookie, readLoginCookie, readSessionCookie, sessionCookie } from "./cookie";
+import { adminEmail, allowedEmails, devLoginEnabled, googleClientId } from "./config";
+import {
+  clearInviteCookie,
+  clearLoginCookie,
+  clearSessionCookie,
+  inviteCookie,
+  loginCookie,
+  readInviteCookie,
+  readLoginCookie,
+  readSessionCookie,
+  sessionCookie,
+} from "./cookie";
 import { assertSameOrigin } from "./csrf";
 import { InvalidIdTokenError, JwksUnavailableError, remoteJwks, verifyGoogleIdToken, type GoogleIdentity } from "./google";
+import { INVITE_COOKIE_MAX_AGE_SECONDS, isInviteTokenShape } from "./invite-token";
 import { isLoginCookieValue, issueLoginNonce, LOGIN_COOKIE_MAX_AGE_SECONDS, LOGIN_NONCE_TTL_SECONDS, newLoginCookieValue, verifyLoginNonce } from "./login-nonce";
-import { loginLimiter, reauthLimiter, type RateLimiter } from "./rate-limit";
+import { inviteLimiter, loginLimiter, reauthLimiter, type RateLimiter } from "./rate-limit";
 import { issueReauthToken } from "./reauth";
 import { isFreshSignIn, issueReauthNonce, REAUTH_NONCE_TTL_SECONDS, verifyReauthNonce } from "./reauth-nonce";
 import { sessionAuth } from "./resolver";
@@ -72,13 +84,60 @@ async function identify(verify: Verify, credential: string): Promise<GoogleIdent
  * Starts a session for `user`. The session the request's cookie names (an
  * earlier sign-in on this browser, or one someone planted) is deleted first,
  * whoever it belongs to: a browser holds one session at a time (SEC-6).
- * The login cookie is cleared, so the next login starts with a new one.
+ * The login cookie is cleared, so the next login starts with a new one, and
+ * so is the invite cookie when the browser holds one (used or not, it has
+ * done its job).
  */
 async function startSession(tx: Transaction, request: Request, user: { id: string }, email: string) {
-  const previous = readSessionCookie(request.headers.get("cookie"));
+  const cookies = request.headers.get("cookie");
+  const previous = readSessionCookie(cookies);
   if (previous) await deleteSessionByToken(tx, previous);
   const session = await createSession(tx, user.id, email);
-  return ok({ user: { id: user.id, email } }, { "Set-Cookie": [sessionCookie(session.token, session.expiresAt), clearLoginCookie()] });
+  const setCookies = [sessionCookie(session.token, session.expiresAt), clearLoginCookie()];
+  if (readInviteCookie(cookies) !== undefined) setCookies.push(clearInviteCookie());
+  return ok({ user: { id: user.id, email } }, { "Set-Cookie": setCookies });
+}
+
+/**
+ * The account a verified sign-in may use, or `null` (spec 2.3, 4.1, 4.4):
+ *
+ * 1. The admin's address or one in `STEADUM_ALLOWED_EMAILS`: found or created,
+ *    and recorded on the allowlist (the environment is its initial registration).
+ * 2. An existing account on the allowlist. An invite the browser carries is
+ *    left unused.
+ * 3. Otherwise the browser's invite, if any: the account is found or created
+ *    and the invite used for it in one statement (access.ts), then recorded on
+ *    the allowlist. Failed redemptions are limited per client; a client over
+ *    the limit is told 429 before the invite is looked at.
+ *
+ * Refusals return `null` and roll the transaction back with the common
+ * rejection, so an account created for a failed invite does not remain.
+ */
+async function admit(
+  tx: Transaction,
+  request: Request,
+  identity: GoogleIdentity,
+  limits: { invites: RateLimiter; client: string },
+): Promise<{ id: string } | null> {
+  if (isEnvironmentEmail(identity.email)) {
+    const user = await findOrCreateUser(tx, identity);
+    await recordAllowedAccount(tx, user.id, identity.email);
+    return user;
+  }
+  const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.googleSub, identity.sub));
+  if (existing && (await isOnAllowlist(tx, existing.id))) return findOrCreateUser(tx, identity);
+
+  const invite = readInviteCookie(request.headers.get("cookie"));
+  if (invite === undefined) return null;
+  if (limits.invites.isBlocked(limits.client)) throw rateLimited();
+  const user = await findOrCreateUser(tx, identity);
+  if (!(await redeemInvite(tx, invite, { userId: user.id, email: identity.email }))) {
+    limits.invites.recordFailure(limits.client);
+    return null;
+  }
+  limits.invites.reset(limits.client);
+  await recordAllowedAccount(tx, user.id, identity.email);
+  return user;
 }
 
 /** Statuses of a login request refused before its token was looked at: unreadable, too large, not JSON, the wrong shape. */
@@ -97,9 +156,10 @@ type Clock = () => number;
  * body is read, and a body the route cannot use counts as a failure like a
  * refused token, so it cannot be sent without limit either.
  */
-export function loginRoute(deps: { verify?: Verify; limiter?: RateLimiter; now?: Clock } = {}): NextRouteHandler {
+export function loginRoute(deps: { verify?: Verify; limiter?: RateLimiter; inviteLimiter?: RateLimiter; now?: Clock } = {}): NextRouteHandler {
   const verify = deps.verify ?? verifyWithGoogle;
   const limiter = deps.limiter ?? loginLimiter;
+  const invites = deps.inviteLimiter ?? inviteLimiter;
   const clock = deps.now ?? Date.now;
   const route = defineRoute({
     auth: "public",
@@ -115,16 +175,15 @@ export function loginRoute(deps: { verify?: Verify; limiter?: RateLimiter; now?:
         ? "token"
         : !verifyLoginNonce(identity.nonce, { cookie: readLoginCookie(request.headers.get("cookie")), now: clock() })
           ? "nonce"
-          : !isAllowedEmail(identity.email)
-            ? "not on the allow-list"
-            : null;
-      if (reason !== null || !identity) {
-        if (identity) console.warn(`[auth] sign-in rejected: ${reason}`);
+          : null;
+      const user = identity && reason === null ? await admit(tx, request, identity, { invites, client }) : null;
+      if (!identity || !user) {
+        if (identity) console.warn(`[auth] sign-in rejected: ${reason ?? "not on the allowlist and no usable invite"}`);
         limiter.recordFailure(client);
         throw accessDenied();
       }
       limiter.reset(client);
-      return startSession(tx, request, await findOrCreateUser(tx, identity), identity.email);
+      return startSession(tx, request, user, identity.email);
     },
   });
   return async (request, context) => {
@@ -135,6 +194,44 @@ export function loginRoute(deps: { verify?: Verify; limiter?: RateLimiter; now?:
     return response;
   };
 }
+
+/** The largest body `POST /api/v1/auth/invite` reads: `{ "token": "<43 characters>" }` with room to spare. */
+const INVITE_BODY_MAX_BYTES = 1024;
+
+/**
+ * POST /api/v1/auth/invite `{ token }` → 204: the /invite page hands over the
+ * token from the link's fragment (INV-2), and it is kept in the httpOnly
+ * invite cookie until the next Google sign-in uses it. The token is not
+ * looked up here, so the answer is the same for every token (one without
+ * the token's shape only sets no cookie). No database, like the login nonce;
+ * the same JSON error shape, `no-store` and Origin check.
+ */
+export const inviteCookieRoute: NextRouteHandler = async (request) => {
+  const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  try {
+    assertSameOrigin(request);
+    const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") throw new HttpError(415, "unsupported_media_type", "The request body must be sent as application/json.");
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (declared > INVITE_BODY_MAX_BYTES) throw new HttpError(413, "payload_too_large", "The request body is too large.");
+    const text = await request.text();
+    if (text.length > INVITE_BODY_MAX_BYTES) throw new HttpError(413, "payload_too_large", "The request body is too large.");
+    let token: unknown;
+    try {
+      token = (JSON.parse(text) as { token?: unknown } | null)?.token;
+    } catch {
+      throw new HttpError(400, "invalid_json", "The request body is not valid JSON.");
+    }
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (isInviteTokenShape(token)) headers.append("Set-Cookie", inviteCookie(token, INVITE_COOKIE_MAX_AGE_SECONDS));
+    return new Response(null, { status: 204, headers });
+  } catch (error) {
+    if (error instanceof HttpError) return json(error.status, error.toBody());
+    console.error("[auth] invite cookie failed", safeError(error));
+    const internal = internalError();
+    return json(internal.status, internal.toBody());
+  }
+};
 
 /**
  * POST /api/v1/auth/login-nonce → `{ nonce, expiresInSeconds }`: the value the
@@ -183,13 +280,15 @@ export const logoutRoute = defineRoute({
 
 /**
  * GET /api/v1/auth/session: who is signed in (settings shows the Google
- * account, spec 12.1). The address is the one this session signed in with.
+ * account, spec 12.1). The address is the one this session signed in with;
+ * `isAdmin` says whether that address is an admin's (spec 4.4: the admin
+ * screen is shown in the navigation only then).
  */
 export const sessionRoute = defineRoute({
   auth: sessionAuth,
   handler: async ({ user }) => {
     if (!user.session) throw unauthenticated();
-    return ok({ user: { id: user.id, email: user.session.email } });
+    return ok({ user: { id: user.id, email: user.session.email, isAdmin: isAdminEmail(user.session.email) } });
   },
 });
 
@@ -246,12 +345,13 @@ export function reauthRoute(deps: { verify?: Verify; limiter?: RateLimiter; now?
       const reauthenticatedAt = await reauthenticatedAtOf(tx, sessionId, true);
       const [row] = await tx.select({ sub: users.googleSub }).from(users).where(eq(users.id, user.id));
       const now = clock();
+      const allowed = identity !== null && (isEnvironmentEmail(identity.email) || (await isOnAllowlist(tx, user.id)));
       const reason = !identity
         ? "token"
         : !row || row.sub !== identity.sub
           ? "another account"
-          : !isAllowedEmail(identity.email)
-            ? "not on the allow-list"
+          : !allowed
+            ? "not on the allowlist"
             : !isFreshSignIn(identity.iat, now)
               ? "sign-in is not recent"
               : !verifyReauthNonce(identity.nonce, { sessionId, reauthenticatedAt, now })
@@ -287,16 +387,18 @@ function devOnly(handler: NextRouteHandler): NextRouteHandler {
   return (request, context) => (devLoginEnabled() ? handler(request, context) : notFoundRoute(request, context));
 }
 
-/** POST /api/v1/auth/dev-login: signs in as the first allow-listed email (development only). */
+/** POST /api/v1/auth/dev-login: signs in as the admin, or else the first allow-listed email (development only). */
 export const devLoginRoute = devOnly(
   defineRoute({
     auth: "public",
     handler: async ({ request, tx }) => {
       assertSameOrigin(request);
-      const email = allowedEmails()[0];
-      if (!email) throw new HttpError(503, "dev_login_unconfigured", "Set STEADUM_ALLOWED_EMAILS to use development login.");
+      const email = adminEmail() ?? allowedEmails()[0];
+      if (!email) throw new HttpError(503, "dev_login_unconfigured", "Set STEADUM_ADMIN_EMAIL or STEADUM_ALLOWED_EMAILS to use development login.");
       // Users are found by sub only (no email is stored, SEC-7): the development user is `dev:<email>`.
-      return startSession(tx, request, await findOrCreateUser(tx, { sub: `dev:${email}` }), email);
+      const user = await findOrCreateUser(tx, { sub: `dev:${email}` });
+      await recordAllowedAccount(tx, user.id, email);
+      return startSession(tx, request, user, email);
     },
   }),
 );

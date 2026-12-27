@@ -94,6 +94,7 @@ async function startServer(env: Record<string, string>): Promise<{ baseUrl: stri
       SESSION_SECRET: E2E_SESSION_SECRET,
       GOOGLE_CLIENT_ID: E2E_GOOGLE_CLIENT_ID,
       STEADUM_ALLOWED_EMAILS: E2E_ALLOWED_EMAIL,
+      STEADUM_ADMIN_EMAIL: E2E_ALLOWED_EMAIL,
       // Set on purpose: a production build must ignore it (dev routes 404, no dev button).
       DEV_LOGIN: "1",
       ...env,

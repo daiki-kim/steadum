@@ -3,10 +3,11 @@ import "server-only";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 
 import { getDb } from "@/server/db/client";
-import { authSessions } from "@/server/db/schema";
+import { allowedAccounts, authSessions } from "@/server/db/schema";
 import type { Transaction } from "@/server/http";
 
-import { isAllowedEmail, sessionSecret } from "./config";
+import { isEnvironmentEmail } from "./access";
+import { sessionSecret } from "./config";
 import { readSessionCookie } from "./cookie";
 import { hashSessionTokenWith, newSessionToken, SESSION_TTL_DAYS } from "./session-token";
 
@@ -51,17 +52,21 @@ export type SessionState =
   | { state: "active"; sessionId: string; userId: string; email: string };
 
 /**
- * The live session for a cookie token. The allow-list is checked on every
- * request against the address the session signed in with, so removing an
- * address from `STEADUM_ALLOWED_EMAILS` ends every session that used it.
+ * The live session for a cookie token. Access is checked on every request:
+ * the address the session signed in with is the admin's or in
+ * `STEADUM_ALLOWED_EMAILS`, or
+ * the account is on the database allowlist (INV-2). An account on neither
+ * (its address removed from the environment before it was ever recorded, or
+ * its allowlist row gone) loses every session at once.
  */
 export async function resolveSessionToken(token: string | undefined): Promise<SessionState> {
   if (!token) return { state: "none" };
   const [row] = await getDb()
-    .select({ sessionId: authSessions.id, userId: authSessions.ownerId, email: authSessions.email })
+    .select({ sessionId: authSessions.id, userId: authSessions.ownerId, email: authSessions.email, listed: allowedAccounts.ownerId })
     .from(authSessions)
+    .leftJoin(allowedAccounts, eq(allowedAccounts.ownerId, authSessions.ownerId))
     .where(and(eq(authSessions.tokenHash, hashSessionToken(token)), gt(authSessions.expiresAt, new Date())));
-  if (!row || !isAllowedEmail(row.email)) return { state: "expired" };
+  if (!row || !(row.listed !== null || isEnvironmentEmail(row.email))) return { state: "expired" };
   return { state: "active", sessionId: row.sessionId, userId: row.userId, email: row.email };
 }
 
