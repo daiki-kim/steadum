@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch } from "@/client/api";
+import { googleButtonWidth } from "@/client/google-button-width";
 import { loadGoogleIdentityServices, type GoogleIdentityServices } from "@/client/google-identity";
 import { receivedNow, watchNonceExpiry } from "@/client/nonce-expiry";
 import { useUnsentForSignOut } from "@/client/use-save-field";
@@ -175,7 +176,7 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
           nonce: nonceValue,
         });
         if (googleHost.current) {
-          gis.renderButton(googleHost.current, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 280, locale });
+          gis.renderButton(googleHost.current, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: googleButtonWidth(googleHost.current), locale });
         }
         setGoogleReady(true);
         // Before the nonce expires, the button is set up again with a new one (a stale one would only be refused).
