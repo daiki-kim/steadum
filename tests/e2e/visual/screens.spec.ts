@@ -145,6 +145,15 @@ for (const size of WIDTHS) {
         await snapshot(page, `login-keyboard-return-${size.name}-${locale}.png`, [page.locator(".login-google__button")]);
       });
 
+      for (const doc of ["privacy", "terms"] as const) {
+        test(`${doc} policy page`, async ({ page, context }) => {
+          await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+          await page.goto(`/${doc}`);
+          await expect(page.locator(".legal-section").last().locator("li, p").first()).toBeVisible();
+          await snapshot(page, `${doc}-${size.name}-${locale}.png`);
+        });
+      }
+
       test("today", async ({ page, context }) => {
         await seedOwner(page, context, locale);
         await page.goto("/today");

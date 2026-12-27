@@ -122,6 +122,7 @@ On-screen text is short (PO, 2026-11-29). Information the screen needs (values, 
 - An empty state is a heading and the button for the next action.
 - Disclaimers are one small sentence; details go into a disclosure or Settings. Help text is never shown permanently (use `aria-describedby`, or show it on error).
 - Japanese and English carry the same amount of information, and accessible names include the visible text (WCAG 2.5.3).
+- The privacy policy and the terms (`/privacy`, `/terms`, INV-4) are documents, not screens: their points are longer than the 40-character note limit, but each is one sentence in its own list item under a short h2 (a section with one point is a plain paragraph), in one panel at most 720px wide, with no intro line under the title. Figures keep their units on the same line (a no-break space, as in 「約 5 週間」). They open without a session and are linked by a small "Terms and policies" nav of text links at the foot of the login card, at the end of Settings and at the end of each page.
 
 ## Out of scope
 
