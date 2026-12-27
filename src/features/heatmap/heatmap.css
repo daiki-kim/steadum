@@ -247,6 +247,11 @@
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 
+/* One part of a day's amount (sets, cardio minutes): the cell breaks only between parts (WK-5). */
+.hm__part {
+  white-space: nowrap;
+}
+
 .hm__table th:first-child {
   padding-left: 12px;
 }

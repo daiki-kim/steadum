@@ -8,6 +8,7 @@ import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow,
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { useCardioTimeText, useRecordCounts } from "./counts";
+import { MetaParts } from "./meta-parts";
 import { START_SLOT, useJobs } from "./jobs";
 import { sessionStats, startConflictOf, type WorkoutSession } from "./model";
 import { useActiveSession, useDaySessions } from "./queries";
@@ -33,16 +34,17 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       asideAction
       meta={[
         `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
-        [
-          t("rowExercises", { exercises: stats.exercises }),
-          ...counts(session),
-          stats.volumeKg > 0 ? `${format.number(stats.volumeKg)} kg` : null,
-          stats.bodyweightReps > 0 ? ts("summary.reps", { reps: stats.bodyweightReps }) : null,
-          // The cardio time, labelled (WK-5).
-          stats.cardioSeconds > 0 ? cardioTime(stats.cardioSeconds) : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · "),
+        // The counts, volume, reps and labelled cardio time; the line breaks only between them (WK-5).
+        <MetaParts
+          key="stats"
+          parts={[
+            t("rowExercises", { exercises: stats.exercises }),
+            ...counts(session),
+            stats.volumeKg > 0 ? `${format.number(stats.volumeKg)} kg` : null,
+            stats.bodyweightReps > 0 ? ts("summary.reps", { reps: stats.bodyweightReps }) : null,
+            stats.cardioSeconds > 0 ? cardioTime(stats.cardioSeconds) : null,
+          ]}
+        />,
       ]}
       badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
     />

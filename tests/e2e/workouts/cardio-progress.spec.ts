@@ -87,6 +87,24 @@ async function seedRuns(page: Page) {
   return { running, dayA, dayB, old };
 }
 
+/**
+ * Each " · " part of a meta line stays on one line (WK-5 design review): an
+ * inline part split across lines has more than one client rect. Returns the
+ * number of lines the whole line takes, so a test can show it did wrap.
+ */
+async function expectPartsUnbroken(line: Locator, parts: number) {
+  const spans = line.locator(".wk-meta-part");
+  await expect(spans).toHaveCount(parts);
+  for (const span of await spans.all()) {
+    expect(await span.evaluate((el) => el.getClientRects().length), await span.innerText()).toBe(1);
+  }
+  return line.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size;
+  });
+}
+
 /** Every option of a segmented control fits its row and the screen, checked one included (WK-4 lesson). */
 async function expectOptionsInside(group: Locator, width: number) {
   for (const option of await group.getByRole("radio").all()) {
@@ -381,11 +399,11 @@ test.describe("Today and the consistency map", () => {
     await page.goto("/today");
     const workout = page.getByTestId("today-workout");
     await expect(workout).toContainText("進行中のセッション");
-    await expect(workout.locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 本番\s2\sセット · 記録\s2\s件 · 有酸素\s40:15$/);
+    await expect(workout.locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始\s· 本番\s2\sセット\s· 記録\s2\s件\s· 有酸素\s40:15$/);
 
     await useEnglish(page);
     await page.reload();
-    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^Started .+ · 2\sworking sets · 2\sentries · cardio\s40:15$/);
+    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^Started .+\s· 2\sworking sets\s· 2\sentries\s· cardio\s40:15$/);
   });
 
   test("a cardio-only session in progress on Today names only its entries", async ({ page }) => {
@@ -393,8 +411,60 @@ test.describe("Today and the consistency map", () => {
     const running = await exerciseId(page, "Running");
     await recordSession(page, [{ exercise: running, sets: [{ durationSeconds: 1815 }] }], { active: true });
     await page.goto("/today");
-    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 記録\s1\s件 · 有酸素\s30:15$/);
+    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始\s· 記録\s1\s件\s· 有酸素\s30:15$/);
   });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`320px ${locale}: the Today meta line and the day list row break only between their parts`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await signIn(page.context());
+      if (locale === "en") await useEnglish(page);
+      const running = await exerciseId(page, "Running");
+      const bench = await exerciseId(page, "Barbell Bench Press");
+      const parts = [
+        { exercise: bench, sets: [{ weightKg: 60, reps: 8 }, { weightKg: 60, reps: 8 }] },
+        { exercise: running, sets: [{ durationSeconds: 1815, distanceM: 5250 }, { durationSeconds: 600 }] },
+      ];
+      await recordSession(page, parts);
+      await recordSession(page, parts, { active: true });
+
+      await page.goto("/today");
+      const meta = page.getByTestId("today-workout-meta");
+      await expect(meta).toBeVisible();
+      // Started · sets · entries · cardio time: wrapped, never inside a part.
+      expect(await expectPartsUnbroken(meta, 4)).toBeGreaterThan(1);
+
+      await page.goto("/workouts");
+      const row = page.locator(".wk-day__list .ui-list-row").first();
+      await expect(row).toBeVisible();
+      const stats = row.locator(".ui-list-row__meta").nth(1);
+      // Exercises · sets · entries · volume · cardio time.
+      expect(await expectPartsUnbroken(stats, 5)).toBeGreaterThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    });
+  }
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`390px ${locale}: a heatmap table cell with sets and cardio breaks only between its parts`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(page.context());
+      if (locale === "en") await useEnglish(page);
+      const day = await today(page);
+      const running = await exerciseId(page, "Running");
+      const bench = await exerciseId(page, "Barbell Bench Press");
+      await recordSession(page, [{ exercise: bench, sets: [{ weightKg: 60, reps: 8 }, { weightKg: 60, reps: 8 }] }, { exercise: running, sets: [{ durationSeconds: 1500 }] }], { date: shift(day, -1) });
+      await page.goto("/progress");
+      await page.getByTestId("heatmap-workouts").locator(".hm__table summary").click();
+      const cell = page.getByTestId("heatmap-workouts").getByRole("table").getByRole("row").nth(1).getByRole("cell").last();
+      await expect(cell).toHaveText(locale === "ja" ? "本番セット 2 件 · 有酸素 25 分" : "2 working sets · 25 min cardio");
+      // Each part stays on one line; the cell may break only between them.
+      const parts = cell.locator(".hm__part");
+      await expect(parts).toHaveCount(2);
+      for (const part of await parts.all()) {
+        expect(await part.evaluate((el) => el.getClientRects().length), await part.innerText()).toBe(1);
+      }
+    });
+  }
 
   test("the map shades a cardio session by its time: one set per 10 minutes, rounded up (spec 11.2)", async ({ page }) => {
     await signIn(page.context());
@@ -406,7 +476,7 @@ test.describe("Today and the consistency map", () => {
     await page.goto("/progress");
     const map = page.getByTestId("heatmap-workouts");
     await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAttribute("data-level", "2");
-    await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAccessibleName(/: 有酸素 61 分$/);
+    await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAccessibleName(/: 有酸素\s61\s分$/);
     await expect(map.locator(`a[data-date="${shift(day, -2)}"]`)).toHaveAttribute("data-level", "1");
   });
 });

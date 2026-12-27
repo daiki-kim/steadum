@@ -378,7 +378,7 @@ describe("contribution map: a cardio entry counts one set per started 10 minutes
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     const map = (await call(contributionApi.GET, "/api/v1/contributions", { owner })).json as unknown as Contributions;
-    expect(map.workouts).toEqual([{ date: "2026-11-20", count: sets, level: sets <= 4 ? 1 : 2, cardio: { sets: 0, seconds } }]);
+    expect(map.workouts).toEqual([{ date: "2026-11-20", count: sets, level: sets <= 4 ? 1 : 2, cardio: { strengthSets: 0, cardioSeconds: seconds } }]);
   });
 
   it("adds cardio counts to strength sets, per entry, and skips entries without a duration", async () => {
@@ -392,7 +392,7 @@ describe("contribution map: a cardio entry counts one set per started 10 minutes
     vi.setSystemTime(NOW);
     const map = (await call(contributionApi.GET, "/api/v1/contributions", { owner })).json as unknown as Contributions;
     // The day names its parts (WK-5): 2 strength sets and 5160 s of cardio (the distance-only entry has no time).
-    expect(map.workouts).toEqual([{ date: "2026-11-20", count: 12, level: 3, cardio: { sets: 2, seconds: 5160 } }]);
+    expect(map.workouts).toEqual([{ date: "2026-11-20", count: 12, level: 3, cardio: { strengthSets: 2, cardioSeconds: 5160 } }]);
   });
 
   it("a day without cardio keeps its plain shape; warm-ups and other owners' cardio do not count", async () => {

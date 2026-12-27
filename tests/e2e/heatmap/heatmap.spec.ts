@@ -77,7 +77,7 @@ test.describe("/progress 継続マップ", () => {
     await page.goto("/progress");
     const workout = cell(page, "workouts", day);
     await expect(workout).toHaveAttribute("data-level", "2");
-    await expect(workout).toHaveAccessibleName(/本番セット 5 件$/);
+    await expect(workout).toHaveAccessibleName(/本番セット\s5\s件$/);
     const meal = cell(page, "meals", day);
     await expect(meal).toHaveAttribute("data-level", "2");
     await expect(meal).toHaveAccessibleName(/食事 2 区分を記録$/);
@@ -86,7 +86,7 @@ test.describe("/progress 継続マップ", () => {
     await map(page, "workouts").getByText("数値で見る(記録のある日 1 日)").click();
     await expect(map(page, "workouts").getByRole("table").getByRole("row").nth(1)).toHaveText(`${dayText(day)}本番セット 5 件`);
     // A cell has no visible text: its name reads the day in words, not the short date with weekday (UX-6).
-    await expect(workout).toHaveAccessibleName(new RegExp(`^${+day.slice(0, 4)}年${+day.slice(5, 7)}月${+day.slice(8)}日[日月火水木金土]曜日: 本番セット 5 件$`));
+    await expect(workout).toHaveAccessibleName(new RegExp(`^${+day.slice(0, 4)}年${+day.slice(5, 7)}月${+day.slice(8)}日[日月火水木金土]曜日: 本番セット\\s5\\s件$`));
 
     await workout.click();
     await expect(page).toHaveURL(`/workouts/${day}`);

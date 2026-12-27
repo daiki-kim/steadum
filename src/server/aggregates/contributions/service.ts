@@ -59,7 +59,7 @@ async function workoutCounts(db: Executor, ownerId: string, dates: string[], tim
       bucket,
       count: sql<number>`sum(${setWeightSql})::int`,
       // The day's parts (WK-5): strength working sets, and the cardio time in seconds.
-      sets: sql<number>`count(*) FILTER (WHERE ${workoutSessionExercises.recordModeSnapshot} <> 'cardio')::int`,
+      strengthSets: sql<number>`count(*) FILTER (WHERE ${workoutSessionExercises.recordModeSnapshot} <> 'cardio')::int`,
       cardioSeconds: sql<number>`coalesce(sum(${workoutSets.durationSeconds}) FILTER (WHERE ${workoutSessionExercises.recordModeSnapshot} = 'cardio'), 0)::int`,
     })
     .from(workoutSessions)
@@ -85,7 +85,7 @@ async function workoutCounts(db: Executor, ownerId: string, dates: string[], tim
   return new Map(
     rows.map((row) => {
       const seconds = Number(row.cardioSeconds);
-      const day: DayCount = seconds > 0 ? { count: Number(row.count), cardio: { sets: Number(row.sets), seconds } } : { count: Number(row.count) };
+      const day: DayCount = seconds > 0 ? { count: Number(row.count), cardio: { strengthSets: Number(row.strengthSets), cardioSeconds: seconds } } : { count: Number(row.count) };
       return [dates[Number(row.bucket) - 1]!, day];
     }),
   );

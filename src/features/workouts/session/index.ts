@@ -10,6 +10,7 @@
  */
 export { WorkoutDayScreen } from "./day-screen";
 export { useCardioTimeText, useRecordCounts } from "./counts";
+export { MetaParts } from "./meta-parts";
 export { sessionStats } from "./model";
 export { SESSION_INVALIDATES, SESSIONS_KEY, useActiveSession } from "./queries";
 export { sessionHref, WORKOUTS_HREF, workoutDayHref } from "./routes";

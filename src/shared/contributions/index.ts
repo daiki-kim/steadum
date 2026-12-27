@@ -15,7 +15,12 @@ export const CONTRIBUTION_LEVELS = [0, 1, 2, 3, 4] as const satisfies readonly C
  * The parts of a workout day with cardio (WK-5): its strength working sets and
  * its cardio time, so the day is named by them and cardio is never called a set.
  */
-export type CardioParts = { sets: number; seconds: number };
+export type CardioParts = {
+  /** Strength working sets with a result (cardio entries are not sets). */
+  strengthSets: number;
+  /** Total cardio duration in seconds; always above 0 when present. */
+  cardioSeconds: number;
+};
 
 /**
  * One day with a non-zero count. Days missing from a list count 0. A workout
@@ -29,7 +34,11 @@ export type Contributions = {
   today: string;
   /** First day of the 53 weeks (a Sunday, `last53Weeks`). */
   from: string;
-  /** Working sets with a result, per start date of completed sessions (spec 11.2). */
+  /**
+   * Per start date of completed sessions, set-equivalents (spec 11.2): strength
+   * working sets with a result plus cardio converted to sets (WK-5); the parts
+   * are in `cardio` when the day has cardio.
+   */
   workouts: ContributionDay[];
   /** Meal slots with at least one food entry, per local date (spec 11.3). */
   meals: ContributionDay[];

@@ -3,8 +3,8 @@
   "workouts": {
     "title": "Workout consistency",
     "unit": "Logged",
-    "amount": "{count, plural, one {# working set} other {# working sets}}",
-    "cardio": "{minutes, number} min cardio",
+    "amount": "{count, plural, one {# working set} other {# working sets}}",
+    "cardio": "{minutes, number} min cardio",
     "legend": {
       "level0": "No records",
       "level1": "1–4 sets",

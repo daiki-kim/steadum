@@ -3,8 +3,8 @@
   "workouts": {
     "title": "ワークアウトの継続",
     "unit": "記録",
-    "amount": "本番セット {count, number} 件",
-    "cardio": "有酸素 {minutes, number} 分",
+    "amount": "本番セット {count, number} 件",
+    "cardio": "有酸素 {minutes, number} 分",
     "legend": {
       "level0": "記録なし",
       "level1": "1〜4 セット",

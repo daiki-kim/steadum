@@ -47,9 +47,9 @@ describe("ContributionHeatmap", () => {
         ]}
       />,
     );
-    expect(cell("2026-11-02")).toHaveAccessibleName("2026年11月2日月曜日: 本番セット 4 件");
+    expect(cell("2026-11-02")).toHaveAccessibleName("2026年11月2日月曜日: 本番セット\u00a04\u00a0件");
     expect(cell("2026-11-02").dataset.level).toBe("1");
-    expect(cell("2026-11-03")).toHaveAccessibleName("2026年11月3日火曜日: 本番セット 13 件");
+    expect(cell("2026-11-03")).toHaveAccessibleName("2026年11月3日火曜日: 本番セット\u00a013\u00a0件");
     expect(cell("2026-11-03").dataset.level).toBe("4");
     expect(cell("2026-11-04")).toHaveAccessibleName("2026年11月4日水曜日: 記録なし");
     expect(cell("2026-11-04").dataset.level).toBe("0");
@@ -63,31 +63,31 @@ describe("ContributionHeatmap", () => {
         days={[
           { date: "2026-11-02", count: 4, level: 1 },
           // 3 sets and 72 min of cardio (8 set-equivalents): level 3 as spec 11.2.
-          { date: "2026-11-03", count: 11, level: 3, cardio: { sets: 3, seconds: 4320 } },
+          { date: "2026-11-03", count: 11, level: 3, cardio: { strengthSets: 3, cardioSeconds: 4320 } },
           // Cardio alone, 61 min 29 s: the minutes round to the nearest.
-          { date: "2026-11-05", count: 7, level: 2, cardio: { sets: 0, seconds: 3689 } },
+          { date: "2026-11-05", count: 7, level: 2, cardio: { strengthSets: 0, cardioSeconds: 3689 } },
           // Under half a minute still reads 1 minute, never 0.
-          { date: "2026-11-06", count: 1, level: 1, cardio: { sets: 0, seconds: 20 } },
+          { date: "2026-11-06", count: 1, level: 1, cardio: { strengthSets: 0, cardioSeconds: 20 } },
         ]}
       />,
     );
-    expect(cell("2026-11-02")).toHaveAccessibleName("2026年11月2日月曜日: 本番セット 4 件");
-    expect(cell("2026-11-03")).toHaveAccessibleName("2026年11月3日火曜日: 本番セット 3 件 · 有酸素 72 分");
+    expect(cell("2026-11-02")).toHaveAccessibleName("2026年11月2日月曜日: 本番セット\u00a04\u00a0件");
+    expect(cell("2026-11-03")).toHaveAccessibleName("2026年11月3日火曜日: 本番セット\u00a03\u00a0件 · 有酸素\u00a072\u00a0分");
     expect(cell("2026-11-03").dataset.level).toBe("3");
-    expect(cell("2026-11-05")).toHaveAccessibleName("2026年11月5日木曜日: 有酸素 61 分");
-    expect(cell("2026-11-06")).toHaveAccessibleName("2026年11月6日金曜日: 有酸素 1 分");
+    expect(cell("2026-11-05")).toHaveAccessibleName("2026年11月5日木曜日: 有酸素\u00a061\u00a0分");
+    expect(cell("2026-11-06")).toHaveAccessibleName("2026年11月6日金曜日: 有酸素\u00a01\u00a0分");
     const rows = screen.getAllByRole("row").map((row) => row.textContent);
-    expect(rows).toContain("2026/11/03(火)本番セット 3 件 · 有酸素 72 分");
-    expect(rows).toContain("2026/11/02(月)本番セット 4 件");
+    expect(rows).toContain("2026/11/03(火)本番セット\u00a03\u00a0件\u00a0· 有酸素\u00a072\u00a0分");
+    expect(rows).toContain("2026/11/02(月)本番セット\u00a04\u00a0件");
   });
 
   it("in English, a day with cardio reads its minutes of cardio", () => {
     renderWithIntl(
-      <ContributionHeatmap kind="workouts" today={TODAY} days={[{ date: "2026-11-03", count: 9, level: 3, cardio: { sets: 1, seconds: 4320 } }, { date: "2026-11-05", count: 7, level: 2, cardio: { sets: 0, seconds: 3660 } }]} />,
+      <ContributionHeatmap kind="workouts" today={TODAY} days={[{ date: "2026-11-03", count: 9, level: 3, cardio: { strengthSets: 1, cardioSeconds: 4320 } }, { date: "2026-11-05", count: 7, level: 2, cardio: { strengthSets: 0, cardioSeconds: 3660 } }]} />,
       { locale: "en" },
     );
-    expect(cell("2026-11-03")).toHaveAccessibleName("Tuesday, November 3, 2026: 1 working set · 72 min cardio");
-    expect(cell("2026-11-05")).toHaveAccessibleName("Thursday, November 5, 2026: 61 min cardio");
+    expect(cell("2026-11-03")).toHaveAccessibleName("Tuesday, November 3, 2026: 1\u00a0working\u00a0set · 72\u00a0min\u00a0cardio");
+    expect(cell("2026-11-05")).toHaveAccessibleName("Thursday, November 5, 2026: 61\u00a0min\u00a0cardio");
   });
 
   it("is one tab stop: only today's cell is in the tab order at first", () => {
@@ -143,7 +143,7 @@ describe("ContributionHeatmap", () => {
     expect(screen.getByText("数値で見る(記録のある日 2 日)")).toBeInTheDocument();
     const table = screen.getByRole("table", { hidden: true });
     const rows = within(table).getAllByRole("row", { hidden: true }).slice(1);
-    expect(rows.map((row) => row.textContent)).toEqual(["2026/11/01(日)本番セット 2 件", "2026/10/01(木)本番セット 6 件"]);
+    expect(rows.map((row) => row.textContent)).toEqual(["2026/11/01(日)本番セット\u00a02\u00a0件", "2026/10/01(木)本番セット\u00a06\u00a0件"]);
     expect(within(rows[0]!).getByRole("link", { hidden: true }).getAttribute("href")).toBe("/workouts/2026-11-01");
   });
 
@@ -166,8 +166,8 @@ describe("ContributionHeatmap", () => {
       />,
       { locale: "en" },
     );
-    expect(cell("2026-11-02")).toHaveAccessibleName("Monday, November 2, 2026: 1 working set");
-    expect(cell("2026-11-03")).toHaveAccessibleName("Tuesday, November 3, 2026: 5 working sets");
+    expect(cell("2026-11-02")).toHaveAccessibleName("Monday, November 2, 2026: 1\u00a0working\u00a0set");
+    expect(cell("2026-11-03")).toHaveAccessibleName("Tuesday, November 3, 2026: 5\u00a0working\u00a0sets");
     expect(cell("2026-11-04")).toHaveAccessibleName("Wednesday, November 4, 2026: no records");
     expect(grid()).toHaveAccessibleName("Workout consistency (last 53 weeks)");
     expect(screen.getByTestId("heatmap-workouts-detail")).toHaveTextContent("2026/11/29 (Sun): no records");
