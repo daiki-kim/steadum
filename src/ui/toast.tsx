@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon } from "./icons";
+import { afterExit } from "./motion";
 
 export const TOAST_DURATION_MS = 5_000;
 
-type Toast = { id: number; message: ReactNode };
+type Toast = { id: number; message: ReactNode; leaving?: boolean };
 
 type ToastApi = { show: (message: ReactNode) => void };
 
@@ -23,12 +24,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  // The exits under way, by toast: cancelled on unmount, and a second dismiss does not start another.
+  const exits = useRef(new Map<number, () => void>());
 
+  // A dismissed toast fades out for --motion-exit before it leaves (at once under reduced motion).
   const dismiss = useCallback((id: number) => {
     const timer = timers.current.get(id);
     if (timer) clearTimeout(timer);
     timers.current.delete(id);
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+    if (exits.current.has(id)) return;
+    setToasts((current) => current.map((toast) => (toast.id === id ? { ...toast, leaving: true } : toast)));
+    const leave = () => {
+      exits.current.delete(id);
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    };
+    exits.current.set(id, () => {});
+    const cancel = afterExit(leave);
+    if (exits.current.has(id)) exits.current.set(id, cancel);
   }, []);
 
   const show = useCallback(
@@ -45,9 +57,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const pending = timers.current;
+    const leaving = exits.current;
     return () => {
       for (const timer of pending.values()) clearTimeout(timer);
       pending.clear();
+      for (const cancel of leaving.values()) cancel();
+      leaving.clear();
     };
   }, []);
 
@@ -58,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <section className="ui-toasts" aria-label={t("notifications")} aria-live="polite">
         {toasts.map((toast) => (
-          <div key={toast.id} className="ui-toast">
+          <div key={toast.id} className="ui-toast" data-leaving={toast.leaving ? "" : undefined}>
             <p className="ui-toast__message">{toast.message}</p>
             <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={() => dismiss(toast.id)}>
               <Icon name="close" />

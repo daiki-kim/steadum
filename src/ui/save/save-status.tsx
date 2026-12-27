@@ -1,8 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Fragment } from "react";
 
 import type { SaveState } from "@/client/save-state";
+
+import { useChangedSinceMount } from "../motion";
 
 import "./save.css";
 
@@ -42,15 +45,24 @@ const GLYPHS: Record<SaveState, string> = {
  * The save state of one field or record, placed next to its input. A
  * persistent polite live region: it stays mounted (empty while idle) so each
  * new state is announced. The text always names the state; color only
- * reinforces it.
+ * reinforces it. Saving and saved fade in once the state changed after it
+ * mounted (`data-changed`, DESIGN.md Motion); failures appear at once.
  */
 export function SaveStatus({ state, label, reason, onRetry, onDiscard, className }: SaveStatusProps) {
   const t = useTranslations("save");
   const refused = reason === "refused";
+  const changed = useChangedSinceMount(state);
   return (
-    <div className={["ui-save-status", `ui-save-status--${state}`, className].filter(Boolean).join(" ")} role="status" aria-live="polite" data-state={state}>
+    <div
+      className={["ui-save-status", `ui-save-status--${state}`, className].filter(Boolean).join(" ")}
+      role="status"
+      aria-live="polite"
+      data-state={state}
+      data-changed={changed ? "" : undefined}
+    >
       {state === "idle" ? null : (
-        <>
+        // Keyed by state: each state's glyph and text are new elements, so their fade runs again.
+        <Fragment key={state}>
           <span className="ui-save-status__glyph" aria-hidden="true">
             {GLYPHS[state]}
           </span>
@@ -71,7 +83,7 @@ export function SaveStatus({ state, label, reason, onRetry, onDiscard, className
               {t("discard")}
             </button>
           ) : null}
-        </>
+        </Fragment>
       )}
     </div>
   );

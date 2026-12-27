@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { settledBox } from "./support/layout";
 import { signIn } from "./support/login";
 
 /**
@@ -238,7 +239,8 @@ test.describe("one 「メニューから追加」 dialog", () => {
         await expect(dialog.getByText(/^記録先: /)).toBeVisible();
         // The day is a line inside the dialog, not its description (one key on every screen).
         await expect(dialog).toHaveAccessibleDescription("");
-        const box = (await dialog.boundingBox())!;
+        // Measured once the dialog or sheet has come to rest (DESIGN.md Motion).
+        const box = await settledBox(dialog);
         widths.push(Math.round(box.width));
         if (viewport.width < 1024) {
           // A bottom sheet on a phone: the full width, against the bottom edge (on every screen that opens it).

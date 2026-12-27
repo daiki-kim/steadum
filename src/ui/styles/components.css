@@ -14,6 +14,8 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
+  /* M8: the press states replace the grey tap flash (src/ui/press-feedback.tsx lets iOS apply :active). */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -65,10 +67,12 @@ textarea {
   border: 0;
 }
 
+/* M7: every transition and animation is off, the dialog scrim's included; states keep their text and glyph. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
@@ -123,11 +127,19 @@ textarea {
   font-weight: var(--weight-medium);
   white-space: nowrap;
   text-decoration: none;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-out);
 }
 
 .ui-area-nav__link:hover {
   color: var(--color-text);
   background: var(--color-surface);
+}
+
+/* Press (DESIGN.md Motion): the small scale and one fill step. */
+.ui-area-nav__link:active {
+  background: var(--color-surface-high);
+  transform: scale(var(--press-scale-small));
+  transition-duration: var(--motion-press);
 }
 
 .ui-area-nav__link:focus-visible {
@@ -196,8 +208,10 @@ textarea {
   height: var(--mobile-header-height);
   padding: 0 16px;
   border-bottom: 1px solid var(--color-line);
-  background: rgb(12 14 17 / 85%);
-  backdrop-filter: blur(var(--header-blur));
+  /* DESIGN.md Layers: chrome (fallbacks after the bottom navigation). */
+  background: var(--layer-chrome);
+  -webkit-backdrop-filter: blur(var(--blur-chrome));
+  backdrop-filter: blur(var(--blur-chrome));
 }
 
 .ui-brand {
@@ -286,7 +300,7 @@ textarea {
   color: var(--color-text-muted);
   text-decoration: none;
   border-radius: var(--radius-control);
-  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
 
 .ui-nav__link:hover {
@@ -310,8 +324,26 @@ textarea {
   z-index: 30;
   padding: 4px 4px env(safe-area-inset-bottom);
   border-top: 1px solid var(--color-line);
-  background: rgb(12 14 17 / 92%);
-  backdrop-filter: blur(var(--header-blur));
+  background: var(--layer-chrome);
+  -webkit-backdrop-filter: blur(var(--blur-chrome));
+  backdrop-filter: blur(var(--blur-chrome));
+}
+
+/* Chrome fallbacks (DESIGN.md Layers): solid, with no filter, where blur is missing or unwanted. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-mobile-header,
+  .ui-bottom-nav {
+    background: var(--layer-chrome-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-mobile-header,
+  .ui-bottom-nav {
+    background: var(--layer-chrome-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .ui-bottom-nav .ui-nav__list {
@@ -330,6 +362,16 @@ textarea {
   letter-spacing: 0.02em;
   /* One line even when a label is wider than its cell (ワークアウト at 320px, WK-1). */
   white-space: nowrap;
+}
+
+/* Press: only the icon shrinks; the label does not move. */
+.ui-bottom-nav .ui-nav__icon {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.ui-bottom-nav .ui-nav__link:active .ui-nav__icon {
+  transform: scale(0.9);
+  transition-duration: var(--motion-press);
 }
 
 /* Not by color alone (spec 14): the current item also carries a bar. */
@@ -385,6 +427,12 @@ textarea {
     background: var(--color-surface-low);
   }
 
+  /* Press: no transform, the item steps up one surface. */
+  .ui-sidebar .ui-nav__link:active {
+    background: var(--color-surface);
+    transition-duration: var(--motion-press);
+  }
+
   /* Not by color alone (spec 14): a quiet fill and a thin primary bar mark it. */
   .ui-sidebar .ui-nav__link[aria-current="page"] {
     background: var(--color-surface);
@@ -426,7 +474,13 @@ textarea {
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-out);
+}
+
+/* Press (DESIGN.md Motion): a 0.98 scale in --motion-press, released in --motion-fast, plus one fill step below. */
+.ui-button:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--motion-press);
 }
 
 .ui-button:disabled {
@@ -452,6 +506,11 @@ textarea {
   filter: brightness(1.06);
 }
 
+.ui-button--primary:active:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--color-accent) 88%, black);
+}
+
 .ui-button--secondary {
   background: transparent;
   color: var(--color-text);
@@ -469,6 +528,12 @@ textarea {
 
 .ui-button--ghost:hover:not(:disabled) {
   background: var(--color-surface);
+}
+
+.ui-button--secondary:active:not(:disabled),
+.ui-button--ghost:active:not(:disabled),
+.ui-button--danger:active:not(:disabled) {
+  background: var(--color-surface-high);
 }
 
 .ui-button--danger {
@@ -624,7 +689,7 @@ textarea {
   color: var(--color-text);
   box-shadow: inset 0 0 0 1px var(--color-input-line);
   font-size: 1rem;
-  transition: box-shadow var(--motion-fast) ease;
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .ui-field__input:hover:not(:disabled) {
@@ -695,11 +760,17 @@ textarea {
   font-size: 0.9375rem;
   font-weight: var(--weight-regular);
   cursor: pointer;
-  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-out);
 }
 
 .ui-segment__option:hover {
   color: var(--color-text);
+}
+
+.ui-segment__option:active {
+  background: var(--color-surface-high);
+  transform: scale(var(--press-scale-small));
+  transition-duration: var(--motion-press);
 }
 
 /* Not by color alone (spec 14): fill, weight and a primary underline mark it. */
@@ -805,7 +876,22 @@ textarea {
   border-radius: var(--radius-card);
   background: var(--color-surface);
   color: var(--color-text);
-  transition: background-color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+}
+
+/* A row the user just added in this tab (ListRow `entered`): fades in and rises 4px; never on load or a re-fetch (M6). */
+@starting-style {
+  .ui-list-row[data-entered] {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* A row the user just removed (ListRow `leaving`): fades out, then the caller unmounts it; the rows below close up at once. */
+.ui-list-row[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-exit) var(--ease-in);
 }
 
 /* An add not sent yet: no record exists, so the row sits back on the card's own surface with a line. */
@@ -827,6 +913,13 @@ textarea {
 
 .ui-list-row__target:not(.ui-list-row__target--alone):hover {
   background: var(--color-surface-high);
+}
+
+/* Press: no transform (a row is wide); the lit surface steps once more. */
+.ui-list-row:has(> .ui-list-row__target--alone:active),
+.ui-list-row__target:not(.ui-list-row__target--alone):active {
+  background: var(--color-surface-highest);
+  transition-duration: var(--motion-press);
 }
 
 .ui-list-row__main {
@@ -1181,6 +1274,15 @@ textarea {
 
 .ui-submit-bar__state {
   display: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+/* Saving and saved fade in once the state changed after the form opened (M6); a failure appears at once. */
+@starting-style {
+  .ui-submit-bar__state[data-changed][data-state="saving"],
+  .ui-submit-bar__state[data-changed][data-state="saved"] {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 1023.98px) {
@@ -1193,7 +1295,10 @@ textarea {
     margin: 0 -12px;
     padding: 12px;
     border-radius: var(--radius-card);
-    background: var(--color-surface);
+    /* DESIGN.md Layers: a bar over the scrolling form. */
+    background: var(--layer-bar);
+    -webkit-backdrop-filter: blur(var(--blur-bar));
+    backdrop-filter: blur(var(--blur-bar));
   }
 
   .ui-submit-bar__state {
@@ -1231,6 +1336,25 @@ textarea {
   /* Room for the floating button (its height and gap) below the last row. */
   .ui-main:has(.ui-floating-action) {
     padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 64px);
+  }
+}
+
+/* Bar fallbacks (DESIGN.md Layers): the phone bar turns solid, with no filter. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (max-width: 1023.98px) {
+    .ui-submit-bar {
+      background: var(--layer-bar-solid);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  @media (max-width: 1023.98px) {
+    .ui-submit-bar {
+      background: var(--layer-bar-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
@@ -1377,10 +1501,70 @@ textarea {
   color: var(--color-text);
   box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
   overflow: auto;
+  /* DESIGN.md Motion: the sheet slides from and to its edge; the closed dialog stays in the top layer for its exit. */
+  transform: translateY(100%);
+  transition:
+    transform var(--motion-exit) var(--ease-in),
+    overlay var(--motion-exit) allow-discrete,
+    display var(--motion-exit) allow-discrete;
 }
 
+.ui-dialog:not([open]) {
+  pointer-events: none;
+}
+
+.ui-dialog[open] {
+  transform: none;
+  transition:
+    transform var(--motion-sheet) var(--ease-out),
+    overlay var(--motion-sheet) allow-discrete,
+    display var(--motion-sheet) allow-discrete;
+}
+
+@starting-style {
+  .ui-dialog[open] {
+    transform: translateY(100%);
+  }
+}
+
+/* DESIGN.md Layers: the scrim, fading with its dialog or sheet. */
 .ui-dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: var(--layer-scrim);
+  -webkit-backdrop-filter: blur(var(--blur-scrim));
+  backdrop-filter: blur(var(--blur-scrim));
+  opacity: 0;
+  transition:
+    opacity var(--motion-exit) var(--ease-in),
+    overlay var(--motion-exit) allow-discrete,
+    display var(--motion-exit) allow-discrete;
+}
+
+.ui-dialog[open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--motion-sheet) var(--ease-out),
+    overlay var(--motion-sheet) allow-discrete,
+    display var(--motion-sheet) allow-discrete;
+}
+
+@starting-style {
+  .ui-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-dialog::backdrop {
+    background: var(--layer-scrim-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-dialog::backdrop {
+    background: var(--layer-scrim-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .ui-dialog__header {
@@ -1411,6 +1595,38 @@ textarea {
     margin: auto;
     border-bottom: 1px solid var(--color-line);
     border-radius: var(--radius-panel);
+    /* The centered dialog fades and moves 8px in, 4px out. */
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity var(--motion-exit) var(--ease-in),
+      transform var(--motion-exit) var(--ease-in),
+      overlay var(--motion-exit) allow-discrete,
+      display var(--motion-exit) allow-discrete;
+  }
+
+  .ui-dialog[open] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--motion-base) var(--ease-out),
+      transform var(--motion-base) var(--ease-out),
+      overlay var(--motion-base) allow-discrete,
+      display var(--motion-base) allow-discrete;
+  }
+
+  @starting-style {
+    .ui-dialog[open] {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  .ui-dialog[open]::backdrop {
+    transition:
+      opacity var(--motion-base) var(--ease-out),
+      overlay var(--motion-base) allow-discrete,
+      display var(--motion-base) allow-discrete;
   }
 
   .ui-dialog__body {
@@ -1440,6 +1656,23 @@ textarea {
   background: var(--color-surface-high);
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   pointer-events: auto;
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+/* A toast appears only after an action (it is shown by one): it fades and rises 8px in. */
+@starting-style {
+  .ui-toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.ui-toast[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-exit) var(--ease-in);
 }
 
 .ui-toast__message {

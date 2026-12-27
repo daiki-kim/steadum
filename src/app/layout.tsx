@@ -5,6 +5,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
+import { PressFeedback } from "@/ui";
+
 import "@/ui/styles/tokens.css";
 import "@/ui/styles/components.css";
 
@@ -48,6 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} className={bodyFont.variable}>
       <body>
+        <PressFeedback />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>

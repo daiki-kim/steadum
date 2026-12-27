@@ -12,7 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, List, Loading, LogLayout, Notice, Unavailable } from "@/ui";
+import { Button, DayNav, EmptyState, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -183,6 +183,9 @@ export function MealDayScreen({
   // A future day is read too: a time zone change can leave records on a day after the new today (spec 7.4, B-021).
   const day = useFoodDay(date);
   const [dialogSlot, setDialogSlot] = useState<string | null>(null);
+  // The dialogs stay mounted while they leave, so they run their exit (DESIGN.md Motion).
+  const addPresence = useDialogPresence(adding);
+  const menuPresence = useDialogPresence(addingMenu);
   const pending = usePendingAdds(date, adding ? dialogSlot : null);
   const otherDays = useOtherDayPendingAdds(date, adding ? dialogSlot : null);
   // Unsent menu expansions: under their meal on their day, otherwise with the other days' adds (the adder pins the same menu to that day).
@@ -320,8 +323,29 @@ export function MealDayScreen({
         ) : null}
         {body}
         {canAdd ? <AddBar place="end" onMenu={addMenuFromBar} onFood={addFoodFromBar} /> : null}
-        {addingMenu ? <MenuAddDialog key={addingMenu.key} date={date} initialMeal={addingMenu.meal} onClose={() => setAddingMenu(null)} /> : null}
-        {adding ? <AddDialog key={adding.key} date={date} dateText={dateText(date)} initialMeal={adding.meal} initialFoodId={adding.foodId} onClose={() => setAdding(null)} onSlotChange={setDialogSlot} /> : null}
+        {menuPresence.shown ? (
+          <MenuAddDialog
+            key={menuPresence.shown.key}
+            open={menuPresence.open}
+            onExited={menuPresence.onExited}
+            date={date}
+            initialMeal={menuPresence.shown.meal}
+            onClose={() => setAddingMenu(null)}
+          />
+        ) : null}
+        {addPresence.shown ? (
+          <AddDialog
+            key={addPresence.shown.key}
+            open={addPresence.open}
+            onExited={addPresence.onExited}
+            date={date}
+            dateText={dateText(date)}
+            initialMeal={addPresence.shown.meal}
+            initialFoodId={addPresence.shown.foodId}
+            onClose={() => setAdding(null)}
+            onSlotChange={setDialogSlot}
+          />
+        ) : null}
       </div>
     </DayHoldContext.Provider>
   );

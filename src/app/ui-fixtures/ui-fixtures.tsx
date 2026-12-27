@@ -1,12 +1,53 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
   return <Button onClick={() => toast.show("保存しました")}>トーストを出す</Button>;
+}
+
+/** DESIGN.md Motion (DESIGN-3): rows the user adds enter, rows they remove fade out, rows from the first render do neither. */
+function MotionList() {
+  const [rows, setRows] = useState([
+    { id: 1, entered: false, leaving: false },
+    { id: 2, entered: false, leaving: false },
+  ]);
+  const nextId = useRef(3);
+  const cancels = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    const pending = cancels.current;
+    return () => pending.forEach((cancel) => cancel());
+  }, []);
+  const remove = (id: number) => {
+    setRows((current) => current.map((row) => (row.id === id ? { ...row, leaving: true } : row)));
+    cancels.current.push(afterExit(() => setRows((current) => current.filter((row) => row.id !== id))));
+  };
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setRows((current) => [...current, { id: nextId.current++, entered: true, leaving: false }])}>
+        行を追加
+      </Button>
+      <List aria-label="動きの一覧">
+        {rows.map((row) => (
+          <ListRow
+            key={row.id}
+            data-testid={`motion-row-${row.id}`}
+            title={`行 ${row.id}`}
+            entered={row.entered}
+            leaving={row.leaving}
+            actions={
+              <Button variant="secondary" onClick={() => remove(row.id)}>
+                {`行 ${row.id} を削除`}
+              </Button>
+            }
+          />
+        ))}
+      </List>
+    </>
+  );
 }
 
 export function UiFixtures() {
@@ -68,6 +109,9 @@ export function UiFixtures() {
             <ListRow title="行のリンク" meta="補足" href="/ui-fixtures" />
             <ListRow title="行のボタン" meta="補足" onSelect={() => {}} actions={<Button variant="secondary">行の操作</Button>} />
           </List>
+        </Card>
+        <Card title="動き" region>
+          <MotionList />
         </Card>
         <AreaNav
           label="エリアのナビ"
