@@ -53,6 +53,8 @@ function MotionList() {
 export function UiFixtures() {
   const [plainOpen, setPlainOpen] = useState(false);
   const [guardedOpen, setGuardedOpen] = useState(false);
+  const [redirectOpen, setRedirectOpen] = useState(false);
+  const redirectTarget = useRef<HTMLParagraphElement>(null);
   const [closeRequests, setCloseRequests] = useState(0);
   const [period, setPeriod] = useState("week");
   const [archived, setArchived] = useState(false);
@@ -68,6 +70,12 @@ export function UiFixtures() {
           </Button>
           <p data-testid="guarded-state">{guardedOpen ? "開いている" : "閉じている"}</p>
           <p data-testid="close-requests">{closeRequests}</p>
+          <p ref={redirectTarget} tabIndex={-1} data-testid="return-target">
+            戻り先
+          </p>
+          <Button variant="secondary" onClick={() => setRedirectOpen(true)}>
+            戻り先つきで開く
+          </Button>
         </Card>
         <Dialog open={plainOpen} onClose={() => setPlainOpen(false)} title="食品を追加" description="量を入力してください">
           <NumberField label="量" unit="g" defaultValue="" />
@@ -77,6 +85,9 @@ export function UiFixtures() {
           <Button variant="danger" onClick={() => setGuardedOpen(false)}>
             破棄して閉じる
           </Button>
+        </Dialog>
+        <Dialog open={redirectOpen} onClose={() => setRedirectOpen(false)} title="戻り先を指定" returnFocusTo={redirectTarget}>
+          <TextField label="名前" defaultValue="" />
         </Dialog>
         <Card title="部品" region>
           <Button>主ボタン</Button>

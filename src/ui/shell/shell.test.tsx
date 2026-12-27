@@ -117,6 +117,31 @@ describe("AppShell", () => {
     expect(header.querySelector(".ui-logo__caption")).toBeNull();
   });
 
+  it.each([
+    ["ja", "ベータ"],
+    ["en", "Beta"],
+  ] as const)("labels the brand as a beta in words beside the wordmark, sidebar and mobile header (BETA-1, %s)", (locale, label) => {
+    navigation.pathname = "/today";
+    const { container } = renderWithIntl(
+      <AppShell>
+        <h1>本文</h1>
+      </AppShell>,
+      { locale },
+    );
+    for (const place of [".ui-sidebar", ".ui-mobile-header"]) {
+      const name = container.querySelector(`${place} .ui-brand .ui-logo__name`)!;
+      // The wordmark, then the label, in one row: a text badge, not a colored dot.
+      expect([...name.children].map((child) => [child.className, child.textContent])).toEqual([
+        ["ui-logo__wordmark", "Steadum"],
+        ["ui-badge ui-beta", label],
+      ]);
+    }
+    // The link still reads as the way home (WCAG 2.5.3: its name keeps the visible word Steadum).
+    for (const link of container.querySelectorAll(".ui-brand")) {
+      expect(link).toHaveAccessibleName(locale === "ja" ? "Steadum 今日へ" : "Steadum, go to Today");
+    }
+  });
+
   it("starts with a skip link to the main content", () => {
     renderShell("/today");
     const skip = screen.getAllByRole("link")[0];

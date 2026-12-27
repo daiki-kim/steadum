@@ -63,13 +63,30 @@ for (const locale of ["ja", "en"] as const) {
         expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThan(24);
       }
 
-      // The created link in its dialog (a bottom sheet on a phone) stays inside the screen.
-      await page.route("**/api/v1/admin/invites", (route) =>
-        route.request().method() === "POST" ? route.fulfill({ status: 201, json: { invite: invite(6, LONG, "active"), path: `/invite#${"A".repeat(43)}` } }) : route.fallback(),
-      );
+      // The created link in its dialog (a bottom sheet on a phone) stays inside the screen;
+      // the first create is refused with the longest reason, which stays inside it too.
+      let posts = 0;
+      await page.route("**/api/v1/admin/invites", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        posts += 1;
+        return posts === 1
+          ? route.fulfill({ status: 422, json: { error: { code: "validation_failed", message: "x", fields: { note: "x" } } } })
+          : route.fulfill({ status: 201, json: { invite: invite(6, LONG, "active"), path: `/invite#${"A".repeat(43)}` } });
+      });
       await create.click();
-      await page.locator("dialog[open]").getByRole("textbox").fill(LONG);
-      await page.locator("dialog[open]").locator('button[type="submit"]').click();
+      const dialog = page.locator("dialog[open]");
+      await dialog.getByRole("textbox").fill(LONG);
+      await waitForLayoutSettled(page);
+      // The idle state line takes no room: the field's grid gap alone separates it from the submit button.
+      const field = (await dialog.locator(".ui-field").boundingBox())!;
+      const actions = (await dialog.locator(".admin-issue__actions").boundingBox())!;
+      expect(actions.y - (field.y + field.height)).toBeLessThanOrEqual(16.5);
+      expect(actions.height).toBeLessThanOrEqual(48);
+      await dialog.locator('button[type="submit"]').click();
+      await expect(dialog.locator(".ui-save-status")).toHaveAttribute("data-state", "validationError");
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+      await dialog.locator('button[type="submit"]').click();
       await expect(page.locator("dialog[open] input[readonly]")).toHaveValue(/#A{43}$/);
       await waitForLayoutSettled(page);
       expect(await overflowing(page)).toEqual([]);

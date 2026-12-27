@@ -29,6 +29,9 @@ export const E2E_SESSION_SECRET = "e2e5e55105ec2e7a0123456789abcdef0123456789abc
 export const E2E_ALLOWED_EMAIL = "owner@steadum.invalid";
 /** GIS is initialized with this client id; tests replace the GIS script itself. */
 export const E2E_GOOGLE_CLIENT_ID = "e2e-client.apps.googleusercontent.com";
+/** BETA-1: the policy pages' contact address and effective date, set on the main server only (the db-down server shows the pages without them). */
+export const E2E_CONTACT_EMAIL = "contact@steadum.invalid";
+export const E2E_POLICY_DATE = "2026-12-01";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -127,7 +130,14 @@ export default async function globalSetup() {
     role = await createTestAppRole(database.url);
     // UI_FIXTURES serves /ui-fixtures (src/app/ui-fixtures); the db-down server
     // runs without it, which is how the suite sees that route 404 by default.
-    const app = await startServer({ DATABASE_URL: role.url, RELEASE: E2E_RELEASE, RELEASE_TAG: E2E_RELEASE_TAG, UI_FIXTURES: "1" });
+    const app = await startServer({
+      DATABASE_URL: role.url,
+      RELEASE: E2E_RELEASE,
+      RELEASE_TAG: E2E_RELEASE_TAG,
+      UI_FIXTURES: "1",
+      STEADUM_CONTACT_EMAIL: E2E_CONTACT_EMAIL,
+      STEADUM_POLICY_DATE: E2E_POLICY_DATE,
+    });
     stops.push(app.stop);
     const closedPort = await freePort();
     const dbDown = await startServer({

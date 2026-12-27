@@ -258,6 +258,13 @@ textarea {
   color: var(--color-text);
 }
 
+/* The wordmark with a label beside it (the beta label, BETA-1): one row, centered on the wordmark's line. */
+.ui-logo__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* The caption runs under both the mark and the wordmark, so a longer tagline (en) keeps one line in the sidebar. */
 .ui-logo--captioned {
   display: inline-grid;

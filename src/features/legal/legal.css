@@ -57,13 +57,34 @@
   overflow-wrap: anywhere;
 }
 
+/* The contact address (BETA-1): an in-text link (DESIGN.md Links), body text with the grey underline. */
+.legal-section a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.legal-section a:hover {
+  text-decoration-color: currentColor;
+}
+
 /* No point ends on a line holding only its last characters (「す。」). */
 .legal-section__items {
   text-wrap: pretty;
 }
 
-.legal-body + .legal-links {
+.legal-body + .legal-links,
+.legal-date + .legal-links {
   margin-top: 16px;
+}
+
+/* The effective date (BETA-1): a muted line under the sections, at the panel's inner edge. */
+.legal-date {
+  margin: 12px 0 0;
+  padding: 0 20px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
 }
 
 /* The links: small body-text links with the grey underline (DESIGN.md Links), each a full tap target. */

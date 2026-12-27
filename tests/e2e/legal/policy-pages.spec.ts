@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
+import { E2E_CONTACT_EMAIL } from "../global-setup";
 import { multiSentenceLines } from "../support/copy";
 import { signIn } from "../support/login";
 
@@ -29,6 +30,10 @@ const COPY = {
     admin: "サービスの管理者が見られるのは、各アカウントのログイン用メールアドレスと登録日だけで、記録は見られません。",
     contact: "お問い合わせ",
     medical: "医療診断、治療、専門家の助言の代わりにはなりません。",
+    operator: "運営者の氏名は、お問い合わせいただければお知らせします。",
+    effective: "施行日: 2026年12月1日",
+    noContact: { privacy: "このポリシーについてのお問い合わせは、Steadum の運営者が受け付けます。", terms: "この規約についてのお問い合わせは、Steadum の運営者が受け付けます。" },
+    beta: "Steadum はベータ版で、現在は無料で提供しています。",
   },
   en: {
     privacy: "Privacy policy",
@@ -42,6 +47,10 @@ const COPY = {
     admin: "The administrator of the service can see only each account's sign-in email address and registration date, never your records.",
     contact: "Contact",
     medical: "They do not replace medical diagnosis, treatment or professional advice.",
+    operator: "The operator's name is disclosed on request through this address.",
+    effective: "Effective December 1, 2026",
+    noContact: { privacy: "Questions about this policy are handled by the operator of Steadum.", terms: "Questions about these terms are handled by the operator of Steadum." },
+    beta: "Steadum is in beta and free to use for now.",
   },
 } as const;
 
@@ -111,12 +120,34 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("listitem").filter({ hasText: copy.noAds })).toBeVisible();
       // What the administrator sees of an account (spec 4.4), and nothing else.
       await expect(page.getByRole("listitem").filter({ hasText: copy.admin })).toBeVisible();
-      // The one-point contact section is a paragraph.
-      const contact = page.getByRole("region", { name: copy.contact, exact: true });
-      await expect(contact.getByRole("listitem")).toHaveCount(0);
-      await expect(contact.locator("p")).toHaveCount(1);
       await page.goto("/terms");
       await expect(page.getByRole("listitem").filter({ hasText: copy.medical })).toBeVisible();
+      // BETA-1: a free beta whose features may change or end.
+      await expect(page.getByRole("listitem").filter({ hasText: copy.beta })).toBeVisible();
+    });
+
+    test("with STEADUM_CONTACT_EMAIL and STEADUM_POLICY_DATE, both pages name the address, the operator on request and the date (BETA-1)", async ({ page, context }) => {
+      await useLocaleCookie(context, locale);
+      for (const doc of PAGES) {
+        await page.goto(doc.path);
+        const contact = page.getByRole("region", { name: copy.contact, exact: true });
+        const mail = contact.getByRole("link", { name: E2E_CONTACT_EMAIL, exact: true });
+        await expect(mail).toBeVisible();
+        await expect(mail).toHaveAttribute("href", `mailto:${E2E_CONTACT_EMAIL}`);
+        await expect(contact.getByRole("listitem")).toHaveCount(2);
+        // An in-text link in body text with the grey underline (DESIGN.md Links), not the browser's blue.
+        const look = await mail.evaluate((el) => {
+          const link = getComputedStyle(el);
+          return { color: link.color, body: getComputedStyle(el.closest("li")!).color, line: link.textDecorationLine };
+        });
+        expect(look.color).toBe(look.body);
+        expect(look.line).toBe("underline");
+        await expect(contact.getByRole("listitem").nth(1)).toHaveText(copy.operator);
+        const date = page.locator(".legal-date");
+        await expect(date).toHaveText(copy.effective);
+        await expect(date).toBeVisible();
+        await expect(date.locator("time")).toHaveAttribute("datetime", "2026-12-01");
+      }
     });
 
     test("the login screen links to both pages, and each page links to the other", async ({ page, context }) => {
@@ -201,6 +232,25 @@ test("both pages open while the database is down (nothing on them depends on it)
   }
   await context.close();
 });
+
+// The db-down server runs without STEADUM_CONTACT_EMAIL and STEADUM_POLICY_DATE (tests/e2e/global-setup.ts).
+for (const locale of LOCALES) {
+  test(`without the contact and date settings, the pages keep the operator sentence and show no date (BETA-1, ${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: process.env.E2E_DB_DOWN_BASE_URL! });
+    await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_DB_DOWN_BASE_URL! }]);
+    const page = await context.newPage();
+    for (const doc of PAGES) {
+      await page.goto(doc.path);
+      const contact = page.getByRole("region", { name: COPY[locale].contact, exact: true });
+      await expect(contact.locator("p")).toHaveText(COPY[locale].noContact[doc.title]);
+      await expect(contact.locator("p")).toBeVisible();
+      await expect(contact.getByRole("listitem")).toHaveCount(0);
+      await expect(contact.getByRole("link")).toHaveCount(0);
+      await expect(page.locator(".legal-date")).toHaveCount(0);
+    }
+    await context.close();
+  });
+}
 
 for (const width of [320, 344, 360, 390, 1280]) {
   for (const locale of LOCALES) {
