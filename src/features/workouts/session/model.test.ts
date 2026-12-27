@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   copyBody,
+  distanceText,
+  durationDraftOf,
   loadBody,
+  paceOf,
+  parseDistance,
+  parseDuration,
   loadOf,
   moveId,
   parseReps,
@@ -25,6 +30,8 @@ const set = (values: Partial<WorkoutSet> = {}): WorkoutSet => ({
   reps: null,
   addedWeightKg: null,
   assistanceWeightKg: null,
+  durationSeconds: null,
+  distanceM: null,
   version: 1,
   ...values,
 });
@@ -78,7 +85,7 @@ describe("sessionStats", () => {
       entry({ sets: [set({ weightKg: 60.5, reps: 3 })] }),
       entry({ recordMode: "bodyweight", sets: [set({ reps: 12, addedWeightKg: 10 }), set({ kind: "warmup", reps: 5 })] }),
     ]);
-    expect(sessionStats(s)).toEqual({ exercises: 3, workingSets: 3, volumeKg: 400 + 181.5, bodyweightReps: 12 });
+    expect(sessionStats(s)).toEqual({ exercises: 3, workingSets: 3, volumeKg: 400 + 181.5, bodyweightReps: 12, cardioSeconds: 0, cardioDistanceM: null });
   });
 });
 
@@ -142,12 +149,12 @@ describe("bodyweight load (spec 6.2: 追加重量と補助重量は同時に指�
 
 describe("copyBody (spec 6.5: 目標を実績へコピー)", () => {
   it("creates a working set with the target's values, per record mode", () => {
-    expect(copyBody({ weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null }, "weighted")).toEqual({
+    expect(copyBody({ weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: null, distanceM: null }, "weighted")).toEqual({
       kind: "working",
       weightKg: 60,
       reps: 8,
     });
-    expect(copyBody({ weightKg: null, reps: 10, addedWeightKg: 5, assistanceWeightKg: null }, "bodyweight")).toEqual({
+    expect(copyBody({ weightKg: null, reps: 10, addedWeightKg: 5, assistanceWeightKg: null, durationSeconds: null, distanceM: null }, "bodyweight")).toEqual({
       kind: "working",
       reps: 10,
       addedWeightKg: 5,
@@ -250,5 +257,96 @@ describe("setRowState (QA-4: one 保存しました per set)", () => {
     for (const state of ["networkError", "validationError", "conflict", "retrying"] as const) {
       expect(setRowState(["saved", state, "saving"])).toBe("idle");
     }
+  });
+});
+
+describe("cardio entries (spec 6.2 有酸素, WK-4)", () => {
+  it("counts an entry with a duration as recorded; the distance alone does not count", () => {
+    const s = session([entry({ recordMode: "cardio", sets: [set({ durationSeconds: 1800 }), set({ distanceM: 5000 }), set({ durationSeconds: 600, distanceM: 2000 })] })]);
+    expect(recordedWorkingSets(s)).toBe(2);
+  });
+
+  it("sums the cardio time and distance apart from the weighted volume", () => {
+    const s = session([
+      entry({ sets: [set({ weightKg: 60, reps: 8 })] }),
+      entry({ recordMode: "cardio", sets: [set({ durationSeconds: 1800, distanceM: 5000 }), set({ durationSeconds: 630 }), set({ distanceM: 1000 })] }),
+    ]);
+    expect(sessionStats(s)).toEqual({ exercises: 2, workingSets: 3, volumeKg: 480, bodyweightReps: 0, cardioSeconds: 2430, cardioDistanceM: 6000 });
+  });
+
+  it("has no cardio distance when no entry has one (not 0 km)", () => {
+    const s = session([entry({ recordMode: "cardio", sets: [set({ durationSeconds: 600 })] })]);
+    expect(sessionStats(s).cardioDistanceM).toBeNull();
+    expect(sessionStats(session([])).cardioSeconds).toBe(0);
+  });
+
+  it("copies a target entry with its duration and distance, always as a working set", () => {
+    const target = { weightKg: null, reps: null, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: 1830, distanceM: 5250 };
+    expect(copyBody(target, "cardio")).toEqual({ kind: "working", durationSeconds: 1830, distanceM: 5250 });
+    expect(copyBody({ ...target, distanceM: null }, "cardio")).toEqual({ kind: "working", durationSeconds: 1830, distanceM: null });
+  });
+});
+
+describe("parseDuration (time in minutes and seconds, spec 6.2)", () => {
+  it("reads minutes and seconds; an empty part is 0, both empty is not entered", () => {
+    expect(parseDuration({ minutes: "30", seconds: "15" })).toEqual({ ok: true, value: 1815 });
+    expect(parseDuration({ minutes: "30", seconds: "" })).toEqual({ ok: true, value: 1800 });
+    expect(parseDuration({ minutes: "", seconds: "45" })).toEqual({ ok: true, value: 45 });
+    expect(parseDuration({ minutes: " ", seconds: "" })).toEqual({ ok: true, value: null });
+    expect(parseDuration({ minutes: "９０", seconds: "０５" })).toEqual({ ok: true, value: 5405 });
+  });
+
+  it("refuses what the API would refuse: zero, fractions, seconds past 59, more than 24 hours", () => {
+    expect(parseDuration({ minutes: "0", seconds: "0" })).toEqual({ ok: false, problem: "positive" });
+    expect(parseDuration({ minutes: "1.5", seconds: "" })).toEqual({ ok: false, problem: "integer" });
+    expect(parseDuration({ minutes: "abc", seconds: "" })).toEqual({ ok: false, problem: "format" });
+    expect(parseDuration({ minutes: "-1", seconds: "" })).toEqual({ ok: false, problem: "min" });
+    expect(parseDuration({ minutes: "1", seconds: "60" })).toEqual({ ok: false, problem: "seconds" });
+    expect(parseDuration({ minutes: "1440", seconds: "0" })).toEqual({ ok: true, value: 86_400 });
+    expect(parseDuration({ minutes: "1440", seconds: "1" })).toEqual({ ok: false, problem: "duration" });
+  });
+
+  it("shows a stored duration as minutes and two-digit seconds, and nothing when not entered", () => {
+    expect(durationDraftOf(1815)).toEqual({ minutes: "30", seconds: "15" });
+    expect(durationDraftOf(5405)).toEqual({ minutes: "90", seconds: "05" });
+    expect(durationDraftOf(null)).toEqual({ minutes: "", seconds: "" });
+  });
+});
+
+describe("parseDistance (km with at most 2 decimals, spec 6.2)", () => {
+  it("reads km into metres; empty is not entered", () => {
+    expect(parseDistance("5")).toEqual({ ok: true, value: 5000 });
+    expect(parseDistance("5.25")).toEqual({ ok: true, value: 5250 });
+    expect(parseDistance("0,01")).toEqual({ ok: true, value: 10 });
+    expect(parseDistance("1.1")).toEqual({ ok: true, value: 1100 });
+    expect(parseDistance("")).toEqual({ ok: true, value: null });
+    expect(parseDistance("1000")).toEqual({ ok: true, value: 1_000_000 });
+  });
+
+  it("refuses 0, more than 2 decimals, more than 1000 km and text", () => {
+    expect(parseDistance("0")).toEqual({ ok: false, problem: "positive" });
+    expect(parseDistance("5.255")).toEqual({ ok: false, problem: "distancePrecision" });
+    expect(parseDistance("1000.01")).toEqual({ ok: false, problem: "max" });
+    expect(parseDistance("-1")).toEqual({ ok: false, problem: "min" });
+    expect(parseDistance("5km")).toEqual({ ok: false, problem: "format" });
+  });
+
+  it("shows metres as km without trailing zeros", () => {
+    expect(distanceText(5000)).toBe("5");
+    expect(distanceText(5250)).toBe("5.25");
+    expect(distanceText(10)).toBe("0.01");
+    expect(distanceText(null)).toBe("");
+  });
+});
+
+describe("paceOf (minutes per km when a distance is set, spec 6.2)", () => {
+  it("is the time per km in whole seconds", () => {
+    expect(paceOf(1800, 5000)).toBe(360);
+    expect(paceOf(1815, 5250)).toBe(346);
+  });
+
+  it("is null without a duration or a distance", () => {
+    expect(paceOf(1800, null)).toBeNull();
+    expect(paceOf(null, 5000)).toBeNull();
   });
 });

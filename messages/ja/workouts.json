@@ -53,7 +53,10 @@
       "workingSets": "記録済みの本番セット",
       "volume": "ボリューム",
       "bodyweightReps": "自重の回数",
-      "reps": "{reps} 回"
+      "reps": "{reps} 回",
+      "cardioTime": "有酸素の時間",
+      "cardioDistance": "有酸素の距離",
+      "km": "{value} km"
     },
     "errors": {
       "format": "数値で入力してください",
@@ -64,7 +67,10 @@
       "integer": "整数で入力してください",
       "server": "保存できない値です(入力を見直してください)。",
       "nameMax": "{max} 文字以内で入力してください",
-      "noteMax": "{max} 文字以内で入力してください"
+      "noteMax": "{max} 文字以内で入力してください",
+      "seconds": "秒は 0〜59 で入力してください",
+      "duration": "24 時間以内で入力してください",
+      "distancePrecision": "小数は 2 桁までです。"
     },
     "set": {
       "fieldLabel": "{exercise} セット{number}の{field}",
@@ -197,6 +203,33 @@
       "title": "記録された本番セットがありません",
       "body": "履歴に残らないため削除します(元に戻せません)",
       "confirm": "セッションを削除"
+    },
+    "cardio": {
+      "badge": "有酸素",
+      "rowLabel": "{exercise} 記録{number}",
+      "fieldLabel": "{exercise} 記録{number}の{field}",
+      "duration": "時間",
+      "minutes": "分",
+      "seconds": "秒",
+      "minutesField": "時間(分)",
+      "secondsField": "時間(秒)",
+      "distance": "距離(km)",
+      "pace": "ペース {pace} /km",
+      "moveUp": "{exercise} 記録{number}を上へ",
+      "moveDown": "{exercise} 記録{number}を下へ",
+      "remove": "{exercise} 記録{number}を削除",
+      "changedElsewhere": "ほかの操作でこの記録が変更されています",
+      "deleteTitle": "{exercise} 記録{number}を削除しますか",
+      "deleteBody": "削除する記録: {values}(元に戻せません)",
+      "empty": "記録はまだありません",
+      "addShort": "記録を追加",
+      "add": "{exercise}に記録を追加",
+      "addLabel": "{exercise}の記録の追加",
+      "orderLabel": "{exercise}の記録の並べ替え",
+      "orderChanged": "ほかの操作で記録が変更されています",
+      "limit": "1 種目の記録は {max} 件まで",
+      "targetsHeading": "目標(前回の記録)",
+      "deleteExerciseBody": "記録 {count} 件も削除されます(元に戻せません)"
     }
   }
 }

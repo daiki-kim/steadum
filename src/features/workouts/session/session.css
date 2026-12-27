@@ -399,6 +399,29 @@
   gap: 8px 12px;
 }
 
+/*
+ * Cardio (WK-4): minutes and seconds (one group) and the distance (its unit in
+ * its label) side by side; below 360px the distance takes the next line, so a
+ * value such as 21.25 still fits its input.
+ */
+.wk-set__values--cardio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wk-set__duration {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+}
+
+@media (max-width: 359px) {
+  .wk-set__values--cardio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .wk-set__volume {
   grid-column: 1 / -1;
   margin: 0;

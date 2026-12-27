@@ -6,23 +6,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
-import { EQUIPMENT, type MuscleTag } from "@/shared/exercises";
+import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
 import { Button, FormSubmitBar, Notice, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { MUSCLE_TAG_GROUPS } from "./labels";
-import {
-  draftFromExercise,
-  EMPTY_DRAFT,
-  SHOWN_CATEGORIES,
-  SHOWN_RECORD_MODES,
-  toCreateBody,
-  toUpdateBody,
-  validateDraft,
-  type Exercise,
-  type ExerciseDraft,
-  type ShownRecordMode,
-} from "./model";
+import { draftFromExercise, EMPTY_DRAFT, toCreateBody, toUpdateBody, validateDraft, withCategory, withRecordMode, type Exercise, type ExerciseDraft } from "./model";
 import { EXERCISES_API, EXERCISES_KEY, exercisePath } from "./queries";
 import { exerciseHref } from "./routes";
 
@@ -161,7 +150,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
   const draft = field.draft;
   const set = (changes: Partial<ExerciseDraft>) => field.setDraft({ ...draft, ...changes });
   const inUse = exercise?.inUse ?? false;
-  const recordMode: ShownRecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
+  const recordMode: RecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
   const side = inUse && exercise ? (String(exercise.sideMultiplier) as "1" | "2") : draft.sideMultiplier;
 
   // The API refused a record-mode or side-multiplier change: the exercise was
@@ -219,10 +208,10 @@ export function ExerciseForm(props: ExerciseFormProps) {
         <VocabularySelect
           label={t("form.category")}
           value={draft.category}
-          values={SHOWN_CATEGORIES}
+          values={EXERCISE_CATEGORIES}
           labelOf={(value) => t(`category.${value}`)}
           error={errors.category}
-          onChange={(category) => set({ category })}
+          onChange={(category) => field.setDraft(withCategory(draft, category, inUse))}
         />
         <VocabularySelect
           label={t("form.equipment")}
@@ -243,23 +232,26 @@ export function ExerciseForm(props: ExerciseFormProps) {
         <div>
           <SegmentedControl
             label={t("form.recordMode")}
-            options={SHOWN_RECORD_MODES.map((mode) => ({ value: mode, label: t(`recordMode.${mode}`) }))}
+            options={RECORD_MODES.map((mode) => ({ value: mode, label: t(`recordMode.${mode}`) }))}
             value={recordMode}
-            onChange={(value) => set({ recordMode: value })}
+            onChange={(value) => field.setDraft(withRecordMode(draft, value))}
           />
           <p className="ui-field__hint">{t(`recordModeHint.${recordMode}`)}</p>
           {errors.recordMode ? <p className="ui-field__error">{errors.recordMode}</p> : null}
         </div>
-        <div>
-          <SegmentedControl
-            label={t("form.sideMultiplier")}
-            options={(["1", "2"] as const).map((value) => ({ value, label: t(`side.${value}`) }))}
-            value={side}
-            onChange={(value) => set({ sideMultiplier: value })}
-          />
-          <p className="ui-field__hint">{t("sideHint")}</p>
-          {errors.sideMultiplier ? <p className="ui-field__error">{errors.sideMultiplier}</p> : null}
-        </div>
+        {/* Cardio has no sides (WK-3): no side input, and one side is sent. */}
+        {recordMode === "cardio" ? null : (
+          <div>
+            <SegmentedControl
+              label={t("form.sideMultiplier")}
+              options={(["1", "2"] as const).map((value) => ({ value, label: t(`side.${value}`) }))}
+              value={side}
+              onChange={(value) => set({ sideMultiplier: value })}
+            />
+            <p className="ui-field__hint">{t("sideHint")}</p>
+            {errors.sideMultiplier ? <p className="ui-field__error">{errors.sideMultiplier}</p> : null}
+          </div>
+        )}
       </fieldset>
 
       <MuscleTagPicker value={draft.muscleTags} onChange={(muscleTags) => set({ muscleTags })} />

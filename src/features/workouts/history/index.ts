@@ -6,8 +6,9 @@
  * - `HISTORY_QUERY_KEY` — invalidate after correcting or deleting a session.
  * - `workoutDayHref` — the dated workout record (`/workouts/<date>`).
  * - `useWorkoutFormat` — date and kg formatting shared with the progress screen.
+ * - `clockText` — a cardio time or pace as a clock ("5:46", "1:30:05"), shared with the session screen.
  */
-export { useWorkoutFormat } from "./format";
+export { clockText, useWorkoutFormat } from "./format";
 export { WorkoutHistoryList, type WorkoutHistoryListProps } from "./history-list";
 export { WorkoutHistoryScreen } from "./history-screen";
 export { HISTORY_API, HISTORY_QUERY_KEY, useWorkoutHistory } from "./queries";

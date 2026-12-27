@@ -10,6 +10,7 @@ import { setVolume } from "@/shared/workouts";
 import { Button, NumberField, SegmentedControl } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
+import { CardioSetRow } from "./cardio-row";
 import { useGateField } from "./gate";
 import { sessionSlots } from "./jobs";
 import { loadBody, loadOf, numberText, ROW_STATES, setRowState, parseReps, parseWeight, type LoadDraft, type LoadMode, type ParseProblem, type SessionExercise, type WorkoutSession, type WorkoutSet } from "./model";
@@ -35,7 +36,7 @@ export function usePutSet(sessionId: string) {
     });
 }
 
-function useProblemText() {
+export function useProblemText() {
   const t = useTranslations("workouts.session.errors");
   return (problem: ParseProblem) => t(problem);
 }
@@ -47,14 +48,14 @@ function useProblemText() {
  * change, so a failure fills a live region that is already there rather than
  * inserting one with its text (screen readers may skip that, lessons).
  */
-function FieldStatus<V>({ field, label }: { field: SaveField<V>; label: string }) {
+export function FieldStatus<V>({ field, label }: { field: SaveField<V>; label: string }) {
   if (field.state === "idle" || field.pageError !== null) return null;
   const state = ROW_STATES.includes(field.state) ? "idle" : field.state;
   return <SaveStatus state={state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} className="wk-set__status wk-set__field-status" />;
 }
 
 /** The choice between the latest value and mine, when a value was changed elsewhere. */
-function FieldConflict<V>({ field, label, show }: { field: SaveField<V>; label: string; show: (value: V | undefined) => string }) {
+export function FieldConflict<V>({ field, label, show }: { field: SaveField<V>; label: string; show: (value: V | undefined) => string }) {
   if (!field.conflict) return null;
   return <ConflictNotice label={label} latest={show(field.conflict.latest)} mine={show(field.conflict.mine)} onUseLatest={field.conflict.useLatest} onKeepMine={field.conflict.keepMine} />;
 }
@@ -70,14 +71,19 @@ export type SetRowProps = {
   autoFocus: boolean;
 };
 
+/** One result set, or one cardio entry (time and distance, `CardioSetRow`). */
+export function SetRow(props: SetRowProps) {
+  return props.entry.recordMode === "cardio" ? <CardioSetRow {...props} /> : <StrengthSetRow {...props} />;
+}
+
 /**
- * One result set: kind (warm-up / working), weight and reps (weighted) or reps
+ * One strength set: kind (warm-up / working), weight and reps (weighted) or reps
  * and one extra load (bodyweight: none / added / assistance, so both can never
  * be entered), move and delete. Every value is its own autosaved slot on the
  * set's path; the queue carries the set's version from one save to the next,
  * so editing weight and reps while offline does not conflict with itself.
  */
-export function SetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus }: SetRowProps) {
+function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus }: SetRowProps) {
   const t = useTranslations("workouts.session");
   const slots = sessionSlots(session.id);
   const base = slots.set(entry.id, set.id);

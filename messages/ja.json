@@ -58,6 +58,7 @@
       "shoulders": "肩",
       "arms": "腕",
       "core": "体幹",
+      "cardio": "有酸素",
       "other": "その他"
     },
     "equipment": {
@@ -72,11 +73,13 @@
     },
     "recordMode": {
       "weighted": "通常重量",
-      "bodyweight": "自重"
+      "bodyweight": "自重",
+      "cardio": "有酸素"
     },
     "recordModeHint": {
       "weighted": "セットごとに重量と回数を記録します。",
-      "bodyweight": "セットごとに回数を記録し、加重・補助の重量も記録できます。"
+      "bodyweight": "セットごとに回数を記録し、加重・補助の重量も記録できます。",
+      "cardio": "1 回ごとに時間を記録し、距離も記録できます。"
     },
     "side": {
       "1": "×1 通常",
