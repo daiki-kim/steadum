@@ -1132,6 +1132,9 @@ const components = execFileSync("git", ["ls-files", "src/*.tsx"], { cwd: root, e
   .split("\n")
   .filter((file) => file && !file.endsWith(".test.tsx"))
   .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+/** FIX-13: components that render a `<select>` of their own instead of the shared SelectField (the one select arrow). */
+const ownSelects = (list: { file: string; source: string }[]) =>
+  list.filter(({ file, source }) => file !== "src/ui/field.tsx" && /<select\b/.test(source)).map(({ file }) => file);
 const inlineStyled = (list: { file: string; source: string }[]) =>
   list.filter(({ source }) => styleProps(source).some((style) => INLINE_STYLE.test(style))).map(({ file }) => file);
 
@@ -1145,6 +1148,14 @@ describe("anti-AI patterns (mechanical rules)", () => {
     expect(nativeArrowsDropped(one(".ex-select { appearance: none; }"))).toEqual(["example.css .ex-select"]);
     expect(nativeArrowsDropped(one(".fd-select { -webkit-appearance: none; }"))).toEqual(["example.css .fd-select"]);
     expect(nativeArrowsDropped(one(".settings-select { appearance: auto; }"))).toEqual([]);
+  });
+
+  it("renders every select through SelectField, so there is one select look (FIX-13)", () => {
+    expect(components.filter(({ source }) => /<select\b/.test(source)).map(({ file }) => file)).toEqual(["src/ui/field.tsx"]);
+    expect(ownSelects(components)).toEqual([]);
+    expect(ownSelects([{ file: "src/features/settings/profile-fields.tsx", source: '<select id="settings-time-zone" className="ui-field__input">' }])).toEqual(["src/features/settings/profile-fields.tsx"]);
+    expect(ownSelects([{ file: "x.tsx", source: "<select\n  value={v}>" }])).toEqual(["x.tsx"]);
+    expect(ownSelects([{ file: "x.tsx", source: "<SelectField label={l}>" }])).toEqual([]);
   });
 
   it("catches a linear, radial, conic and repeating gradient, in a token too, and a hard-stop chevron (AI-1)", () => {

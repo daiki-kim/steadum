@@ -721,6 +721,11 @@ textarea {
   cursor: pointer;
 }
 
+.ui-field__input--select:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .ui-field__arrow {
   position: absolute;
   top: calc(50% - 8px);
@@ -729,6 +734,11 @@ textarea {
   height: 16px;
   color: var(--color-text-muted);
   pointer-events: none;
+}
+
+/* A disabled select dims its arrow with it. */
+.ui-field__input--select:disabled + .ui-field__arrow {
+  opacity: 0.5;
 }
 
 .ui-field__input--number {

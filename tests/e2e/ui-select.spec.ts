@@ -6,9 +6,10 @@ import { expect, test } from "./fixtures";
 import { signIn } from "./support/login";
 
 /**
- * FIX-13: one select arrow. Every select of the exercise and food forms is the shared SelectField: the native arrow is dropped, no gradient is
- * painted, and one chevron icon sits inside the select's right edge, clear of the longest
- * option text, and lets a tap through to the select. The small marks are square: the
+ * FIX-13: one select arrow. Every select (the exercise form and catalog filter, the food form,
+ * Settings' time zone) is the shared SelectField: the native arrow is dropped, no gradient is
+ * painted, and one chevron icon sits within the select's right padding (where the option text,
+ * clipped to the content box, never reaches) and lets a tap through to the select. The small marks are square: the
  * contribution-map cells and the bottom navigation's current bar.
  */
 
@@ -104,6 +105,18 @@ for (const viewport of [
         const kind = page.locator("#main select");
         await expect(kind).toHaveCount(1);
         await expectOneArrow(kind, "food serving kind");
+
+        // The catalog's equipment filter, behind the filters toggle on a phone.
+        await page.goto("/workouts/exercises");
+        const filter = page.getByRole("combobox", { name: locale === "ja" ? "器具" : "Equipment" });
+        if (!(await filter.isVisible())) await page.getByRole("button", { name: locale === "ja" ? "絞り込み" : "Filters" }).click();
+        await expectOneArrow(filter, "catalog equipment filter");
+
+        // Settings' time zone, with today's date in that zone as its description.
+        await page.goto("/settings");
+        const zone = page.locator("#settings-time-zone");
+        await expectOneArrow(zone, "settings time zone");
+        await expect(zone).toHaveAccessibleDescription(/2\d{3}/);
       });
 
       test("the contribution-map cells are square", async ({ page, context }) => {
@@ -117,6 +130,20 @@ for (const viewport of [
     });
   }
 }
+
+test("a disabled select dims its arrow with it, and an invalid one keeps the arrow beside the error ring", async ({ page }) => {
+  await page.goto("/ui-fixtures");
+  const disabled = page.getByRole("combobox", { name: "変更できない単位" });
+  await expect(disabled).toBeDisabled();
+  const look = await disabled.evaluate((el) => ({ select: getComputedStyle(el).opacity, arrow: getComputedStyle(el.nextElementSibling!).opacity, cursor: getComputedStyle(el).cursor }));
+  expect(look).toEqual({ select: "0.5", arrow: "0.5", cursor: "not-allowed" });
+  const enabled = page.getByRole("combobox", { name: "単位", exact: true });
+  expect(await enabled.evaluate((el) => getComputedStyle(el.nextElementSibling!).opacity)).toBe("1");
+  const invalid = page.getByRole("combobox", { name: "区分" });
+  await expect(invalid).toHaveAttribute("aria-invalid", "true");
+  await expect(invalid).toHaveAccessibleDescription("区分を選んでください");
+  await expectOneArrow(invalid, "invalid select");
+});
 
 test("390px: the bottom navigation's current bar is square", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
