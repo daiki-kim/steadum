@@ -43,7 +43,7 @@
   "emptyBodyRange": "「全期間」で以前の記録も表示できます",
   "emptyAction": "ワークアウトを記録する",
   "noAddedTitle": "この期間に加重したセットはありません",
-  "noDistanceTitle": "この期間に距離のある記録はありません",
+  "noDistanceTitle": "距離のある記録はありません",
   "chartLabel": "{metric}の推移({range})",
   "summary": "{days, number} 日分 · 最新 {latest}({latestDate})· 最大 {max}({maxDate})",
   "summaryPace": "{days, number} 日分 · 最新 {latest}({latestDate})· 最速 {max}({maxDate})",

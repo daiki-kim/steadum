@@ -15,7 +15,8 @@
 .wh-exercise {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* Name and amount share a text baseline on one line, whatever the amount's bottom padding. */
+  align-items: baseline;
   justify-content: space-between;
   gap: 0 12px;
   padding: 0 12px;
@@ -41,9 +42,12 @@ a.wh-exercise__name:hover {
   text-decoration-color: currentColor;
 }
 
-/* Its own block padding: wrapped under the name (a long cardio line at 390px), it does not touch the row's bottom edge (WK-5). */
+/*
+ * Wrapped under the name (a long cardio line at 390px), the amount keeps the
+ * same space below it as the name's tap area leaves between them (WK-5).
+ */
 .wh-exercise__amount {
-  padding-block: 8px;
+  padding-bottom: 10px;
   color: var(--color-text-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;

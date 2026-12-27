@@ -12,7 +12,7 @@
     "title": "ワークアウト",
     "activeLabel": "進行中のセッション",
     "activeStarted": "{time} 開始",
-    "activeHint": "セットは保存済みです",
+    "activeHint": "入力は保存済みです",
     "none": "進行中のセッションはありません"
   },
   "meals": {

@@ -14,8 +14,7 @@ import { BodyGoalPanel } from "@/features/goals";
 import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
-import { clockText } from "@/features/workouts/history";
-import { sessionHref, sessionStats, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useRecordCounts, useStart } from "@/features/workouts/session";
+import { sessionHref, sessionStats, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useCardioTimeText, useRecordCounts, useStart } from "@/features/workouts/session";
 import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
@@ -49,6 +48,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
   const tSession = useTranslations("workouts.session");
   const format = useFormatter();
   const counts = useRecordCounts();
+  const cardioTime = useCardioTimeText();
   const active = useActiveSession();
   const session = active.data ?? null;
   const cardioSeconds = session ? sessionStats(session).cardioSeconds : 0;
@@ -68,7 +68,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
             {[
               t("workout.activeStarted", { time: format.dateTime(new Date(session.startedAt), { timeStyle: "short" }) }),
               ...counts(session),
-              cardioSeconds > 0 ? clockText(cardioSeconds) : null,
+              cardioSeconds > 0 ? cardioTime(cardioSeconds) : null,
             ]
               .filter((part) => part !== null)
               .join(" · ")}

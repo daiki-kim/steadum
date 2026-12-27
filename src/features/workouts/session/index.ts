@@ -9,7 +9,7 @@
  * queue slot (`START_SLOT`, also the prefix of the discard-and-start slot).
  */
 export { WorkoutDayScreen } from "./day-screen";
-export { useRecordCounts } from "./counts";
+export { useCardioTimeText, useRecordCounts } from "./counts";
 export { sessionStats } from "./model";
 export { SESSION_INVALIDATES, SESSIONS_KEY, useActiveSession } from "./queries";
 export { sessionHref, WORKOUTS_HREF, workoutDayHref } from "./routes";

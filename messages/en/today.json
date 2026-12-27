@@ -12,7 +12,7 @@
     "title": "Workout",
     "activeLabel": "Session in progress",
     "activeStarted": "Started {time}",
-    "activeHint": "Your sets are saved",
+    "activeHint": "Your input is saved",
     "none": "No session in progress"
   },
   "meals": {

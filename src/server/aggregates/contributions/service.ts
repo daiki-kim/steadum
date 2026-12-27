@@ -3,7 +3,7 @@ import { and, asc, eq, gte, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
 import { foodEntries, profiles, workoutSessionExercises, workoutSessions, workoutSets } from "@/server/db/schema";
 import type { Transaction } from "@/server/http";
-import { contributionLevel, type ContributionDay, type ContributionKind, type Contributions } from "@/shared/contributions";
+import { contributionLevel, type CardioParts, type ContributionDay, type ContributionKind, type Contributions } from "@/shared/contributions";
 import { last53Weeks, localDayRange, normalizeTimeZone, todayIn } from "@/shared/time";
 
 /** A handler's `tx`, or the database itself (scripts, tests). */
@@ -45,14 +45,23 @@ const setWeightSql: SQL = sql`CASE WHEN ${workoutSessionExercises.recordModeSnap
  * `started_at` into them (`width_bucket` over the sorted boundaries) and the
  * window is a range predicate on the `(owner_id, started_at)` index.
  */
-async function workoutCounts(db: Executor, ownerId: string, dates: string[], timeZone: string): Promise<Map<string, number>> {
+/** A day's count, and for workouts its cardio parts when it has cardio. */
+type DayCount = { count: number; cardio?: CardioParts };
+
+async function workoutCounts(db: Executor, ownerId: string, dates: string[], timeZone: string): Promise<Map<string, DayCount>> {
   const boundaries = dates.map((date) => localDayRange(date, timeZone).start);
   boundaries.push(localDayRange(dates.at(-1)!, timeZone).end);
   const array = `{${boundaries.map((b) => `"${b.toISOString()}"`).join(",")}}`;
   const bucket = sql<number>`width_bucket(${workoutSessions.startedAt}, ${array}::timestamptz[])`;
 
   const rows = await db
-    .select({ bucket, count: sql<number>`sum(${setWeightSql})::int` })
+    .select({
+      bucket,
+      count: sql<number>`sum(${setWeightSql})::int`,
+      // The day's parts (WK-5): strength working sets, and the cardio time in seconds.
+      sets: sql<number>`count(*) FILTER (WHERE ${workoutSessionExercises.recordModeSnapshot} <> 'cardio')::int`,
+      cardioSeconds: sql<number>`coalesce(sum(${workoutSets.durationSeconds}) FILTER (WHERE ${workoutSessionExercises.recordModeSnapshot} = 'cardio'), 0)::int`,
+    })
     .from(workoutSessions)
     .innerJoin(
       workoutSessionExercises,
@@ -73,25 +82,32 @@ async function workoutCounts(db: Executor, ownerId: string, dates: string[], tim
     .groupBy(sql`1`);
 
   // Bucket i (1-based) is [boundaries[i-1], boundaries[i]), i.e. dates[i-1].
-  return new Map(rows.map((row) => [dates[Number(row.bucket) - 1]!, Number(row.count)]));
+  return new Map(
+    rows.map((row) => {
+      const seconds = Number(row.cardioSeconds);
+      const day: DayCount = seconds > 0 ? { count: Number(row.count), cardio: { sets: Number(row.sets), seconds } } : { count: Number(row.count) };
+      return [dates[Number(row.bucket) - 1]!, day];
+    }),
+  );
 }
 
 /** Meal slots with at least one food entry per local date (spec 11.3). */
-async function mealCounts(db: Executor, ownerId: string, from: string, to: string): Promise<Map<string, number>> {
+async function mealCounts(db: Executor, ownerId: string, from: string, to: string): Promise<Map<string, DayCount>> {
   const rows = await db
     .select({ date: foodEntries.localDate, count: sql<number>`count(DISTINCT ${foodEntries.meal})::int` })
     .from(foodEntries)
     .where(and(eq(foodEntries.ownerId, ownerId), gte(foodEntries.localDate, from), lte(foodEntries.localDate, to)))
     .groupBy(foodEntries.localDate)
     .orderBy(asc(foodEntries.localDate));
-  return new Map(rows.map((row) => [row.date, Number(row.count)]));
+  return new Map(rows.map((row) => [row.date, { count: Number(row.count) }]));
 }
 
-function present(kind: ContributionKind, dates: string[], counts: Map<string, number>): ContributionDay[] {
+function present(kind: ContributionKind, dates: string[], counts: Map<string, DayCount>): ContributionDay[] {
   const days: ContributionDay[] = [];
   for (const date of dates) {
-    const count = counts.get(date) ?? 0;
-    if (count > 0) days.push({ date, count, level: contributionLevel(kind, count) });
+    const day = counts.get(date);
+    if (!day || day.count <= 0) continue;
+    days.push(day.cardio ? { date, count: day.count, level: contributionLevel(kind, day.count), cardio: day.cardio } : { date, count: day.count, level: contributionLevel(kind, day.count) });
   }
   return days;
 }

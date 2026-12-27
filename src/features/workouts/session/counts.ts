@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
+import { clockText } from "@/features/workouts/history";
+
 import { isCardioOnly, recordedCounts, recordKind, type WorkoutSession } from "./model";
 
 /**
@@ -18,6 +20,12 @@ export function useRecordCounts() {
       (part) => part !== null,
     );
   };
+}
+
+/** The cardio time of a session as a labelled clock, 有酸素 40:15 / cardio 40:15 (WK-5): never a bare time next to the counts. */
+export function useCardioTimeText() {
+  const t = useTranslations("workouts.counts");
+  return (seconds: number): string => t("cardioTime", { time: clockText(seconds) });
 }
 
 /**

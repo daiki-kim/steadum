@@ -199,3 +199,20 @@ export async function fixCardioProgress(page: Page) {
   };
   await page.route(`**/api/v1/exercises/${CARDIO_EXERCISE_ID}/progress*`, (route) => route.fulfill({ json: body }));
 }
+
+/** The exercise of {@link fixStrengthProgress}: Barbell Bench Press's progress answered with fixed points. */
+export const STRENGTH_EXERCISE_ID = "7c1e4b2a-3d5f-4a6b-8c9d-0e1f2a3b4c5d";
+
+/** Barbell Bench Press over 90 days ending on {@link DAY}, fixed: six days, volumes into the thousands (WK-5 axis). */
+export async function fixStrengthProgress(page: Page) {
+  const point = (back: number, totalVolumeKg: number, maxWeightKg: number) => ({ date: addDays(DAY, -back), sessionIds: [randomUUID()], totalVolumeKg, maxWeightKg });
+  const body = {
+    exercise: { id: STRENGTH_EXERCISE_ID, name: "Barbell Bench Press", archived: false },
+    recordMode: "weighted",
+    range: "90d",
+    today: DAY,
+    from: addDays(DAY, -89),
+    points: [point(70, 1920, 60), point(52, 2400, 62.5), point(38, 2160, 65), point(24, 2880, 67.5), point(10, 3120, 70), point(3, 3360, 72.5)],
+  };
+  await page.route(`**/api/v1/exercises/${STRENGTH_EXERCISE_ID}/progress*`, (route) => route.fulfill({ json: body }));
+}

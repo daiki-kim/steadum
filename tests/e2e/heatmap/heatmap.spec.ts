@@ -84,7 +84,7 @@ test.describe("/progress 継続マップ", () => {
     // The same text without the screen reader: the selected day under the map and the table.
     await expect(page.getByTestId("heatmap-workouts-detail")).toContainText(`${dayText(day)}: 本番セット 5 件`);
     await map(page, "workouts").getByText("数値で見る(記録のある日 1 日)").click();
-    await expect(map(page, "workouts").getByRole("table").getByRole("row").nth(1)).toHaveText(`${dayText(day)}5`);
+    await expect(map(page, "workouts").getByRole("table").getByRole("row").nth(1)).toHaveText(`${dayText(day)}本番セット 5 件`);
     // A cell has no visible text: its name reads the day in words, not the short date with weekday (UX-6).
     await expect(workout).toHaveAccessibleName(new RegExp(`^${+day.slice(0, 4)}年${+day.slice(5, 7)}月${+day.slice(8)}日[日月火水木金土]曜日: 本番セット 5 件$`));
 

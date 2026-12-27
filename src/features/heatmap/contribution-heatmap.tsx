@@ -45,6 +45,19 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
   const ids = useId();
   const model = useMemo(() => buildHeatmap(today), [today]);
   const counts = useMemo(() => new Map(days.map((day) => [day.date, day.count])), [days]);
+  const cardioOf = useMemo(() => new Map(days.flatMap((day) => (day.cardio ? [[day.date, day.cardio] as const] : []))), [days]);
+  /**
+   * What a day holds, without its date: a meal day's slots, a workout day's
+   * working sets, and on a day with cardio its sets (if any) and its minutes
+   * of cardio, so cardio is never named a set (WK-5). The level stays spec 11.2.
+   */
+  const amount = (date: string): string => {
+    const count = counts.get(date) ?? 0;
+    const cardio = cardioOf.get(date);
+    if (kind !== "workouts" || !cardio) return t(`${kind}.amount`, { count });
+    const minutes = Math.max(1, Math.round(cardio.seconds / 60));
+    return [cardio.sets > 0 ? t("workouts.amount", { count: cardio.sets }) : null, t("workouts.cardio", { minutes })].filter((part) => part !== null).join(" · ");
+  };
   const last = model.dates.length - 1;
 
   const [active, setActive] = useState(last);
@@ -71,7 +84,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
   const describe = (date: string, spoken = false) => {
     const count = counts.get(date) ?? 0;
     const day = spoken ? spokenDay(date, locale) : formatDay(date, locale);
-    return count > 0 ? t(`${kind}.cell`, { date: day, count }) : t("cellEmpty", { date: day });
+    return count > 0 ? t("cell", { date: day, amount: amount(date) }) : t("cellEmpty", { date: day });
   };
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -197,7 +210,8 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
                       {formatDay(date, locale)}
                     </Link>
                   </td>
-                  <td>{counts.get(date)}</td>
+                  {/* A workout day reads its parts (sets, cardio minutes); a meal day its slot count. */}
+                  <td>{kind === "workouts" ? amount(date) : counts.get(date)}</td>
                 </tr>
               ))}
             </tbody>

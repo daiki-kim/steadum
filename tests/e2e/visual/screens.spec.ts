@@ -4,7 +4,7 @@ import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
 import { signIn } from "../support/login";
-import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, NOW, seedCardioSession, seedOwner, type Locale } from "./seed";
+import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, fixStrengthProgress, NOW, seedCardioSession, seedOwner, STRENGTH_EXERCISE_ID, type Locale } from "./seed";
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
 const SESSION_STARTED = new Date(`${DAY}T18:40:00+09:00`).toISOString();
@@ -202,6 +202,21 @@ for (const size of WIDTHS) {
         await page.locator(".wp-table summary").click();
         await expect(page.locator(".wp-table tbody tr")).toHaveCount(6);
         await snapshot(page, `exercise-progress-cardio-${size.name}-${locale}.png`);
+      });
+
+      test("exercise progress of a strength exercise", async ({ page, context }) => {
+        await signIn(context);
+        if (locale === "en") {
+          const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { version: 1, locale: "en" } });
+          expect(res.ok()).toBe(true);
+        }
+        // The axis column is sized by its widest label since WK-5: the strength chart is pinned too.
+        await fixStrengthProgress(page);
+        await page.goto(`/workouts/exercises/${STRENGTH_EXERCISE_ID}/progress`);
+        await expect(page.getByTestId("progress-chart").locator("a[data-date]")).toHaveCount(6);
+        await page.locator(".wp-table summary").click();
+        await expect(page.locator(".wp-table tbody tr")).toHaveCount(6);
+        await snapshot(page, `exercise-progress-strength-${size.name}-${locale}.png`);
       });
 
       test("workouts day", async ({ page, context }) => {

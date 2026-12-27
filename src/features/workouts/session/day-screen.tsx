@@ -3,12 +3,11 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
-import { clockText } from "@/features/workouts/history";
 import { dayNavigation } from "@/shared/time";
 import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
-import { useRecordCounts } from "./counts";
+import { useCardioTimeText, useRecordCounts } from "./counts";
 import { START_SLOT, useJobs } from "./jobs";
 import { sessionStats, startConflictOf, type WorkoutSession } from "./model";
 import { useActiveSession, useDaySessions } from "./queries";
@@ -24,6 +23,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
   const format = useFormatter();
   const stats = sessionStats(session);
   const counts = useRecordCounts();
+  const cardioTime = useCardioTimeText();
   const name = session.name || ts("untitled");
   return (
     <ListRow
@@ -38,8 +38,8 @@ function SessionRow({ session }: { session: WorkoutSession }) {
           ...counts(session),
           stats.volumeKg > 0 ? `${format.number(stats.volumeKg)} kg` : null,
           stats.bodyweightReps > 0 ? ts("summary.reps", { reps: stats.bodyweightReps }) : null,
-          // The cardio time, as in history (WK-5).
-          stats.cardioSeconds > 0 ? clockText(stats.cardioSeconds) : null,
+          // The cardio time, labelled (WK-5).
+          stats.cardioSeconds > 0 ? cardioTime(stats.cardioSeconds) : null,
         ]
           .filter((part) => part !== null)
           .join(" · "),

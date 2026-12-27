@@ -5,13 +5,14 @@
     "activeLabel": "進行中のセッション",
     "listTitle": "この日のセッション",
     "emptyTitle": "この日の記録はありません",
-    "rowExercises": "{exercises} 種目",
+    "rowExercises": "{exercises} 種目",
     "resume": "再開する",
     "open": "開く"
   },
   "counts": {
-    "sets": "本番 {count} セット",
-    "entries": "記録 {count} 件"
+    "sets": "本番 {count} セット",
+    "entries": "記録 {count} 件",
+    "cardioTime": "有酸素 {time}"
   },
   "start": {
     "label": "セッションの開始",
@@ -211,12 +212,12 @@
     "emptyCompleted": {
       "title": "記録された本番セットがありません",
       "body": "本番セットのないセッションは履歴に残りません",
-      "cardioTitle": "記録された有酸素の記録がありません",
+      "cardioTitle": "有酸素の記録がありません",
       "cardioBody": "記録のないセッションは履歴に残りません"
     },
     "emptyAsk": {
       "title": "記録された本番セットがありません",
-      "cardioTitle": "記録された有酸素の記録がありません",
+      "cardioTitle": "有酸素の記録がありません",
       "body": "履歴に残らないため削除します(元に戻せません)",
       "confirm": "セッションを削除"
     },

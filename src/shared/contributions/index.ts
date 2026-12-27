@@ -11,8 +11,17 @@ export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
 export type ContributionLevel = 0 | 1 | 2 | 3 | 4;
 export const CONTRIBUTION_LEVELS = [0, 1, 2, 3, 4] as const satisfies readonly ContributionLevel[];
 
-/** One day with a non-zero count. Days missing from a list count 0. */
-export type ContributionDay = { date: string; count: number; level: ContributionLevel };
+/**
+ * The parts of a workout day with cardio (WK-5): its strength working sets and
+ * its cardio time, so the day is named by them and cardio is never called a set.
+ */
+export type CardioParts = { sets: number; seconds: number };
+
+/**
+ * One day with a non-zero count. Days missing from a list count 0. A workout
+ * day with cardio also carries `cardio`; `count` stays the spec 11.2 level input.
+ */
+export type ContributionDay = { date: string; count: number; level: ContributionLevel; cardio?: CardioParts };
 
 /** `GET /api/v1/contributions`. */
 export type Contributions = {

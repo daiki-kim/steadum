@@ -5,13 +5,14 @@
     "activeLabel": "Session in progress",
     "listTitle": "Sessions on this day",
     "emptyTitle": "No workouts on this day",
-    "rowExercises": "{exercises, plural, one {# exercise} other {# exercises}}",
+    "rowExercises": "{exercises, plural, one {# exercise} other {# exercises}}",
     "resume": "Resume",
     "open": "Open"
   },
   "counts": {
-    "sets": "{count, plural, one {# working set} other {# working sets}}",
-    "entries": "{count, plural, one {# entry} other {# entries}}"
+    "sets": "{count, plural, one {# working set} other {# working sets}}",
+    "entries": "{count, plural, one {# entry} other {# entries}}",
+    "cardioTime": "cardio {time}"
   },
   "start": {
     "label": "Starting a session",

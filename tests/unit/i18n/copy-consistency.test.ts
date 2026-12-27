@@ -35,9 +35,10 @@ function keysMatching(pattern: RegExp) {
 
 describe("en counts (ICU plurals)", () => {
   const cases: [key: string, values: Record<string, number>, one: string, other: string][] = [
-    ["workouts.day.rowExercises", { exercises: 1 }, "1 exercise", "2 exercises"],
-    ["workouts.counts.sets", { count: 1 }, "1 working set", "2 working sets"],
-    ["workouts.counts.entries", { count: 1 }, "1 entry", "2 entries"],
+    // A count and its noun never break apart (no-break space, WK-5 design review).
+    ["workouts.day.rowExercises", { exercises: 1 }, "1\u00a0exercise", "2\u00a0exercises"],
+    ["workouts.counts.sets", { count: 1 }, "1\u00a0working set", "2\u00a0working sets"],
+    ["workouts.counts.entries", { count: 1 }, "1\u00a0entry", "2\u00a0entries"],
     ["workouts.start.discardHint.sets", { sets: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
     ["workouts.start.discardHint.entries", { entries: 1 }, "Its 1 entry is deleted too (this can't be undone)", "Its 2 entries are deleted too (this can't be undone)"],
     ["workouts.start.discardHint.both", { sets: 1, entries: 1 }, "Its 1 working set and 1 entry are deleted too (this can't be undone)", "Its 2 working sets and 2 entries are deleted too (this can't be undone)"],

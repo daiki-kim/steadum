@@ -161,6 +161,8 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     // Each day opens its record, where the day's sessions are (spec 6.7).
     await dot(page, dayA).click();
     await expect(page).toHaveURL(`/workouts/${dayA}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("ワークアウト");
+    await expect(page.locator(".ui-daynav time")).toHaveAttribute("datetime", dayA);
     await expect(page.locator(".wk-day__list .ui-list-row")).toHaveCount(2);
   });
 
@@ -170,7 +172,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     const walking = await exerciseId(page, "Walking");
     await recordSession(page, [{ exercise: walking, sets: [{ durationSeconds: 1500 }] }], { date: shift(day, -1) });
     await page.goto(`${progressUrl(walking)}?metric=pace`);
-    await expect(page.getByRole("heading", { name: "この期間に距離のある記録はありません" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "距離のある記録はありません" })).toBeVisible();
     await page.getByRole("radio", { name: "合計時間" }).click();
     await expect(chart(page).locator("a[data-date]")).toHaveCount(1);
   });
@@ -188,7 +190,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
       await page.goto(progressUrl(running));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Running progress");
       const metric = page.getByRole("radiogroup", { name: "Value" });
-      await expect(metric.getByRole("radio")).toHaveText(["Total time", "Distance", "Pace"]);
+      await expect(metric.getByRole("radio")).toHaveText(["Total time", "Distance", "Avg pace"]);
       await expect(page.locator(".wp-hint")).toHaveText("Sum of the entries' times");
       await expectOptionsInside(metric, width);
       // The longest axis label (1:40:00) is whole, inside the chart.
@@ -197,17 +199,25 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
       for (const tick of await chart(page).locator(".wp-chart__tick").all()) expect((await tick.boundingBox())!.x, await tick.innerText()).toBeGreaterThanOrEqual(chartBox.x);
       // The period switch is not WK-5's; its English labels are checked from 390px (progress.spec.ts).
       if (width >= 390) await expectOptionsInside(page.getByRole("radiogroup", { name: "Period" }), width);
-      await metric.getByRole("radio", { name: "Pace" }).click();
+      await metric.getByRole("radio", { name: "Avg pace" }).click();
       await expectOptionsInside(metric, width);
       await expect(page.locator(".wp-hint")).toHaveText("Average over the entries with a distance: time ÷ distance (lower is faster)");
       await expect(page.getByTestId("progress-summary")).toContainText(/fastest 5:00\s\/km/);
       await page.getByText("Show the numbers (3 days)").click();
       await expect(page.locator(".wp-table thead th")).toHaveText(["Date", "Time", "Distance", "Pace"]);
-      await expect(tableRow(page, dayB)).toHaveText(["15:00", "No distance", "No distance"]);
+      await expect(tableRow(page, dayB)).toHaveText(["15:00", "None", "None"]);
       await expect(tableRow(page, dayA)).toHaveText(["1:00:15", "9.25 km", "5:26 /km"]);
       for (const header of await page.locator(".wp-table thead th").all()) {
         expect(await header.evaluate((el) => el.getClientRects().length === 1 && el.scrollHeight <= parseFloat(getComputedStyle(el).lineHeight) + 8), await header.innerText()).toBe(true);
       }
+      // "None" stays on one line (a short word, WK-5 design review).
+      if (width >= 390) for (const none of await page.locator(".wp-table td.wp-table__none").all()) expect(
+            await none.evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getClientRects().length;
+            }),
+          ).toBe(1);
       // From 390px every column is in view; at 320px the table scrolls inside its own box, never the page.
       const scroll = page.locator(".wp-table__scroll");
       if (width >= 390) expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -225,7 +235,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
     await page.goto("/workouts");
     const row = page.locator(".wk-day__list .ui-list-row").first();
     await expect(row).toBeVisible();
-    await expect(row).toContainText("1 種目 · 記録 2 件 · 35:15");
+    await expect(row).toContainText("1 種目 · 記録 2 件 · 有酸素 35:15");
     await expect(row).not.toContainText("本番");
 
     await page.goto(`/workouts/sessions/${id}`);
@@ -250,7 +260,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
 
     await page.goto("/workouts");
     const row = page.locator(".wk-day__list .ui-list-row").first();
-    await expect(row).toContainText("2 種目 · 本番 1 セット · 記録 1 件 · 480 kg · 30:15");
+    await expect(row).toContainText("2 種目 · 本番 1 セット · 記録 1 件 · 480 kg · 有酸素 30:15");
 
     await page.goto(`/workouts/sessions/${id}`);
     const summary = page.locator(".wk-summary");
@@ -288,7 +298,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
     await page.goto(`/workouts/sessions/${id}`);
     await expect(page.locator(".wk-summary").getByRole("term")).toHaveText(["開始", "有酸素の記録"]);
     await page.locator(".wk-actionbar").getByRole("button", { name: "完了する" }).click();
-    const ask = page.getByRole("dialog", { name: "記録された有酸素の記録がありません" });
+    const ask = page.getByRole("dialog", { name: "有酸素の記録がありません" });
     await expect(ask).toBeVisible();
   });
 
@@ -298,7 +308,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
     const running = await exerciseId(page, "Running");
     const { id } = await recordSession(page, [{ exercise: running, sets: [{ durationSeconds: 1815 }] }]);
     await page.goto("/workouts");
-    await expect(page.locator(".wk-day__list .ui-list-row").first()).toContainText("1 exercise · 1 entry · 30:15");
+    await expect(page.locator(".wk-day__list .ui-list-row").first()).toContainText("1 exercise · 1 entry · cardio 30:15");
     await page.goto(`/workouts/sessions/${id}`);
     await expect(page.locator(".wk-summary").getByRole("term")).toHaveText(["Started", "Duration", "Cardio entries", "Cardio time"]);
     await page.getByRole("button", { name: "Delete session" }).click();
@@ -321,6 +331,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
     await expect(lines.nth(1)).toContainText("記録なし");
     await lines.nth(0).getByRole("link", { name: "Running のプログレス" }).click();
     await expect(page).toHaveURL(progressUrl(running));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Running のプログレス");
   });
 
   for (const width of [320, 390] as const) {
@@ -334,15 +345,21 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
       const amount = line.locator(".wh-exercise__amount");
       await expect(amount).toHaveText("記録 12 件 · 12:25:00 · 148.08 km");
       const [lineBox, nameBox, amountBox] = await Promise.all([line.boundingBox(), line.locator(".wh-exercise__name").boundingBox(), amount.boundingBox()]);
-      // Wrapped under the name, its text sits 8px or more above the row's bottom edge.
+      // Wrapped under the name, its text sits 8px or more above the row's bottom edge,
+      // and the space above it (below the name's text) is the same within 3px.
       expect(amountBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height - 1);
-      const textBottom = await amount.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const rect = range.getBoundingClientRect();
-        return rect.bottom;
-      });
-      expect(lineBox!.y + lineBox!.height - textBottom).toBeGreaterThanOrEqual(8);
+      const textRect = (locator: typeof amount) =>
+        locator.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom };
+        });
+      const [nameText, amountText] = await Promise.all([textRect(line.locator(".wh-exercise__name")), textRect(amount)]);
+      const below = lineBox!.y + lineBox!.height - amountText.bottom;
+      const above = amountText.top - nameText.bottom;
+      expect(below).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(above - below), `above ${above}, below ${below}`).toBeLessThanOrEqual(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
   }
@@ -364,11 +381,11 @@ test.describe("Today and the consistency map", () => {
     await page.goto("/today");
     const workout = page.getByTestId("today-workout");
     await expect(workout).toContainText("進行中のセッション");
-    await expect(workout.locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 本番 2 セット · 記録 2 件 · 40:15$/);
+    await expect(workout.locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 本番\s2\sセット · 記録\s2\s件 · 有酸素\s40:15$/);
 
     await useEnglish(page);
     await page.reload();
-    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^Started .+ · 2 working sets · 2 entries · 40:15$/);
+    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^Started .+ · 2\sworking sets · 2\sentries · cardio\s40:15$/);
   });
 
   test("a cardio-only session in progress on Today names only its entries", async ({ page }) => {
@@ -376,7 +393,7 @@ test.describe("Today and the consistency map", () => {
     const running = await exerciseId(page, "Running");
     await recordSession(page, [{ exercise: running, sets: [{ durationSeconds: 1815 }] }], { active: true });
     await page.goto("/today");
-    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 記録 1 件 · 30:15$/);
+    await expect(page.getByTestId("today-workout").locator(".td-muted").first()).toHaveText(/^\d{1,2}:\d{2} 開始 · 記録\s1\s件 · 有酸素\s30:15$/);
   });
 
   test("the map shades a cardio session by its time: one set per 10 minutes, rounded up (spec 11.2)", async ({ page }) => {
@@ -389,7 +406,7 @@ test.describe("Today and the consistency map", () => {
     await page.goto("/progress");
     const map = page.getByTestId("heatmap-workouts");
     await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAttribute("data-level", "2");
-    await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAccessibleName(/: 本番セット 7 件$/);
+    await expect(map.locator(`a[data-date="${shift(day, -1)}"]`)).toHaveAccessibleName(/: 有酸素 61 分$/);
     await expect(map.locator(`a[data-date="${shift(day, -2)}"]`)).toHaveAttribute("data-level", "1");
   });
 });

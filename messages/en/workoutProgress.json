@@ -22,7 +22,7 @@
     "maxAdded": "Top added weight",
     "duration": "Total time",
     "distance": "Distance",
-    "pace": "Pace"
+    "pace": "Avg pace"
   },
   "metricHint": {
     "volume": "Sum of weight × reps × side multiplier over working sets",
@@ -38,7 +38,7 @@
   "valueKm": "{value} km",
   "valuePace": "{value} /km",
   "noAddedWeight": "No added weight",
-  "noDistance": "No distance",
+  "noDistance": "None",
   "emptyTitle": "No records in this period",
   "emptyBodyRange": "Switch to “All time” for older records",
   "emptyAction": "Record a workout",
