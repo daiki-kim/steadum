@@ -6,6 +6,13 @@
   },
   "backToLogin": "Back to Sign in",
   "backToSettings": "Back to Settings",
+  "beta": "Beta",
+  "effectiveDate": "Effective <time>{date}</time>",
+  "contactEmail": {
+    "privacy": "Send questions about this policy, requests about your personal information (such as disclosure) and complaints to <link>{address}</link>.",
+    "terms": "Send questions about these terms to <link>{address}</link>.",
+    "operator": "The operator's name is disclosed on request through this address."
+  },
   "privacy": {
     "title": "Privacy policy",
     "sections": {
@@ -89,8 +96,9 @@
         "title": "The service",
         "items": {
           "what": "Steadum is a personal service for recording workouts, meals and body composition.",
+          "beta": "Steadum is in beta and free to use for now.",
           "invite": "It is invite-only for now, and only allowed accounts can use it.",
-          "change": "The service may change, pause or end without notice."
+          "change": "Features may change, pause or end without notice."
         }
       },
       "account": {

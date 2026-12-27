@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto";
+
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+
+import { expect, test } from "../fixtures";
+import { signIn } from "../support/login";
+
+/**
+ * BETA-1 (spec 15: free while in beta, shown quietly on screen): a small
+ * "Beta" / 「ベータ」 label in words beside the Steadum wordmark, in the app
+ * shell (mobile top bar below 1024px, sidebar from 1024px) and on the login
+ * card. A muted text badge (DESIGN.md: no glow, never color alone).
+ */
+
+type Locale = "ja" | "en";
+const LABEL: Record<Locale, string> = { ja: "ベータ", en: "BETA" };
+const MUTED = "rgb(170, 171, 175)"; // --color-text-muted
+
+async function signInAs(page: Page, context: BrowserContext, locale: Locale) {
+  await signIn(context);
+  if (locale === "ja") return;
+  const response = await page.request.patch("/api/v1/profile", {
+    headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() },
+    data: { version: 1, locale: "en" },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+/** The label sits right of the wordmark, 8px away, centered on its line, inside the viewport, in words and without glow. */
+async function expectBesideWordmark(scope: Locator, locale: Locale, width: number) {
+  const label = scope.locator(".ui-beta");
+  await expect(label).toBeVisible();
+  // Uppercased by the shared badge in en (the catalog says "Beta").
+  await expect(label).toHaveText(locale === "ja" ? "ベータ" : "Beta");
+  expect((await label.innerText()).trim()).toBe(LABEL[locale]);
+  const word = (await scope.locator(".ui-logo__wordmark").boundingBox())!;
+  const box = (await label.boundingBox())!;
+  expect(Math.round(box.x - (word.x + word.width))).toBe(8);
+  expect(Math.abs(box.y + box.height / 2 - (word.y + word.height / 2))).toBeLessThanOrEqual(1);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+  // Smaller than the wordmark: a quiet mark, not a second title.
+  expect(box.height).toBeLessThan(word.height + 1);
+  const style = await label.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { color: s.color, shadow: s.boxShadow, textShadow: s.textShadow, fontSize: s.fontSize, lines: el.getClientRects().length };
+  });
+  expect(style).toEqual({ color: MUTED, shadow: "none", textShadow: "none", fontSize: "11px", lines: 1 });
+}
+
+async function noSidewaysScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+for (const locale of ["ja", "en"] as const) {
+  for (const width of [320, 344, 360, 390]) {
+    test(`the mobile top bar labels the brand as a beta at ${width}px (${locale})`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signInAs(page, context, locale);
+      await page.goto("/today");
+      const header = page.locator(".ui-mobile-header");
+      await expect(header).toBeVisible();
+      await expectBesideWordmark(header, locale, width);
+      // Within the top bar's height, and the sidebar's copy is not shown.
+      const bar = (await header.boundingBox())!;
+      const label = (await header.locator(".ui-beta").boundingBox())!;
+      expect(label.y).toBeGreaterThanOrEqual(bar.y);
+      expect(label.y + label.height).toBeLessThanOrEqual(bar.y + bar.height);
+      await expect(page.locator(".ui-sidebar .ui-beta")).toBeHidden();
+      await noSidewaysScroll(page);
+    });
+  }
+
+  for (const width of [1024, 1280]) {
+    test(`the sidebar labels the brand as a beta at ${width}px (${locale})`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signInAs(page, context, locale);
+      await page.goto("/today");
+      const sidebar = page.locator(".ui-sidebar");
+      await expect(sidebar).toBeVisible();
+      await expectBesideWordmark(sidebar, locale, width);
+      // Inside the sidebar column, above the tagline.
+      const column = (await sidebar.boundingBox())!;
+      const label = (await sidebar.locator(".ui-beta").boundingBox())!;
+      expect(label.x + label.width).toBeLessThanOrEqual(column.x + column.width);
+      const caption = (await sidebar.locator(".ui-logo__caption").boundingBox())!;
+      expect(label.y + label.height).toBeLessThanOrEqual(caption.y);
+      await expect(page.locator(".ui-mobile-header .ui-beta")).toBeHidden();
+      // The logo still links home, by the same name.
+      await expect(sidebar.getByRole("link", { name: locale === "ja" ? "Steadum 今日へ" : "Steadum, go to Today", exact: true })).toHaveAttribute("href", "/today");
+    });
+  }
+
+  for (const width of [320, 390, 1280]) {
+    test(`the login card labels the brand as a beta at ${width}px (${locale})`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+      await page.goto("/login");
+      const brand = page.locator(".login-brand");
+      await expectBesideWordmark(brand, locale, width);
+      // Read with the brand (not hidden from assistive technology).
+      await expect(brand).toHaveText(locale === "ja" ? "Steadumベータ" : "SteadumBeta");
+      await noSidewaysScroll(page);
+    });
+  }
+}

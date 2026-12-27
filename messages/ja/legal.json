@@ -6,6 +6,13 @@
   },
   "backToLogin": "ログインへ戻る",
   "backToSettings": "設定へ戻る",
+  "beta": "ベータ",
+  "effectiveDate": "施行日: <time>{date}</time>",
+  "contactEmail": {
+    "privacy": "このポリシーについてのお問い合わせ、個人情報の開示などの請求、苦情は、<link>{address}</link> で受け付けます。",
+    "terms": "この規約についてのお問い合わせは、<link>{address}</link> で受け付けます。",
+    "operator": "運営者の氏名は、お問い合わせいただければお知らせします。"
+  },
   "privacy": {
     "title": "プライバシーポリシー",
     "sections": {
@@ -89,8 +96,9 @@
         "title": "サービス",
         "items": {
           "what": "Steadum は、ワークアウト、食事、体組成を記録する個人向けのサービスです。",
+          "beta": "Steadum はベータ版で、現在は無料で提供しています。",
           "invite": "現在は招待制で、許可されたアカウントだけが使えます。",
-          "change": "サービスの内容は、予告なく変更、中断、終了することがあります。"
+          "change": "機能は、予告なく変更、中断、終了することがあります。"
         }
       },
       "account": {
