@@ -5,6 +5,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
 
+import { splitPieces } from "./line-breaks";
+
 /**
  * Per-exercise progress and history (B-015, spec 6.6, 6.7, 14) against the production
  * build and this run's database. Records are made through the real session
@@ -326,4 +328,45 @@ test.describe("mobile (390px)", () => {
     expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
+});
+
+test.describe("a figure keeps its unit, a label its value and a date its weekday on one line; a separator ends a line (FIX-20)", () => {
+  for (const locale of ["ja", "en"] as const) {
+    for (const width of [320, 390]) {
+      test(`${width}px ${locale}: the strength summary and the numbers toggle never split a 4-digit value from kg or a count from its days`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await signIn(page.context());
+        if (locale === "en") {
+          const { version } = (await (await page.request.get("/api/v1/profile")).json()) as { version: number };
+          await send(page, "patch", "/api/v1/profile", { version, locale: "en" });
+        }
+        const day = await today(page);
+        const bench = await exerciseId(page, "Barbell Bench Press");
+        // Latest 1,430 kg (71.5 × 20), highest 2,000 kg (100 × 10 × 2) twelve days back.
+        await recordSession(page, shift(day, -12), bench, [{ weightKg: 100, reps: 10 }, { weightKg: 100, reps: 10 }]);
+        await recordSession(page, shift(day, -1), bench, [{ weightKg: 71.5, reps: 20 }]);
+
+        await page.goto(progressUrl(bench));
+        const summary = page.getByTestId("progress-summary");
+        await expect(summary).toBeVisible();
+        await expect(summary).toContainText(locale === "ja" ? /2\s日分\s· 最新\s1,430\skg(.+)· 最大\s2,000\skg/ : /2\sdays\s· latest\s1,430\skg \(.+\)\s· highest\s2,000\skg/);
+        await expect(summary.locator(".wp-summary__date")).toHaveCount(2);
+        const shown = await splitPieces(summary);
+        expect(shown.split).toEqual([]);
+        // Only the visible text is measured (not the screen-reader label before it).
+        expect(shown.text).toMatch(/^2\s/);
+        // At 320 and 390px the visible summary wraps, so the check above is about real breaks.
+        expect(shown.lines).toBeGreaterThan(1);
+
+        await page.getByRole("radio", { name: locale === "ja" ? "最高重量" : "Top weight" }).click();
+        await expect(summary).toContainText(locale === "ja" ? /最新\s71\.5\skg/ : /latest\s71\.5\skg/);
+        expect((await splitPieces(summary)).split).toEqual([]);
+
+        const toggle = page.locator(".wp-table summary");
+        await expect(toggle).toHaveText(locale === "ja" ? /数値で見る\(2\s日\)/ : /Show the numbers \(2\sdays\)/);
+        expect((await splitPieces(toggle)).split).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      });
+    }
+  }
 });
