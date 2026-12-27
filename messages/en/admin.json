@@ -1,0 +1,52 @@
+{
+  "title": "Admin",
+  "backToSettings": "Back to Settings",
+  "entry": "Invites and allowlist",
+  "invites": {
+    "title": "Invite links",
+    "listLabel": "Invite links",
+    "create": "Create invite link",
+    "emptyTitle": "No invite links yet",
+    "anyAddress": "Any address",
+    "dates": "Issued {created} · Expires {expires}",
+    "status": {
+      "active": "Active",
+      "used": "Used",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the invite link for {name}",
+    "confirmTitle": "Revoke this invite link?",
+    "confirmBody": "{name} · Expires {expires}",
+    "revoking": "Revoking…",
+    "revoked": "Revoked",
+    "revokeFailed": "Could not revoke",
+    "revokeConflict": "Not revoked: it was used or changed elsewhere",
+    "retry": "Retry"
+  },
+  "create": {
+    "title": "Create invite link",
+    "createdTitle": "Invite link created",
+    "email": "Email (optional)",
+    "emailInvalid": "Enter a valid email address",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "failed": "Could not create the link",
+    "retry": "Retry",
+    "anyAddress": "Any address",
+    "target": "{name} · Expires {expires}",
+    "link": "Invite link",
+    "shownOnce": "This link is shown only now",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy (select the link and copy it)",
+    "done": "Done"
+  },
+  "allowlist": {
+    "title": "Allowlist",
+    "listLabel": "Allowlisted accounts",
+    "emptyTitle": "No accounts yet",
+    "registered": "Added {date}"
+  }
+}

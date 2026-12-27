@@ -137,7 +137,7 @@ for (const locale of LOCALES) {
       await expectShortLines(page, "/progress/body");
       await expectShortLines(page, "/progress/goals");
       await expectButtonLink(page, copy.recordBody);
-      for (const path of ["/settings", "/workouts", "/workouts/history", "/workouts/templates", "/meals", "/meals/menus", "/meals/targets"]) {
+      for (const path of ["/settings", "/admin", "/workouts", "/workouts/history", "/workouts/templates", "/meals", "/meals/menus", "/meals/targets"]) {
         await expectShortLines(page, path);
       }
     });
