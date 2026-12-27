@@ -1,0 +1,97 @@
+/* Policy pages and their links (INV-4). A reading column on the canvas: the sections share one panel
+   (DESIGN.md Tokens: low surface, 1px line, panel radius), separated by the faint line. No accent. */
+.legal-page {
+  display: grid;
+  justify-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px 48px;
+  background: var(--color-bg);
+}
+
+.legal {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+}
+
+.legal-lead {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Japanese breaks between phrases, so no line ends in a lone 「す。」. */
+.legal-lead,
+.legal-section__items {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.legal-body {
+  padding: 4px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-low);
+}
+
+.legal-section {
+  padding: 20px 0;
+}
+
+.legal-section + .legal-section {
+  border-top: 1px solid var(--color-line);
+}
+
+.legal-section__title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-heading);
+}
+
+.legal-section__items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.25em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* The links: small body-text links with the grey underline (DESIGN.md Links), each a full tap target. */
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  font-size: 0.8125rem;
+}
+
+.legal-links--center {
+  justify-content: center;
+}
+
+.legal-links--start {
+  justify-content: flex-start;
+}
+
+.legal-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.legal-links a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The page being read: named by the title above, so its link is plain muted text. */
+.legal-links a[aria-current="page"] {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}

@@ -1,0 +1,154 @@
+{
+  "links": {
+    "label": "Terms and policies",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use"
+  },
+  "backToLogin": "Back to Sign in",
+  "backToSettings": "Back to Settings",
+  "privacy": {
+    "title": "Privacy policy",
+    "lead": "How Steadum handles your information.",
+    "sections": {
+      "stored": {
+        "title": "What we store",
+        "items": {
+          "account": "Your Google account ID and the email address you signed in with.",
+          "profile": "Your language, time zone, height, date of birth, sex for the BMR formula and activity factor.",
+          "records": "Your workout, cardio, meal, body composition, body goal and nutrition target records.",
+          "own": "The exercises, foods, menus and templates you create.",
+          "technical": "Your sign-in session (up to 30 days) and records of sent changes that prevent saving the same entry twice."
+        }
+      },
+      "google": {
+        "title": "Google sign-in",
+        "items": {
+          "password": "You sign in with your Google account, and we never receive your password.",
+          "scope": "Of what Google sends us, we keep only your account ID and email address.",
+          "noAccess": "We do not access your Gmail, Calendar, Drive, contacts or any other Google data."
+        }
+      },
+      "use": {
+        "title": "How we use it",
+        "items": {
+          "purpose": "We use your information only to store, show and total your records and to check your sign-in.",
+          "noAds": "We never use health data for public profiles, advertising or rankings."
+        }
+      },
+      "sharing": {
+        "title": "Sharing",
+        "items": {
+          "noSale": "We do not sell your information or share it with other users or third parties.",
+          "noTracking": "We use no advertising, analytics or tracking services.",
+          "hosting": "Your data is kept on the cloud provider that hosts our server and backups."
+        }
+      },
+      "cookies": {
+        "title": "Cookies",
+        "items": {
+          "purpose": "Cookies keep you signed in, carry the sign-in and invite steps, and remember your language, and nothing else.",
+          "noTracking": "We use no advertising or tracking cookies."
+        }
+      },
+      "security": {
+        "title": "Storage and security",
+        "items": {
+          "transport": "Connections are encrypted, and no other user can see your records.",
+          "backups": "Database backups are made and encrypted daily, and deleted automatically after about 5 weeks.",
+          "logs": "Server access logs (such as IP addresses) are kept for a limited time to prevent abuse and fix problems."
+        }
+      },
+      "rights": {
+        "title": "Export and deletion",
+        "items": {
+          "export": "You can export all your records as a JSON file from Settings at any time.",
+          "delete": "Deleting your account in Settings deletes the account and all your records right away.",
+          "backups": "Deleted data also leaves the backups within about 5 weeks."
+        }
+      },
+      "changes": {
+        "title": "Changes",
+        "items": {
+          "notice": "When this policy changes, we announce the changes on this page."
+        }
+      },
+      "contact": {
+        "title": "Contact",
+        "items": {
+          "operator": "Questions about this policy are handled by the operator of Steadum."
+        }
+      }
+    }
+  },
+  "terms": {
+    "title": "Terms of use",
+    "lead": "Please read these before using Steadum.",
+    "sections": {
+      "service": {
+        "title": "The service",
+        "items": {
+          "what": "Steadum is a personal service for recording workouts, meals and body composition.",
+          "invite": "It is invite-only for now, and only allowed accounts can use it.",
+          "change": "The service may change, pause or end without notice."
+        }
+      },
+      "account": {
+        "title": "Your account",
+        "items": {
+          "google": "Sign in with your own Google account.",
+          "invite": "An invite link is for the invited person only, so do not pass it on."
+        }
+      },
+      "health": {
+        "title": "Health information",
+        "items": {
+          "reference": "BMR, TDEE, nutrition totals and body goals are shown for reference in managing your health.",
+          "medical": "They do not replace medical diagnosis, treatment or professional advice.",
+          "consult": "If you have concerns about your health or diet, talk to a doctor or a qualified professional."
+        }
+      },
+      "records": {
+        "title": "Records and nutrition values",
+        "items": {
+          "ownership": "The records you enter are yours.",
+          "accuracy": "Nutrition values entered by users and in the shared catalog are not guaranteed complete or suited to you.",
+          "export": "Export important records from Settings regularly."
+        }
+      },
+      "prohibited": {
+        "title": "Not allowed",
+        "items": {
+          "abuse": "Do not attempt unauthorized access or interfere with how the service runs.",
+          "others": "Do not use someone else's account or invite link."
+        }
+      },
+      "leaving": {
+        "title": "Leaving",
+        "items": {
+          "withdraw": "You can delete your account in Settings at any time, which deletes all your records.",
+          "shutdown": "If the service is to end, we announce it on this page in advance."
+        }
+      },
+      "disclaimer": {
+        "title": "Disclaimer",
+        "items": {
+          "asIs": "The service is provided as is, with no guarantee against interruptions or data loss.",
+          "liability": "To the extent the law allows, we are not liable for damages arising from using the service."
+        }
+      },
+      "changes": {
+        "title": "Changes to these terms",
+        "items": {
+          "notice": "When these terms change, we announce the changes on this page.",
+          "consent": "Continuing to use the service after a change means you accept the new terms."
+        }
+      },
+      "contact": {
+        "title": "Contact",
+        "items": {
+          "operator": "Questions about these terms are handled by the operator of Steadum."
+        }
+      }
+    }
+  }
+}

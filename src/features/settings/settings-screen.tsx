@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { apiFetch } from "@/client/api";
 import { useRefusedChanges } from "@/client/use-save-field";
+import { PolicyLinks } from "@/features/legal";
 import type { Profile, TimeZoneChoice } from "@/shared/profile";
 import { Card, Loading, Unavailable } from "@/ui";
 import { PageError } from "@/ui/save";
@@ -105,6 +106,7 @@ export function SettingsScreen({ timeZones, today, googleClientId = null, devLog
         <DeleteAccountSection googleClientId={googleClientId} devLogin={devLogin} />
       </div>
       <p className="settings-privacy">{t("settings.privacy")}</p>
+      <PolicyLinks align="start" />
     </>
   );
 }
