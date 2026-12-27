@@ -10,6 +10,7 @@ import { Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
+import { entryDeleteSlot, entryEditSlot } from "./entry-slots";
 import { useDayHold } from "./day-hold";
 import { correctionBody, correctionOf, entryAsFood, type Correction } from "./model";
 import { ENTRY_INVALIDATES, entryPath } from "./queries";
@@ -124,7 +125,7 @@ export function EntryRow({
   });
 
   const edit = useSaveField<Correction, FoodEntry>({
-    slot: `meals:entry:${entry.id}:edit`,
+    slot: entryEditSlot(entry.id),
     label: t("edit.label", { name }),
     value: correctionOf(entry),
     // The correction is compared with, and sent on the version of, the entry the
@@ -147,7 +148,7 @@ export function EntryRow({
   });
 
   const remove = useSaveAction({
-    slot: `meals:entry:${entry.id}:delete`,
+    slot: entryDeleteSlot(entry.id),
     label: t("delete.label", { name }),
     confirm: true,
     request: () => ({ method: "DELETE", path: entryPath(entry.id), body: { version: latest.current.version } }),

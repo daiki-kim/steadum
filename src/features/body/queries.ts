@@ -17,6 +17,15 @@ export const bodyDayKey = (date: string) => [...BODY_QUERY_KEY, "day", date] as 
 /** The save-queue slot of a day's entry (`BodyRecordForm`), for screens that hold their day while it is unsent (B-042). */
 export const bodyEntrySlot = (date: string) => `body-entry:${date}`;
 
+/** The save-queue slot of a day's record delete (`BodyRecordList`). */
+export const bodyDeleteSlot = (date: string) => `body-delete:${date}`;
+
+/** The day a `bodyDeleteSlot` deletes, or null for any other slot. */
+export function deletedBodyDateOf(slot: string): string | null {
+  const start = bodyDeleteSlot("");
+  return slot.startsWith(start) && slot.length > start.length ? slot.slice(start.length) : null;
+}
+
 export async function fetchBodyList(before?: string): Promise<BodyRecordList> {
   const query = before ? `?before=${before}` : "";
   return (await apiFetch<BodyRecordList>({ method: "GET", path: `${BODY_API}${query}` })).data;

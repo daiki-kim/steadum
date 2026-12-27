@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BodyRecord } from "@/shared/body";
 
-import { fetchBodyDay } from "./queries";
+import { bodyDeleteSlot, bodyEntrySlot, deletedBodyDateOf, fetchBodyDay } from "./queries";
 
 const record = (date: string): BodyRecord =>
   ({ id: `id-${date}`, date, weightKg: 70, bodyFatPercent: null, muscleMassKg: null, note: "", version: 1 }) as unknown as BodyRecord;
@@ -40,5 +40,18 @@ describe("fetchBodyDay (QA-4: a day without a record is not a 404 in the console
   it("still fails on a connection error, so the screen offers a retry", async () => {
     vi.stubGlobal("fetch", respond({ error: { code: "internal" } }, 503));
     await expect(fetchBodyDay("2026-11-18")).rejects.toThrow();
+  });
+});
+
+/** The body records screen marks a deleted record from its delete slot (DESIGN-4): the parser reads what the builder writes. */
+describe("deletedBodyDateOf", () => {
+  it("reads the day back from the slot BodyRecordList deletes it with", () => {
+    expect(deletedBodyDateOf(bodyDeleteSlot("2026-06-15"))).toBe("2026-06-15");
+  });
+
+  it("is null for the day's entry and any other slot", () => {
+    expect(deletedBodyDateOf(bodyEntrySlot("2026-06-15"))).toBeNull();
+    expect(deletedBodyDateOf(bodyDeleteSlot(""))).toBeNull();
+    expect(deletedBodyDateOf("meals:entry:e1:delete")).toBeNull();
   });
 });

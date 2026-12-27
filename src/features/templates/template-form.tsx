@@ -34,8 +34,8 @@ import "./templates.css";
 
 export type TemplateFormProps = { mode: "create" } | { mode: "edit"; template: Template };
 
-
 const exerciseKey = (exercise: TemplateExercise) => exercise.exerciseId;
+
 /**
  * Create or edit a template (spec 6.3): name, optional note and exercises in
  * order, sent on submit as one slot of the save queue (src/client), like

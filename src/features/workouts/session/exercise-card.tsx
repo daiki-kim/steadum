@@ -220,10 +220,8 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
   const sets = useListPresence(entry.sets, setKey);
   useQueueSuccess((job, data) => {
     if (job.slot.startsWith(slots.newSetPrefix(entry.id))) return sets.markAdded((data as WorkoutSet).id);
-    const setPrefix = `${slots.entry(entry.id)}set:`;
-    if (!job.slot.startsWith(setPrefix) || !job.slot.endsWith(":delete")) return;
-    const setId = job.slot.slice(setPrefix.length, -":delete".length);
-    if (!setId.includes(":")) sets.markRemoved(setId);
+    const removed = slots.removedSetOf(entry.id, job.slot);
+    if (removed) sets.markRemoved(removed);
   });
 
   const full = entry.sets.length >= SETS_PER_EXERCISE_MAX;
@@ -287,7 +285,7 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
             <p className="wk-muted">{showTargets && (target?.sets.length ?? 0) > 0 ? t("sets.emptyWithTarget") : words.empty}</p>
           ) : (
             <ol className="wk-set-list" aria-label={t("sets.title", { exercise: label })}>
-              {sets.rows.map(({ key, item: set, entered: setEntered, leaving: setLeaving }, setIndex) => (
+              {sets.rows.map(({ key, item: set, index: setIndex, entered: setEntered, leaving: setLeaving }) => (
                 <SetRow
                   key={key}
                   session={session}

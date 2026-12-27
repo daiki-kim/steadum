@@ -11,13 +11,12 @@ import { Button, Card, EmptyState, LogLayout, Page, ResourceView, useListPresenc
 import { BodyRecordForm } from "./body-record-form";
 import { BodyRecordList } from "./body-record-list";
 import { BodyRefusedChanges } from "./body-refused-changes";
-import { bodyEntrySlot, bodyListKey, fetchBodyList } from "./queries";
+import { bodyEntrySlot, bodyListKey, deletedBodyDateOf, fetchBodyList } from "./queries";
 
 import "./body.css";
 
 const NO_RECORDS: readonly BodyRecord[] = [];
 const recordKey = (record: BodyRecord) => record.date;
-const DELETE_SLOT = /^body-delete:(.+)$/;
 
 /** `/progress/body`: record body composition and correct or delete past records (spec 8.1). */
 export function BodyRecordsScreen() {
@@ -35,7 +34,7 @@ export function BodyRecordsScreen() {
   const presence = useListPresence(items, recordKey);
   useQueueSuccess((job, data) => {
     if (job.slot.startsWith(bodyEntrySlot(""))) presence.markAdded((data as BodyRecord).date);
-    const deleted = DELETE_SLOT.exec(job.slot)?.[1];
+    const deleted = deletedBodyDateOf(job.slot);
     if (deleted) presence.markRemoved(deleted);
   });
 

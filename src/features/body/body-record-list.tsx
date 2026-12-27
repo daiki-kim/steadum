@@ -14,7 +14,7 @@ import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
 import { checkDraft, toBody, toDraft, type BodyDraft } from "./draft";
 import { useBodyFormat } from "./format";
-import { BODY_API, BODY_QUERY_KEY, storeSavedRecord } from "./queries";
+import { BODY_API, BODY_QUERY_KEY, bodyDeleteSlot, storeSavedRecord } from "./queries";
 
 import "./body.css";
 
@@ -139,7 +139,7 @@ function BodyRecordRow({ record, entered, leaving }: { record: BodyRecord; enter
   useEffect(() => {
     targetRef.current = target;
   });
-  const deleteSlot = `body-delete:${record.date}`;
+  const deleteSlot = bodyDeleteSlot(record.date);
   const remove = useSaveAction({
     slot: deleteSlot,
     label: t("list.deleteAction", { date: day }),

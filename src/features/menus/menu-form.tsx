@@ -23,8 +23,8 @@ import "./menus.css";
 
 export type MenuFormProps = { mode: "create" } | { mode: "edit"; menu: Menu };
 
-
 const itemKey = (item: MenuDraft["items"][number]) => item.foodId;
+
 /**
  * Create or edit a menu (spec 7.5): name, optional note, foods in order with
  * their default amounts, through the save queue (src/client) as one slot sent

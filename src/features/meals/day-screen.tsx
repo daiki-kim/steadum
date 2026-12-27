@@ -19,6 +19,7 @@ import { PageError } from "@/ui/save";
 import { withoutResumeAdd } from "../foods";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "../menus";
 import { ADD_SLOT_PREFIX, AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
+import { deletedEntryOf } from "./entry-slots";
 import { DayHoldContext } from "./day-hold";
 import { DaySummary, TotalValue } from "./day-summary";
 import { EntryRow } from "./entry-row";
@@ -51,7 +52,6 @@ function RefusedChanges() {
 
 const NO_ENTRIES: readonly FoodEntry[] = [];
 const entryKey = (entry: FoodEntry) => entry.id;
-const DELETE_SLOT = /^meals:entry:(.+):delete$/;
 
 function MealSection({
   section,
@@ -197,7 +197,7 @@ export function MealDayScreen({
     if (job.slot.startsWith(ADD_SLOT_PREFIX)) presence.markAdded((data as FoodEntry).id);
     else if (job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX)) for (const entry of (data as { entries: FoodEntry[] }).entries) presence.markAdded(entry.id);
     else {
-      const deleted = DELETE_SLOT.exec(job.slot)?.[1];
+      const deleted = deletedEntryOf(job.slot);
       if (deleted) presence.markRemoved(deleted);
     }
   });

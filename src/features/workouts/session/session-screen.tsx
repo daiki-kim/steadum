@@ -47,9 +47,9 @@ function RefusedChanges({ prefix, sessionId }: { prefix: string; sessionId: stri
   );
 }
 
-/** Exercises chosen while offline (or still on their way): shown until the server has them, with retry and discard. */
 const entryKey = (entry: SessionExercise) => entry.id;
 
+/** Exercises chosen while offline (or still on their way): shown until the server has them, with retry and discard. */
 function PendingExercise({ slot, label }: { slot: string; label: string }) {
   const action = useSaveAction({ slot, label, request: { method: "POST", path: "" } });
   if (action.state === "idle" || action.state === "saved" || action.pageError !== null) return null;
@@ -355,10 +355,8 @@ function SessionBody({ session }: { session: WorkoutSession }) {
   const exercises = useListPresence(session.exercises, entryKey);
   useQueueSuccess((job, data) => {
     if (job.slot.startsWith(slots.addExercisePrefix)) return exercises.markAdded((data as SessionExercise).id);
-    const entryPrefix = `${slots.prefix}exercise:`;
-    if (!job.slot.startsWith(entryPrefix) || !job.slot.endsWith(":delete")) return;
-    const entryId = job.slot.slice(entryPrefix.length, -":delete".length);
-    if (!entryId.includes(":")) exercises.markRemoved(entryId);
+    const removed = slots.removedEntryOf(job.slot);
+    if (removed) exercises.markRemoved(removed);
   });
 
   const targetOf = (entryId: string) => targets.data?.find((item) => item.sessionExerciseId === entryId);
@@ -385,7 +383,7 @@ function SessionBody({ session }: { session: WorkoutSession }) {
             <EmptyState title={t("exercise.emptyTitle")} headingLevel={3} />
           ) : (
             <ol className="wk-entry-list" aria-label={t("exercise.title")}>
-              {exercises.rows.map(({ key, item: entry, entered, leaving }, index) => (
+              {exercises.rows.map(({ key, item: entry, index, entered, leaving }) => (
                 <ExerciseCard
                   key={key}
                   entered={entered}

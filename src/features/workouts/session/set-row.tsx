@@ -165,7 +165,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
   });
 
   const remove = useSaveAction({
-    slot: `${base}delete`,
+    slot: slots.removeSet(entry.id, set.id),
     label: label(t("set.removeTarget")),
     request: () => ({ method: "DELETE", path, body: { version: latest.current.version } }),
     confirm: true,
