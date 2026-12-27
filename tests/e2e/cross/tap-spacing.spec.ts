@@ -91,6 +91,14 @@ async function seed(page: Page): Promise<{ sessionId: string; today: string }> {
   return { sessionId: session.id as string, today };
 }
 
+/**
+ * Every section of the screen has answered: no loading state is left. A section
+ * that loads after the measurement would lay out targets it never saw (FIX-17).
+ */
+async function expectSettled(page: Page) {
+  await expect(page.locator(".ui-loading")).toHaveCount(0);
+}
+
 // 390px is the phone of spec 14-2; 1024px is the first width with the sidebar (lessons: test the exact breakpoint width).
 for (const width of [390, 1024]) {
   test.describe(`spec 14-2 tap target spacing at ${width}px`, () => {
@@ -128,6 +136,7 @@ for (const width of [390, 1024]) {
           await page.goto(screen.path);
           await expect(page.locator("html")).toHaveAttribute("lang", locale);
           await screen.ready();
+          await expectSettled(page);
           // The consistency map is a dense grid of small squares at every width (B-041 from 1024px,
           // UX-7 on the phone too): one tab stop with the arrow keys, and the same days in the table.
           const violations = await tapSpacingViolations(page, { exclude: ".hm__link" });
@@ -143,9 +152,23 @@ test.describe("the spacing check itself (lessons: a detector must be shown to ca
 
   test("reports two small targets 2px apart and overlapping boxes, 20px targets 7px apart and small segmented labels, but not 44px neighbours, exactly 8px apart, 44px segmented labels, or a fixed bar over the content", async ({ page }) => {
     await signIn(page.context());
+    // The consistency maps answer after the first paint. Measured before they did, both readings saw
+    // a page of loading states; under a full run's load the maps (371 small cells each) landed between
+    // the two readings and the second one reported them (FIX-17). Their answer is held back here, so
+    // every run sees them arrive late, and the test waits for them before it measures anything.
+    await page.route("**/api/v1/contributions*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
     await page.goto("/today");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    const before = await tapSpacingViolations(page);
+    for (const kind of ["workouts", "meals"]) {
+      await expect(page.getByTestId(`heatmap-${kind}`).locator(".hm__link").first()).toBeVisible();
+    }
+    await expectSettled(page);
+    // The maps' cells are on screen and are what the screens above exclude (B-041, UX-7): unexcluded, they are reported.
+    expect((await tapSpacingViolations(page)).length).toBeGreaterThan(0);
+    const before = await tapSpacingViolations(page, { exclude: ".hm__link" });
     expect(before).toEqual([]);
 
     await page.evaluate(() => {
@@ -182,7 +205,7 @@ test.describe("the spacing check itself (lessons: a detector must be shown to ca
       fixed.style.cssText = `position:fixed;top:${under.top}px;left:${under.left}px;width:100px;height:44px;z-index:1000`;
       box.appendChild(fixed);
     });
-    const names = (await tapSpacingViolations(page)).map((v) => [v.a, v.b].map((n) => n.match(/"(.*)"$/)![1]).join(" / "));
+    const names = (await tapSpacingViolations(page, { exclude: ".hm__link" })).map((v) => [v.a, v.b].map((n) => n.match(/"(.*)"$/)![1]).join(" / "));
     expect(names.sort()).toEqual(["a1 / a2", "b1 / b2", "g1 / g2", "h1 / h2"]);
   });
 });
