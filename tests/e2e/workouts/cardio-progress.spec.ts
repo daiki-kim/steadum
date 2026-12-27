@@ -445,7 +445,7 @@ test.describe("Today and the consistency map", () => {
   }
 
   for (const locale of ["ja", "en"] as const) {
-    test(`390px ${locale}: a heatmap table cell with sets and cardio breaks only between its parts`, async ({ page }) => {
+    test(`390px ${locale}: a heatmap table cell with sets and cardio keeps each part on one line`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await signIn(page.context());
       if (locale === "en") await useEnglish(page);
@@ -457,12 +457,55 @@ test.describe("Today and the consistency map", () => {
       await page.getByTestId("heatmap-workouts").locator(".hm__table summary").click();
       const cell = page.getByTestId("heatmap-workouts").getByRole("table").getByRole("row").nth(1).getByRole("cell").last();
       await expect(cell).toHaveText(locale === "ja" ? "本番セット 2 件 · 有酸素 25 分" : "2 working sets · 25 min cardio");
-      // Each part stays on one line; the cell may break only between them.
+      // At 390 each part fits on one line: a break, if any, comes between them.
       const parts = cell.locator(".hm__part");
       await expect(parts).toHaveCount(2);
       for (const part of await parts.all()) {
         expect(await part.evaluate((el) => el.getClientRects().length), await part.innerText()).toBe(1);
       }
+    });
+  }
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`320px ${locale}: the open heatmap table with a two-digit set count and cardio stays inside its card; a number keeps its unit`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await signIn(page.context());
+      if (locale === "en") await useEnglish(page);
+      const day = await today(page);
+      const running = await exerciseId(page, "Running");
+      const bench = await exerciseId(page, "Barbell Bench Press");
+      const sets = Array.from({ length: 12 }, () => ({ weightKg: 60, reps: 8 }));
+      await recordSession(page, [{ exercise: bench, sets }, { exercise: running, sets: [{ durationSeconds: 7500 }] }], { date: shift(day, -1) });
+      await page.goto("/progress");
+      const map = page.getByTestId("heatmap-workouts");
+      await map.locator(".hm__table summary").click();
+      const cell = map.getByRole("table").getByRole("row").nth(1).getByRole("cell").last();
+      await expect(cell).toHaveText(locale === "ja" ? "本番セット 12 件 · 有酸素 125 分" : "12 working sets · 125 min cardio");
+      // The selected-day line under the map reads the same day.
+      await map.locator(`a[data-date="${shift(day, -1)}"]`).hover();
+      await expect(page.getByTestId("heatmap-workouts-detail")).toContainText(locale === "ja" ? "本番セット 12 件" : "12 working sets");
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      const [mapBox, tableBox, detailBox] = await Promise.all([map.boundingBox(), map.getByRole("table").boundingBox(), page.getByTestId("heatmap-workouts-detail").boundingBox()]);
+      for (const box of [tableBox!, detailBox!]) {
+        expect(box.x).toBeGreaterThanOrEqual(mapBox!.x - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(mapBox!.x + mapBox!.width + 0.5);
+      }
+      // Wherever the cell wraps, "12 件" / "125 分" (en "12 working", "125 min") stay on one line.
+      const splitNumbers = await cell.evaluate((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const split: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.textContent!.matchAll(/\d+\s(件|分|working|min)/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index!);
+            range.setEnd(node, match.index! + match[0].length);
+            if (new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size > 1) split.push(match[0]);
+          }
+        }
+        return split;
+      });
+      expect(splitNumbers).toEqual([]);
     });
   }
 

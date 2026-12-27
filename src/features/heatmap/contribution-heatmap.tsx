@@ -213,7 +213,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
                   </td>
                   {/* A workout day reads its parts (sets, cardio minutes); a meal day its slot count. */}
                   <td>
-                    {/* Each part on one line; the cell breaks only between them (WK-5). */}
+                    {/* The parts, joined so a line never starts with the dot (WK-5). */}
                     {kind === "workouts"
                       ? amountParts(date).map((part, index) => (
                           <Fragment key={index}>
