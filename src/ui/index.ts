@@ -29,5 +29,6 @@ export { afterExit, MOTION_EXIT_MS, useDialogPresence } from "./motion";
 export { PressFeedback } from "./press-feedback";
 export { FrameNoticeProvider, FrameNotices, Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";
-export { List, ListRow, type ListProps, type ListRowProps } from "./list-row";
+export { List, ListItem, ListRow, type ListItemProps, type ListProps, type ListRowProps } from "./list-row";
+export { useListPresence, type ListPresence, type PresenceRow } from "./list-presence";
 export { DashboardLayout, LogLayout, type DashboardLayoutProps, type LogLayoutProps } from "./layouts";

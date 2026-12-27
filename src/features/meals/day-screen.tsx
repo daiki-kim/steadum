@@ -9,15 +9,16 @@ import type { QueueSnapshot } from "@/client/mutation-queue";
 import { useMutationQueue } from "@/client/provider";
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
+import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges } from "@/client/use-save-field";
-import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
+import { defaultMealFor, type FoodDay, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, FrameNotices, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence } from "@/ui";
+import { Button, DayNav, EmptyState, FrameNotices, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence, useListPresence, type PresenceRow } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "../menus";
-import { AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
+import { ADD_SLOT_PREFIX, AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
 import { DayHoldContext } from "./day-hold";
 import { DaySummary, TotalValue } from "./day-summary";
 import { EntryRow } from "./entry-row";
@@ -48,8 +49,13 @@ function RefusedChanges() {
   );
 }
 
+const NO_ENTRIES: readonly FoodEntry[] = [];
+const entryKey = (entry: FoodEntry) => entry.id;
+const DELETE_SLOT = /^meals:entry:(.+):delete$/;
+
 function MealSection({
   section,
+  rows,
   date,
   today,
   pending,
@@ -59,6 +65,8 @@ function MealSection({
   onAddMenu,
 }: {
   section: FoodDay["meals"][number];
+  /** The section's entries, with those the user just added or removed marked (DESIGN.md Motion). */
+  rows: PresenceRow<FoodEntry>[];
   date: string;
   today: string;
   pending: { slot: string; draft: AddDraft }[];
@@ -91,12 +99,12 @@ function MealSection({
           </dl>
         ) : null}
       </div>
-      {section.entries.length === 0 && pending.length === 0 && expansions.length === 0 ? (
+      {rows.length === 0 && pending.length === 0 && expansions.length === 0 ? (
         <p className="ml-meal__empty">{t("section.empty")}</p>
       ) : (
         <List aria-label={t("section.listLabel", { meal })}>
-          {section.entries.map((entry) => (
-            <EntryRow key={entry.id} entry={entry} today={today} canEdit />
+          {rows.map(({ key, item, entered, leaving }) => (
+            <EntryRow key={key} entry={item} today={today} canEdit entered={entered} leaving={leaving} />
           ))}
           {pending.map((add) => (
             <PendingAddRow key={add.slot} slot={add.slot} draft={add.draft} />
@@ -182,6 +190,17 @@ export function MealDayScreen({
   const nav = dayNavigation(date, today);
   // A future day is read too: a time zone change can leave records on a day after the new today (spec 7.4, B-021).
   const day = useFoodDay(date);
+  // Entries the user logs (an add, a menu) enter; one they delete fades out, then leaves (DESIGN.md Motion, M6).
+  const entries = useMemo(() => day.data?.meals.flatMap((section) => section.entries) ?? NO_ENTRIES, [day.data]);
+  const presence = useListPresence(entries, entryKey);
+  useQueueSuccess((job, data) => {
+    if (job.slot.startsWith(ADD_SLOT_PREFIX)) presence.markAdded((data as FoodEntry).id);
+    else if (job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX)) for (const entry of (data as { entries: FoodEntry[] }).entries) presence.markAdded(entry.id);
+    else {
+      const deleted = DELETE_SLOT.exec(job.slot)?.[1];
+      if (deleted) presence.markRemoved(deleted);
+    }
+  });
   const [dialogSlot, setDialogSlot] = useState<string | null>(null);
   // The dialogs stay mounted while they leave, so they run their exit (DESIGN.md Motion).
   const addPresence = useDialogPresence(adding);
@@ -256,6 +275,7 @@ export function MealDayScreen({
               <MealSection
                 key={section.meal}
                 section={section}
+                rows={presence.rows.filter((row) => row.item.meal === section.meal)}
                 date={date}
                 today={today}
                 pending={pending.filter((add) => add.draft.meal === section.meal)}

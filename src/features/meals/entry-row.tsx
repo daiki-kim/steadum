@@ -92,7 +92,20 @@ function EditBodyWithLiveFood(props: EditBodyProps & { foodId: string }) {
  * version; the queue chains a correction and a deletion made one after the
  * other (offline too) on the same path.
  */
-export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: string; canEdit: boolean }) {
+export function EntryRow({
+  entry,
+  today,
+  canEdit,
+  entered = false,
+  leaving = false,
+}: {
+  entry: FoodEntry;
+  today: string;
+  canEdit: boolean;
+  /** Logged by the user in this tab, or deleted by them (DESIGN.md Motion, `useListPresence`). */
+  entered?: boolean;
+  leaving?: boolean;
+}) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const locale = useLocale();
@@ -152,6 +165,8 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   return (
     <ListRow
       data-entry={entry.id}
+      entered={entered}
+      leaving={leaving}
       title={name}
       aside={
         <span data-nutrient="calories">

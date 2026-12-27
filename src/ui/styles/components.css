@@ -925,16 +925,23 @@ textarea {
   transition: background-color var(--motion-fast) var(--ease-standard), opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
 }
 
-/* A row the user just added in this tab (ListRow `entered`): fades in and rises 4px; never on load or a re-fetch (M6). */
+/* An item that keeps its own anatomy (ListItem: the session's cards and sets, form item editors) moves as a row does. */
+.ui-list-item {
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+}
+
+/* A row the user just added in this tab (ListRow and ListItem `entered`): fades in and rises 4px; never on load or a re-fetch (M6). */
 @starting-style {
-  .ui-list-row[data-entered] {
+  .ui-list-row[data-entered],
+  .ui-list-item[data-entered] {
     opacity: 0;
     transform: translateY(4px);
   }
 }
 
-/* A row the user just removed (ListRow `leaving`): fades out, then the caller unmounts it; the rows below close up at once. */
-.ui-list-row[data-leaving] {
+/* A row the user just removed (`leaving`): fades out, then useListPresence unmounts it; the rows below close up at once. */
+.ui-list-row[data-leaving],
+.ui-list-item[data-leaving] {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-exit) var(--ease-in);

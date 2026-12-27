@@ -290,6 +290,79 @@ test.describe("list insert and remove", () => {
   });
 });
 
+/** Records, from now on, every meal entry row that mounts entered or turns leaving, and the opacity transitions they run. */
+async function watchEntryMotion(page: Page) {
+  await page.evaluate(() => {
+    const seen = { entered: [] as string[], leaving: [] as string[], runs: [] as string[] };
+    (window as unknown as { __motion: typeof seen }).__motion = seen;
+    const note = (el: Element) => {
+      const id = el.getAttribute("data-entry");
+      if (!id) return;
+      if (el.hasAttribute("data-entered") && !seen.entered.includes(id)) seen.entered.push(id);
+      if (el.hasAttribute("data-leaving") && !seen.leaving.includes(id)) seen.leaving.push(id);
+    };
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") note(record.target as Element);
+        for (const node of record.addedNodes) if (node instanceof Element) [node, ...node.querySelectorAll("[data-entry]")].forEach(note);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-entered", "data-leaving"] });
+    document.addEventListener("transitionrun", (event) => {
+      const el = event.target as Element;
+      const id = el.getAttribute?.("data-entry");
+      if (id && event.propertyName === "opacity") seen.runs.push(`${el.hasAttribute("data-leaving") ? "leave" : "enter"}:${id}`);
+    });
+  });
+}
+const entryMotion = (page: Page) => page.evaluate(() => (window as unknown as { __motion: { entered: string[]; leaving: string[]; runs: string[] } }).__motion);
+
+test.describe("list insert and remove on a real list: meal entries", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: a food logged in this tab enters, one deleted fades out and then leaves, and a re-read or reload marks none`, async ({ page, context }) => {
+      await page.setViewportSize(viewport);
+      await signIn(context);
+      const today = await ownerToday(page);
+      await page.goto(`/meals/${today}`);
+      const rice = await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
+      await page.reload();
+      const riceRow = entryRow(page, "昼食", "ごはん(精白米)");
+      await expect(riceRow).toBeVisible();
+      await expect(page.locator("[data-entered], [data-leaving]")).toHaveCount(0);
+      await watchEntryMotion(page);
+
+      // Logged in this tab: the new row enters, and settles at full opacity in place.
+      await page.getByRole("region", { name: "朝食", exact: true }).getByRole("button", { name: "朝食に追加" }).click();
+      const dialog = page.getByRole("dialog", { name: "食品を追加" });
+      await dialog.getByLabel("食品を検索").fill("サラダチキン");
+      await dialog.getByRole("button", { name: "サラダチキン(プレーン)を選ぶ" }).click();
+      await dialog.getByLabel("摂取量").fill("110");
+      await dialog.getByRole("button", { name: "朝食に記録する" }).click();
+      const chickenRow = entryRow(page, "朝食", "サラダチキン(プレーン)");
+      await expect(chickenRow).toBeVisible();
+      const chicken = (await chickenRow.getAttribute("data-entry"))!;
+      await expect.poll(async () => (await entryMotion(page)).entered).toEqual([chicken]);
+      await expect.poll(async () => (await entryMotion(page)).runs).toContain(`enter:${chicken}`);
+      await expect.poll(() => style(chickenRow, "opacity")).toBe("1");
+      await expect.poll(() => style(chickenRow, "transform")).toBe("none");
+
+      // Another device logs a dinner; this tab's delete re-reads the day and shows it, with no entrance.
+      await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "dinner", quantity: 100 });
+      await riceRow.getByRole("button", { name: "ごはん(精白米)を削除" }).click();
+      await page.getByRole("dialog", { name: "「ごはん(精白米)」を削除しますか" }).getByRole("button", { name: "削除する" }).click();
+      await expect.poll(async () => (await entryMotion(page)).leaving).toEqual([rice.id]);
+      await expect.poll(async () => (await entryMotion(page)).runs).toContain(`leave:${rice.id}`);
+      await expect(page.locator(`[data-entry="${rice.id}"]`)).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "昼食", exact: true })).toContainText("記録なし");
+      await expect(entryRow(page, "夕食", "ごはん(精白米)")).toBeVisible();
+      expect((await entryMotion(page)).entered).toEqual([chicken]);
+
+      await page.reload();
+      await expect(chickenRow).toBeVisible();
+      await expect(page.locator("[data-entered], [data-leaving]")).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("prefers-reduced-motion (M7)", () => {
   test.use({ reducedMotion: "reduce" });
 
