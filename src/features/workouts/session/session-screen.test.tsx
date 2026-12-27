@@ -50,7 +50,7 @@ function sessionOf(overrides: Partial<WorkoutSession> = {}, sets: Partial<Workou
         recordMode: "weighted",
         sideMultiplier: 1,
         version: 1,
-        sets: sets.map((set, index) => ({ id: `set${index}`, kind: "working", weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null, version: 2, ...set })),
+        sets: sets.map((set, index) => ({ id: `set${index}`, kind: "working", weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: null, distanceM: null, version: 2, ...set })),
       },
     ],
     ...overrides,
@@ -127,7 +127,7 @@ describe("SessionScreen: the start and last time's day are the owner's days (UI-
 
   const late = sessionOf({ startedAt: STARTED, templateId: "22222222-2222-4222-8222-222222222222" });
   const targets: ExerciseTarget[] = [
-    { sessionExerciseId: "e1", exerciseId: "x1", source: { sessionId: "33333333-3333-4333-8333-333333333333", startedAt: STARTED }, sets: [{ weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null }] },
+    { sessionExerciseId: "e1", exerciseId: "x1", source: { sessionId: "33333333-3333-4333-8333-333333333333", startedAt: STARTED }, sets: [{ weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: null, distanceM: null }] },
   ];
   const parts = async () => Array.from((await screen.findByTestId("session-started")).querySelectorAll(".wk-summary__part"), (el) => el.textContent);
   const source = async () => (await screen.findByText(/2026\/11\/\d\d/, { selector: ".wk-targets__source" })).textContent;

@@ -41,11 +41,8 @@ export function workingVolume(
  * weighted sets need both a weight and reps, bodyweight sets need reps, and a
  * cardio entry needs its duration (the distance is optional, WK-3).
  */
-export function hasResult(
-  set: { weightKg: number | null; reps: number | null; durationSeconds?: number | null },
-  recordMode: RecordMode,
-): boolean {
-  if (recordMode === "cardio") return set.durationSeconds !== undefined && set.durationSeconds !== null;
+export function hasResult(set: { weightKg: number | null; reps: number | null; durationSeconds: number | null }, recordMode: RecordMode): boolean {
+  if (recordMode === "cardio") return set.durationSeconds !== null;
   if (set.reps === null) return false;
   return recordMode === "bodyweight" || set.weightKg !== null;
 }

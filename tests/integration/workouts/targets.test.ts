@@ -552,7 +552,7 @@ describe("hasResultSql", () => {
       WHERE ws.owner_id = ${owner}
     `);
     const bySql = new Map([...rows].map((row) => [row.id, row.ok]));
-    const expected = cases.map((item) => hasResult(item, item.recordMode));
+    const expected = cases.map((item) => hasResult({ ...item, durationSeconds: null }, item.recordMode));
     expect(inserted.map((row) => bySql.get(row.id))).toEqual(expected);
     // Both outcomes occur, so the comparison is not vacuous.
     expect(new Set(expected)).toEqual(new Set([true, false]));

@@ -4,7 +4,7 @@ import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
 import { signIn, signUp } from "../support/login";
-import { DAY, fixContributions, NOW, seedOwner, type Locale } from "./seed";
+import { DAY, fixContributions, NOW, seedCardioSession, seedOwner, type Locale } from "./seed";
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
 const SESSION_STARTED = new Date(`${DAY}T18:40:00+09:00`).toISOString();
@@ -177,6 +177,16 @@ for (const size of WIDTHS) {
         await expect(parts).toHaveText(locale === "en" ? ["2026/06/15 (Mon)", "6:40 PM"] : ["2026/06/15(月)", "18:40"]);
         for (const part of await parts.all()) await expectOneLineInside(part, page.locator(".wk-summary"));
         await snapshot(page, `session-${size.name}-${locale}.png`);
+      });
+
+      test("workout session with cardio", async ({ page, context }) => {
+        const { sessionId } = await seedCardioSession(page, context, locale);
+        await page.goto(`/workouts/sessions/${sessionId}`);
+        await expect(page.getByRole("article")).toHaveCount(2);
+        // The run's entry with its pace, and its targets from last time (WK-4).
+        await expect(page.locator(".wk-set__values--cardio .wk-set__volume")).toHaveText(locale === "en" ? "Pace 5:45 /km" : "ペース 5:45 /km");
+        await expect(page.getByRole("article").nth(1).locator(".wk-target")).toHaveCount(2);
+        await snapshot(page, `session-cardio-${size.name}-${locale}.png`);
       });
 
       test("workouts day", async ({ page, context }) => {

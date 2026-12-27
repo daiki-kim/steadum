@@ -208,7 +208,7 @@ describe("workouts (spec 11.2)", () => {
     for (const [index, combo] of combos.entries()) {
       const date = addDays("2026-10-01", index);
       await insertSession(owner, noonTokyo(date), [combo]);
-      const counted = combo.kind === "working" && hasResult({ weightKg: combo.weightKg, reps: combo.reps }, combo.mode);
+      const counted = combo.kind === "working" && hasResult({ weightKg: combo.weightKg, reps: combo.reps, durationSeconds: null }, combo.mode);
       if (counted) expected[date] = 1;
     }
     // Sanity: the table covers both outcomes.

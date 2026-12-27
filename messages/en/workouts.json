@@ -53,7 +53,10 @@
       "workingSets": "Recorded working sets",
       "volume": "Volume",
       "bodyweightReps": "Bodyweight reps",
-      "reps": "{reps} reps"
+      "reps": "{reps} reps",
+      "cardioTime": "Cardio time",
+      "cardioDistance": "Cardio distance",
+      "km": "{value} km"
     },
     "errors": {
       "format": "Enter a number",
@@ -64,7 +67,10 @@
       "integer": "Enter a whole number",
       "server": "This value can't be saved (check your input).",
       "nameMax": "Use at most {max} characters",
-      "noteMax": "Use at most {max} characters"
+      "noteMax": "Use at most {max} characters",
+      "seconds": "Enter seconds from 0 to 59",
+      "duration": "Enter 24 hours or less",
+      "distancePrecision": "Use at most 2 decimal places."
     },
     "set": {
       "fieldLabel": "{exercise} set {number} {field}",
@@ -197,6 +203,33 @@
       "title": "No recorded working sets",
       "body": "It won't be kept in history, so the session will be deleted (this can't be undone)",
       "confirm": "Delete session"
+    },
+    "cardio": {
+      "badge": "Cardio",
+      "rowLabel": "{exercise} entry {number}",
+      "fieldLabel": "{exercise} entry {number} {field}",
+      "duration": "time",
+      "minutes": "Min",
+      "seconds": "Sec",
+      "minutesField": "Min (time)",
+      "secondsField": "Sec (time)",
+      "distance": "Distance (km)",
+      "pace": "Pace {pace} /km",
+      "moveUp": "Move {exercise} entry {number} up",
+      "moveDown": "Move {exercise} entry {number} down",
+      "remove": "Delete {exercise} entry {number}",
+      "changedElsewhere": "This entry was changed elsewhere",
+      "deleteTitle": "Delete {exercise} entry {number}?",
+      "deleteBody": "Entry to delete: {values} (this can't be undone)",
+      "empty": "No entries yet",
+      "addShort": "Add entry",
+      "add": "Add entry to {exercise}",
+      "addLabel": "Adding an entry to {exercise}",
+      "orderLabel": "{exercise} entry order",
+      "orderChanged": "The entries were changed elsewhere",
+      "limit": "Up to {max} entries per exercise",
+      "targetsHeading": "Target (last entries)",
+      "deleteExerciseBody": "Its {count, plural, one {# entry is} other {# entries are}} deleted too (this can't be undone)"
     }
   }
 }

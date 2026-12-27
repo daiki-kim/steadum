@@ -52,14 +52,24 @@ describe("workingVolume", () => {
 
 describe("hasResult (what counts as a recorded set, spec 6.6)", () => {
   it("weighted: needs both a weight and reps", () => {
-    expect(hasResult({ weightKg: 60, reps: 8 }, "weighted")).toBe(true);
-    expect(hasResult({ weightKg: 0, reps: 0 }, "weighted")).toBe(true);
-    expect(hasResult({ weightKg: null, reps: 8 }, "weighted")).toBe(false);
-    expect(hasResult({ weightKg: 60, reps: null }, "weighted")).toBe(false);
+    expect(hasResult({ weightKg: 60, reps: 8, durationSeconds: null }, "weighted")).toBe(true);
+    expect(hasResult({ weightKg: 0, reps: 0, durationSeconds: null }, "weighted")).toBe(true);
+    expect(hasResult({ weightKg: null, reps: 8, durationSeconds: null }, "weighted")).toBe(false);
+    expect(hasResult({ weightKg: 60, reps: null, durationSeconds: null }, "weighted")).toBe(false);
   });
 
   it("bodyweight: needs reps (added / assistance weight is optional)", () => {
-    expect(hasResult({ weightKg: null, reps: 12 }, "bodyweight")).toBe(true);
-    expect(hasResult({ weightKg: null, reps: null }, "bodyweight")).toBe(false);
+    expect(hasResult({ weightKg: null, reps: 12, durationSeconds: null }, "bodyweight")).toBe(true);
+    expect(hasResult({ weightKg: null, reps: null, durationSeconds: null }, "bodyweight")).toBe(false);
+  });
+
+  it("cardio: needs the duration (the distance is optional, spec 6.2)", () => {
+    expect(hasResult({ weightKg: null, reps: null, durationSeconds: 1800 }, "cardio")).toBe(true);
+    expect(hasResult({ weightKg: null, reps: null, durationSeconds: null }, "cardio")).toBe(false);
+  });
+
+  it("takes the duration as a required field, so a caller cannot leave it out and count a cardio entry as empty (WK-3 review)", () => {
+    // @ts-expect-error durationSeconds is required
+    expect(hasResult({ weightKg: 60, reps: 8 }, "weighted")).toBe(true);
   });
 });

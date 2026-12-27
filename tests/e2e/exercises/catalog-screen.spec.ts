@@ -584,23 +584,117 @@ test.describe("preset names in English only (UX-2)", () => {
   });
 });
 
-test.describe("cardio stays off the catalog screens until WK-4 (WK-3)", () => {
-  test("the cardio presets are not listed, and their detail and progress pages say not found", async ({ page, context }) => {
+test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
+  test("the cardio presets are listed and filtered under 有酸素; a preset reads 有酸素 and has no progress link until WK-5", async ({ page, context }) => {
     await signIn(context);
-    const [running] = await sql<Array<{ id: string }>>`SELECT id FROM exercises WHERE catalog_slug = 'running' AND owner_id IS NULL`;
-    // The API has them (the screens get labels and inputs for cardio in WK-4).
-    const api = await page.request.get("/api/v1/exercises?category=cardio");
-    expect(((await api.json()) as { items: { name: string }[] }).items.map((item) => item.name)).toEqual(["Cycling", "Running", "Walking"]);
+    await page.goto("/workouts/exercises?category=cardio");
+    await expect(category(page, "有酸素")).toHaveAttribute("aria-checked", "true");
+    await expect(rows(page)).toHaveCount(3);
+    for (const name of ["Cycling", "Running", "Walking"]) await expect(row(page, name)).toContainText("有酸素 · その他");
+    // The category already reads 有酸素: no second 有酸素 badge.
+    await expect(row(page, "Running").locator(".ui-badge")).toHaveText(["共通"]);
 
-    await page.goto("/workouts/exercises");
-    await expect(row(page, "Barbell Bench Press")).toBeVisible();
-    await page.getByLabel("種目を検索", { exact: true }).fill("running");
-    await expect(page.getByRole("heading", { name: "条件に合う種目はありません" })).toBeVisible();
-    await expect(list(page)).toHaveCount(0);
+    await row(page, "Running").getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Running" })).toBeVisible();
+    const details = page.locator(".ex-details");
+    await expect(details).toContainText("大分類有酸素");
+    await expect(details).toContainText("記録形式有酸素");
+    // Cardio has no sides: no 左右倍率 row.
+    await expect(page.getByRole("term")).toHaveText(["名称", "大分類", "器具", "記録形式", "筋肉タグ(任意)"]);
+    await expect(page.getByRole("link", { name: "プログレスを見る" })).toHaveCount(0);
+    // Its progress page says not found until WK-5 draws cardio.
+    const runningId = page.url().split("/").at(-1)!;
+    await page.goto(`/workouts/exercises/${runningId}/progress`);
+    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
 
-    await page.goto(`/workouts/exercises/${running!.id}`);
-    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
-    await page.goto(`/workouts/exercises/${running!.id}/progress`);
-    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
+    // A strength exercise still links to its progress.
+    await page.goto("/workouts/exercises?q=bench");
+    await row(page, "Barbell Bench Press").getByRole("link").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Barbell Bench Press" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "プログレスを見る" })).toBeVisible();
+  });
+
+  test("create a cardio exercise: 有酸素 picks the cardio record format and hides the side multiplier; edit keeps it cardio with one side", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts/exercises/new");
+    await page.getByLabel("名称").fill("ローイング");
+    await page.getByLabel("器具").selectOption({ label: "マシン" });
+    const recordMode = page.getByRole("radiogroup", { name: "記録形式" });
+    const side = page.getByRole("radiogroup", { name: "左右倍率" });
+    // A per-side choice first: cardio must not keep it.
+    await side.getByRole("radio", { name: "×2 片側入力" }).click();
+    await page.getByLabel("大分類").selectOption({ label: "有酸素" });
+    await expect(recordMode.getByRole("radio", { name: "有酸素" })).toHaveAttribute("aria-checked", "true");
+    await expect(side).toHaveCount(0);
+    await expect(page.getByText("記録ごとに時間を記録し、距離も記録できます。")).toBeVisible();
+
+    // The user can still pick another format: the side multiplier comes back.
+    await recordMode.getByRole("radio", { name: "通常重量" }).click();
+    await expect(side).toBeVisible();
+    await recordMode.getByRole("radio", { name: "有酸素" }).click();
+    await expect(side).toHaveCount(0);
+
+    await page.getByRole("button", { name: "作成する" }).click();
+    await expect(page).toHaveURL(/\/workouts\/exercises\/[0-9a-f-]{36}$/);
+    const id = page.url().split("/").at(-1)!;
+    await expect.poll(async () => rowOf(id)).toMatchObject({ name: "ローイング", recordMode: "cardio", sideMultiplier: 1 });
+
+    await page.getByLabel("名称").fill("ローイングマシン");
+    await page.getByRole("button", { name: "変更を保存" }).click();
+    await expect.poll(async () => rowOf(id)).toMatchObject({ name: "ローイングマシン", recordMode: "cardio", sideMultiplier: 1 });
+    await page.goto("/workouts/exercises?category=cardio");
+    await expect(row(page, "ローイングマシン")).toContainText("有酸素 · マシン");
+  });
+
+  for (const width of [320, 344, 360, 390, 1280]) {
+    test(`the three record formats fit the form at ${width}px in Japanese and English`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(context);
+      for (const locale of ["ja", "en"] as const) {
+        if (locale === "en") {
+          const profile = (await (await page.request.get("/api/v1/profile")).json()) as { version: number };
+          expect((await page.request.patch("/api/v1/profile", { headers: origin(), data: { version: profile.version, locale: "en" } })).status()).toBe(200);
+        }
+        await page.goto("/workouts/exercises/new");
+        const group = page.getByRole("radiogroup", { name: locale === "en" ? "Record mode" : "記録形式" });
+        await expect(group.getByRole("radio")).toHaveText(locale === "en" ? ["Weighted", "Bodyweight", "Cardio"] : ["通常重量", "自重", "有酸素"]);
+        for (const option of await group.getByRole("radio").all()) {
+          expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        }
+        // One line; when narrow the options scroll sideways like the category filter, and each stays reachable.
+        const tops = await Promise.all((await group.getByRole("radio").all()).map(async (option) => (await option.boundingBox())!.y));
+        expect(new Set(tops).size).toBe(1);
+        await group.getByRole("radio").last().click();
+        await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
+        // The checked option is scrolled fully into view, also when it was picked through the category.
+        const fullyInside = () =>
+          group.getByRole("radio", { checked: true }).evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const track = el.parentElement!.getBoundingClientRect();
+            return box.left >= track.left - 0.5 && box.right <= track.right + 0.5;
+          });
+        await expect.poll(fullyInside).toBe(true);
+        await group.getByRole("radio").first().click();
+        await expect.poll(fullyInside).toBe(true);
+        await page.getByLabel(locale === "en" ? "Category" : "大分類").selectOption({ label: locale === "en" ? "Cardio" : "有酸素" });
+        await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
+        await expect.poll(fullyInside).toBe(true);
+        const groupBox = (await group.boundingBox())!;
+        expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+
+  test("in English the cardio category and record format read Cardio", async ({ page, context }) => {
+    await signIn(context);
+    const profile = (await (await page.request.get("/api/v1/profile")).json()) as { version: number };
+    expect((await page.request.patch("/api/v1/profile", { headers: origin(), data: { version: profile.version, locale: "en" } })).status()).toBe(200);
+    await page.goto("/workouts/exercises/new");
+    await page.getByLabel("Category").selectOption({ label: "Cardio" });
+    await expect(page.getByRole("radiogroup", { name: "Record mode" }).getByRole("radio", { name: "Cardio" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText("Record the time of each entry, with an optional distance.")).toBeVisible();
+    await page.goto("/workouts/exercises?category=cardio");
+    await expect(row(page, "Running", page.getByRole("list", { name: "Exercises" }))).toContainText("Cardio · Other");
   });
 });

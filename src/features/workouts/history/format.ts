@@ -5,6 +5,17 @@ import { useCallback } from "react";
 
 import { formatDayWithWeekday } from "@/shared/time";
 
+/**
+ * A cardio time or pace as a clock: "5:46", "59:59", and with hours from an
+ * hour on, "1:30:05" (WK-4). Whole seconds.
+ */
+export function clockText(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
 /** Display helpers of the workout history and progress screens. */
 export function useWorkoutFormat() {
   const format = useFormatter();

@@ -14,5 +14,7 @@
   "progressLink": "{name} progress",
   "loadMore": "Show more",
   "loadingMore": "Loading",
-  "listLabel": "Completed sessions"
+  "listLabel": "Completed sessions",
+  "cardioEntries": "{count, plural, one {# entry} other {# entries}}",
+  "distance": "{value} km"
 }
