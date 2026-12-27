@@ -2,15 +2,22 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useMemo } from "react";
 
-import { Button, Card, EmptyState, LogLayout, Page, ResourceView } from "@/ui";
+import { useQueueSuccess } from "@/client/use-queue-success";
+import type { BodyRecord } from "@/shared/body";
+import { Button, Card, EmptyState, LogLayout, Page, ResourceView, useListPresence } from "@/ui";
 
 import { BodyRecordForm } from "./body-record-form";
 import { BodyRecordList } from "./body-record-list";
 import { BodyRefusedChanges } from "./body-refused-changes";
-import { bodyListKey, fetchBodyList } from "./queries";
+import { bodyEntrySlot, bodyListKey, fetchBodyList } from "./queries";
 
 import "./body.css";
+
+const NO_RECORDS: readonly BodyRecord[] = [];
+const recordKey = (record: BodyRecord) => record.date;
+const DELETE_SLOT = /^body-delete:(.+)$/;
 
 /** `/progress/body`: record body composition and correct or delete past records (spec 8.1). */
 export function BodyRecordsScreen() {
@@ -23,7 +30,14 @@ export function BodyRecordsScreen() {
   });
 
   const firstPage = records.data?.pages[0];
-  const items = records.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = useMemo(() => records.data?.pages.flatMap((page) => page.items) ?? NO_RECORDS, [records.data]);
+  // A record the user logs enters; one they delete fades out, then leaves (DESIGN.md Motion, M6). A record is its day.
+  const presence = useListPresence(items, recordKey);
+  useQueueSuccess((job, data) => {
+    if (job.slot.startsWith(bodyEntrySlot(""))) presence.markAdded((data as BodyRecord).date);
+    const deleted = DELETE_SLOT.exec(job.slot)?.[1];
+    if (deleted) presence.markRemoved(deleted);
+  });
 
   return (
     <Page back={{ href: "/progress", label: t("backToProgress") }} title={t("title")} notices={<BodyRefusedChanges />}>
@@ -37,11 +51,11 @@ export function BodyRecordsScreen() {
             }
           >
             <Card title={t("list.title")} region className="body-screen__list">
-              {items.length === 0 ? (
+              {presence.rows.length === 0 ? (
                 <EmptyState title={t("list.emptyTitle")} headingLevel={3} />
               ) : (
                 <>
-                  <BodyRecordList records={items} />
+                  <BodyRecordList rows={presence.rows} />
                   {records.hasNextPage ? (
                     <Button variant="secondary" block busy={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>
                       {t("list.loadMore")}

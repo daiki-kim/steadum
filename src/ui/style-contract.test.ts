@@ -1105,6 +1105,7 @@ const STARTING_STYLES_ALLOWED = [
   "src/ui/styles/components.css .ui-dialog[open]",
   "src/ui/styles/components.css .ui-dialog[open]::backdrop",
   "src/ui/styles/components.css .ui-list-row[data-entered]",
+  "src/ui/styles/components.css .ui-list-item[data-entered]",
   "src/ui/styles/components.css .ui-toast",
   "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saving\"]",
   "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saved\"]",

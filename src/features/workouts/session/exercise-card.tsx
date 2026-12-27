@@ -5,11 +5,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useMutationQueue } from "@/client/provider";
+import { useQueueSuccess } from "@/client/use-queue-success";
 import { useSaveAction } from "@/client/use-save-field";
 import { useExerciseCatalog } from "@/features/exercises";
 import type { RecordMode } from "@/shared/exercises";
 import { formatDay, toLocalDate } from "@/shared/time";
-import { Badge, Button } from "@/ui";
+import { Badge, Button, ListItem, useListPresence } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { cardioText } from "./cardio-row";
@@ -125,7 +126,12 @@ export type ExerciseCardProps = {
   targetsLoading: boolean;
   onMove: (entryId: string, delta: -1 | 1) => void;
   moving: boolean;
+  /** Added or removed by the user in this tab (DESIGN.md Motion, `useListPresence`). */
+  entered?: boolean;
+  leaving?: boolean;
 };
+
+const setKey = (set: WorkoutSet) => set.id;
 
 /**
  * One exercise of the session: its targets, its result sets (add, edit, move,
@@ -133,7 +139,7 @@ export type ExerciseCardProps = {
  * exercise, so it waits while an add or delete of its sets may still reach
  * the server (lessons: a reorder sends the whole list).
  */
-export function ExerciseCard({ session, entry, index, showTargets, target, targetsLoading, onMove, moving }: ExerciseCardProps) {
+export function ExerciseCard({ session, entry, index, showTargets, target, targetsLoading, onMove, moving, entered, leaving }: ExerciseCardProps) {
   const t = useTranslations("workouts.session");
   const queryClient = useQueryClient();
   const slots = sessionSlots(session.id);
@@ -210,11 +216,21 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
     invalidates: EXERCISES_INVALIDATES,
   });
 
+  // A set the user adds or copies enters; one they delete fades out, then leaves (DESIGN.md Motion, M6).
+  const sets = useListPresence(entry.sets, setKey);
+  useQueueSuccess((job, data) => {
+    if (job.slot.startsWith(slots.newSetPrefix(entry.id))) return sets.markAdded((data as WorkoutSet).id);
+    const setPrefix = `${slots.entry(entry.id)}set:`;
+    if (!job.slot.startsWith(setPrefix) || !job.slot.endsWith(":delete")) return;
+    const setId = job.slot.slice(setPrefix.length, -":delete".length);
+    if (!setId.includes(":")) sets.markRemoved(setId);
+  });
+
   const full = entry.sets.length >= SETS_PER_EXERCISE_MAX;
   const headingId = `wk-entry-${entry.id}`;
 
   return (
-    <li className="wk-entry">
+    <ListItem className="wk-entry" entered={entered} leaving={leaving}>
       <article className="ui-card wk-entry__card" aria-labelledby={headingId}>
         <div className="wk-entry__head">
           <div>
@@ -267,12 +283,24 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
               {t(`sets.${hint}`)}
             </p>
           ))}
-          {entry.sets.length === 0 ? (
+          {sets.rows.length === 0 ? (
             <p className="wk-muted">{showTargets && (target?.sets.length ?? 0) > 0 ? t("sets.emptyWithTarget") : words.empty}</p>
           ) : (
             <ol className="wk-set-list" aria-label={t("sets.title", { exercise: label })}>
-              {entry.sets.map((set, setIndex) => (
-                <SetRow key={set.id} session={session} entry={entry} entryLabel={label} set={set} index={setIndex} onMove={onMoveSet} moving={ordering} autoFocus={focusSet === set.id} />
+              {sets.rows.map(({ key, item: set, entered: setEntered, leaving: setLeaving }, setIndex) => (
+                <SetRow
+                  key={key}
+                  session={session}
+                  entry={entry}
+                  entryLabel={label}
+                  set={set}
+                  index={setIndex}
+                  onMove={onMoveSet}
+                  moving={ordering}
+                  autoFocus={focusSet === set.id}
+                  entered={setEntered}
+                  leaving={setLeaving}
+                />
               ))}
             </ol>
           )}
@@ -307,6 +335,6 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
           onCancel={remove.cancel}
         />
       </article>
-    </li>
+    </ListItem>
   );
 }

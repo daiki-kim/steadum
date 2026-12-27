@@ -5,7 +5,7 @@ import { useEffect, useRef, type FocusEvent } from "react";
 
 import { useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
 import { clockText } from "@/features/workouts/history";
-import { Button, NumberField } from "@/ui";
+import { Button, ListItem, NumberField } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { useGateField } from "./gate";
@@ -103,7 +103,7 @@ function useEntryField<V>(
  * time; the distance is its own value, both on the entry's path (the queue
  * carries the version from one save to the next).
  */
-export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus }: SetRowProps) {
+export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus, entered, leaving }: SetRowProps) {
   const t = useTranslations("workouts.session");
   const slots = sessionSlots(session.id);
   const base = slots.set(entry.id, set.id);
@@ -182,7 +182,7 @@ export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, m
   const distanceShown = (value: string | undefined) => (value ? kmText(value) : t("set.empty"));
 
   return (
-    <li className="wk-set" aria-label={rowLabel}>
+    <ListItem className="wk-set" aria-label={rowLabel} entered={entered} leaving={leaving}>
       <div className="wk-set__head">
         <span className="wk-set__number" aria-hidden="true">
           {number}
@@ -271,6 +271,6 @@ export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, m
         onConfirm={remove.confirm}
         onCancel={remove.cancel}
       />
-    </li>
+    </ListItem>
   );
 }

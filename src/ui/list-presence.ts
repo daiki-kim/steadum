@@ -8,9 +8,10 @@ import { afterExit } from "./motion";
  * DESIGN.md Motion, list insert and remove (DESIGN-4): a list's rows with the marks ListRow (`entered`,
  * `leaving`) and ListItem take. Only the user's own action in this tab marks a row (M6): `markAdded` for
  * a row they just added (by its key, once known: the id a create answered), `markRemoved` for one they
- * just removed. A removed row stays where it was, leaving, until its exit has run (afterExit: at once under
- * reduced motion, M7), then unmounts; the rows below close up without animation. Rows a first render,
- * a re-read or a cache restore brings or drops are never marked.
+ * just removed. A removed row fades out at once and, once the list no longer holds it, stays where it
+ * was until its exit has run (afterExit: at once under reduced motion, M7), then unmounts; the rows
+ * below close up without animation. Rows a first render, a re-read or a cache restore brings or drops
+ * are never marked.
  */
 
 export type PresenceRow<T> = { key: string; item: T; entered: boolean; leaving: boolean };
@@ -24,7 +25,8 @@ export type ListPresence<T> = {
   markRemoved: (key: string) => void;
 };
 
-type Leaving<T> = { key: string; item: T; index: number };
+/** A removed row as it was shown when the user removed it: what stays on screen while it leaves. */
+type Removed<T> = { item: T; index: number };
 
 /** How long an `entered` mark stays after its row has shown: well past --motion-base, so a later move of the row does not replay it. */
 const ENTERED_HOLD_MS = 1000;
@@ -36,59 +38,62 @@ const without = (set: ReadonlySet<string>, key: string): ReadonlySet<string> => 
   return next;
 };
 
-/**
- * `items` keeps its identity between renders while it holds the same rows (query data, state, or a
- * `useMemo` of them): a new array is read as a change of the list.
- */
+const withoutKey = <T,>(map: ReadonlyMap<string, T>, key: string): ReadonlyMap<string, T> => {
+  if (!map.has(key)) return map;
+  const next = new Map(map);
+  next.delete(key);
+  return next;
+};
+
 export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => string): ListPresence<T> {
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
-  const [leaving, setLeaving] = useState<readonly Leaving<T>[]>([]);
-  const [previous, setPrevious] = useState(items);
-
-  // The list changed: a row the user removed that it no longer holds stays, at its last place, for its exit.
-  let shown = leaving;
-  if (previous !== items) {
-    const now = new Set(items.map(keyOf));
-    const gone = previous.flatMap((item, index) => {
-      const key = keyOf(item);
-      return !now.has(key) && removed.has(key) && !leaving.some((row) => row.key === key) ? [{ key, item, index }] : [];
-    });
-    shown = [...leaving.filter((row) => !now.has(row.key)), ...gone];
-    setPrevious(items);
-    if (shown.length !== leaving.length || gone.length > 0) setLeaving(shown);
-  }
+  const [removed, setRemoved] = useState<ReadonlyMap<string, Removed<T>>>(() => new Map());
+  // The items last shown, for markRemoved to keep the row as the user saw it.
+  const shown = useRef(items);
+  const keyOfRef = useRef(keyOf);
+  useEffect(() => {
+    shown.current = items;
+    keyOfRef.current = keyOf;
+  });
 
   const markAdded = useCallback((key: string) => {
     setAdded((current) => (current.has(key) ? current : new Set(current).add(key)));
-    setRemoved((current) => without(current, key));
+    setRemoved((current) => withoutKey(current, key));
   }, []);
   const markRemoved = useCallback((key: string) => {
-    setRemoved((current) => (current.has(key) ? current : new Set(current).add(key)));
+    const index = shown.current.findIndex((item) => keyOfRef.current(item) === key);
+    if (index === -1) return;
+    const item = shown.current[index]!;
+    setRemoved((current) => new Map(current).set(key, { item, index }));
     setAdded((current) => without(current, key));
   }, []);
 
-  // Each leaving row unmounts once its exit has run (one wait per row, kept across renders).
+  const keys = items.map(keyOf);
+  const present = new Set(keys);
+  const gone = [...removed].filter(([key]) => !present.has(key));
+
+  // Each removed row the list no longer holds unmounts once its exit has run (one wait per row).
+  const goneKeys = gone.map(([key]) => key).join(" ");
   const exits = useRef(new Map<string, () => void>());
   useEffect(() => {
     const waiting = exits.current;
-    for (const { key } of leaving) {
+    const leaving = goneKeys === "" ? [] : goneKeys.split(" ");
+    for (const key of leaving) {
       if (waiting.has(key)) continue;
       waiting.set(
         key,
         afterExit(() => {
           waiting.delete(key);
-          setLeaving((current) => current.filter((row) => row.key !== key));
-          setRemoved((current) => without(current, key));
+          setRemoved((current) => withoutKey(current, key));
         }),
       );
     }
     for (const [key, cancel] of waiting) {
-      if (leaving.some((row) => row.key === key)) continue;
+      if (leaving.includes(key)) continue;
       cancel();
       waiting.delete(key);
     }
-  }, [leaving]);
+  }, [goneKeys]);
   useEffect(() => {
     const waiting = exits.current;
     return () => {
@@ -98,20 +103,20 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
   }, []);
 
   // An entered mark is let go of once its row has shown and entered.
-  const present = items.map(keyOf).filter((key) => added.has(key)).join(" ");
+  const enteredShown = keys.filter((key) => added.has(key)).join(" ");
   useEffect(() => {
-    if (present === "") return;
-    const keys = present.split(" ");
-    const timer = setTimeout(() => setAdded((current) => keys.reduce(without, current)), ENTERED_HOLD_MS);
+    if (enteredShown === "") return;
+    const shownKeys = enteredShown.split(" ");
+    const timer = setTimeout(() => setAdded((current) => shownKeys.reduce(without, current)), ENTERED_HOLD_MS);
     return () => clearTimeout(timer);
-  }, [present]);
+  }, [enteredShown]);
 
-  const rows: PresenceRow<T>[] = items.map((item) => {
-    const key = keyOf(item);
+  const rows: PresenceRow<T>[] = items.map((item, index) => {
+    const key = keys[index]!;
     return { key, item, entered: added.has(key), leaving: removed.has(key) };
   });
-  for (const row of [...shown].sort((x, y) => x.index - y.index)) {
-    rows.splice(Math.min(row.index, rows.length), 0, { key: row.key, item: row.item, entered: false, leaving: true });
+  for (const [key, { item, index }] of gone.sort(([, x], [, y]) => x.index - y.index)) {
+    rows.splice(Math.min(index, rows.length), 0, { key, item, entered: false, leaving: true });
   }
   return { rows, markAdded, markRemoved };
 }

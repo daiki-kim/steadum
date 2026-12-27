@@ -7,18 +7,19 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useMutationQueue } from "@/client/provider";
+import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText } from "@/features/workouts/history";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useToast } from "@/ui";
+import { BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
 import { FieldStore, FieldStoreContext, useGateField } from "./gate";
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
 import { useCountRows } from "./counts";
-import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type WorkoutSession } from "./model";
+import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type SessionExercise, type WorkoutSession } from "./model";
 import { EXERCISES_INVALIDATES, SESSION_DELETE_INVALIDATES, SESSION_INVALIDATES, sessionKey, sessionPath, useSession, useTargets } from "./queries";
 import { WORKOUTS_HREF, workoutDayHref } from "./routes";
 import { useUserTimeZone } from "./time";
@@ -47,6 +48,8 @@ function RefusedChanges({ prefix, sessionId }: { prefix: string; sessionId: stri
 }
 
 /** Exercises chosen while offline (or still on their way): shown until the server has them, with retry and discard. */
+const entryKey = (entry: SessionExercise) => entry.id;
+
 function PendingExercise({ slot, label }: { slot: string; label: string }) {
   const action = useSaveAction({ slot, label, request: { method: "POST", path: "" } });
   if (action.state === "idle" || action.state === "saved" || action.pageError !== null) return null;
@@ -348,6 +351,15 @@ function SessionBody({ session }: { session: WorkoutSession }) {
     );
   };
   const pendingAdds = jobs.filter((job) => job.slot.startsWith(slots.addExercisePrefix));
+  // An exercise the user adds enters; one they delete fades out, then leaves (DESIGN.md Motion, M6).
+  const exercises = useListPresence(session.exercises, entryKey);
+  useQueueSuccess((job, data) => {
+    if (job.slot.startsWith(slots.addExercisePrefix)) return exercises.markAdded((data as SessionExercise).id);
+    const entryPrefix = `${slots.prefix}exercise:`;
+    if (!job.slot.startsWith(entryPrefix) || !job.slot.endsWith(":delete")) return;
+    const entryId = job.slot.slice(entryPrefix.length, -":delete".length);
+    if (!entryId.includes(":")) exercises.markRemoved(entryId);
+  });
 
   const targetOf = (entryId: string) => targets.data?.find((item) => item.sessionExerciseId === entryId);
 
@@ -369,13 +381,15 @@ function SessionBody({ session }: { session: WorkoutSession }) {
               </button>
             </p>
           ) : null}
-          {session.exercises.length === 0 ? (
+          {exercises.rows.length === 0 ? (
             <EmptyState title={t("exercise.emptyTitle")} headingLevel={3} />
           ) : (
             <ol className="wk-entry-list" aria-label={t("exercise.title")}>
-              {session.exercises.map((entry, index) => (
+              {exercises.rows.map(({ key, item: entry, entered, leaving }, index) => (
                 <ExerciseCard
-                  key={entry.id}
+                  key={key}
+                  entered={entered}
+                  leaving={leaving}
                   session={session}
                   entry={entry}
                   index={index}

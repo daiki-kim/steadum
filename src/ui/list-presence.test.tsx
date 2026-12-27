@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useListPresence, type ListPresence } from "./list-presence";
@@ -19,10 +20,18 @@ function prefersReducedMotion(reduce: boolean) {
   );
 }
 
-let presence: ListPresence<Item>;
+/** The hook of the last render, for the test to act as the user. */
+const handle: { current: ListPresence<Item> | null } = { current: null };
+const presence = {
+  markAdded: (key: string) => handle.current!.markAdded(key),
+  markRemoved: (key: string) => handle.current!.markRemoved(key),
+};
 
 function Rows({ items }: { items: Item[] }) {
-  presence = useListPresence(items, (item) => item.id);
+  const presence = useListPresence(items, (item) => item.id);
+  useEffect(() => {
+    handle.current = presence;
+  });
   return (
     <ul>
       {presence.rows.map(({ key, item, entered, leaving }) => (
@@ -82,6 +91,21 @@ describe("useListPresence", () => {
     expect(order()).toEqual(["a", "b", "c"]);
     act(() => vi.advanceTimersByTime(17));
     expect(order()).toEqual(["a", "c"]);
+  });
+
+  it("takes a new array of the same rows as no change (a form draft rebuilt each render)", () => {
+    const view = render(<Rows items={[a, b]} />);
+    view.rerender(<Rows items={[{ ...a }, { ...b }]} />);
+    expect(order()).toEqual(["a", "b"]);
+    expect(marked("data-entered")).toEqual([]);
+    expect(marked("data-leaving")).toEqual([]);
+  });
+
+  it("keeps a removed row as it was shown when the user removed it", () => {
+    const view = render(<Rows items={[a, b]} />);
+    act(() => presence.markRemoved("b"));
+    view.rerender(<Rows items={[a]} />);
+    expect(screen.getByTestId("b").textContent).toBe("B");
   });
 
   it("drops a row the user did not remove at once (another device, a re-read)", () => {

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { ExercisePicker, useExerciseCatalog } from "@/features/exercises";
-import { Badge, Button, Dialog, Notice } from "@/ui";
+import { Badge, Button, Dialog, ListItem, Notice, type ListPresence } from "@/ui";
 
 import { exerciseFromCatalog, exerciseIdsOf, moveExercise, removeExercise, type TemplateExercise } from "./model";
 
@@ -28,20 +28,31 @@ export function useExerciseNames() {
  * The template's exercises in order with ↑ / ↓ / Remove per row. Every button
  * hands the whole new list to `onChange` (the API replaces the list, B-011).
  * Moves use buttons rather than drag (keyboard and one-handed use, spec 14).
+ * `presence` (over `exercises`, held by the form) marks the ones the user adds or removes (DESIGN.md Motion).
  */
-export function ExerciseItems({ exercises, onChange }: { exercises: readonly TemplateExercise[]; onChange: (next: TemplateExercise[]) => void }) {
+export function ExerciseItems({
+  exercises,
+  presence,
+  onChange,
+}: {
+  exercises: readonly TemplateExercise[];
+  presence: ListPresence<TemplateExercise>;
+  onChange: (next: TemplateExercise[]) => void;
+}) {
   const t = useTranslations("templates");
-  if (exercises.length === 0) return <Notice plain>{t("exercises.empty")}</Notice>;
+  if (presence.rows.length === 0) return <Notice plain>{t("exercises.empty")}</Notice>;
   return (
     <ol className="tp-items" aria-label={t("exercises.label")}>
-      {exercises.map((exercise, index) => {
+      {presence.rows.map(({ key, item: exercise, entered, leaving }) => {
         const name = exercise.name;
+        // A removed one still leaving is no longer in the list: its buttons do nothing.
+        const index = exercises.indexOf(exercise);
         const move = (delta: -1 | 1) => {
           const next = moveExercise(exercises, index, delta);
           if (next) onChange(next);
         };
         return (
-          <li key={exercise.exerciseId} className="tp-item">
+          <ListItem key={key} className="tp-item" entered={entered} leaving={leaving}>
             <span className="tp-item__index" aria-hidden="true">
               {index + 1}
             </span>
@@ -55,17 +66,25 @@ export function ExerciseItems({ exercises, onChange }: { exercises: readonly Tem
               ) : null}
             </div>
             <div className="tp-item__actions">
-              <Button variant="ghost" aria-label={t("exercises.moveUp", { name })} disabled={index === 0} onClick={() => move(-1)}>
+              <Button variant="ghost" aria-label={t("exercises.moveUp", { name })} disabled={index <= 0} onClick={() => move(-1)}>
                 <span aria-hidden="true">↑</span>
               </Button>
-              <Button variant="ghost" aria-label={t("exercises.moveDown", { name })} disabled={index === exercises.length - 1} onClick={() => move(1)}>
+              <Button variant="ghost" aria-label={t("exercises.moveDown", { name })} disabled={index === -1 || index === exercises.length - 1} onClick={() => move(1)}>
                 <span aria-hidden="true">↓</span>
               </Button>
-              <Button variant="ghost" aria-label={t("exercises.removeLabel", { name })} onClick={() => onChange(removeExercise(exercises, exercise.exerciseId))}>
+              <Button
+                variant="ghost"
+                aria-label={t("exercises.removeLabel", { name })}
+                disabled={index === -1}
+                onClick={() => {
+                  presence.markRemoved(exercise.exerciseId);
+                  onChange(removeExercise(exercises, exercise.exerciseId));
+                }}
+              >
                 {t("exercises.remove")}
               </Button>
             </div>
-          </li>
+          </ListItem>
         );
       })}
     </ol>

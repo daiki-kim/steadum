@@ -8,7 +8,7 @@ import { useMutationQueue } from "@/client/provider";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import type { BodyRecord } from "@/shared/body";
-import { Button, Dialog, List, ListRow, useToast } from "@/ui";
+import { Button, Dialog, List, ListRow, useToast, type PresenceRow } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
@@ -84,7 +84,7 @@ const sameDraft = (a: BodyDraft, b: BodyDraft) => a.weight === b.weight && a.bod
  * in the row once the dialog is closed; the delete's conflict is answered
  * in the row too.
  */
-function BodyRecordRow({ record }: { record: BodyRecord }) {
+function BodyRecordRow({ record, entered, leaving }: { record: BodyRecord; entered: boolean; leaving: boolean }) {
   const t = useTranslations("body");
   const fmt = useBodyFormat();
   const toast = useToast();
@@ -157,6 +157,8 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   return (
     <ListRow
       data-testid={`body-record-${record.date}`}
+      entered={entered}
+      leaving={leaving}
       titleAs="h3"
       title={day}
       meta={
@@ -261,14 +263,17 @@ function BodyRecordRow({ record }: { record: BodyRecord }) {
   );
 }
 
-export type BodyRecordListProps = { records: BodyRecord[] };
+export type BodyRecordListProps = {
+  /** The records, newest first, with those the user just logged or deleted marked (`useListPresence`). */
+  rows: PresenceRow<BodyRecord>[];
+};
 
 /** Past records newest first, each with "Correct" (a dialog) and "Delete" (after confirmation). */
-export function BodyRecordList({ records }: BodyRecordListProps) {
+export function BodyRecordList({ rows }: BodyRecordListProps) {
   return (
     <List className="body-records">
-      {records.map((record) => (
-        <BodyRecordRow key={record.date} record={record} />
+      {rows.map(({ key, item, entered, leaving }) => (
+        <BodyRecordRow key={key} record={item} entered={entered} leaving={leaving} />
       ))}
     </List>
   );
