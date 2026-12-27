@@ -154,6 +154,15 @@ for (const size of WIDTHS) {
         });
       }
 
+      // FIX-13: the shared select (SelectField) and its one arrow, on an existing user of it.
+      test("exercise form", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/workouts/exercises/new");
+        await expect(page.locator("#main select")).toHaveCount(2);
+        await expect(page.locator("#main .ui-field__arrow").first()).toBeVisible();
+        await snapshot(page, `exercise-form-${size.name}-${locale}.png`);
+      });
+
       test("today", async ({ page, context }) => {
         await seedOwner(page, context, locale);
         await page.goto("/today");

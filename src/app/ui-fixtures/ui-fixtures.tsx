@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, SelectField, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -96,6 +96,18 @@ export function UiFixtures() {
           <Button variant="danger">削除</Button>
           <TextField label="表示名" defaultValue="" />
           <NumberField label="重量" unit="kg" defaultValue="" />
+          {/* FIX-13: the shared select, plain, with an error and disabled. */}
+          <SelectField label="単位" defaultValue="g">
+            <option value="g">グラム</option>
+            <option value="ml">ミリリットル</option>
+          </SelectField>
+          <SelectField label="区分" defaultValue="" error="区分を選んでください">
+            <option value="">選択してください</option>
+            <option value="breakfast">朝食</option>
+          </SelectField>
+          <SelectField label="変更できない単位" defaultValue="g" disabled>
+            <option value="g">グラム</option>
+          </SelectField>
           <SegmentedControl
             label="期間"
             value={period}

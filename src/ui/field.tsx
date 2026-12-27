@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+
+import { Icon } from "./icons";
 
 type BaseInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "aria-invalid" | "aria-describedby">;
 
@@ -98,6 +100,38 @@ export function NumberField({ label, unit, hint, error, id, className, inputMode
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
         />
+      )}
+    </FieldFrame>
+  );
+}
+
+export type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "aria-invalid" | "aria-describedby" | "multiple" | "size"> & {
+  /** Always shown above the select (DESIGN.md: forms keep labels visible). */
+  label: ReactNode;
+  hint?: ReactNode;
+  /** A field error, shown under the select (spec 13). */
+  error?: ReactNode;
+  /** The `<option>` elements. */
+  children: ReactNode;
+};
+
+/**
+ * A native select in the field look, with the one select arrow (FIX-13): the native arrow is
+ * dropped and a decorative chevron icon sits over the select's right padding; clicks and taps
+ * pass through it to the select, so the native picker still opens.
+ */
+export function SelectField({ label, hint, error, id, className, children, ...rest }: SelectFieldProps) {
+  const generated = useId();
+  const selectId = id ?? generated;
+  return (
+    <FieldFrame id={selectId} label={label} hint={hint} error={error} className={className}>
+      {(describedBy) => (
+        <>
+          <select {...rest} id={selectId} className="ui-field__input ui-field__input--select" aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
+            {children}
+          </select>
+          <Icon name="chevron-down" className="ui-field__arrow" />
+        </>
       )}
     </FieldFrame>
   );

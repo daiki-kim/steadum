@@ -1011,17 +1011,10 @@ const VENDOR = "(?:-(?:webkit|moz|ms|o)-)?";
 const GRADIENT = new RegExp(`(?:^|[^a-z-])(?:${VENDOR}(?:repeating-)?(?:linear|radial|conic)-gradient|-webkit-gradient)\\(`, "g");
 /** AI-1: any gradient image, in any property (custom properties included). */
 const gradients = (list: { file: string; css: string }[]) => ruleDeclarationsIn(list, "[a-z-]+").filter(({ value }) => new RegExp(GRADIENT.source).test(value));
-/** A hard-stop linear gradient layer between `transparent` and a colour token: a drawn shape (a chevron half), not a blend. */
-const hardStop = String.raw`linear-gradient\(\d+deg, (?:transparent 50%, var\(--color-[a-z-]+\) 50%|var\(--color-[a-z-]+\) 50%, transparent 50%)\)`;
-const CHEVRON = new RegExp(`^${hardStop}, ${hardStop}$`);
 /**
- * AI-1: no gradient on a surface, button, text or border. The two native selects draw their
- * chevron from two hard-stop gradients (a shape, not a colour blend) until they share a chevron part.
+ * AI-1: no gradient anywhere, with no exemption: not on a surface, button, text or border, and not as
+ * a drawn shape either (FIX-13: the select arrow is the shared `SelectField`'s icon, not two hard stops).
  */
-const GRADIENTS_ALLOWED: Allowed = {
-  "src/features/exercises/exercises.css .ex-select": { value: CHEVRON, reason: "select chevron (hard stops)" },
-  "src/features/foods/foods.css .fd-select": { value: CHEVRON, reason: "select chevron (hard stops)" },
-};
 
 /** AI-3: blur behind a surface. */
 const BACKDROP = `${VENDOR}backdrop-filter`;
@@ -1055,21 +1048,17 @@ function offScaleRadii(list: { file: string; css: string }[]): RuleDeclaration[]
     value.split(/\s+|\s*\/\s*/).some((part) => !term.test(part)),
   );
 }
-/** AI-10: the 2px rounding of two small marks (a heatmap cell, the bottom nav's current-place bar). */
-const RADII_ALLOWED: Allowed = {
-  "src/features/heatmap/heatmap.css .hm__mark": { value: /^2px$/, reason: "heatmap cell" },
-  // The current item's bar: the item's own page, or the area a screen outside the five belongs to (INV-3, aria-current="true").
-  "src/ui/styles/components.css .ui-bottom-nav .ui-nav__link[aria-current=\"page\"]::before, .ui-bottom-nav .ui-nav__link[aria-current=\"true\"]::before": { value: /^0 0 2px 2px$/, reason: "current-place bar" },
-};
-/** AI-10: the pill radius, on chips (badges, the save state's glyph) and the meal bar's track; never a button. */
+/** AI-10: the pill radius, on chips (badges, the save state's glyph) only; never a button or a bar (FIX-13). */
 const pills = (list: { file: string; css: string }[]) =>
   ruleDeclarationsIn(list, RADIUS).filter(({ value }) => /var\(--radius-pill\)/.test(value));
 const pill = /^var\(--radius-pill\)$/;
+/** FIX-13: rules that drop a select's native arrow; only the shared select part may, as it draws its own. */
+const nativeArrowsDropped = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, `${VENDOR}appearance`).filter(({ value }) => value === "none").map(at);
 const PILLS_ALLOWED: Allowed = {
   "src/ui/styles/components.css .ui-badge": { value: pill, reason: "chip" },
   "src/ui/styles/components.css .ui-daynav__badge": { value: pill, reason: "chip" },
   "src/ui/save/save.css .ui-save-status__glyph": { value: pill, reason: "state mark" },
-  "src/features/meals/meals.css .ml-bar": { value: pill, reason: "progress track" },
 };
 
 /** AI-14: animations (and keyframes) that run without an action. */
@@ -1143,38 +1132,53 @@ const components = execFileSync("git", ["ls-files", "src/*.tsx"], { cwd: root, e
   .split("\n")
   .filter((file) => file && !file.endsWith(".test.tsx"))
   .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+/** FIX-13: components that render a `<select>` of their own instead of the shared SelectField (the one select arrow). */
+const ownSelects = (list: { file: string; source: string }[]) =>
+  list.filter(({ file, source }) => file !== "src/ui/field.tsx" && /<select\b/.test(source)).map(({ file }) => file);
 const inlineStyled = (list: { file: string; source: string }[]) =>
   list.filter(({ source }) => styleProps(source).some((style) => INLINE_STYLE.test(style))).map(({ file }) => file);
 
 describe("anti-AI patterns (mechanical rules)", () => {
-  it("draws no gradient outside the allow list (AI-1)", () => {
-    expect(outside(gradients(sheets), GRADIENTS_ALLOWED)).toEqual([]);
-    expect(stale(gradients(sheets), GRADIENTS_ALLOWED)).toEqual([]);
+  it("draws no gradient at all (AI-1)", () => {
+    expect(gradients(sheets).map((d) => `${at(d)} { ${d.property}: ${d.value} }`)).toEqual([]);
   });
 
-  it("catches a linear, radial, conic and repeating gradient, in a token too, and exempts one selector of one sheet (AI-1)", () => {
-    expect(outside(gradients(one(".x { background: linear-gradient(90deg, var(--color-primary), var(--color-meal)); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(".x { background-image: radial-gradient(circle, red, blue); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(".x { border-image: conic-gradient(red, blue) 1; }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(":root { --aurora: repeating-linear-gradient(red, blue 4px); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one("@media (min-width: 1px) { .x { background: linear-gradient(red, blue); } }")), GRADIENTS_ALLOWED)).toHaveLength(1);
+  it("drops the native select arrow only in the shared select part (FIX-13)", () => {
+    expect(nativeArrowsDropped(sheets)).toEqual(["src/ui/styles/components.css .ui-field__input--select"]);
+    expect(nativeArrowsDropped(one(".ex-select { appearance: none; }"))).toEqual(["example.css .ex-select"]);
+    expect(nativeArrowsDropped(one(".fd-select { -webkit-appearance: none; }"))).toEqual(["example.css .fd-select"]);
+    expect(nativeArrowsDropped(one(".settings-select { appearance: auto; }"))).toEqual([]);
+  });
+
+  it("renders every select through SelectField, so there is one select look (FIX-13)", () => {
+    expect(components.filter(({ source }) => /<select\b/.test(source)).map(({ file }) => file)).toEqual(["src/ui/field.tsx"]);
+    expect(ownSelects(components)).toEqual([]);
+    expect(ownSelects([{ file: "src/features/settings/profile-fields.tsx", source: '<select id="settings-time-zone" className="ui-field__input">' }])).toEqual(["src/features/settings/profile-fields.tsx"]);
+    expect(ownSelects([{ file: "x.tsx", source: "<select\n  value={v}>" }])).toEqual(["x.tsx"]);
+    expect(ownSelects([{ file: "x.tsx", source: "<SelectField label={l}>" }])).toEqual([]);
+  });
+
+  it("catches a linear, radial, conic and repeating gradient, in a token too, and a hard-stop chevron (AI-1)", () => {
+    expect(gradients(one(".x { background: linear-gradient(90deg, var(--color-primary), var(--color-meal)); }"))).toHaveLength(1);
+    expect(gradients(one(".x { background-image: radial-gradient(circle, red, blue); }"))).toHaveLength(1);
+    expect(gradients(one(".x { border-image: conic-gradient(red, blue) 1; }"))).toHaveLength(1);
+    expect(gradients(one(":root { --aurora: repeating-linear-gradient(red, blue 4px); }"))).toHaveLength(1);
+    expect(gradients(one("@media (min-width: 1px) { .x { background: linear-gradient(red, blue); } }"))).toHaveLength(1);
+    // The chevron the two selects used to draw from two hard stops, in the sheet it lived in.
     const chevron = ".ex-select { background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%), linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%); }";
-    expect(outside(gradients([{ file: "src/features/exercises/exercises.css", css: chevron }]), GRADIENTS_ALLOWED)).toEqual([]);
-    expect(outside(gradients([{ file: "src/features/meals/meals.css", css: chevron }]), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(".x { background: var(--color-surface); }")), GRADIENTS_ALLOWED)).toEqual([]);
+    expect(gradients([{ file: "src/features/exercises/exercises.css", css: chevron }])).toHaveLength(1);
+    expect(gradients([{ file: "src/features/foods/foods.css", css: chevron.replace(".ex-", ".fd-") }])).toHaveLength(1);
+    expect(gradients(one(".x { background: var(--color-surface); }"))).toEqual([]);
     // Vendor-prefixed spellings, and the old WebKit syntax.
-    expect(outside(gradients(one(".x { background: -webkit-linear-gradient(red, blue); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(".x { background: -moz-repeating-radial-gradient(red, blue 4px); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    expect(outside(gradients(one(".x { background: -webkit-gradient(linear, left top, right top, from(red), to(blue)); }")), GRADIENTS_ALLOWED)).toHaveLength(1);
-    // An allow-listed selector keeps its hard-stop chevron: a colour blend there is caught.
-    const blend = ".ex-select { background-image: linear-gradient(45deg, var(--color-primary) 0%, var(--color-meal) 100%), linear-gradient(135deg, var(--color-meal) 50%, transparent 50%); }";
-    expect(outside(gradients([{ file: "src/features/exercises/exercises.css", css: blend }]), GRADIENTS_ALLOWED)).toHaveLength(1);
+    expect(gradients(one(".x { background: -webkit-linear-gradient(red, blue); }"))).toHaveLength(1);
+    expect(gradients(one(".x { background: -moz-repeating-radial-gradient(red, blue 4px); }"))).toHaveLength(1);
+    expect(gradients(one(".x { background: -webkit-gradient(linear, left top, right top, from(red), to(blue)); }"))).toHaveLength(1);
   });
 
   it("reads every declaration of every sheet, those after a nested rule included (AI-1, AI-3, AI-10, AI-14)", () => {
     const gradientCalls = (css: string) => [...css.matchAll(GRADIENT)].length;
     for (const sheet of sheets) {
-      for (const property of [BACKDROP, RADIUS, ANIMATION, `${VENDOR}transition(?:-[a-z]+)*`, `${VENDOR}(?:transform|translate|rotate|scale)`]) {
+      for (const property of [BACKDROP, RADIUS, ANIMATION, `${VENDOR}appearance`, `${VENDOR}transition(?:-[a-z]+)*`, `${VENDOR}(?:transform|translate|rotate|scale)`]) {
         expect(ruleDeclarationsIn([sheet], property).length, `${sheet.file} ${property}`).toBe(declarationsIn([sheet], property).length);
       }
       const parsed = gradients([sheet]).reduce((sum, { value }) => sum + gradientCalls(value), 0);
@@ -1228,26 +1232,28 @@ describe("anti-AI patterns (mechanical rules)", () => {
       "--radius-panel": "10px",
       "--radius-pill": "999px",
     });
-    expect(outside(offScaleRadii(sheets), RADII_ALLOWED)).toEqual([]);
-    expect(stale(offScaleRadii(sheets), RADII_ALLOWED)).toEqual([]);
+    expect(offScaleRadii(sheets).map((d) => `${at(d)} { ${d.property}: ${d.value} }`)).toEqual([]);
     expect(outside(pills(sheets), PILLS_ALLOWED)).toEqual([]);
     expect(stale(pills(sheets), PILLS_ALLOWED)).toEqual([]);
   });
 
-  it("catches an off-scale radius (a literal, a calc, a bubbly token) and a pill button (AI-10)", () => {
-    expect(outside(offScaleRadii(one(".x { border-radius: 8px; }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".x { border-radius: calc(var(--radius-control) + 2px); }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".x { border-top-left-radius: var(--radius-bubble); }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".x { border-radius: 4px / 2px; }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".hm__mark { border-radius: 2px; }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".x { border-radius: var(--radius-card) var(--radius-card) 0 0; } .y { border-radius: 50%; }")), RADII_ALLOWED)).toEqual([]);
-    expect(outside(offScaleRadii(one(".x { -webkit-border-radius: 16px; }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii(one(".x { -moz-border-radius-topleft: 12px; }")), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii([{ file: "src/features/heatmap/heatmap.css", css: ".hm__mark { border-radius: 16px; }" }]), RADII_ALLOWED)).toHaveLength(1);
-    expect(outside(offScaleRadii([{ file: "src/features/heatmap/heatmap.css", css: ".hm__mark { border-radius: 2px; }" }]), RADII_ALLOWED)).toEqual([]);
+  it("catches an off-scale radius (a literal, a calc, a bubbly token, the old 2px marks) and a pill button or bar (AI-10)", () => {
+    expect(offScaleRadii(one(".x { border-radius: 8px; }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".x { border-radius: calc(var(--radius-control) + 2px); }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".x { border-top-left-radius: var(--radius-bubble); }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".x { border-radius: 4px / 2px; }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".hm__mark { border-radius: 2px; }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".x { border-radius: var(--radius-card) var(--radius-card) 0 0; } .y { border-radius: 50%; }"))).toEqual([]);
+    expect(offScaleRadii(one(".x { -webkit-border-radius: 16px; }"))).toHaveLength(1);
+    expect(offScaleRadii(one(".x { -moz-border-radius-topleft: 12px; }"))).toHaveLength(1);
+    // The two 2px marks STYLE-3 exempted, in their own sheets: no exemption left (FIX-13).
+    expect(offScaleRadii([{ file: "src/features/heatmap/heatmap.css", css: ".hm__mark { border-radius: 2px; }" }])).toHaveLength(1);
+    expect(offScaleRadii([{ file: "src/ui/styles/components.css", css: '.ui-bottom-nav .ui-nav__link[aria-current="page"]::before { border-radius: 0 0 2px 2px; }' }])).toHaveLength(1);
     expect(outside(pills(one(".ui-button { border-radius: var(--radius-pill); }")), PILLS_ALLOWED)).toHaveLength(1);
     expect(outside(pills(one(".ui-button { -webkit-border-radius: var(--radius-pill); }")), PILLS_ALLOWED)).toHaveLength(1);
     expect(outside(pills([{ file: "src/ui/styles/components.css", css: ".ui-badge { border-radius: var(--radius-pill); }" }]), PILLS_ALLOWED)).toEqual([]);
+    // The meal bar's pill track (FIX-13: a bar is not a chip).
+    expect(outside(pills([{ file: "src/features/meals/meals.css", css: ".ml-bar { border-radius: var(--radius-pill); }" }]), PILLS_ALLOWED)).toHaveLength(1);
   });
 
   it("animates nothing on its own but the loading spinner (AI-14)", () => {
