@@ -10,6 +10,7 @@
   "volume": "{value} kg",
   "reps": "{value} reps",
   "noWorkingSets": "No working sets",
+  "noCardioEntries": "No entries",
   "sessionVolume": "Total volume {value} kg",
   "progressLink": "{name} progress",
   "loadMore": "Show more",

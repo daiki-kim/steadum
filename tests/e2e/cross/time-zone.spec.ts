@@ -70,7 +70,7 @@ test("changing the time zone in 設定 moves a session's map cell to its date in
   expect(await startedAt(session.id)).toBe(start.toISOString());
 
   await page.goto("/progress");
-  await expect(cell(page, day)).toHaveAccessibleName(/本番セット 3 件$/);
+  await expect(cell(page, day)).toHaveAccessibleName(/本番セット\s3\s件$/);
   await expect(cell(page, day)).not.toHaveAttribute("data-level", "0");
   await expect(cell(page, before)).toHaveAttribute("data-level", "0");
 
@@ -84,7 +84,7 @@ test("changing the time zone in 設定 moves a session's map cell to its date in
 
   await page.goto("/progress");
   await expect(cell(page, before)).toBeVisible();
-  await expect(cell(page, before)).toHaveAccessibleName(/本番セット 3 件$/);
+  await expect(cell(page, before)).toHaveAccessibleName(/本番セット\s3\s件$/);
   await expect(cell(page, before)).not.toHaveAttribute("data-level", "0");
   await expect(cell(page, day)).toHaveAttribute("data-level", "0");
   await expect(cell(page, day)).toHaveAccessibleName(/記録なし$/);

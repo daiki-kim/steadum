@@ -2,8 +2,9 @@
   "loading": "Loading the consistency maps",
   "workouts": {
     "title": "Workout consistency",
-    "unit": "Working sets",
-    "cell": "{date}: {count, plural, one {# working set} other {# working sets}}",
+    "unit": "Logged",
+    "amount": "{count, plural, one {# working set} other {# working sets}}",
+    "cardio": "{minutes, number} min cardio",
     "legend": {
       "level0": "No records",
       "level1": "1–4 sets",
@@ -16,7 +17,7 @@
   "meals": {
     "title": "Meal consistency",
     "unit": "Meals logged",
-    "cell": "{date}: {count, plural, one {# meal logged} other {# meals logged}}",
+    "amount": "{count, plural, one {# meal logged} other {# meals logged}}",
     "legend": {
       "level0": "No records",
       "level1": "1 meal",
@@ -26,6 +27,7 @@
     },
     "emptyAction": "Log a meal"
   },
+  "cell": "{date}: {amount}",
   "cellEmpty": "{date}: no records",
   "gridLabel": "{title} (last 53 weeks)",
   "keyboardHint": "Arrow keys move between days, Enter opens one (Home: first day, End: today)",

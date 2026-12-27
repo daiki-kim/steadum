@@ -5,9 +5,14 @@
     "activeLabel": "Session in progress",
     "listTitle": "Sessions on this day",
     "emptyTitle": "No workouts on this day",
-    "rowStats": "{exercises, plural, one {# exercise} other {# exercises}} · {sets, plural, one {# working set} other {# working sets}}",
+    "rowExercises": "{exercises, plural, one {# exercise} other {# exercises}}",
     "resume": "Resume",
     "open": "Open"
+  },
+  "counts": {
+    "sets": "{count, plural, one {# working set} other {# working sets}}",
+    "entries": "{count, plural, one {# entry} other {# entries}}",
+    "cardioTime": "cardio {time}"
   },
   "start": {
     "label": "Starting a session",
@@ -25,7 +30,11 @@
     "resume": "Resume the session in progress",
     "discardAndStart": "Discard and start new",
     "cancel": "Cancel",
-    "discardHint": "Its {count, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
+    "discardHint": {
+      "sets": "Its {sets, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
+      "entries": "Its {entries, plural, one {# entry is} other {# entries are}} deleted too (this can't be undone)",
+      "both": "Its {sets, plural, one {# working set} other {# working sets}} and {entries, plural, one {# entry} other {# entries}} are deleted too (this can't be undone)"
+    },
     "discardLabel": "Discarding the session in progress",
     "discardMine": "Discard",
     "createTemplate": "Create template"
@@ -51,6 +60,7 @@
       "duration": "Duration",
       "minutes": "{minutes} min",
       "workingSets": "Recorded working sets",
+      "cardioEntries": "Cardio entries",
       "volume": "Volume",
       "bodyweightReps": "Bodyweight reps",
       "reps": "{reps} reps",
@@ -191,16 +201,23 @@
       "mine": "Delete",
       "title": "Delete this session?",
       "discardTitle": "Discard this session?",
-      "body": "Its {count, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
+      "body": {
+        "sets": "Its {sets, plural, one {# working set is} other {# working sets are}} deleted too (this can't be undone)",
+        "entries": "Its {entries, plural, one {# entry is} other {# entries are}} deleted too (this can't be undone)",
+        "both": "Its {sets, plural, one {# working set} other {# working sets}} and {entries, plural, one {# entry} other {# entries}} are deleted too (this can't be undone)"
+      },
       "confirm": "Delete",
       "discardConfirm": "Discard"
     },
     "emptyCompleted": {
       "title": "No recorded working sets",
-      "body": "Sessions without working sets are not kept in history"
+      "body": "Sessions without working sets are not kept in history",
+      "cardioTitle": "No recorded cardio entries",
+      "cardioBody": "Sessions without entries are not kept in history"
     },
     "emptyAsk": {
       "title": "No recorded working sets",
+      "cardioTitle": "No recorded cardio entries",
       "body": "It won't be kept in history, so the session will be deleted (this can't be undone)",
       "confirm": "Delete session"
     },

@@ -7,6 +7,8 @@ import { dayNavigation } from "@/shared/time";
 import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, FrameNotices, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
+import { useCardioTimeText, useRecordCounts } from "./counts";
+import { MetaParts } from "./meta-parts";
 import { START_SLOT, useJobs } from "./jobs";
 import { sessionStats, startConflictOf, type WorkoutSession } from "./model";
 import { useActiveSession, useDaySessions } from "./queries";
@@ -21,6 +23,8 @@ function SessionRow({ session }: { session: WorkoutSession }) {
   const ts = useTranslations("workouts.session");
   const format = useFormatter();
   const stats = sessionStats(session);
+  const counts = useRecordCounts();
+  const cardioTime = useCardioTimeText();
   const name = session.name || ts("untitled");
   return (
     <ListRow
@@ -30,7 +34,17 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       asideAction
       meta={[
         `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
-        `${t("rowStats", { exercises: stats.exercises, sets: stats.workingSets })}${stats.volumeKg > 0 ? ` · ${format.number(stats.volumeKg)} kg` : ""}${stats.bodyweightReps > 0 ? ` · ${ts("summary.reps", { reps: stats.bodyweightReps })}` : ""}`,
+        // The counts, volume, reps and labelled cardio time; the line breaks only between them (WK-5).
+        <MetaParts
+          key="stats"
+          parts={[
+            t("rowExercises", { exercises: stats.exercises }),
+            ...counts(session),
+            stats.volumeKg > 0 ? `${format.number(stats.volumeKg)} kg` : null,
+            stats.bodyweightReps > 0 ? ts("summary.reps", { reps: stats.bodyweightReps }) : null,
+            stats.cardioSeconds > 0 ? cardioTime(stats.cardioSeconds) : null,
+          ]}
+        />,
       ]}
       badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
     />

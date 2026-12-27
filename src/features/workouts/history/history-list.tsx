@@ -36,18 +36,16 @@ function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
   const name = exercise.name;
   const amount =
     exercise.workingSets === 0
-      ? t("noWorkingSets")
+      ? t(exercise.recordMode === "cardio" ? "noCardioEntries" : "noWorkingSets")
       : exercise.recordMode === "cardio"
         ? cardioAmount(exercise, t, number)
         : [
             t("workingSets", { count: exercise.workingSets }),
             exercise.recordMode === "weighted" ? t("volume", { value: number(exercise.totalVolumeKg ?? 0) }) : t("reps", { value: number(exercise.totalReps ?? 0) }),
           ].join(" · ");
-  // A cardio exercise has no progress chart yet (WK-5): its name is not a link to it.
-  const progress = exercise.exerciseId !== null && exercise.recordMode !== "cardio";
   return (
     <li className="wh-exercise">
-      {progress && exercise.exerciseId ? (
+      {exercise.exerciseId !== null ? (
         <Link className="wh-exercise__name" href={exerciseProgressHref(exercise.exerciseId)} aria-label={t("progressLink", { name })}>
           {name}
         </Link>

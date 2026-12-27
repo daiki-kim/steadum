@@ -13,7 +13,8 @@ import { Button, Dialog, List, ListRow, Loading, Unavailable } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { DISCARD_ACTIVE_SLOT, START_SLOT, useJobs } from "./jobs";
-import { recordedWorkingSets, startConflictOf, type Template, type WorkoutSession } from "./model";
+import { useCountRows } from "./counts";
+import { recordedCounts, recordKind, startConflictOf, type Template, type WorkoutSession } from "./model";
 import { SESSION_INVALIDATES, SESSIONS_API, sessionPath, useActiveSession, useTemplates } from "./queries";
 import { sessionHref } from "./routes";
 import { useUserTimeZone } from "./time";
@@ -102,6 +103,7 @@ export function StartConflict({
   const t = useTranslations("workouts.start");
   const ts = useTranslations("workouts.session");
   const startedText = useStartedText();
+  const countRows = useCountRows();
   const router = useRouter();
   const jobs = useJobs(START_SLOT);
   const open = startConflictOf(jobs, START_SLOT);
@@ -145,10 +147,12 @@ export function StartConflict({
               <dt>{ts("summary.started")}</dt>
               <dd>{startedText(session.startedAt)}</dd>
             </div>
-            <div>
-              <dt>{ts("summary.workingSets")}</dt>
-              <dd>{recordedWorkingSets(session)}</dd>
-            </div>
+            {countRows(session).map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
           </dl>
           <div className="wk-conflict__actions">
             <Button
@@ -166,7 +170,7 @@ export function StartConflict({
               {t("cancel")}
             </Button>
           </div>
-          <p className="ui-field__hint">{t("discardHint", { count: recordedWorkingSets(session) })}</p>
+          <p className="ui-field__hint">{t(`discardHint.${recordKind(session)}`, recordedCounts(session))}</p>
           {discard.state !== "idle" && discard.state !== "saved" && discard.pageError === null ? (
             <SaveStatus state={discard.state} label={t("discardLabel")} reason={discard.reason} onRetry={discard.retry} onDiscard={discard.discard} />
           ) : null}
