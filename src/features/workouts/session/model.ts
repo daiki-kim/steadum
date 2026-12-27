@@ -18,6 +18,9 @@ export type WorkoutSet = {
   reps: number | null;
   addedWeightKg: number | null;
   assistanceWeightKg: number | null;
+  /** Cardio only (else null): the entry's time in seconds and its optional distance in metres (10 m steps). */
+  durationSeconds: number | null;
+  distanceM: number | null;
   version: number;
 };
 
@@ -44,7 +47,14 @@ export type WorkoutSession = {
   version: number;
 };
 
-export type TargetSet = { weightKg: number | null; reps: number | null; addedWeightKg: number | null; assistanceWeightKg: number | null };
+export type TargetSet = {
+  weightKg: number | null;
+  reps: number | null;
+  addedWeightKg: number | null;
+  assistanceWeightKg: number | null;
+  durationSeconds: number | null;
+  distanceM: number | null;
+};
 
 export type ExerciseTarget = {
   sessionExerciseId: string;
@@ -62,6 +72,9 @@ export const SESSION_NAME_MAX = 100;
 export const SESSION_NOTE_MAX = 1000;
 export const SESSION_EXERCISES_MAX = 50;
 export const SETS_PER_EXERCISE_MAX = 50;
+/** Cardio limits of the API (WK-3): at most 24 hours, at most 1000 km in 0.01 km steps. */
+export const DURATION_MAX_SECONDS = 86_400;
+export const DISTANCE_MAX_KM = 1000;
 
 export type InputGuidance = "barbellHint" | "perSideHint";
 
@@ -90,23 +103,40 @@ export function recordedWorkingSets(session: WorkoutSession): number {
   return count;
 }
 
-export type SessionStats = { exercises: number; workingSets: number; volumeKg: number; bodyweightReps: number };
+export type SessionStats = {
+  exercises: number;
+  workingSets: number;
+  volumeKg: number;
+  bodyweightReps: number;
+  /** Cardio: the total time of the entries, and their total distance (`null` when none has one, not 0 km). */
+  cardioSeconds: number;
+  cardioDistanceM: number | null;
+};
 
-/** The summary of a session: recorded working sets, weighted volume (spec 6.7) and bodyweight reps; warm-ups excluded. */
+/**
+ * The summary of a session: recorded working sets, weighted volume (spec 6.7),
+ * bodyweight reps and cardio time and distance; warm-ups excluded.
+ */
 export function sessionStats(session: WorkoutSession): SessionStats {
   let volumeGrams = 0;
   let bodyweightReps = 0;
+  let cardioSeconds = 0;
+  let cardioDistanceM: number | null = null;
   for (const entry of session.exercises) {
     for (const set of entry.sets) {
       if (set.kind !== "working") continue;
       if (entry.recordMode === "bodyweight") bodyweightReps += set.reps ?? 0;
-      else volumeGrams += Math.round((setVolume(set, entry.sideMultiplier) ?? 0) * 1000);
+      else if (entry.recordMode === "cardio") {
+        cardioSeconds += set.durationSeconds ?? 0;
+        if (set.distanceM !== null) cardioDistanceM = (cardioDistanceM ?? 0) + set.distanceM;
+      } else volumeGrams += Math.round((setVolume(set, entry.sideMultiplier) ?? 0) * 1000);
     }
   }
-  return { exercises: session.exercises.length, workingSets: recordedWorkingSets(session), volumeKg: volumeGrams / 1000, bodyweightReps };
+  return { exercises: session.exercises.length, workingSets: recordedWorkingSets(session), volumeKg: volumeGrams / 1000, bodyweightReps, cardioSeconds, cardioDistanceM };
 }
 
-export type ParseProblem = "format" | "min" | "max" | "positive" | "precision" | "integer";
+/** `seconds`: past 59; `duration`: over 24 hours; `distancePrecision`: more than 2 decimals of a km. */
+export type ParseProblem = "format" | "min" | "max" | "positive" | "precision" | "integer" | "seconds" | "duration" | "distancePrecision";
 export type Parsed<T> = { ok: true; value: T } | { ok: false; problem: ParseProblem };
 
 /** Full-width digits and marks (Japanese IME) and a decimal comma read as ASCII. */
@@ -150,6 +180,97 @@ export function parseReps(text: string): Parsed<number | null> {
 
 export const numberText = (value: number | null): string => (value === null ? "" : String(value));
 
+/** A cardio entry's time as typed: minutes and seconds in two inputs (spec 6.2). */
+export type DurationDraft = { minutes: string; seconds: string };
+
+/** A whole number 0 or more from one part of the time; empty is 0. */
+function parseWhole(text: string): Parsed<number> {
+  const normalized = normalizeNumber(text);
+  if (normalized === "") return { ok: true, value: 0 };
+  if (!NUMBER.test(normalized)) return { ok: false, problem: "format" };
+  const value = Number(normalized);
+  if (value < 0) return { ok: false, problem: "min" };
+  if (!Number.isInteger(value)) return { ok: false, problem: "integer" };
+  return { ok: true, value };
+}
+
+/**
+ * The time of a cardio entry in seconds: both parts empty is "not entered"
+ * (`null`); an empty part counts as 0. Seconds stay below 60, and the total is
+ * more than 0 and at most 24 hours (the API's bounds, WK-3).
+ */
+export function parseDuration(draft: DurationDraft): Parsed<number | null> {
+  if (normalizeNumber(draft.minutes) === "" && normalizeNumber(draft.seconds) === "") return { ok: true, value: null };
+  const minutes = parseWhole(draft.minutes);
+  if (!minutes.ok) return minutes;
+  const seconds = parseWhole(draft.seconds);
+  if (!seconds.ok) return seconds;
+  if (seconds.value > 59) return { ok: false, problem: "seconds" };
+  const total = minutes.value * 60 + seconds.value;
+  if (total === 0) return { ok: false, problem: "positive" };
+  if (total > DURATION_MAX_SECONDS) return { ok: false, problem: "duration" };
+  return { ok: true, value: total };
+}
+
+/**
+ * The problem of each time input, for an error under the box that caused it
+ * (spec 13): a part that is not a whole number 0 or more, seconds past 59,
+ * and the total (0, or more than 24 hours) under the minutes.
+ */
+export function durationProblems(draft: DurationDraft): { minutes?: ParseProblem; seconds?: ParseProblem } {
+  const minutes = parseWhole(draft.minutes);
+  const seconds = parseWhole(draft.seconds);
+  const problems: { minutes?: ParseProblem; seconds?: ParseProblem } = {};
+  if (!minutes.ok) problems.minutes = minutes.problem;
+  if (!seconds.ok) problems.seconds = seconds.problem;
+  else if (seconds.value > 59) problems.seconds = "seconds";
+  if (problems.minutes === undefined && problems.seconds === undefined) {
+    const total = parseDuration(draft);
+    if (!total.ok) problems.minutes = total.problem;
+  }
+  return problems;
+}
+
+/** Whether two time inputs mean the same time ("5" and "05" seconds), else whether they read the same. */
+export function sameDuration(a: DurationDraft, b: DurationDraft): boolean {
+  const x = parseDuration(a);
+  const y = parseDuration(b);
+  if (x.ok && y.ok) return x.value === y.value;
+  return a.minutes === b.minutes && a.seconds === b.seconds;
+}
+
+/** A stored time as the two inputs show it: "30" and "05". */
+export function durationDraftOf(seconds: number | null): DurationDraft {
+  if (seconds === null) return { minutes: "", seconds: "" };
+  return { minutes: String(Math.floor(seconds / 60)), seconds: String(seconds % 60).padStart(2, "0") };
+}
+
+/**
+ * A distance input in km into metres: empty is "not entered" (`null`); more
+ * than 0, at most 1000 km, and at most 2 decimals (0.01 km = 10 m, spec 6.2).
+ */
+export function parseDistance(text: string): Parsed<number | null> {
+  const normalized = normalizeNumber(text);
+  if (normalized === "") return { ok: true, value: null };
+  if (!NUMBER.test(normalized)) return { ok: false, problem: "format" };
+  const km = Number(normalized);
+  if (km < 0) return { ok: false, problem: "min" };
+  if (km === 0) return { ok: false, problem: "positive" };
+  if (km > DISTANCE_MAX_KM) return { ok: false, problem: "max" };
+  const hundredths = Math.round(km * 100);
+  if (Math.abs(km * 100 - hundredths) > 1e-6) return { ok: false, problem: "distancePrecision" };
+  return { ok: true, value: hundredths * 10 };
+}
+
+/** Metres as the km input shows them: 5250 → "5.25". */
+export const distanceText = (metres: number | null): string => (metres === null ? "" : String(metres / 1000));
+
+/** Seconds per km, rounded to whole seconds; `null` without both a time and a distance (spec 6.2). */
+export function paceOf(durationSeconds: number | null, distanceM: number | null): number | null {
+  if (durationSeconds === null || distanceM === null || distanceM === 0) return null;
+  return Math.round((durationSeconds * 1000) / distanceM);
+}
+
 /** A bodyweight set's extra load: one mode at a time, so added and assistance weight can never both be entered (spec 6.2). */
 export type LoadMode = "none" | "added" | "assistance";
 export type LoadDraft = { mode: LoadMode; value: string };
@@ -173,6 +294,7 @@ export function loadBody(draft: LoadDraft): Parsed<{ addedWeightKg: number | nul
 
 /** The body of `POST .../sets` that copies one target set into the results (spec 6.5). */
 export function copyBody(target: TargetSet, recordMode: RecordMode): Record<string, unknown> {
+  if (recordMode === "cardio") return { kind: "working", durationSeconds: target.durationSeconds, distanceM: target.distanceM };
   if (recordMode === "bodyweight") {
     return { kind: "working", reps: target.reps, addedWeightKg: target.addedWeightKg, assistanceWeightKg: target.assistanceWeightKg };
   }

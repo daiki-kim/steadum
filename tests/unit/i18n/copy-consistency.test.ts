@@ -71,6 +71,7 @@ const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
   "settings/account-section.tsx logoutConfirmTitle": "notDelete",
   // The archive card of exercise, food, menu and template details (UI-4).
   "ui/archive-section.tsx title": "notDelete",
+  "workouts/session/cardio-row.tsx cardio.deleteTitle": DELETE("workouts.session.cardio.deleteTitle", "workouts.session.cardio.deleteBody", "workouts.session.set.deleteConfirm"),
   "workouts/session/exercise-card.tsx exercise.deleteTitle": DELETE("workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"),
   "workouts/session/session-screen.tsx emptyAsk.title": DELETE("workouts.session.emptyAsk.title", "workouts.session.emptyAsk.body", "workouts.session.emptyAsk.confirm", { ja: "セッションを削除", en: "Delete session" }),
   "workouts/session/session-screen.tsx remove.title": DELETE("workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"),

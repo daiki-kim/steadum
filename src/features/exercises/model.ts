@@ -7,36 +7,20 @@ import {
   EQUIPMENT,
   EXERCISE_CATEGORIES,
   EXERCISE_NAME_MAX,
-  RECORD_MODES,
   type Equipment,
-  type Exercise as CatalogExercise,
+  type Exercise,
   type ExerciseCategory,
   type MuscleTag,
   type RecordMode,
   type SideMultiplier,
 } from "@/shared/exercises";
 
-/**
- * The API has the cardio category and record format (WK-3), but these screens
- * have no labels or inputs for it yet (WK-4): they list, filter and edit the
- * strength formats only, and leave cardio exercises out.
- */
-export type ShownCategory = Exclude<ExerciseCategory, "cardio">;
-export type ShownRecordMode = Exclude<RecordMode, "cardio">;
-export const SHOWN_CATEGORIES = EXERCISE_CATEGORIES.filter((category): category is ShownCategory => category !== "cardio");
-export const SHOWN_RECORD_MODES = RECORD_MODES.filter((mode): mode is ShownRecordMode => mode !== "cardio");
-
-/** An exercise these screens show (see `ShownCategory`). */
-export type Exercise = CatalogExercise & { category: ShownCategory; recordMode: ShownRecordMode };
-
-export function isShown(exercise: CatalogExercise): exercise is Exercise {
-  return exercise.category !== "cardio" && exercise.recordMode !== "cardio";
-}
+export type { Exercise };
 
 export type ExerciseFilters = {
   /** Free text matched against the name (presets are English only, UX-2). */
   query: string;
-  category: ShownCategory | null;
+  category: ExerciseCategory | null;
   equipment: Equipment | null;
   /** Also list archived exercises. */
   archived: boolean;
@@ -82,7 +66,7 @@ export function hasNonLatinLetters(query: string): boolean {
   return /(?!\p{Script=Latin})\p{L}/u.test(query.normalize("NFKC"));
 }
 
-const isCategory = (value: string | null): value is ShownCategory => value !== null && (SHOWN_CATEGORIES as readonly string[]).includes(value);
+const isCategory = (value: string | null): value is ExerciseCategory => value !== null && (EXERCISE_CATEGORIES as readonly string[]).includes(value);
 const isEquipment = (value: string | null): value is Equipment => value !== null && (EQUIPMENT as readonly string[]).includes(value);
 
 /** Filters from the catalog URL (`?q=&category=&equipment=&archived=1`); unknown values are ignored. */
@@ -113,10 +97,10 @@ export function filtersToSearchParams(filters: ExerciseFilters): URLSearchParams
  */
 export type ExerciseDraft = {
   name: string;
-  category: ShownCategory | "";
+  category: ExerciseCategory | "";
   equipment: Equipment | "";
   muscleTags: MuscleTag[];
-  recordMode: ShownRecordMode;
+  recordMode: RecordMode;
   sideMultiplier: "1" | "2";
 };
 
@@ -131,6 +115,24 @@ export function draftFromExercise(exercise: Exercise): ExerciseDraft {
     recordMode: exercise.recordMode,
     sideMultiplier: String(exercise.sideMultiplier) as "1" | "2",
   };
+}
+
+/**
+ * The draft with another record format. Cardio has no sides (WK-3), so it
+ * sets the side multiplier back to 1; the form hides that input for cardio.
+ */
+export function withRecordMode(draft: ExerciseDraft, recordMode: RecordMode): ExerciseDraft {
+  return recordMode === "cardio" ? { ...draft, recordMode, sideMultiplier: "1" } : { ...draft, recordMode };
+}
+
+/**
+ * The draft with another category. Choosing 有酸素 also picks the cardio
+ * record format (the user can still change it) unless the exercise is in use,
+ * whose record format is fixed (spec 6.1).
+ */
+export function withCategory(draft: ExerciseDraft, category: ExerciseCategory | "", locked: boolean): ExerciseDraft {
+  const next = { ...draft, category };
+  return category === "cardio" && !locked ? withRecordMode(next, "cardio") : next;
 }
 
 /** Message keys (`exercises.form.errors.*`) by form field. */
@@ -164,7 +166,8 @@ export function toCreateBody(draft: ExerciseDraft): ExerciseBody {
     equipment: draft.equipment as Equipment,
     muscleTags: draft.muscleTags,
     recordMode: draft.recordMode,
-    sideMultiplier: Number(draft.sideMultiplier) as SideMultiplier,
+    // Cardio has one side whatever the draft says (the API refuses 2, WK-3).
+    sideMultiplier: draft.recordMode === "cardio" ? 1 : (Number(draft.sideMultiplier) as SideMultiplier),
   };
 }
 

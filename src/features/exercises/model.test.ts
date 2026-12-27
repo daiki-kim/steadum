@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Exercise as CatalogExercise } from "@/shared/exercises";
-
 import {
   draftFromExercise,
   EMPTY_DRAFT,
@@ -9,13 +7,12 @@ import {
   filtersFromSearchParams,
   filtersToSearchParams,
   hasNonLatinLetters,
-  isShown,
   NO_FILTERS,
-  SHOWN_CATEGORIES,
-  SHOWN_RECORD_MODES,
   toCreateBody,
   toUpdateBody,
   validateDraft,
+  withCategory,
+  withRecordMode,
   type Exercise,
   type ExerciseDraft,
 } from "./model";
@@ -44,21 +41,32 @@ const mine = exercise({ id: "4", name: "ＭＹプレス", common: false, equipme
 const archived = exercise({ id: "5", name: "古いカール", common: false, category: "arms", archived: true });
 const all = [bench, dbBench, pullUp, mine, archived];
 
-describe("cardio stays off these screens until WK-4 (WK-3)", () => {
-  const catalogRow = (overrides: Partial<CatalogExercise>): CatalogExercise => ({ ...bench, ...overrides });
+describe("cardio in the catalog (WK-4)", () => {
+  const running = exercise({ id: "6", name: "Running", category: "cardio", equipment: "other", recordMode: "cardio" });
 
-  it("shows strength exercises only: a cardio category or record format is left out", () => {
-    expect(isShown(catalogRow({}))).toBe(true);
-    expect(isShown(catalogRow({ recordMode: "bodyweight" }))).toBe(true);
-    expect(isShown(catalogRow({ category: "cardio", recordMode: "cardio" }))).toBe(false);
-    expect(isShown(catalogRow({ category: "cardio" }))).toBe(false);
-    expect(isShown(catalogRow({ recordMode: "cardio" }))).toBe(false);
+  it("lists and filters cardio exercises like any other, from the URL too", () => {
+    expect(filterExercises([...all, running], { ...NO_FILTERS, category: "cardio" }).map((e) => e.id)).toEqual([running.id]);
+    expect(filtersFromSearchParams(new URLSearchParams("category=cardio")).category).toBe("cardio");
   });
 
-  it("offers no cardio category or record format in the filters and the form", () => {
-    expect(SHOWN_CATEGORIES).toEqual(["chest", "back", "legs", "shoulders", "arms", "core", "other"]);
-    expect(SHOWN_RECORD_MODES).toEqual(["weighted", "bodyweight"]);
-    expect(filtersFromSearchParams(new URLSearchParams("category=cardio")).category).toBeNull();
+  it("choosing the cardio record format sets one side; the other formats keep the chosen side", () => {
+    const perSide: ExerciseDraft = { ...EMPTY_DRAFT, sideMultiplier: "2" };
+    expect(withRecordMode(perSide, "cardio")).toEqual({ ...perSide, recordMode: "cardio", sideMultiplier: "1" });
+    expect(withRecordMode(perSide, "bodyweight")).toEqual({ ...perSide, recordMode: "bodyweight" });
+  });
+
+  it("choosing the cardio category also picks the cardio record format, which the user can still change", () => {
+    const draft: ExerciseDraft = { ...EMPTY_DRAFT, sideMultiplier: "2" };
+    expect(withCategory(draft, "cardio", false)).toEqual({ ...draft, category: "cardio", recordMode: "cardio", sideMultiplier: "1" });
+    expect(withCategory(draft, "legs", false)).toEqual({ ...draft, category: "legs" });
+    // An exercise in use keeps its record format (spec 6.1): only the category changes.
+    expect(withCategory(draft, "cardio", true)).toEqual({ ...draft, category: "cardio" });
+  });
+
+  it("always sends one side for a cardio exercise, even from a draft that says two", () => {
+    const draft: ExerciseDraft = { name: "Rowing", category: "cardio", equipment: "machine", muscleTags: [], recordMode: "cardio", sideMultiplier: "2" };
+    expect(toCreateBody(draft)).toMatchObject({ recordMode: "cardio", sideMultiplier: 1 });
+    expect(toUpdateBody(draft, exercise({ common: false }))).toMatchObject({ recordMode: "cardio", sideMultiplier: 1 });
   });
 });
 

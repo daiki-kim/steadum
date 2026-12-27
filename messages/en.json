@@ -58,6 +58,7 @@
       "shoulders": "Shoulders",
       "arms": "Arms",
       "core": "Core",
+      "cardio": "Cardio",
       "other": "Other"
     },
     "equipment": {
@@ -72,11 +73,13 @@
     },
     "recordMode": {
       "weighted": "Weighted",
-      "bodyweight": "Bodyweight"
+      "bodyweight": "Bodyweight",
+      "cardio": "Cardio"
     },
     "recordModeHint": {
       "weighted": "Record weight and reps for each set.",
-      "bodyweight": "Record reps for each set, with optional added or assistance weight."
+      "bodyweight": "Record reps for each set, with optional added or assistance weight.",
+      "cardio": "Record the time of each entry, with an optional distance."
     },
     "side": {
       "1": "×1 Standard",

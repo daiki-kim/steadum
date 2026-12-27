@@ -131,6 +131,38 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
 }
 
 /**
+ * A signed-in owner in `locale` with a mixed session in progress on {@link DAY}
+ * (WK-4, spec 6.4): started from a template of Barbell Bench Press and Running,
+ * whose previous completed session three days before gives both targets; the
+ * bench has a working set and the run one entry with a time and a distance.
+ * Returns the in-progress session's id.
+ */
+export async function seedCardioSession(page: Page, context: BrowserContext, locale: Locale): Promise<{ sessionId: string }> {
+  await signIn(context);
+  if (locale === "en") await send(page, "patch", "/api/v1/profile", { version: 1, locale: "en" });
+  const bench = await exerciseId(page, "Barbell Bench Press");
+  const running = await exerciseId(page, "Running");
+  const template = await send<{ id: string }>(page, "post", "/api/v1/workout-templates", { name: locale === "en" ? "Bench and run" : "ベンチとラン", exerciseIds: [bench, running] });
+  const setsOf = (session: Session, index: number) => `/api/v1/workout-sessions/${session.id}/exercises/${session.exercises[index]!.id}/sets`;
+
+  const previous = await send<Session>(page, "post", "/api/v1/workout-sessions", { templateId: template.id });
+  await send(page, "post", setsOf(previous, 0), { kind: "working", weightKg: 60, reps: 8 });
+  await send(page, "post", setsOf(previous, 1), { durationSeconds: 1815, distanceM: 5250 });
+  await send(page, "post", setsOf(previous, 1), { durationSeconds: 300 });
+  const latest = (await (await page.request.get(`/api/v1/workout-sessions/${previous.id}`)).json()) as Session;
+  await send(page, "patch", `/api/v1/workout-sessions/${previous.id}`, { version: latest.version, status: "completed" });
+  await db()`
+    UPDATE workout_sessions SET started_at = ${at(addDays(DAY, -3), "07:00")}, ended_at = ${at(addDays(DAY, -3), "07:45")}
+    WHERE id = ${previous.id}`;
+
+  const current = await send<Session>(page, "post", "/api/v1/workout-sessions", { templateId: template.id });
+  await send(page, "post", setsOf(current, 0), { kind: "working", weightKg: 62.5, reps: 8 });
+  await send(page, "post", setsOf(current, 1), { durationSeconds: 1900, distanceM: 5500 });
+  await db()`UPDATE workout_sessions SET started_at = ${at(DAY, "18:40")} WHERE id = ${current.id}`;
+  return { sessionId: current.id };
+}
+
+/**
  * The consistency map counts up to the server's today, so its response is fixed to
  * 53 weeks ending on `today` ({@link DAY} unless given) with a steady pattern of records.
  */

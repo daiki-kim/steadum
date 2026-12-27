@@ -98,7 +98,8 @@ function CommonExerciseDetails({ exercise }: { exercise: Exercise }) {
     [t("form.category"), t(`category.${exercise.category}`)],
     [t("form.equipment"), t(`equipment.${exercise.equipment}`)],
     [t("form.recordMode"), t(`recordMode.${exercise.recordMode}`)],
-    [t("form.sideMultiplier"), t(`side.${exercise.sideMultiplier === 2 ? "2" : "1"}`)],
+    // Cardio has no sides (WK-3): no side multiplier row.
+    ...(exercise.recordMode === "cardio" ? [] : ([[t("form.sideMultiplier"), t(`side.${exercise.sideMultiplier === 2 ? "2" : "1"}`)]] as Array<[string, ReactNode]>)),
     [t("form.muscleTags"), exercise.muscleTags.map((tag) => t(`muscle.${tag as MuscleTag}`)).join("、") || "—"],
   ];
   return (
@@ -134,7 +135,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
       title={exercise ? exercise.name : t("detailTitle")}
       meta={exercise ? <ExerciseBadges exercise={exercise} /> : null}
       secondary={
-        exercise ? (
+        // A cardio exercise has no progress chart yet (WK-5).
+        exercise && exercise.recordMode !== "cardio" ? (
           <Link className="ui-button ui-button--secondary" href={exerciseProgressHref(exercise.id)}>
             {tp("progressLink")}
           </Link>

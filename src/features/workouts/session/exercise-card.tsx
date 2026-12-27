@@ -7,22 +7,25 @@ import { useEffect, useRef, useState } from "react";
 import { useMutationQueue } from "@/client/provider";
 import { useSaveAction } from "@/client/use-save-field";
 import { useExerciseCatalog } from "@/features/exercises";
+import type { RecordMode } from "@/shared/exercises";
 import { formatDay, toLocalDate } from "@/shared/time";
 import { Badge, Button } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
+import { cardioText } from "./cardio-row";
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
 import { copyBody, inputGuidance, moveId, SETS_PER_EXERCISE_MAX, type ExerciseTarget, type SessionExercise, type TargetSet, type WorkoutSession, type WorkoutSet } from "./model";
 import { entryPath, EXERCISES_INVALIDATES, SESSION_INVALIDATES, sessionKey, setsPath } from "./queries";
 import { SetRow, usePutSet } from "./set-row";
 import { useUserTimeZone } from "./time";
 
-/** "60 kg × 8 reps", "10 reps · added 5 kg": a target set in words. */
+/** "60 kg × 8 reps", "10 reps · added 5 kg", "30:00 · 5 km": a target set in words. */
 function useTargetText() {
   const t = useTranslations("workouts.session");
-  return (target: TargetSet, bodyweight: boolean) => {
+  return (target: TargetSet, recordMode: RecordMode) => {
+    if (recordMode === "cardio") return cardioText(target);
     const reps = target.reps === null ? "—" : `${target.reps} ${t("set.repsUnit")}`;
-    if (!bodyweight) return `${target.weightKg === null ? "—" : `${target.weightKg} kg`} × ${reps}`;
+    if (recordMode === "weighted") return `${target.weightKg === null ? "—" : `${target.weightKg} kg`} × ${reps}`;
     if (target.addedWeightKg !== null) return `${reps} · ${t("set.loadModes.added")} ${target.addedWeightKg} kg`;
     if (target.assistanceWeightKg !== null) return `${reps} · ${t("set.loadModes.assistance")} ${target.assistanceWeightKg} kg`;
     return reps;
@@ -46,7 +49,7 @@ function TargetRow({ session, entry, entryLabel, target, index }: { session: Wor
       <span className="wk-target__number" aria-hidden="true">
         {number}
       </span>
-      <span className="wk-target__value">{text(target, entry.recordMode === "bodyweight")}</span>
+      <span className="wk-target__value">{text(target, entry.recordMode)}</span>
       <Button variant="secondary" className="wk-target__copy" aria-label={t("targets.copy", { exercise: entryLabel, number })} busy={copy.state === "saving" || copy.state === "retrying"} onClick={copy.run}>
         {t("targets.copyShort")}
       </Button>
@@ -88,7 +91,7 @@ function Targets({ session, entry, entryLabel, target, loading }: { session: Wor
     <section className="wk-targets" aria-label={t("targets.title", { exercise: entryLabel })}>
       <div className="wk-targets__head">
         <h4 className="wk-subtitle">
-          {t("targets.heading")}
+          {entry.recordMode === "cardio" ? t("cardio.targetsHeading") : t("targets.heading")}
           {target?.source ? <span className="wk-targets__source">{t("targets.source", { date: formatDay(toLocalDate(new Date(target.source.startedAt), timeZone)) })}</span> : null}
         </h4>
         {sets.length > 1 ? (
@@ -146,10 +149,22 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
   useEffect(() => {
     latest.current = entry;
   });
+  // A cardio entry is one "記録" (entry), not a set (spec 6.2): the same actions in its words.
+  const cardio = entry.recordMode === "cardio";
+  const words = {
+    empty: cardio ? t("cardio.empty") : t("sets.empty"),
+    addShort: cardio ? t("cardio.addShort") : t("sets.addShort"),
+    add: cardio ? t("cardio.add", { exercise: label }) : t("sets.add", { exercise: label }),
+    addLabel: cardio ? t("cardio.addLabel", { exercise: label }) : t("sets.addLabel", { exercise: label }),
+    orderLabel: cardio ? t("cardio.orderLabel", { exercise: label }) : t("sets.orderLabel", { exercise: label }),
+    orderChanged: cardio ? t("cardio.orderChanged") : t("sets.orderChanged"),
+    limit: cardio ? t("cardio.limit", { max: SETS_PER_EXERCISE_MAX }) : t("sets.limit", { max: SETS_PER_EXERCISE_MAX }),
+    deleteBody: cardio ? t("cardio.deleteExerciseBody", { count: entry.sets.length }) : t("exercise.deleteBody", { count: entry.sets.length }),
+  };
 
   const add = useSaveAction({
     slot: slots.addSet(entry.id),
-    label: t("sets.addLabel", { exercise: label }),
+    label: words.addLabel,
     request: { method: "POST", path: setsPath(session.id, entry.id), body: {} },
     invalidates: SESSION_INVALIDATES,
     onSaved: (data) => {
@@ -161,7 +176,7 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
   const nextOrder = useRef<string[]>([]);
   const order = useSaveAction({
     slot: slots.setOrder(entry.id),
-    label: t("sets.orderLabel", { exercise: label }),
+    label: words.orderLabel,
     request: () => ({ method: "PATCH", path: entryPath(session.id, entry.id), body: { version: latest.current.version, setOrder: nextOrder.current } }),
     invalidates: SESSION_INVALIDATES,
     onSaved: (data) =>
@@ -208,6 +223,7 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
             </h3>
             <span className="ui-badges">
               {entry.recordMode === "bodyweight" ? <Badge>{t("exercise.bodyweight")}</Badge> : null}
+              {cardio ? <Badge>{t("cardio.badge")}</Badge> : null}
               {entry.sideMultiplier === 2 ? <Badge>{t("exercise.perSide")}</Badge> : null}
             </span>
           </div>
@@ -252,7 +268,7 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
             </p>
           ))}
           {entry.sets.length === 0 ? (
-            <p className="wk-muted">{showTargets && (target?.sets.length ?? 0) > 0 ? t("sets.emptyWithTarget") : t("sets.empty")}</p>
+            <p className="wk-muted">{showTargets && (target?.sets.length ?? 0) > 0 ? t("sets.emptyWithTarget") : words.empty}</p>
           ) : (
             <ol className="wk-set-list" aria-label={t("sets.title", { exercise: label })}>
               {entry.sets.map((set, setIndex) => (
@@ -262,30 +278,30 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
           )}
           {setsChanging && entry.sets.length > 1 ? <p className="ui-field__hint">{t("sets.waitPending")}</p> : null}
           {order.state !== "idle" && order.state !== "saved" && order.pageError === null ? (
-            <SaveStatus state={order.state} label={t("sets.orderLabel", { exercise: label })} reason={order.reason} onRetry={order.retry} onDiscard={order.discard} />
+            <SaveStatus state={order.state} label={words.orderLabel} reason={order.reason} onRetry={order.retry} onDiscard={order.discard} />
           ) : null}
           {order.conflict ? (
             <ConflictNotice
-              label={t("sets.orderLabel", { exercise: label })}
-              latest={t("sets.orderChanged")}
+              label={words.orderLabel}
+              latest={words.orderChanged}
               mine={t("sets.orderMine")}
               onUseLatest={order.conflict.useLatest}
               onKeepMine={order.conflict.keepMine ?? undefined}
             />
           ) : null}
           <div className="wk-results__add">
-            <Button variant="secondary" aria-label={t("sets.add", { exercise: label })} disabled={full} busy={add.state === "saving" || add.state === "retrying"} onClick={add.run}>
-              <span aria-hidden="true">+</span> {t("sets.addShort")}
+            <Button variant="secondary" aria-label={words.add} disabled={full} busy={add.state === "saving" || add.state === "retrying"} onClick={add.run}>
+              <span aria-hidden="true">+</span> {words.addShort}
             </Button>
-            {full ? <p className="ui-field__hint">{t("sets.limit", { max: SETS_PER_EXERCISE_MAX })}</p> : null}
-            {add.state !== "idle" && add.pageError === null ? <SaveStatus state={add.state} label={t("sets.addLabel", { exercise: label })} reason={add.reason} onRetry={add.retry} onDiscard={add.discard} /> : null}
+            {full ? <p className="ui-field__hint">{words.limit}</p> : null}
+            {add.state !== "idle" && add.pageError === null ? <SaveStatus state={add.state} label={words.addLabel} reason={add.reason} onRetry={add.retry} onDiscard={add.discard} /> : null}
           </div>
         </section>
 
         <ConfirmDialog
           open={remove.confirming}
           title={t("exercise.deleteTitle", { exercise: label })}
-          description={t("exercise.deleteBody", { count: entry.sets.length })}
+          description={words.deleteBody}
           confirmLabel={t("exercise.deleteConfirm")}
           onConfirm={remove.confirm}
           onCancel={remove.cancel}

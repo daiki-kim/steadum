@@ -8,7 +8,7 @@ import type { HistoryExercise, HistorySession } from "@/shared/workouts/progress
 import { roundKg } from "@/shared/workouts/progress";
 import { Button, EmptyState, List, ListRow, Loading, Unavailable } from "@/ui";
 
-import { useWorkoutFormat } from "./format";
+import { clockText, useWorkoutFormat } from "./format";
 import { useWorkoutHistory } from "./queries";
 import { workoutDayHref } from "./routes";
 
@@ -19,6 +19,17 @@ export type WorkoutHistoryListProps = {
   headingLevel?: 2 | 3;
 };
 
+/** "2 entries · 45:30 · 10.5 km": the recorded entries, their total time and their total distance when any has one. */
+function cardioAmount(exercise: HistoryExercise, t: ReturnType<typeof useTranslations<"workoutHistory">>, number: (value: number) => string): string {
+  return [
+    t("cardioEntries", { count: exercise.workingSets }),
+    clockText(exercise.totalDurationSeconds ?? 0),
+    exercise.totalDistanceM === null ? null : t("distance", { value: number(exercise.totalDistanceM / 1000) }),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+}
+
 function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
   const t = useTranslations("workoutHistory");
   const { number } = useWorkoutFormat();
@@ -26,20 +37,17 @@ function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
   const amount =
     exercise.workingSets === 0
       ? t("noWorkingSets")
-      : [
-          t("workingSets", { count: exercise.workingSets }),
-          // Cardio (WK-3) shows its entry count only until its time and distance get copy (WK-4).
-          exercise.recordMode === "weighted"
-            ? t("volume", { value: number(exercise.totalVolumeKg ?? 0) })
-            : exercise.recordMode === "bodyweight"
-              ? t("reps", { value: number(exercise.totalReps ?? 0) })
-              : null,
-        ]
-          .filter((part) => part !== null)
-          .join(" · ");
+      : exercise.recordMode === "cardio"
+        ? cardioAmount(exercise, t, number)
+        : [
+            t("workingSets", { count: exercise.workingSets }),
+            exercise.recordMode === "weighted" ? t("volume", { value: number(exercise.totalVolumeKg ?? 0) }) : t("reps", { value: number(exercise.totalReps ?? 0) }),
+          ].join(" · ");
+  // A cardio exercise has no progress chart yet (WK-5): its name is not a link to it.
+  const progress = exercise.exerciseId !== null && exercise.recordMode !== "cardio";
   return (
     <li className="wh-exercise">
-      {exercise.exerciseId ? (
+      {progress && exercise.exerciseId ? (
         <Link className="wh-exercise__name" href={exerciseProgressHref(exercise.exerciseId)} aria-label={t("progressLink", { name })}>
           {name}
         </Link>
