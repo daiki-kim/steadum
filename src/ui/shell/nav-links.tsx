@@ -5,20 +5,23 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { Icon } from "../icons";
-import { areaFromPathname, areaHref, navAreas } from "./nav";
+import { areaFromPathname, areaHref, navAreas, type NavArea } from "./nav";
 
 /**
  * The five area links; the current one is read from the URL and marked with `aria-current`.
  * The meals item is a meal area (UX-8): when current, its text and bar are the meal accent.
+ * `currentArea`: a screen outside the five areas that belongs to one (the admin screen
+ * under Settings) marks it `aria-current="true"` (inside the area, not its page).
  */
-export function NavLinks() {
+export function NavLinks({ currentArea }: { currentArea?: NavArea }) {
   const t = useTranslations("nav");
-  const active = areaFromPathname(usePathname() ?? "");
+  const fromUrl = areaFromPathname(usePathname() ?? "");
+  const current = (area: NavArea) => (fromUrl === area ? "page" : fromUrl === null && currentArea === area ? "true" : undefined);
   return (
     <ul className="ui-nav__list">
       {navAreas.map((area) => (
         <li key={area}>
-          <Link href={areaHref(area)} className={area === "meals" ? "ui-nav__link ui-area--meal" : "ui-nav__link"} aria-current={active === area ? "page" : undefined}>
+          <Link href={areaHref(area)} className={area === "meals" ? "ui-nav__link ui-area--meal" : "ui-nav__link"} aria-current={current(area)}>
             <Icon name={area} className="ui-nav__icon" />
             <span>{t(area)}</span>
           </Link>

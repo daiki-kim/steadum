@@ -18,12 +18,7 @@
     "revoke": "取り消す",
     "revokeLabel": "{name}の招待リンクを取り消す",
     "confirmTitle": "招待リンクを取り消しますか",
-    "confirmBody": "{name} · 期限 {expires}",
-    "revoking": "取り消しています…",
-    "revoked": "取り消しました",
-    "revokeFailed": "取り消せませんでした",
-    "revokeConflict": "使用済みか変更されたため取り消せませんでした",
-    "retry": "再試行"
+    "confirmBody": "{name} · 期限 {expires}"
   },
   "create": {
     "title": "招待リンクを発行",
@@ -32,7 +27,6 @@
     "emailInvalid": "メールアドレスの形式で入力してください",
     "submit": "発行する",
     "submitting": "発行しています…",
-    "failed": "発行できませんでした",
     "retry": "再試行",
     "anyAddress": "宛先指定なし",
     "target": "{name} · 期限 {expires}",

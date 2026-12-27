@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages, getTranslations } from "next-intl/server";
 
 import { AdminScreen } from "@/features/admin";
 
@@ -12,7 +13,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t("title")} | Steadum` };
 }
 
-/** `/admin` (spec 4.4, 12.1): invite links and the allowlist. */
-export default function AdminPage() {
-  return <AdminScreen />;
+/**
+ * `/admin` (spec 4.4, 12.1): invite links and the allowlist. The root layout
+ * leaves the admin screen's words out of every page's client catalog; only
+ * this page, which the gate shows to the admin alone, hands them over.
+ */
+export default async function AdminPage() {
+  return (
+    <NextIntlClientProvider messages={await getMessages()}>
+      <AdminScreen />
+    </NextIntlClientProvider>
+  );
 }

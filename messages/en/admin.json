@@ -18,12 +18,7 @@
     "revoke": "Revoke",
     "revokeLabel": "Revoke the invite link for {name}",
     "confirmTitle": "Revoke this invite link?",
-    "confirmBody": "{name} · Expires {expires}",
-    "revoking": "Revoking…",
-    "revoked": "Revoked",
-    "revokeFailed": "Could not revoke",
-    "revokeConflict": "Not revoked: it was used or changed elsewhere",
-    "retry": "Retry"
+    "confirmBody": "{name} · Expires {expires}"
   },
   "create": {
     "title": "Create invite link",
@@ -32,7 +27,6 @@
     "emailInvalid": "Enter a valid email address",
     "submit": "Create",
     "submitting": "Creating…",
-    "failed": "Could not create the link",
     "retry": "Retry",
     "anyAddress": "Any address",
     "target": "{name} · Expires {expires}",

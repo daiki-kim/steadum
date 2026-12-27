@@ -6,12 +6,14 @@ import { useId, useState, type FormEvent } from "react";
 
 import { ApiError, apiFetch } from "@/client/api";
 import { Button, Dialog, TextField } from "@/ui";
+import { SaveStatus } from "@/ui/save";
 
+import { leaveIfAccessLost, mayBeAccessLost } from "./access";
 import { useAdminDate } from "./format";
 import { INVITES_KEY, INVITES_PATH, inviteLink, type CreatedInvite, type Invite } from "./model";
 
 type CreateState =
-  | { phase: "form"; email: string; sending: boolean; error: "invalid" | "failed" | null }
+  | { phase: "form"; email: string; sending: boolean; error: "invalid" | "network" | "server" | null }
   | { phase: "created"; invite: Invite; link: string; copy: "idle" | "copied" | "failed" };
 
 const initial: CreateState = { phase: "form", email: "", sending: false, error: null };
@@ -49,8 +51,11 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
       onCreated(data.invite);
       setState({ phase: "created", invite: data.invite, link: inviteLink(window.location.origin, data.path), copy: "idle" });
     } catch (error) {
+      if (mayBeAccessLost(error) && (await leaveIfAccessLost())) return;
       const invalid = error instanceof ApiError && error.kind === "validation" && error.fields?.email !== undefined;
-      setState({ phase: "form", email, sending: false, error: invalid ? "invalid" : "failed" });
+      setState({ phase: "form", email, sending: false, error: invalid ? "invalid" : error instanceof ApiError && error.kind === "server" ? "server" : "network" });
+      // A create whose answer was lost may still have issued a link nobody saw: re-read the list so it shows up and can be revoked.
+      if (!invalid) void queryClient.invalidateQueries({ queryKey: INVITES_KEY });
     }
   };
 
@@ -94,19 +99,15 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
             onChange={(event) => setState({ ...state, email: event.target.value, error: state.error === "invalid" ? null : state.error })}
             error={state.error === "invalid" ? t("emailInvalid") : undefined}
           />
-          <div role="alert">
-            {state.error === "failed" ? (
-              <p className="ui-field__error admin-issue__failed">
-                {t("failed")}{" "}
-                <Button variant="ghost" onClick={() => void create()} disabled={state.sending}>
-                  {t("retry")}
-                </Button>
-              </p>
-            ) : null}
-          </div>
+          {/* The one way to try again is the submit button, which says so (no second retry). */}
+          <SaveStatus
+            state={state.error === "network" || state.error === "server" ? "networkError" : "idle"}
+            label={t("title")}
+            reason={state.error === "server" ? "server" : state.error === "network" ? "network" : undefined}
+          />
           <div className="admin-issue__actions">
             <Button type="submit" busy={state.sending}>
-              {state.sending ? t("submitting") : t("submit")}
+              {state.sending ? t("submitting") : state.error === "network" || state.error === "server" ? t("retry") : t("submit")}
             </Button>
           </div>
         </form>
@@ -115,10 +116,21 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
           <p className="admin-issue__target">{t("target", { name: state.invite.email ?? t("anyAddress"), expires: date(state.invite.expiresAt) })}</p>
           <TextField id={linkId} label={t("link")} readOnly value={state.link} onFocus={(event) => event.target.select()} />
           <p className="ui-field__hint">{t("shownOnce")}</p>
-          <p className="admin-issue__copy" role="status">
-            {state.copy === "copied" ? t("copied") : state.copy === "failed" ? t("copyFailed") : ""}
-          </p>
           <div className="admin-issue__actions">
+            {/* In the button row, so it takes no room while empty; mounted before any text goes in. */}
+            <p className="admin-issue__copy" role="status" data-state={state.copy}>
+              {state.copy === "copied" ? (
+                <>
+                  <span aria-hidden="true">✓ </span>
+                  {t("copied")}
+                </>
+              ) : state.copy === "failed" ? (
+                <>
+                  <span aria-hidden="true">! </span>
+                  {t("copyFailed")}
+                </>
+              ) : null}
+            </p>
             <Button variant="secondary" onClick={onClose}>
               {t("done")}
             </Button>

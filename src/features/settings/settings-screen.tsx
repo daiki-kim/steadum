@@ -2,9 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import { apiFetch } from "@/client/api";
-import { AdminEntry } from "@/features/admin";
 import { useRefusedChanges } from "@/client/use-save-field";
 import type { Profile, TimeZoneChoice } from "@/shared/profile";
 import { Card, Loading, Unavailable } from "@/ui";
@@ -34,8 +34,8 @@ export type SettingsScreenProps = {
   /** For the withdrawal's re-authentication (B-051): Google, or development login. */
   googleClientId?: string | null;
   devLogin?: boolean;
-  /** The signed-in account is the admin: the 管理 card (spec 12.1) links to the admin screen. */
-  admin?: boolean;
+  /** The 管理 card (spec 12.1), rendered by the server page for the admin only. */
+  adminEntry?: ReactNode;
 };
 
 function RefusedChanges() {
@@ -55,7 +55,7 @@ function RefusedChanges() {
  * follows the body card and recalculates from its fields as they save; export
  * and withdrawal (B-050/B-051) go after the account card.
  */
-export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false, admin = false }: SettingsScreenProps) {
+export function SettingsScreen({ timeZones, today, googleClientId = null, devLogin = false, adminEntry = null }: SettingsScreenProps) {
   const t = useTranslations();
   const profile = useQuery({
     queryKey: PROFILE_QUERY,
@@ -106,7 +106,7 @@ export function SettingsScreen({ timeZones, today, googleClientId = null, devLog
         <AccountSection />
         <ExportSection />
         <DeleteAccountSection googleClientId={googleClientId} devLogin={devLogin} />
-        {admin ? <AdminEntry /> : null}
+        {adminEntry}
       </div>
       <p className="settings-privacy">{t("settings.privacy")}</p>
     </>

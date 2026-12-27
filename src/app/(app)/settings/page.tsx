@@ -1,6 +1,7 @@
 import { getTimeZone, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 
+import { AdminEntry } from "@/features/admin/admin-entry";
 import { SettingsScreen } from "@/features/settings/settings-screen";
 import { devLoginEnabled, getPageSession, googleClientId, isAdminEmail } from "@/server/auth";
 import { timeZoneChoices } from "@/shared/profile";
@@ -20,7 +21,8 @@ export async function generateMetadata() {
 export default async function SettingsPage() {
   await connection();
   const today = todayIn(await getTimeZone());
-  // The 管理 entry is rendered for the admin only (spec 4.4, 12.1): no one else's page carries it.
+  // The 管理 entry is rendered here, on the server, for the admin only (spec 4.4, 12.1): no one else's
+  // page, payload or script carries it (it is imported from its file, not the feature's index).
   const session = await getPageSession();
   const admin = session.state === "active" && isAdminEmail(session.email);
   return (
@@ -30,7 +32,7 @@ export default async function SettingsPage() {
       // Read per request, like the login screen (B-070): the withdrawal re-authenticates with them.
       googleClientId={googleClientId() ?? null}
       devLogin={devLoginEnabled()}
-      admin={admin}
+      adminEntry={admin ? <AdminEntry /> : null}
     />
   );
 }

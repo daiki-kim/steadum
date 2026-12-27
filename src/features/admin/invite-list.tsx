@@ -2,19 +2,28 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, apiFetch, newIdempotencyKey } from "@/client/api";
-import { Badge, Button, List, ListRow, type BadgeTone } from "@/ui";
-import { ConfirmDialog } from "@/ui/save";
+import type { SaveState } from "@/client/save-state";
+import { Badge, Button, List, ListRow } from "@/ui";
+import { ConfirmDialog, SaveStatus, type SaveFailureReason } from "@/ui/save";
 
+import { leaveIfAccessLost, mayBeAccessLost } from "./access";
 import { useAdminDate } from "./format";
-import { INVITES_KEY, invitePath, type Invite, type InviteStatus } from "./model";
+import { INVITES_KEY, invitePath, type Invite } from "./model";
 
-const BADGE_TONE: Record<InviteStatus, BadgeTone | undefined> = { active: "accent", used: undefined, expired: "archived", revoked: "archived" };
+/**
+ * A revoke in this tab. `key` is kept for the retry, so the server can tell it
+ * is the same request. Once it has landed nothing is left to say: the badge
+ * shows the invite revoked (`done`).
+ */
+type Revoke =
+  | { phase: "idle" | "done" | "conflict" }
+  | { phase: "pending"; key: string; version: number }
+  | { phase: "failed"; key: string; version: number; reason: SaveFailureReason };
 
-/** A revoke in this tab: `key` is kept for a retry, so the server can tell it is the same request. */
-type Revoke = { phase: "idle" } | { phase: "pending" | "failed"; key: string; version: number } | { phase: "done" | "conflict" };
+const STATE: Record<Revoke["phase"], SaveState> = { idle: "idle", done: "idle", pending: "saving", failed: "networkError", conflict: "conflict" };
 
 function isInvite(value: unknown): value is Invite {
   return typeof value === "object" && value !== null && typeof (value as Invite).id === "string" && typeof (value as Invite).status === "string";
@@ -26,7 +35,6 @@ function InviteRow({ invite, entered }: { invite: Invite; entered: boolean }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [revoke, setRevoke] = useState<Revoke>({ phase: "idle" });
-  const statusRef = useRef<HTMLParagraphElement>(null);
   const name = invite.email ?? t("anyAddress");
 
   const replace = (next: Invite) => queryClient.setQueryData<Invite[]>(INVITES_KEY, (list) => list?.map((item) => (item.id === next.id ? next : item)));
@@ -38,40 +46,35 @@ function InviteRow({ invite, entered }: { invite: Invite; entered: boolean }) {
       replace(data);
       setRevoke({ phase: "done" });
     } catch (error) {
-      if (!(error instanceof ApiError && (error.kind === "version_conflict" || error.kind === "conflict" || error.kind === "not_found"))) {
-        setRevoke({ phase: "failed", key, version });
+      if (mayBeAccessLost(error) && (await leaveIfAccessLost())) return;
+      if (error instanceof ApiError && (error.kind === "version_conflict" || error.kind === "conflict" || error.kind === "not_found")) {
+        // Used or changed meanwhile, or gone with the account that used it: show what the server holds now.
+        if (isInvite(error.current)) replace(error.current);
+        setRevoke({ phase: "conflict" });
+      } else {
+        setRevoke({ phase: "failed", key, version, reason: error instanceof ApiError && error.kind === "server" ? "server" : "network" });
         return;
       }
-      // Used, revoked or changed meanwhile (lessons: a refused one-time operation re-reads its target).
-      if (isInvite(error.current)) replace(error.current);
-      setRevoke({ phase: "conflict" });
     }
     void queryClient.invalidateQueries({ queryKey: INVITES_KEY });
   };
 
-  // The revoke button is gone once the revoke has an outcome: focus goes to the line that says what happened.
-  const settled = revoke.phase === "done" || revoke.phase === "conflict" || revoke.phase === "failed";
+  // The revoke button goes away with each outcome: focus goes to the row (its badge says what happened),
+  // or to the retry of a revoke that got no answer.
   useEffect(() => {
-    if (settled) statusRef.current?.focus();
-  }, [settled]);
-
-  const message =
-    revoke.phase === "pending"
-      ? t("revoking")
-      : revoke.phase === "done"
-        ? t("revoked")
-        : revoke.phase === "conflict"
-          ? t("revokeConflict")
-          : revoke.phase === "failed"
-            ? t("revokeFailed")
-            : "";
+    if (revoke.phase !== "done" && revoke.phase !== "conflict" && revoke.phase !== "failed") return;
+    const row = document.querySelector<HTMLElement>(`[data-invite-id="${invite.id}"]`);
+    const target = revoke.phase === "failed" ? row?.querySelector<HTMLElement>(".ui-save-status__action") : row;
+    target?.focus();
+  }, [revoke.phase, invite.id]);
 
   return (
     <ListRow
       data-invite-id={invite.id}
+      tabIndex={-1}
       title={name}
       meta={t("dates", { created: date(invite.createdAt), expires: date(invite.expiresAt) })}
-      badges={<Badge tone={BADGE_TONE[invite.status]}>{t(`status.${invite.status}`)}</Badge>}
+      badges={<Badge tone={invite.status === "active" ? "accent" : undefined}>{t(`status.${invite.status}`)}</Badge>}
       entered={entered}
       actions={
         invite.status === "active" && revoke.phase !== "failed" ? (
@@ -81,17 +84,12 @@ function InviteRow({ invite, entered }: { invite: Invite; entered: boolean }) {
         ) : undefined
       }
       status={
-        <>
-          {/* data-state="idle" lets the shared row close the empty slot up (src/ui list-row styles). */}
-          <p className="admin-invite__status" role="status" tabIndex={-1} ref={statusRef} data-state={revoke.phase}>
-            {message}
-          </p>
-          {revoke.phase === "failed" ? (
-            <Button variant="secondary" onClick={() => void send(revoke.key, revoke.version)}>
-              {t("retry")}
-            </Button>
-          ) : null}
-        </>
+        <SaveStatus
+          state={STATE[revoke.phase]}
+          label={name}
+          reason={revoke.phase === "failed" ? revoke.reason : undefined}
+          onRetry={revoke.phase === "failed" ? () => void send(revoke.key, revoke.version) : undefined}
+        />
       }
     >
       <ConfirmDialog

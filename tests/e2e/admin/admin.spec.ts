@@ -5,7 +5,7 @@ import postgres from "postgres";
 
 import { adminUrl } from "../../support/test-database";
 import { expect, test } from "../fixtures";
-import { allowlist, expireSessions, sessionCookieFor, signIn } from "../support/login";
+import { allowlist, expireSessions, sessionCookieFor, signIn, signInAgain } from "../support/login";
 
 /**
  * The admin screen (INV-3, spec 4.4 and 12.1) against the production build:
@@ -70,6 +70,31 @@ async function appearance(page: Page, path: string) {
   };
 }
 
+/** The HTML and every script a screen loads (from a cold cache), once `ready` shows. */
+async function whatLoads(page: Page, path: string, ready: Locator) {
+  const scripts: Promise<{ url: string; body: string }>[] = [];
+  const listener = (response: import("@playwright/test").Response) => {
+    if (response.request().resourceType() === "script") scripts.push(response.text().then((body) => ({ url: response.url(), body })));
+  };
+  page.on("response", listener);
+  await page.goto(path);
+  await expect(ready).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  page.off("response", listener);
+  return { html: await (await page.request.get(path)).text(), scripts: await Promise.all(scripts) };
+}
+
+/** What of the admin screen a loaded page carries: its address, its API, its words. */
+function leaks({ html, scripts }: { html: string; scripts: { url: string; body: string }[] }): string[] {
+  const needles = ["/api/v1/admin", "/admin", "招待リンクと許可リスト", "招待リンクを発行"];
+  const found: string[] = [];
+  for (const needle of needles) {
+    if (html.includes(needle)) found.push(`html: ${needle}`);
+    for (const script of scripts) if (script.body.includes(needle)) found.push(`script ${new URL(script.url).pathname}: ${needle}`);
+  }
+  return found;
+}
+
 test.describe("who can reach the admin screen (spec 4.4)", () => {
   test("the admin opens it from the 管理 card in Settings", async ({ page, context }) => {
     await signIn(context);
@@ -81,21 +106,31 @@ test.describe("who can reach the admin screen (spec 4.4)", () => {
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("管理");
     await expect(page).toHaveTitle("管理 | Steadum");
-    // Inside the app frame, with the way back to Settings.
-    await expect(page.getByRole("navigation", { name: "メインナビゲーション" }).first()).toBeVisible();
+    // Inside the app frame under Settings (marked current, not as its page), with the way back to it.
+    for (const nav of await page.getByRole("navigation", { name: "メインナビゲーション" }).all()) {
+      await expect(nav.locator("a[aria-current]")).toHaveText("設定");
+      await expect(nav.locator("a[aria-current]")).toHaveAttribute("aria-current", "true");
+    }
     await page.getByRole("link", { name: "設定へ戻る" }).click();
     await expect(page).toHaveURL(/\/settings$/);
   });
 
-  test("Settings shows a signed-in account that is not the admin no admin entry, in the page or its HTML", async ({ page, context }) => {
+  test("Settings shows a signed-in account that is not the admin no admin entry, in the page, its HTML or any script it loads", async ({ page, context }) => {
     await signInMember(context);
-    await page.goto("/settings");
-    // The cards are drawn (the account card has the address) before the absence is checked.
-    await expect(page.getByTestId("google-account")).toBeVisible();
+    const loaded = await whatLoads(page, "/settings", page.getByTestId("google-account"));
     await expect(page.locator("#main").getByRole("region", { name: "管理" })).toHaveCount(0);
     await expect(page.locator('#main a[href="/admin"]')).toHaveCount(0);
-    // Nor does the server's HTML (the catalog of every screen's copy goes to every page, so only the address is checked).
-    expect(await (await page.request.get("/settings")).text()).not.toContain('"/admin"');
+    expect(loaded.scripts.length).toBeGreaterThan(3);
+    expect(leaks(loaded)).toEqual([]);
+  });
+
+  test("the leak check finds the admin screen where it is: the admin's own /admin and Settings", async ({ page, context }) => {
+    await signIn(context);
+    const settings = await whatLoads(page, "/settings", page.getByRole("region", { name: "管理" }));
+    expect(leaks(settings)).toContain("html: /admin");
+    expect(leaks(settings)).toContain("html: 招待リンクと許可リスト");
+    const admin = await whatLoads(page, "/admin", page.getByRole("region", { name: "許可リスト" }));
+    expect(leaks(admin).some((found) => found.startsWith("script") && found.endsWith("/api/v1/admin"))).toBe(true);
   });
 
   test("a signed-in account that is not the admin gets for /admin exactly what an unknown address gets", async ({ page, context }) => {
@@ -157,7 +192,8 @@ test.describe("invite links", () => {
     expect(await link.inputValue()).toBe(`${process.env.E2E_BASE_URL}${path}`);
     await expect(shown.getByText("このリンクは今だけ表示されます")).toBeVisible();
     await shown.getByRole("button", { name: "コピー" }).click();
-    await expect(shown.getByRole("status")).toHaveText("コピーしました");
+    await expect(shown.getByRole("status")).toHaveText("✓ コピーしました");
+    await expect(shown.getByRole("status")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue());
 
     await shown.getByRole("button", { name: "完了" }).click();
@@ -207,20 +243,55 @@ test.describe("invite links", () => {
     await expect(row.getByText("有効", { exact: true })).toBeVisible();
   });
 
-  test("a create that gets no answer keeps the address and is retried from the same dialog", async ({ page, context }) => {
+  test("a create whose answer is lost keeps the address, lists the link it may have issued, and is retried from the one button", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/admin");
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
     const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
     const email = uniqueEmail("retry");
     await dialog.getByLabel("メールアドレス(任意)").fill(email);
-    await page.route("**/api/v1/admin/invites", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.fallback()));
+    // The server issues the link; its answer never arrives.
+    await page.route("**/api/v1/admin/invites", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await route.fetch();
+      await route.abort("internetdisconnected");
+    });
     await dialog.getByRole("button", { name: "発行する" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("発行できませんでした");
+    const status = dialog.locator(".ui-save-status");
+    await expect(status).toHaveAttribute("data-state", "networkError");
+    await expect(status).toContainText("⚠");
+    await expect(status).toBeVisible();
     await expect(dialog.getByLabel("メールアドレス(任意)")).toHaveValue(email);
+    // One way to try again: the submit button, which says so.
+    await expect(dialog.getByRole("button", { name: "再試行" })).toHaveCount(1);
+    await expect(dialog.getByRole("button", { name: "発行する" })).toHaveCount(0);
+    // The link the lost answer carried is listed, so it can be revoked.
+    await expect(invitesCard(page).getByRole("listitem").filter({ hasText: email })).toHaveCount(1);
     await page.unroute("**/api/v1/admin/invites");
     await dialog.getByRole("button", { name: "再試行" }).click();
     await expect(page.getByRole("dialog", { name: "招待リンクを発行しました" }).getByLabel("招待リンク", { exact: true })).toHaveValue(INVITE_LINK);
+  });
+
+  test("after the session expired, a create or a revoke goes to the login screen asking to sign in again", async ({ page, context }) => {
+    const admin = await signIn(context);
+    const email = uniqueEmail("expiry");
+    const invite = await issueInvite(page, email);
+    await page.goto("/admin");
+    await expect(inviteRow(page, invite.id)).toBeVisible();
+    await expireSessions(admin.userId);
+    await inviteRow(page, invite.id).getByRole("button", { name: `${email}の招待リンクを取り消す` }).click();
+    await page.getByRole("dialog", { name: "招待リンクを取り消しますか" }).getByRole("button", { name: "取り消す" }).click();
+    await expect(page).toHaveURL(/\/login\?reason=expired$/);
+    const [row] = await sql<{ revoked_at: Date | null }[]>`SELECT revoked_at FROM invites WHERE id = ${invite.id}`;
+    expect(row!.revoked_at).toBeNull();
+
+    await signInAgain(context, admin.userId, admin.email);
+    await page.goto("/admin");
+    await expect(inviteRow(page, invite.id)).toBeVisible();
+    await expireSessions(admin.userId);
+    await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
+    await page.getByRole("dialog", { name: "招待リンクを発行" }).getByRole("button", { name: "発行する" }).click();
+    await expect(page).toHaveURL(/\/login\?reason=expired$/);
   });
 
   test("a copy the browser refuses says so and selects the link for copying by hand", async ({ page, context }) => {
@@ -235,7 +306,7 @@ test.describe("invite links", () => {
     const link = shown.getByLabel("招待リンク", { exact: true });
     await expect(link).toHaveValue(INVITE_LINK);
     await shown.getByRole("button", { name: "コピー" }).click();
-    await expect(shown.getByRole("status")).toHaveText("コピーできませんでした(リンクを選択してコピーしてください)");
+    await expect(shown.getByRole("status")).toHaveText("! コピーできませんでした(リンクを選択してコピーしてください)");
     await expect(link).toBeFocused();
     const selected = await link.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0));
     expect(selected).toBe(await link.inputValue());
@@ -262,11 +333,14 @@ test.describe("invite links", () => {
     await revoke.click();
     confirm = page.getByRole("dialog", { name: "招待リンクを取り消しますか" });
     await confirm.getByRole("button", { name: "取り消す" }).click();
-    await expect(row.getByText("取り消し済み", { exact: true })).toBeVisible();
-    await expect(row.getByRole("status")).toHaveText("取り消しました");
+    await expect(row.locator(".ui-badge")).toHaveText("取り消し済み");
+    await expect(row.locator(".ui-badge")).toBeVisible();
+    // The badge says it; no second line repeats it.
+    await expect(row.locator(".ui-save-status")).toHaveAttribute("data-state", "idle");
+    await expect(row.locator(".ui-save-status")).toHaveText("");
     await expect(row.getByRole("button", { name: /取り消す/ })).toHaveCount(0);
-    // The revoke button is gone: focus is on the row's state line, not lost to <body>.
-    await expect(row.getByRole("status")).toBeFocused();
+    // The revoke button is gone: focus is on the row (read with its badge), not lost to <body>.
+    await expect(row).toBeFocused();
     const [after] = await sql<{ revoked_at: Date | null; version: number }[]>`SELECT revoked_at, version FROM invites WHERE id = ${invite.id}`;
     expect(after!.revoked_at).not.toBeNull();
     expect(after!.version).toBe(invite.version + 1);
@@ -288,8 +362,11 @@ test.describe("invite links", () => {
 
     await row.getByRole("button", { name: `${email}の招待リンクを取り消す` }).click();
     await page.getByRole("dialog", { name: "招待リンクを取り消しますか" }).getByRole("button", { name: "取り消す" }).click();
-    await expect(row.getByRole("status")).toHaveText("使用済みか変更されたため取り消せませんでした");
-    await expect(row.getByText("使用済み", { exact: true })).toBeVisible();
+    const status = row.locator(".ui-save-status");
+    await expect(status).toHaveAttribute("data-state", "conflict");
+    await expect(status).toHaveText("⇄ほかの操作で更新されています");
+    await expect(row.locator(".ui-badge")).toHaveText("使用済み");
+    await expect(row).toBeFocused();
     await expect(row.getByRole("button", { name: /取り消す/ })).toHaveCount(0);
     const [after] = await sql<{ revoked_at: Date | null }[]>`SELECT revoked_at FROM invites WHERE id = ${invite.id}`;
     expect(after!.revoked_at).toBeNull();
@@ -308,10 +385,16 @@ test.describe("invite links", () => {
     });
     await row.getByRole("button", { name: `${email}の招待リンクを取り消す` }).click();
     await page.getByRole("dialog", { name: "招待リンクを取り消しますか" }).getByRole("button", { name: "取り消す" }).click();
-    await expect(row.getByRole("status")).toHaveText("取り消せませんでした");
-    await expect(row.getByText("有効", { exact: true })).toBeVisible();
-    await row.getByRole("button", { name: "再試行" }).click();
-    await expect(row.getByText("取り消し済み", { exact: true })).toBeVisible();
+    const status = row.locator(".ui-save-status");
+    await expect(status).toHaveAttribute("data-state", "networkError");
+    await expect(status).toContainText("⚠");
+    await expect(row.locator(".ui-badge")).toHaveText("有効");
+    // The one action is the retry in the state line, and it has the focus.
+    const retry = status.getByRole("button", { name: `${email}を再試行` });
+    await expect(retry).toBeFocused();
+    await expect(row.getByRole("button")).toHaveCount(1);
+    await retry.click();
+    await expect(row.locator(".ui-badge")).toHaveText("取り消し済み");
     // The retry is the same request: the same Idempotency-Key.
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
@@ -344,6 +427,25 @@ test.describe("the allowlist", () => {
     await expect(row).toHaveText(`${email}登録 2026/03/04`);
     await expect(row.getByRole("button")).toHaveCount(0);
     await expect(row.getByRole("link")).toHaveCount(0);
+  });
+});
+
+test.describe("dates in the admin's time zone, not the browser's", () => {
+  test.use({ timezoneId: "Pacific/Pago_Pago" });
+
+  test("a registration just after midnight in the profile's zone shows that zone's date", async ({ page, context }) => {
+    const admin = await signIn(context);
+    await sql`UPDATE profiles SET timezone = 'Pacific/Kiritimati' WHERE owner_id = ${admin.userId}`;
+    const memberContext = await page.context().browser()!.newContext();
+    const email = uniqueEmail("zone");
+    const member = await signIn(memberContext, { email });
+    await memberContext.close();
+    await allowlist(member.userId, email);
+    // 00:30 on 4 March in Kiritimati (UTC+14); still 3 March in UTC and in the browser's Pago Pago (UTC-11).
+    await sql`UPDATE allowed_accounts SET created_at = '2026-03-03T10:30:00Z' WHERE owner_id = ${member.userId}`;
+    await page.goto("/admin");
+    const row = page.getByRole("region", { name: "許可リスト" }).getByRole("listitem").filter({ hasText: email });
+    await expect(row.locator(".ui-list-row__meta")).toHaveText("登録 2026/03/04");
   });
 });
 
@@ -397,7 +499,6 @@ test.describe("English", () => {
     await row.getByRole("button", { name: `Revoke the invite link for ${email}` }).click();
     await page.getByRole("dialog", { name: "Revoke this invite link?" }).getByRole("button", { name: "Revoke" }).click();
     await expect(row.locator(".ui-badge")).toHaveText("Revoked");
-    await expect(row.getByRole("status")).toHaveText("Revoked");
     await page.getByRole("button", { name: "Create invite link" }).first().click();
     await page.getByRole("dialog", { name: "Create invite link" }).getByRole("button", { name: "Create" }).click();
     const shown = page.getByRole("dialog", { name: "Invite link created" });
