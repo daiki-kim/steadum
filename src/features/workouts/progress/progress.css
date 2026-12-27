@@ -133,6 +133,8 @@
 .wp-summary {
   margin: 12px 0 0;
   font-size: 0.9375rem;
+  /* Japanese breaks at the spaces and brackets only, never inside 最大 or 日分 (FIX-20). */
+  word-break: keep-all;
 }
 
 .wp-table {

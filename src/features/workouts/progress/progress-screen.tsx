@@ -27,7 +27,10 @@ export type ExerciseProgressScreenProps = {
 /** Minutes (as the chart holds time and pace) as whole seconds. */
 const minutesToSeconds = (minutes: number) => Math.round(minutes * 60);
 
-/** A value of the chart in its unit: "1,280 kg", "16 回", "30:15", "5.25 km", "5:46 /km". */
+/**
+ * A value of the chart in its unit: "1,280 kg", "16 回", "30:15", "5.25 km", "5:46 /km".
+ * The messages join figure and unit with a no-break space, so a wrapped summary never splits them (FIX-20).
+ */
 function useValueFormat() {
   const t = useTranslations("workoutProgress");
   const { number } = useWorkoutFormat();

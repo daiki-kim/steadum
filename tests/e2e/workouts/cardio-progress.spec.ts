@@ -139,7 +139,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     // The value axis reads as clocks: 0 to 100 minutes.
     await expect(chart(page).locator(".wp-chart__tick")).toHaveText(["0:00", "50:00", "1:40:00"]);
     await expect(dot(page, dayA)).toHaveAttribute("style", /bottom: 60\.25%/);
-    await expect(page.getByTestId("progress-summary")).toContainText(/3 日分 · 最新 15:00(.+)· 最大 1:00:15(.+)/);
+    await expect(page.getByTestId("progress-summary")).toContainText(/3\s日分\s· 最新 15:00(.+)· 最大 1:00:15(.+)/);
 
     // The numbers, newest first, with each day's link.
     await page.getByText("数値で見る(3 日)").click();
@@ -164,7 +164,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     await expect(dot(page, old)).toHaveAttribute("title", /: 5:00\s\/km$/);
     // Minutes per km on a clock axis; the best pace is the lowest one.
     await expect(chart(page).locator(".wp-chart__tick")).toHaveText(["0:00", "5:00", "10:00"]);
-    await expect(page.getByTestId("progress-summary")).toContainText(/2 日分 · 最新 5:26\s\/km(.+)· 最速 5:00\s\/km(.+)/);
+    await expect(page.getByTestId("progress-summary")).toContainText(/2\s日分\s· 最新 5:26\s\/km(.+)· 最速 5:00\s\/km(.+)/);
 
     // The period: 30 days leaves out the run 40 days back, and keeps the chosen value.
     await page.getByRole("radio", { name: "30日" }).click();
