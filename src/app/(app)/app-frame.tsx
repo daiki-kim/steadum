@@ -13,6 +13,7 @@ import { readOnboarding } from "@/server/onboarding";
 import type { OnboardingView } from "@/shared/onboarding";
 import { timeZoneChoices } from "@/shared/profile";
 import { todayIn } from "@/shared/time";
+import { FrameNoticeProvider } from "@/ui";
 import { AppShell } from "@/ui/shell/app-shell";
 import type { NavArea } from "@/ui/shell/nav";
 import { ToastProvider } from "@/ui/toast";
@@ -40,8 +41,9 @@ import { SessionUnavailable } from "./session-unavailable";
  *
  * First-run onboarding (spec 4.5, ONB-2): the user's stored state is read on
  * every load. While the intro is pending it is shown in place of the app
- * (`OnboardingGate`), and each area shows its first-visit hint above the
- * screen until it is dismissed (`AreaHint`).
+ * (`OnboardingGate`), and each area shows its first-visit hint in the
+ * screen's notices, under its title row, until it is dismissed (`AreaHint`
+ * through `FrameNoticeProvider`).
  */
 export async function AppFrame({ children, currentArea }: { children: ReactNode; currentArea?: NavArea }) {
   const session = await getPageSession();
@@ -62,8 +64,7 @@ export async function AppFrame({ children, currentArea }: { children: ReactNode;
         <OnboardingGate view={onboarding} intro={intro}>
           <AppShell currentArea={currentArea}>
             <UnsentChangesIndicator />
-            <AreaHint />
-            {children}
+            <FrameNoticeProvider notice={<AreaHint />}>{children}</FrameNoticeProvider>
           </AppShell>
         </OnboardingGate>
       </ToastProvider>

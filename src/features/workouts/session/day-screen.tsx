@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { dayNavigation } from "@/shared/time";
-import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
+import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, FrameNotices, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { START_SLOT, useJobs } from "./jobs";
@@ -82,6 +82,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
         <h1 className="ui-page-title wk-title">{t("title")}</h1>
         {/* The Meals form of the day navigation (UX-11); `/workouts` is today's own URL. */}
         <DayNav date={date} previous={nav.previous} next={nav.next} isToday={isToday} href={workoutDayHref} todayHref={isToday ? null : WORKOUTS_HREF} />
+        <FrameNotices />
       </div>
       {/* As the adds of the Meals day: on a PC right below the day navigation, right-aligned (a taller button beside
           the heading would push the navigation down from where Meals has it); on a phone fixed at the bottom. */}

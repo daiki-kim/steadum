@@ -41,8 +41,14 @@ async function rowOf(owner: string) {
   return row;
 }
 
-const endIntro = (owner: string, body: unknown, key = randomUUID()) =>
-  call(routes.intro.POST, "/api/v1/onboarding/intro", { method: "POST", owner, key, body });
+/** Ends the intro; a body without a `round` is sent for the round the caller is shown now, as the gate does. */
+const endIntro = async (owner: string, body: Record<string, unknown>, key = randomUUID()) =>
+  call(routes.intro.POST, "/api/v1/onboarding/intro", {
+    method: "POST",
+    owner,
+    key,
+    body: "round" in body ? body : { ...body, round: (await readOnboarding(db, owner)).round },
+  });
 const dismiss = (owner: string, body: unknown, key = randomUUID()) =>
   call(routes.hints.POST, "/api/v1/onboarding/hints", { method: "POST", owner, key, body });
 const replay = (owner: string, key = randomUUID()) => call(routes.replay.POST, "/api/v1/onboarding/replay", { method: "POST", owner, key });
@@ -98,6 +104,31 @@ describe("POST /api/v1/onboarding/intro", () => {
       expect(response.json).toMatchObject({ error: { code: "validation_failed", fields: { outcome: expect.any(String) } } });
     }
     expect((await rowOf(owner))?.intro).toBe("pending");
+  });
+
+  it("ignores an ending sent for an earlier round: the replayed intro stays pending", async () => {
+    const owner = await signedUp();
+    const shown = (await readOnboarding(db, owner)).round;
+    // A replay on another device starts a new round before an offline skip of the first one arrives.
+    await replay(owner);
+    const fresh = await readOnboarding(db, owner);
+
+    const response = await endIntro(owner, { outcome: "skipped", round: shown });
+
+    expect(response.status, response.text).toBe(200);
+    expect(response.json).toEqual(fresh);
+    expect(await rowOf(owner)).toMatchObject({ intro: "pending" });
+    expect((await endIntro(owner, { outcome: "skipped", round: fresh.round })).json).toMatchObject({ introPending: false });
+  });
+
+  it("refuses an ending without the round it was shown for", async () => {
+    const owner = await signedUp();
+    for (const round of [undefined, "", 1, "x".repeat(65)]) {
+      const response = await endIntro(owner, { outcome: "completed", round });
+      expect(response.status, String(round)).toBe(422);
+      expect(response.json).toMatchObject({ error: { code: "validation_failed", fields: { round: expect.any(String) } } });
+    }
+    expect(await rowOf(owner)).toMatchObject({ intro: "pending" });
   });
 
   it("starts nothing for an account without a row: the answer is the empty view", async () => {

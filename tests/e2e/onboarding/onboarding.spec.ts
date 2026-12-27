@@ -33,7 +33,7 @@ const COPY = {
     next: "次へ",
     back: "戻る",
     skip: "スキップ",
-    finish: "使いはじめる",
+    finish: "完了",
     hints: {
       today: "今日の記録と目標が、ここにまとまります",
       workouts: "「記録」からセッションを始め、セットを追加します",
@@ -51,7 +51,7 @@ const COPY = {
     next: "Next",
     back: "Back",
     skip: "Skip",
-    finish: "Get started",
+    finish: "Done",
     hints: {
       today: "Today's records and targets come together here.",
       workouts: "Start a session from Log, then add your sets.",
@@ -88,6 +88,19 @@ function buttons(page: Page, locale: Locale) {
   };
 }
 
+/** Thumb reach on a 390 × 844 phone: the button sits in the bottom quarter of the screen, inside it (DESIGN.md Layout). */
+async function expectInThumbReach(page: Page, button: ReturnType<Page["getByRole"]>) {
+  const box = (await button.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(844 * 0.75);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+}
+
+/** The hint sits in the screen's notices, under its title row (DESIGN.md frame order), not above the title. */
+async function expectHintUnderTitle(page: Page) {
+  const title = (await page.locator("#main h1").first().boundingBox())!;
+  expect((await hint(page).boundingBox())!.y).toBeGreaterThanOrEqual(title.y + title.height);
+}
+
 /** No element is wider than the page (DESIGN.md Layout; lessons: 320–390px and the longest locale). */
 async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -110,18 +123,23 @@ for (const locale of ["ja", "en"] as const) {
       await expect(b.back).toHaveCount(0);
       await expect(b.skip).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      if (width === 390) {
-        // Thumb reach: the step's primary action sits in the bottom quarter of a phone screen.
-        const box = (await b.start.boundingBox())!;
-        expect(box.y + box.height).toBeGreaterThan(844 * 0.75);
-        expect(box.y + box.height).toBeLessThanOrEqual(844);
-      }
+      // Thumb reach on a phone: every step's actions, the long profile step too, sit at the bottom of the screen.
+      if (width === 390) await expectInThumbReach(page, b.start);
 
       await b.start.click();
       await expect(heading(page)).toHaveText(copy.titles[1]);
       await expect(heading(page)).toBeFocused();
       await expect(page.getByText("2 / 5")).toBeVisible();
       await expect(page.getByLabel(copy.height)).toBeVisible();
+      if (width === 390) {
+        await expectInThumbReach(page, b.next);
+        await expectInThumbReach(page, b.back);
+        // Scrolled to the last field, the bar still does not cover it.
+        await page.getByLabel(copy.height).focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await expectInThumbReach(page, b.next);
+      }
       await b.back.click();
       await expect(heading(page)).toHaveText(copy.titles[0]);
       await expect(heading(page)).toBeFocused();
@@ -132,6 +150,7 @@ for (const locale of ["ja", "en"] as const) {
         await expect(heading(page)).toBeFocused();
         await expect(page.getByText(`${index + 3} / 5`)).toBeVisible();
         await expect(b.skip).toBeVisible();
+        if (width === 390) await expectInThumbReach(page, index === 2 ? b.finish : b.next);
         await expectNoHorizontalOverflow(page);
       }
       await expect(b.next).toHaveCount(0);
@@ -141,10 +160,9 @@ for (const locale of ["ja", "en"] as const) {
       await expect(page.locator("#main")).toBeFocused();
       await expect(hint(page)).toContainText(copy.hints.today);
       await expect(hint(page)).toBeVisible();
-      // Focus moved without scrolling: the hint is not left under the top bar.
+      // Focus moved without scrolling, and the hint is in the notices under Today's title row.
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      const top = await page.evaluate(() => document.querySelector(".ui-mobile-header")?.getBoundingClientRect().bottom ?? 0);
-      expect((await hint(page).boundingBox())!.y).toBeGreaterThanOrEqual(top);
+      await expectHintUnderTitle(page);
       await expect(page.getByRole("navigation").first()).toBeAttached();
       await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
 
@@ -191,7 +209,7 @@ test("a profile already saved keeps its time zone when the intro is shown again"
 
 test.describe("Skip", () => {
   for (let step = 0; step < 5; step += 1) {
-    test(`on step ${step + 1} ends the intro as skipped and opens Today; it does not come back`, async ({ page, context }) => {
+    test(`on step ${step + 1} ends the intro as skipped and opens the app where it was; it does not come back`, async ({ page, context }) => {
       const me = await signUp(context);
       await page.goto("/today");
       const b = buttons(page, "ja");
@@ -207,12 +225,14 @@ test.describe("Skip", () => {
     });
   }
 
-  test("from any URL of the app: the intro shows there, and Skip lands on Today", async ({ page, context }) => {
+  test("from any URL of the app: the intro shows there, and ending it opens that URL (a deep link is kept)", async ({ page, context }) => {
     await signUp(context);
     await page.goto("/meals/foods");
     await expect(heading(page)).toHaveText(COPY.ja.titles[0]);
     await buttons(page, "ja").skip.click();
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/meals\/foods$/);
+    await expect(hint(page)).toContainText(COPY.ja.hints.meals);
+    await expectHintUnderTitle(page);
   });
 
   test("while offline: the app opens at once and the skip is sent when the connection returns", async ({ page, context }) => {
@@ -315,10 +335,12 @@ test.describe("area hints", () => {
         await expect(hint(page)).toHaveCount(1);
         await expect(hint(page)).toContainText(COPY[locale].hints[area]);
         await expect(hint(page)).toBeVisible();
+        await expectHintUnderTitle(page);
       }
       // A screen inside an area carries the area's hint too.
       await page.goto("/workouts/history");
       await expect(hint(page)).toContainText(COPY[locale].hints.workouts);
+      await expectHintUnderTitle(page);
       await page.goto("/settings");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(hint(page)).toHaveCount(0);
@@ -354,7 +376,7 @@ test.describe("area hints", () => {
     await other.close();
   });
 
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 344, 360, 390, 1280]) {
     test(`en ${width}px: the hint and its button fit the screen`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       const me = await signUp(context, { locale: "en" });
@@ -392,11 +414,12 @@ test.describe("replay from Settings", () => {
       for (let i = 0; i < 3; i += 1) await buttons(page, locale).next.click();
       await buttons(page, locale).finish.click();
 
-      await expect(page).toHaveURL(/\/today$/);
-      await expect(hint(page)).toContainText(COPY[locale].hints.today);
-      await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
-      await page.goto("/settings");
+      // Back where it was replayed from; every hint shows again in its area.
+      await expect(page).toHaveURL(/\/settings$/);
       await expect(page.getByRole("button", { name: COPY[locale].replay })).toBeVisible();
+      await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
+      await page.goto("/today");
+      await expect(hint(page)).toContainText(COPY[locale].hints.today);
     });
   }
 

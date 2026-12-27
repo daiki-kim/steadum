@@ -20,7 +20,7 @@ function HintNote({ area }: { area: HintArea }) {
   const text: Record<HintArea, string> = { today: t("today"), workouts: t("workouts"), meals: t("meals"), progress: t("progress") };
   return (
     <Notice
-      className="onb-hint"
+      tone="help"
       role="note"
       aria-label={t("label")}
       data-area={area}

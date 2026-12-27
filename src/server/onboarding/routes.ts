@@ -12,7 +12,8 @@ import { dismissHint, endIntro, replayOnboarding } from "./service";
  * round), so they carry no version: a resend or a second device lands on the
  * same state.
  *
- * - `POST /intro { outcome: "completed" | "skipped" }` ends the intro.
+ * - `POST /intro { outcome: "completed" | "skipped", round }` ends the intro
+ *   of that round; another round's ending is ignored.
  * - `POST /hints { area }` dismisses that area's hint.
  * - `POST /replay` shows the intro and every hint again.
  */
@@ -21,8 +22,8 @@ export function onboardingRoutes(auth: AuthResolver) {
     POST: defineRoute({
       auth,
       idempotent: true,
-      body: z.strictObject({ outcome: z.enum(INTRO_OUTCOMES) }),
-      handler: async ({ user, body, tx }) => ok(await endIntro(tx, user.id, body.outcome)),
+      body: z.strictObject({ outcome: z.enum(INTRO_OUTCOMES), round: z.string().min(1).max(64) }),
+      handler: async ({ user, body, tx }) => ok(await endIntro(tx, user.id, body.outcome, body.round)),
     }),
   };
   const hints = {

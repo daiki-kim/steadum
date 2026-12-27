@@ -3,5 +3,5 @@
  * one first-visit hint per area, and the replay in Settings.
  */
 export { AreaHint } from "./area-hint";
-export { OnboardingGate, useOnboardingHints, type IntroData } from "./onboarding-gate";
+export { OnboardingGate, type IntroData } from "./onboarding-gate";
 export { OnboardingReplay } from "./replay-section";

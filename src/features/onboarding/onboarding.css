@@ -5,7 +5,7 @@
   display: grid;
   grid-template-rows: auto 1fr;
   min-height: 100dvh;
-  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: 12px 16px 0;
 }
 
 .onb-top {
@@ -86,9 +86,22 @@
   margin-top: 12px;
 }
 
+/* On a phone the step's actions stick to the bottom of the screen, in thumb reach on every step however long
+   it is (DESIGN.md Layout). The bar is opaque: the page background, edge to edge, over the scrolling step. */
 .onb-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   gap: 8px;
+  margin-inline: -16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+
+/* A field reached with Tab is scrolled clear of the bar. */
+html:has(.onb-actions) {
+  scroll-padding-bottom: calc(var(--tap-target) + 40px + env(safe-area-inset-bottom));
 }
 
 /* On a phone Back and Next share the bottom row; Next is the one on the right, nearer the thumb. */
@@ -113,7 +126,15 @@
   }
 
   .onb-actions {
+    position: static;
     justify-content: flex-end;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+
+  html:has(.onb-actions) {
+    scroll-padding-bottom: 0;
   }
 
   .onb-actions > .ui-button {
@@ -121,13 +142,17 @@
   }
 }
 
-/* The area hint: placed above the screen it explains. */
-.onb-hint {
-  margin-bottom: 16px;
-}
-
 .onb-replay {
   display: grid;
-  gap: 8px;
   justify-items: start;
+}
+
+/* The replay's state takes no room while there is nothing to say (the live region stays mounted). */
+.onb-replay > .ui-save-status {
+  margin-top: 8px;
+}
+
+.onb-replay > .ui-save-status[data-state="idle"] {
+  min-height: 0;
+  margin-top: 0;
 }

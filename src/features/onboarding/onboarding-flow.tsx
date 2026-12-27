@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { apiFetch } from "@/client/api";
 import { ActivityFactorField, BirthDateField, BmrSexField, HeightField, PROFILE_QUERY, TimeZoneField } from "@/features/settings";
@@ -68,7 +68,6 @@ function ProfileStep({ timeZones, today }: { timeZones: readonly TimeZoneChoice[
 export function OnboardingFlow({ timeZones, today, onEnd }: { timeZones: readonly TimeZoneChoice[]; today: string; onEnd: (outcome: IntroOutcome) => void }) {
   const t = useTranslations("onboarding.flow");
   const [index, setIndex] = useState(0);
-  const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   useEffect(() => {
@@ -108,7 +107,7 @@ export function OnboardingFlow({ timeZones, today, onEnd }: { timeZones: readonl
               ))}
             </p>
           ) : null}
-          <h1 ref={heading} id={headingId} className="onb-title" tabIndex={-1}>
+          <h1 ref={heading} className="onb-title" tabIndex={-1}>
             {copy[step].title}
           </h1>
           <p className="onb-body">{copy[step].body}</p>

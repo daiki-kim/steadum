@@ -255,12 +255,7 @@ for (const size of WIDTHS) {
       });
 
       test("today hint", async ({ page, context }) => {
-        await signUp(context, { locale });
-        const ended = await page.request.post("/api/v1/onboarding/intro", {
-          headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() },
-          data: { outcome: "skipped" },
-        });
-        expect(ended.ok()).toBe(true);
+        await signUp(context, { locale, introSkipped: true });
         await page.goto("/today");
         await expect(page.locator("#main").getByRole("note", { name: locale === "en" ? "Tip" : "ヒント" })).toBeVisible();
         await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);

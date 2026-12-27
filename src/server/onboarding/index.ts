@@ -1,2 +1,2 @@
 export { onboardingRoutes } from "./routes";
-export { dismissHint, endIntro, presentOnboarding, readOnboarding, replayOnboarding, startOnboarding, type Executor } from "./service";
+export { readOnboarding } from "./service";

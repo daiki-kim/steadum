@@ -32,10 +32,17 @@ export async function startOnboarding(db: Executor, ownerId: string): Promise<vo
 }
 
 /**
- * Ends the intro as completed or skipped. An account without a row (made
- * before onboarding) never had an intro: nothing is written.
+ * Ends the intro of `round` (the `OnboardingView.round` it was shown for)
+ * as completed or skipped. An ending for another round, such as an offline
+ * skip sent after a replay on another device, is ignored: the current state
+ * is answered and nothing is written, so the new round's intro still shows.
+ * An account without a row (made before onboarding) never had an intro:
+ * nothing is written either.
  */
-export async function endIntro(db: Executor, ownerId: string, outcome: IntroOutcome): Promise<OnboardingView> {
+export async function endIntro(db: Executor, ownerId: string, outcome: IntroOutcome, round: string): Promise<OnboardingView> {
+  // Locked, so a replay cannot start a new round between the check and the write.
+  const [current] = await db.select().from(onboardingStates).where(eq(onboardingStates.ownerId, ownerId)).for("update");
+  if (!current || presentOnboarding(current).round !== round) return presentOnboarding(current);
   const [row] = await db
     .update(onboardingStates)
     .set({ intro: outcome, updatedAt: sql`now()` })

@@ -30,11 +30,12 @@ test("the intro, its time zone suggestion and a hint each act once under StrictM
     await expect(heading).toHaveText(title);
     await expect(heading).toBeFocused();
   }
-  await page.getByRole("button", { name: "使いはじめる", exact: true }).click();
+  await page.getByRole("button", { name: "完了", exact: true }).click();
   const hint = page.locator("#main").getByRole("note", { name: "ヒント" });
   await expect(hint).toBeVisible();
   await expect(page.locator("#main")).toBeFocused();
-  await page.getByRole("button", { name: "ヒントを閉じる" }).click();
+  // Its answer is awaited, so the reload below reads the stored dismissal (not a send cut off by the reload).
+  await Promise.all([page.waitForResponse((response) => response.url().endsWith("/api/v1/onboarding/hints")), page.getByRole("button", { name: "ヒントを閉じる" }).click()]);
   await expect(hint).toHaveCount(0);
   await expect.poll(() => sent.filter((entry) => entry === "POST /api/v1/onboarding/hints")).toHaveLength(1);
   expect(sent.filter((entry) => entry === "PATCH /api/v1/profile")).toHaveLength(1);

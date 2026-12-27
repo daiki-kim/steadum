@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -31,24 +30,24 @@ export const INTRO_PATH = "/api/v1/onboarding/intro";
  * completed or skipped. Ending it is sent through the app-wide queue and the
  * app is shown at once: a send that fails waits in the queue like any other
  * change (spec 13), and the intro shows again on the next load only if the
- * server never took it.
+ * server never took it. The app opens on the URL the intro was shown on (a
+ * deep link stays where it led; no request, so offline too).
  *
- * `view.round` names the current showing: ending it here hides that round,
- * and a replay from Settings (a new round, read by `router.refresh()`) shows
+ * `view.round` names the current showing: ending it here hides that round
+ * and is sent with it (an ending queued for an earlier round is ignored by
+ * the server), and a replay from Settings (a new round, read by `router.refresh()`) shows
  * the intro and every hint again.
  */
 export function OnboardingGate({ view, intro, children }: { view: OnboardingView; intro: IntroData | null; children: ReactNode }) {
   const t = useTranslations("onboarding.flow");
-  const router = useRouter();
-  const pathname = usePathname();
   const [endedRound, setEndedRound] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<{ round: string; areas: readonly HintArea[] }>({ round: view.round, areas: [] });
   if (dismissed.round !== view.round) setDismissed({ round: view.round, areas: [] });
-  const outcome = useRef<IntroOutcome>("completed");
+  const ending = useRef<{ outcome: IntroOutcome; round: string }>({ outcome: "completed", round: view.round });
   const end = useSaveAction({
     slot: "onboarding.intro",
     label: t("endLabel"),
-    request: () => ({ method: "POST", path: INTRO_PATH, body: { outcome: outcome.current } }),
+    request: () => ({ method: "POST", path: INTRO_PATH, body: ending.current }),
   });
   const showIntro = view.introPending && intro !== null && endedRound !== view.round;
 
@@ -61,12 +60,10 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
   }, [showIntro]);
 
   const onEnd = (how: IntroOutcome) => {
-    outcome.current = how;
+    ending.current = { outcome: how, round: view.round };
     end.run();
     focusMain.current = true;
     setEndedRound(view.round);
-    // The app opens on Today; already there, the screen under the intro is shown as it is (no request, so offline too).
-    if (pathname !== "/today") router.replace("/today");
   };
 
   const hints: Hints = {
