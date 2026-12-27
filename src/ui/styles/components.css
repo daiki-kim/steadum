@@ -337,6 +337,15 @@ textarea {
   backdrop-filter: blur(var(--blur-chrome));
 }
 
+/* Below 1024px a control scrolled into view at its nearest edge (Tab focus included) stops clear of the
+   bottom navigation on every screen under it (WCAG 2.4.11, FIX-23). Zero specificity: a screen with its own
+   bar above the navigation (submit bar, action bars) sets a larger padding that always wins. */
+@media (max-width: 1023.98px) {
+  :where(html:has(.ui-bottom-nav)) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+  }
+}
+
 /* Chrome fallbacks (DESIGN.md Layers): solid, with no filter, where blur is missing or unwanted. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .ui-mobile-header,

@@ -6,6 +6,8 @@ import { expect, test } from "../fixtures";
 import { settledBox } from "../support/layout";
 import { signIn } from "../support/login";
 
+import { fakeGoogleFrame, GIS } from "./fake-google";
+
 /**
  * The Google button of the withdrawal re-authentication (FIX-11) is shown whole.
  *
@@ -19,8 +21,6 @@ import { signIn } from "../support/login";
  * viewport once scrolled to, and nothing on the page may cover any part of it.
  */
 
-const GIS = "https://accounts.google.com/gsi/client";
-
 let sql: postgres.Sql;
 
 test.beforeAll(() => {
@@ -32,32 +32,6 @@ test.beforeAll(() => {
 test.afterAll(async () => {
   await sql.end();
 });
-
-async function fakeGoogleFrame(page: Page) {
-  await page.route(GIS, (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `window.google = { accounts: { id: {
-        initialize(options) { window.__gisCallback = options.callback; },
-        renderButton(host, options) {
-          const wrapper = document.createElement("div");
-          wrapper.style.position = "relative";
-          const frame = document.createElement("div");
-          frame.setAttribute("data-testid", "gis-frame");
-          Object.assign(frame.style, { display: "block", position: "relative", top: "0", left: "0", width: options.width + 20 + "px", height: "44px", margin: "-2px -10px", padding: "2px 10px" });
-          const pill = document.createElement("button");
-          pill.type = "button";
-          pill.textContent = "Fake Google";
-          pill.onclick = () => window.__gisCallback({ credential: "header.payload.signature" });
-          Object.assign(pill.style, { display: "block", width: options.width + "px", height: "40px", margin: "0", padding: "0", border: "0", borderRadius: "20px", boxSizing: "border-box" });
-          frame.append(pill);
-          wrapper.append(frame);
-          host.append(wrapper);
-        },
-      } } };`,
-    }),
-  );
-}
 
 type Geometry = {
   frame: { x: number; y: number; width: number; height: number };
