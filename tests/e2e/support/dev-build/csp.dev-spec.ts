@@ -5,8 +5,9 @@ import { expect, test } from "../../fixtures";
 /**
  * SEC-4 in the development build (`next dev`, the build `make up` serves):
  * the same nonce-based CSP, plus `'unsafe-eval'` for React's dev tooling, lets
- * the dev runtime, HMR, Google's (fake) button, the development sign-in and
- * the development re-authentication run without a single violation.
+ * the dev runtime, HMR, Google's (fake) button, the development sign-in, the
+ * first-run guide (ONB-2) and the development re-authentication run without a
+ * single violation.
  */
 
 const GIS = "https://accounts.google.com/gsi/client";
@@ -56,12 +57,27 @@ test("development: sign in with the development login, open the screens, and re-
 
   await page.getByRole("button", { name: "開発用ログイン" }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The development login makes a brand-new account, so the first-run guide
+  // (ONB-2) stands in front of every screen until it is skipped or finished.
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Steadum へようこそ");
+  expect(await violations()).toEqual({ events: [], consoleErrors: [] });
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/v1/onboarding/intro") && response.ok()),
+    page.getByRole("button", { name: "スキップ", exact: true }).click(),
+  ]);
+  await expect(heading).toHaveText("今日");
   expect(await violations()).toEqual({ events: [], consoleErrors: [] });
 
-  for (const path of ["/workouts", "/meals", "/progress", "/settings"]) {
+  // Each screen's own heading, so a guide left in front would fail here, not time out below.
+  for (const [path, title] of [
+    ["/workouts", "ワークアウト"],
+    ["/meals", "食事"],
+    ["/progress", "進捗"],
+    ["/settings", "設定"],
+  ] as const) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(heading, path).toHaveText(title);
     expect(await violations(), path).toEqual({ events: [], consoleErrors: [] });
   }
 
