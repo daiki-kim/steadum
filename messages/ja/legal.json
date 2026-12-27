@@ -6,7 +6,6 @@
   },
   "backToLogin": "ログインへ戻る",
   "backToSettings": "設定へ戻る",
-  "beta": "ベータ",
   "effectiveDate": "施行日: <time>{date}</time>",
   "contactEmail": {
     "privacy": "このポリシーについてのお問い合わせ、個人情報の開示などの請求、苦情は、<link>{address}</link> で受け付けます。",
