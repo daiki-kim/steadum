@@ -1702,8 +1702,29 @@ const LOCAL_MOTION_WORD = new RegExp(
 );
 const localMotionWords = (css: string) => (css.match(LOCAL_MOTION_WORD) ?? []).length;
 
-/** A colour written as a literal (hex, a colour function, a common keyword) instead of a token. */
-const COLOUR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|orange)\b/i;
+/** The CSS named colours (CSS Color 4, all 148 including the grey/gray pairs); `transparent` and `currentColor` are not literals of a colour. */
+const NAMED_COLOURS = [
+  "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue",
+  "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk",
+  "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki",
+  "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen",
+  "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue",
+  "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro",
+  "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred",
+  "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral",
+  "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon",
+  "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime",
+  "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple",
+  "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue",
+  "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange",
+  "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff",
+  "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown",
+  "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray",
+  "slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet",
+  "wheat", "white", "whitesmoke", "yellow", "yellowgreen",
+];
+/** A colour written as a literal (hex, a colour function, a named colour) instead of a token. A name inside a token (`--color-red`) or a longer word is not one. */
+const COLOUR_LITERAL = new RegExp(`#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w-])(?:${NAMED_COLOURS.join("|")})(?![\\w-])`, "i");
 const localColours = (list: { file: string; css: string }[]) =>
   ruleDeclarationsIn(list, "-?-?[a-z][a-z-]*")
     .filter((d) => COLOUR_LITERAL.test(d.value))
@@ -1770,6 +1791,11 @@ describe("feature screens use only the v2 primitives (DESIGN-4)", () => {
     expect(localColours(one(".x { background: rgb(0 0 0 / 40%); }"))).toHaveLength(1);
     expect(localColours(one(".x { --tint: hsl(10 20% 30%); }"))).toHaveLength(1);
     expect(localColours(one(".x { border-color: white; }"))).toHaveLength(1);
+    expect(localColours(one(".x { color: rebeccapurple; }"))).toHaveLength(1);
+    expect(localColours(one(".x { outline: 1px solid Tomato; }"))).toHaveLength(1);
+    expect(localColours(one(".x { background: lightgoldenrodyellow; }"))).toHaveLength(1);
+    expect(NAMED_COLOURS).toHaveLength(148);
+    expect(localColours(one(".x { color: var(--color-red); animation-name: none; transition-property: transform; }"))).toEqual([]);
     expect(localColours(one(".x { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 8%, transparent); border: 1px solid currentColor; }"))).toEqual([]);
     expect(localTranslucency(one(".x { opacity: 0.6; }"))).toHaveLength(1);
     expect(localTranslucency(one(".x { opacity: 0.55; }"))).toHaveLength(1);
