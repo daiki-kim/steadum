@@ -35,11 +35,18 @@ function keysMatching(pattern: RegExp) {
 
 describe("en counts (ICU plurals)", () => {
   const cases: [key: string, values: Record<string, number>, one: string, other: string][] = [
-    ["workouts.day.rowStats", { exercises: 1, sets: 1 }, "1 exercise · 1 working set", "2 exercises · 2 working sets"],
-    ["workouts.start.discardHint", { count: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+    // A count and its noun never break apart (no-break space, WK-5 design review).
+    ["workouts.day.rowExercises", { exercises: 1 }, "1\u00a0exercise", "2\u00a0exercises"],
+    ["workouts.counts.sets", { count: 1 }, "1\u00a0working set", "2\u00a0working sets"],
+    ["workouts.counts.entries", { count: 1 }, "1\u00a0entry", "2\u00a0entries"],
+    ["workouts.start.discardHint.sets", { sets: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+    ["workouts.start.discardHint.entries", { entries: 1 }, "Its 1 entry is deleted too (this can't be undone)", "Its 2 entries are deleted too (this can't be undone)"],
+    ["workouts.start.discardHint.both", { sets: 1, entries: 1 }, "Its 1 working set and 1 entry are deleted too (this can't be undone)", "Its 2 working sets and 2 entries are deleted too (this can't be undone)"],
     ["workouts.session.exercise.deleteBody", { count: 1 }, "Its 1 recorded set is deleted too (this can't be undone)", "Its 2 recorded sets are deleted too (this can't be undone)"],
     ["workouts.session.complete.blockedTitle", { count: 1 }, "1 unsent change", "2 unsent changes"],
-    ["workouts.session.remove.body", { count: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+    ["workouts.session.remove.body.sets", { sets: 1 }, "Its 1 working set is deleted too (this can't be undone)", "Its 2 working sets are deleted too (this can't be undone)"],
+    ["workouts.session.remove.body.entries", { entries: 1 }, "Its 1 entry is deleted too (this can't be undone)", "Its 2 entries are deleted too (this can't be undone)"],
+    ["workouts.session.remove.body.both", { sets: 1, entries: 1 }, "Its 1 working set and 1 entry are deleted too (this can't be undone)", "Its 2 working sets and 2 entries are deleted too (this can't be undone)"],
   ];
   for (const [key, values, one, other] of cases) {
     it(`${key} agrees with its count`, () => {
@@ -74,7 +81,8 @@ const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
   "workouts/session/cardio-row.tsx cardio.deleteTitle": DELETE("workouts.session.cardio.deleteTitle", "workouts.session.cardio.deleteBody", "workouts.session.set.deleteConfirm"),
   "workouts/session/exercise-card.tsx exercise.deleteTitle": DELETE("workouts.session.exercise.deleteTitle", "workouts.session.exercise.deleteBody", "workouts.session.exercise.deleteConfirm"),
   "workouts/session/session-screen.tsx emptyAsk.title": DELETE("workouts.session.emptyAsk.title", "workouts.session.emptyAsk.body", "workouts.session.emptyAsk.confirm", { ja: "セッションを削除", en: "Delete session" }),
-  "workouts/session/session-screen.tsx remove.title": DELETE("workouts.session.remove.title", "workouts.session.remove.body", "workouts.session.remove.confirm"),
+  // The body names the recorded sets, entries or both (WK-5); each variant says it can't be undone (the 「元に戻せません」 check below).
+  "workouts/session/session-screen.tsx remove.title": DELETE("workouts.session.remove.title", "workouts.session.remove.body.both", "workouts.session.remove.confirm"),
   "workouts/session/set-row.tsx set.deleteTitle": DELETE("workouts.session.set.deleteTitle", "workouts.session.set.deleteBody", "workouts.session.set.deleteConfirm"),
 };
 const DELETE_DIALOGS = Object.values(CONFIRM_SITES).filter((site): site is DeleteDialog => site !== "notDelete");

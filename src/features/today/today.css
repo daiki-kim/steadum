@@ -83,6 +83,11 @@
   letter-spacing: 0.04em;
 }
 
+/* Japanese breaks at a phrase between the parts (as the session summary's labels). */
+.td-active__meta {
+  word-break: auto-phrase;
+}
+
 .td-muted {
   margin: 0;
   color: var(--color-text-muted);

@@ -193,6 +193,11 @@
   white-space: nowrap;
 }
 
+/* One part of a meta line (MetaParts): the line breaks only between parts (WK-5). */
+.wk-meta-part {
+  white-space: nowrap;
+}
+
 .wk-summary dt {
   color: var(--color-text-muted);
   font-size: 0.75rem;

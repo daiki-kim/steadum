@@ -11,8 +11,8 @@
   "workout": {
     "title": "ワークアウト",
     "activeLabel": "進行中のセッション",
-    "activeMeta": "{time} 開始 · 本番 {sets} セット",
-    "activeHint": "セットは保存済みです",
+    "activeStarted": "{time} 開始",
+    "activeHint": "入力は保存済みです",
     "none": "進行中のセッションはありません"
   },
   "meals": {
