@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Exercise } from "@/shared/exercises";
-
+import type { Exercise as CatalogExercise } from "@/shared/exercises";
 
 import {
   draftFromExercise,
@@ -10,10 +9,14 @@ import {
   filtersFromSearchParams,
   filtersToSearchParams,
   hasNonLatinLetters,
+  isShown,
   NO_FILTERS,
+  SHOWN_CATEGORIES,
+  SHOWN_RECORD_MODES,
   toCreateBody,
   toUpdateBody,
   validateDraft,
+  type Exercise,
   type ExerciseDraft,
 } from "./model";
 
@@ -40,6 +43,24 @@ const pullUp = exercise({ id: "3", name: "Pull-Up", category: "back", equipment:
 const mine = exercise({ id: "4", name: "ＭＹプレス", common: false, equipment: "machine" });
 const archived = exercise({ id: "5", name: "古いカール", common: false, category: "arms", archived: true });
 const all = [bench, dbBench, pullUp, mine, archived];
+
+describe("cardio stays off these screens until WK-4 (WK-3)", () => {
+  const catalogRow = (overrides: Partial<CatalogExercise>): CatalogExercise => ({ ...bench, ...overrides });
+
+  it("shows strength exercises only: a cardio category or record format is left out", () => {
+    expect(isShown(catalogRow({}))).toBe(true);
+    expect(isShown(catalogRow({ recordMode: "bodyweight" }))).toBe(true);
+    expect(isShown(catalogRow({ category: "cardio", recordMode: "cardio" }))).toBe(false);
+    expect(isShown(catalogRow({ category: "cardio" }))).toBe(false);
+    expect(isShown(catalogRow({ recordMode: "cardio" }))).toBe(false);
+  });
+
+  it("offers no cardio category or record format in the filters and the form", () => {
+    expect(SHOWN_CATEGORIES).toEqual(["chest", "back", "legs", "shoulders", "arms", "core", "other"]);
+    expect(SHOWN_RECORD_MODES).toEqual(["weighted", "bodyweight"]);
+    expect(filtersFromSearchParams(new URLSearchParams("category=cardio")).category).toBeNull();
+  });
+});
 
 describe("filterExercises", () => {
   it("drops archived exercises unless asked, keeping the API order", () => {

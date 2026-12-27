@@ -11,6 +11,8 @@ const exercise = (exerciseId: string | null, name: string, workingSets = 1): His
   workingSets,
   totalVolumeKg: 100,
   totalReps: null,
+  totalDurationSeconds: null,
+  totalDistanceM: null,
 });
 
 const session = (id: string, exercises: HistoryExercise[]): HistorySession => ({

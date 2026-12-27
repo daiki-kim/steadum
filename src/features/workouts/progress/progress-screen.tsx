@@ -7,13 +7,13 @@ import { useState, type ReactNode } from "react";
 import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exercises";
 import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
 import { formatDay } from "@/shared/time";
-import { PROGRESS_RANGES, type ExerciseProgress, type ProgressRange } from "@/shared/workouts/progress";
+import { PROGRESS_RANGES, type ProgressRange } from "@/shared/workouts/progress";
 import { Card, EmptyState, Notice, Page, ResourceView, SegmentedControl } from "@/ui";
 
 import type { ChartValue } from "./chart";
 import { isKgMetric, metricFor, metricValues, METRICS, type ProgressMetric } from "./metrics";
 import { ProgressChart } from "./progress-chart";
-import { useExerciseProgress } from "./queries";
+import { useExerciseProgress, type ShownProgress } from "./queries";
 
 import "./progress.css";
 
@@ -38,7 +38,7 @@ function extremes(values: readonly ChartValue[]) {
   return { latest, max };
 }
 
-function NumbersTable({ progress, name }: { progress: ExerciseProgress; name: string }) {
+function NumbersTable({ progress, name }: { progress: ShownProgress; name: string }) {
   const t = useTranslations("workoutProgress");
   const { day, number } = useWorkoutFormat();
   const kg = (value: number) => t("valueKg", { value: number(value) });
@@ -87,7 +87,7 @@ function NumbersTable({ progress, name }: { progress: ExerciseProgress; name: st
   );
 }
 
-function ProgressBody({ progress, metric, range }: { progress: ExerciseProgress; metric: ProgressMetric; range: ProgressRange }) {
+function ProgressBody({ progress, metric, range }: { progress: ShownProgress; metric: ProgressMetric; range: ProgressRange }) {
   const t = useTranslations("workoutProgress");
   const { day, shortDay, number } = useWorkoutFormat();
   const formatValue = useValueFormat();

@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
-import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory } from "@/shared/exercises";
+import { EQUIPMENT, type Equipment } from "@/shared/exercises";
 import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, TextField, Unavailable, type BadgeTone } from "@/ui";
 
-import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, type Exercise, type ExerciseFilters } from "./model";
+import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, SHOWN_CATEGORIES, type Exercise, type ExerciseFilters, type ShownCategory } from "./model";
 import { useExerciseCatalog } from "./queries";
 
 import "./exercises.css";
@@ -148,7 +148,7 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
 
   const categoryOptions = [
     { value: ALL, label: t("browser.allCategories") },
-    ...EXERCISE_CATEGORIES.map((category) => ({ value: category, label: t(`category.${category}`) })),
+    ...SHOWN_CATEGORIES.map((category) => ({ value: category, label: t(`category.${category}`) })),
   ];
 
   let content: ReactNode;
@@ -202,7 +202,7 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
             label={t("browser.category")}
             options={categoryOptions}
             value={filters.category ?? ALL}
-            onChange={(value) => set({ category: value === ALL ? null : (value as ExerciseCategory) })}
+            onChange={(value) => set({ category: value === ALL ? null : (value as ShownCategory) })}
           />
           <div className="ex-filters__row">
             <EquipmentSelect value={filters.equipment} onChange={(equipment) => set({ equipment })} />

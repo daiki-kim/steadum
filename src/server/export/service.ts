@@ -33,8 +33,12 @@ import { normalizeTimeZone, todayIn } from "@/shared/time";
  * (preset names are English only).
  * 3 (SEC-7): the profile lost `displayName`; `account.email` is the address
  * of the session that made the export (no email is kept on the user).
+ * 4 (WK-3): the cardio record format. Exercises and session exercises can be
+ * `category` / `recordMode(Snapshot)` `"cardio"`, and sets carry
+ * `durationSeconds` and `distanceM` (metres); a reader of version 3 would
+ * misread a cardio entry as an empty strength set.
  */
-export const EXPORT_SCHEMA_VERSION = 3;
+export const EXPORT_SCHEMA_VERSION = 4;
 
 /**
  * The owned tables the export reads. Together with `exportExcludedTables`

@@ -6,12 +6,23 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
-import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
+import { EQUIPMENT, type MuscleTag } from "@/shared/exercises";
 import { Button, FormSubmitBar, Notice, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { MUSCLE_TAG_GROUPS } from "./labels";
-import { draftFromExercise, EMPTY_DRAFT, toCreateBody, toUpdateBody, validateDraft, type Exercise, type ExerciseDraft } from "./model";
+import {
+  draftFromExercise,
+  EMPTY_DRAFT,
+  SHOWN_CATEGORIES,
+  SHOWN_RECORD_MODES,
+  toCreateBody,
+  toUpdateBody,
+  validateDraft,
+  type Exercise,
+  type ExerciseDraft,
+  type ShownRecordMode,
+} from "./model";
 import { EXERCISES_API, EXERCISES_KEY, exercisePath } from "./queries";
 import { exerciseHref } from "./routes";
 
@@ -150,7 +161,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
   const draft = field.draft;
   const set = (changes: Partial<ExerciseDraft>) => field.setDraft({ ...draft, ...changes });
   const inUse = exercise?.inUse ?? false;
-  const recordMode: RecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
+  const recordMode: ShownRecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
   const side = inUse && exercise ? (String(exercise.sideMultiplier) as "1" | "2") : draft.sideMultiplier;
 
   // The API refused a record-mode or side-multiplier change: the exercise was
@@ -208,7 +219,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
         <VocabularySelect
           label={t("form.category")}
           value={draft.category}
-          values={EXERCISE_CATEGORIES}
+          values={SHOWN_CATEGORIES}
           labelOf={(value) => t(`category.${value}`)}
           error={errors.category}
           onChange={(category) => set({ category })}
@@ -232,7 +243,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
         <div>
           <SegmentedControl
             label={t("form.recordMode")}
-            options={RECORD_MODES.map((mode) => ({ value: mode, label: t(`recordMode.${mode}`) }))}
+            options={SHOWN_RECORD_MODES.map((mode) => ({ value: mode, label: t(`recordMode.${mode}`) }))}
             value={recordMode}
             onChange={(value) => set({ recordMode: value })}
           />

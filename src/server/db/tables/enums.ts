@@ -13,7 +13,7 @@ export type BmrSex = (typeof BMR_SEXES)[number];
 export const ACTIVITY_FACTOR_MIN = 1.2;
 export const ACTIVITY_FACTOR_MAX = 1.9;
 
-export const EXERCISE_CATEGORIES = ["chest", "back", "legs", "shoulders", "arms", "core", "other"] as const;
+export const EXERCISE_CATEGORIES = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"] as const;
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
 export const EQUIPMENT = [
@@ -28,7 +28,7 @@ export const EQUIPMENT = [
 ] as const;
 export type Equipment = (typeof EQUIPMENT)[number];
 
-export const RECORD_MODES = ["weighted", "bodyweight"] as const;
+export const RECORD_MODES = ["weighted", "bodyweight", "cardio"] as const;
 export type RecordMode = (typeof RECORD_MODES)[number];
 
 export const SIDE_MULTIPLIERS = [1, 2] as const;

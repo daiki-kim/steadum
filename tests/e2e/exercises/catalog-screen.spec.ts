@@ -583,3 +583,24 @@ test.describe("preset names in English only (UX-2)", () => {
     await expect(page.getByText("Shared exercises are found by their English name", { exact: true })).toBeVisible();
   });
 });
+
+test.describe("cardio stays off the catalog screens until WK-4 (WK-3)", () => {
+  test("the cardio presets are not listed, and their detail and progress pages say not found", async ({ page, context }) => {
+    await signIn(context);
+    const [running] = await sql<Array<{ id: string }>>`SELECT id FROM exercises WHERE catalog_slug = 'running' AND owner_id IS NULL`;
+    // The API has them (the screens get labels and inputs for cardio in WK-4).
+    const api = await page.request.get("/api/v1/exercises?category=cardio");
+    expect(((await api.json()) as { items: { name: string }[] }).items.map((item) => item.name)).toEqual(["Cycling", "Running", "Walking"]);
+
+    await page.goto("/workouts/exercises");
+    await expect(row(page, "Barbell Bench Press")).toBeVisible();
+    await page.getByLabel("種目を検索", { exact: true }).fill("running");
+    await expect(page.getByRole("heading", { name: "条件に合う種目はありません" })).toBeVisible();
+    await expect(list(page)).toHaveCount(0);
+
+    await page.goto(`/workouts/exercises/${running!.id}`);
+    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
+    await page.goto(`/workouts/exercises/${running!.id}/progress`);
+    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
+  });
+});

@@ -40,6 +40,22 @@ export type BodyweightProgressPoint = {
   maxAddedWeightKg: number | null;
 };
 
+/**
+ * One cardio day (spec 6.7, WK-3): the total time and distance of the recorded
+ * entries, and the average pace over the entries that have a distance (their
+ * time ÷ their distance). Distance and pace are `null` when no entry of the
+ * day has a distance.
+ */
+export type CardioProgressPoint = {
+  date: string;
+  sessionIds: string[];
+  totalDurationSeconds: number;
+  /** Metres. */
+  totalDistanceM: number | null;
+  /** Seconds per km, rounded to whole seconds. */
+  averagePaceSecondsPerKm: number | null;
+};
+
 type ProgressBase = {
   exercise: { id: string; name: string; archived: boolean };
   range: ProgressRange;
@@ -52,9 +68,14 @@ type ProgressBase = {
 /** Response of `GET /api/v1/exercises/[id]/progress?range=`. Points only for days with records, oldest first. */
 export type ExerciseProgress =
   | (ProgressBase & { recordMode: "weighted"; points: WeightedProgressPoint[] })
-  | (ProgressBase & { recordMode: "bodyweight"; points: BodyweightProgressPoint[] });
+  | (ProgressBase & { recordMode: "bodyweight"; points: BodyweightProgressPoint[] })
+  | (ProgressBase & { recordMode: "cardio"; points: CardioProgressPoint[] });
 
-/** One exercise in history: the number of working sets with a result, and the volume (weighted) or total reps (bodyweight). */
+/**
+ * One exercise in history: the number of working sets with a result (cardio:
+ * entries with a duration), and the volume (weighted), total reps (bodyweight)
+ * or total time and distance (cardio).
+ */
 export type HistoryExercise = {
   exerciseId: string | null;
   name: string;
@@ -62,8 +83,12 @@ export type HistoryExercise = {
   workingSets: number;
   /** Weighted only. `null` for bodyweight. */
   totalVolumeKg: number | null;
-  /** Bodyweight only. `null` for weighted. */
+  /** Bodyweight only. `null` otherwise. */
   totalReps: number | null;
+  /** Cardio only (seconds). `null` otherwise. */
+  totalDurationSeconds: number | null;
+  /** Cardio only (metres); also `null` when no entry has a distance. */
+  totalDistanceM: number | null;
 };
 
 /** One (completed) session in history. `date` is the start date in the owner's time zone. */

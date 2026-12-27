@@ -129,7 +129,10 @@ async function progress(owner: string, exerciseId: string, query = ""): Promise<
 
 const valuesOf = (body: ExerciseProgress) =>
   Object.fromEntries(
-    body.points.map((p) => [p.date, "totalVolumeKg" in p ? [p.totalVolumeKg, p.maxWeightKg] : [p.totalReps, p.maxAddedWeightKg]]),
+    body.points.map((p) => [
+      p.date,
+      "totalVolumeKg" in p ? [p.totalVolumeKg, p.maxWeightKg] : "totalReps" in p ? [p.totalReps, p.maxAddedWeightKg] : [p.totalDurationSeconds, p.totalDistanceM],
+    ]),
   );
 
 describe("GET /api/v1/exercises/[id]/progress — weighted (spec 6.7)", () => {
@@ -410,9 +413,9 @@ describe("GET /api/v1/workout-history (spec 6.6)", () => {
       endedAt: "2026-11-20T15:45:00.000Z",
       durationSeconds: 75 * 60,
       exercises: [
-        { exerciseId: BENCH, name: "ベンチ", recordMode: "weighted", workingSets: 1, totalVolumeKg: 400, totalReps: null },
-        { exerciseId: PULL_UP, name: "Pull-Up", recordMode: "bodyweight", workingSets: 2, totalVolumeKg: null, totalReps: 14 },
-        { exerciseId: null, name: "消えた種目", recordMode: "weighted", workingSets: 0, totalVolumeKg: 0, totalReps: null },
+        { exerciseId: BENCH, name: "ベンチ", recordMode: "weighted", workingSets: 1, totalVolumeKg: 400, totalReps: null, totalDurationSeconds: null, totalDistanceM: null },
+        { exerciseId: PULL_UP, name: "Pull-Up", recordMode: "bodyweight", workingSets: 2, totalVolumeKg: null, totalReps: 14, totalDurationSeconds: null, totalDistanceM: null },
+        { exerciseId: null, name: "消えた種目", recordMode: "weighted", workingSets: 0, totalVolumeKg: 0, totalReps: null, totalDurationSeconds: null, totalDistanceM: null },
       ],
     });
     expect(page.items[0]!.date).toBe("2026-11-21");

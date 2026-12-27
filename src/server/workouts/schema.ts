@@ -13,6 +13,12 @@ export const SETS_PER_EXERCISE_MAX = 50;
 /** Upper bound of every weight field, kg. Far inside numeric(7,3). */
 export const SET_WEIGHT_MAX_KG = 1000;
 export const SET_REPS_MAX = 1000;
+/** Longest cardio entry: 24 hours, in seconds (WK-3). */
+export const SET_DURATION_MAX_SECONDS = 86_400;
+/** Longest cardio distance: 1000 km, in metres (WK-3). */
+export const SET_DISTANCE_MAX_M = 1_000_000;
+/** Distance precision: 0.01 km (spec 6.2), so metres in steps of 10. */
+export const SET_DISTANCE_STEP_M = 10;
 
 /** Empty is allowed: an unnamed session (the screen shows a localized fallback). */
 const name = z
@@ -46,6 +52,19 @@ const setValues = {
   addedWeightKg: kg("positive").nullable(),
   /** Bodyweight: assistance. Positive; never together with `addedWeightKg`. */
   assistanceWeightKg: kg("positive").nullable(),
+  /** Cardio: the time of the entry in whole seconds (it counts as recorded only with one). Must be null for strength. */
+  durationSeconds: z
+    .int({ error: "Must be a whole number of seconds." })
+    .min(1, { error: "Must be greater than 0." })
+    .max(SET_DURATION_MAX_SECONDS, { error: `Must be at most ${SET_DURATION_MAX_SECONDS}.` })
+    .nullable(),
+  /** Cardio: the optional distance in metres, in 0.01 km (10 m) steps. Must be null for strength. */
+  distanceM: z
+    .int({ error: "Must be a whole number of metres." })
+    .min(SET_DISTANCE_STEP_M, { error: "Must be greater than 0." })
+    .max(SET_DISTANCE_MAX_M, { error: `Must be at most ${SET_DISTANCE_MAX_M}.` })
+    .multipleOf(SET_DISTANCE_STEP_M, { error: "Must be in steps of 0.01 km (10 m)." })
+    .nullable(),
 };
 
 const isoInstant = z.iso.datetime({ offset: true, error: "Must be an ISO 8601 date-time with an offset." });
@@ -97,6 +116,8 @@ export const addSetSchema = z.strictObject({
   reps: setValues.reps.default(null),
   addedWeightKg: setValues.addedWeightKg.default(null),
   assistanceWeightKg: setValues.assistanceWeightKg.default(null),
+  durationSeconds: setValues.durationSeconds.default(null),
+  distanceM: setValues.distanceM.default(null),
 });
 
 /** `PATCH .../sets/[setId]`. Omitted keys keep their value; `null` clears it. */
@@ -107,6 +128,8 @@ export const updateSetSchema = z.strictObject({
   reps: setValues.reps.optional(),
   addedWeightKg: setValues.addedWeightKg.optional(),
   assistanceWeightKg: setValues.assistanceWeightKg.optional(),
+  durationSeconds: setValues.durationSeconds.optional(),
+  distanceM: setValues.distanceM.optional(),
 });
 
 /**
@@ -137,6 +160,9 @@ export type WorkoutSet = {
   reps: number | null;
   addedWeightKg: number | null;
   assistanceWeightKg: number | null;
+  /** Cardio only (else null): seconds, and metres in 10 m steps. */
+  durationSeconds: number | null;
+  distanceM: number | null;
   version: number;
 };
 

@@ -89,6 +89,8 @@ const target = (weightKg: number | null, reps: number | null) => ({
   reps,
   addedWeightKg: null,
   assistanceWeightKg: null,
+  durationSeconds: null,
+  distanceM: null,
 });
 
 describe("GET /api/v1/workout-sessions/[id]/targets (spec 6.5)", () => {
@@ -313,18 +315,22 @@ describe("GET /api/v1/workout-sessions/[id]/targets (spec 6.5)", () => {
     ]);
     const session = await startFromTemplate(owner, [PULL_UP]);
     expect((await targets(owner, session.id)).items[0]!.sets).toEqual([
-      { weightKg: null, reps: 8, addedWeightKg: 10, assistanceWeightKg: null },
+      { weightKg: null, reps: 8, addedWeightKg: 10, assistanceWeightKg: null, durationSeconds: null, distanceM: null },
       {
         weightKg: null,
         reps: 6,
         addedWeightKg: null,
         assistanceWeightKg: 15.5,
+        durationSeconds: null,
+        distanceM: null,
       },
       {
         weightKg: null,
         reps: 5,
         addedWeightKg: null,
         assistanceWeightKg: null,
+        durationSeconds: null,
+        distanceM: null,
       },
     ]);
   });
@@ -513,7 +519,8 @@ describe("hasResultSql", () => {
   it("agrees with the shared hasResult on every combination of weight and reps, for both record modes", async () => {
     const owner = await createOwner();
     const session = await startEmpty(owner);
-    const entries: Record<RecordMode, string> = {
+    // Cardio: tests/integration/workouts/cardio.test.ts.
+    const entries: Record<Exclude<RecordMode, "cardio">, string> = {
       weighted: (await addEntry(owner, session.id, BENCH)).id,
       bodyweight: (await addEntry(owner, session.id, PULL_UP)).id,
     };

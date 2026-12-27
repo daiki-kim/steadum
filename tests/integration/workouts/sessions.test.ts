@@ -443,7 +443,17 @@ describe("sets", () => {
     const session = await startEmpty(owner);
     const entry = await addEntry(owner, session.id, BENCH);
     const empty = await addSetTo(owner, session.id, entry.id);
-    expect(empty).toEqual({ id: empty.id, kind: "working", weightKg: null, reps: null, addedWeightKg: null, assistanceWeightKg: null, version: 1 });
+    expect(empty).toEqual({
+      id: empty.id,
+      kind: "working",
+      weightKg: null,
+      reps: null,
+      addedWeightKg: null,
+      assistanceWeightKg: null,
+      durationSeconds: null,
+      distanceM: null,
+      version: 1,
+    });
     const warmup = await addSetTo(owner, session.id, entry.id, { kind: "warmup", weightKg: 40.5, reps: 10 });
     expect(warmup).toMatchObject({ kind: "warmup", weightKg: 40.5, reps: 10 });
     expect(asSession(await api.get(owner, session.id)).exercises[0]?.sets.map((s) => s.id)).toEqual([empty.id, warmup.id]);
@@ -605,8 +615,10 @@ describe("sets", () => {
     const session = await startEmpty(owner);
     const entry = await addEntry(owner, session.id, BENCH);
     const outcome = await race(
-      (tx) => addSet(tx, owner, session.id, entry.id, { kind: "working", weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null }),
-      (tx) => addSet(tx, owner, session.id, entry.id, { kind: "working", weightKg: 60, reps: 7, addedWeightKg: null, assistanceWeightKg: null }),
+      (tx) =>
+        addSet(tx, owner, session.id, entry.id, { kind: "working", weightKg: 60, reps: 8, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: null, distanceM: null }),
+      (tx) =>
+        addSet(tx, owner, session.id, entry.id, { kind: "working", weightKg: 60, reps: 7, addedWeightKg: null, assistanceWeightKg: null, durationSeconds: null, distanceM: null }),
     );
     expect(outcome.error).toBeUndefined();
     const rows = await db

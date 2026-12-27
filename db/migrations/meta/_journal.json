@@ -15,6 +15,13 @@
       "when": 1798336605232,
       "tag": "0001_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798341171398,
+      "tag": "0002_cardio",
+      "breakpoints": true
     }
   ]
 }
