@@ -4,6 +4,8 @@ import {
   copyBody,
   distanceText,
   durationDraftOf,
+  durationProblems,
+  sameDuration,
   loadBody,
   paceOf,
   parseDistance,
@@ -348,5 +350,31 @@ describe("paceOf (minutes per km when a distance is set, spec 6.2)", () => {
   it("is null without a duration or a distance", () => {
     expect(paceOf(1800, null)).toBeNull();
     expect(paceOf(null, 5000)).toBeNull();
+  });
+});
+
+describe("durationProblems (each error under its own box, spec 13)", () => {
+  it("puts a part's own problem under that part, both when both are wrong", () => {
+    expect(durationProblems({ minutes: "abc", seconds: "10" })).toEqual({ minutes: "format" });
+    expect(durationProblems({ minutes: "10", seconds: "1.5" })).toEqual({ seconds: "integer" });
+    expect(durationProblems({ minutes: "10", seconds: "abc" })).toEqual({ seconds: "format" });
+    expect(durationProblems({ minutes: "10", seconds: "75" })).toEqual({ seconds: "seconds" });
+    expect(durationProblems({ minutes: "-1", seconds: "75" })).toEqual({ minutes: "min", seconds: "seconds" });
+  });
+
+  it("puts a problem of the whole time under the minutes, and nothing for a valid or empty time", () => {
+    expect(durationProblems({ minutes: "0", seconds: "0" })).toEqual({ minutes: "positive" });
+    expect(durationProblems({ minutes: "1441", seconds: "" })).toEqual({ minutes: "duration" });
+    expect(durationProblems({ minutes: "30", seconds: "5" })).toEqual({});
+    expect(durationProblems({ minutes: "", seconds: "" })).toEqual({});
+  });
+});
+
+describe("sameDuration", () => {
+  it("compares the time, so 5 and 05 seconds are the same", () => {
+    expect(sameDuration({ minutes: "30", seconds: "5" }, { minutes: "30", seconds: "05" })).toBe(true);
+    expect(sameDuration({ minutes: "30", seconds: "" }, { minutes: "30", seconds: "00" })).toBe(true);
+    expect(sameDuration({ minutes: "30", seconds: "6" }, { minutes: "30", seconds: "05" })).toBe(false);
+    expect(sameDuration({ minutes: "x", seconds: "" }, { minutes: "x", seconds: "" })).toBe(true);
   });
 });

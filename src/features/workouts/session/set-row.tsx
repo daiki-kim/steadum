@@ -48,14 +48,14 @@ export function useProblemText() {
  * change, so a failure fills a live region that is already there rather than
  * inserting one with its text (screen readers may skip that, lessons).
  */
-export function FieldStatus<V>({ field, label }: { field: SaveField<V>; label: string }) {
+export function FieldStatus<V, R = undefined>({ field, label }: { field: SaveField<V, R>; label: string }) {
   if (field.state === "idle" || field.pageError !== null) return null;
   const state = ROW_STATES.includes(field.state) ? "idle" : field.state;
   return <SaveStatus state={state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} className="wk-set__status wk-set__field-status" />;
 }
 
 /** The choice between the latest value and mine, when a value was changed elsewhere. */
-export function FieldConflict<V>({ field, label, show }: { field: SaveField<V>; label: string; show: (value: V | undefined) => string }) {
+export function FieldConflict<V, R = undefined>({ field, label, show }: { field: SaveField<V, R>; label: string; show: (value: V | undefined) => string }) {
   if (!field.conflict) return null;
   return <ConflictNotice label={label} latest={show(field.conflict.latest)} mine={show(field.conflict.mine)} onUseLatest={field.conflict.useLatest} onKeepMine={field.conflict.keepMine} />;
 }

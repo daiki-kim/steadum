@@ -231,6 +231,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
         ) : null}
         <div>
           <SegmentedControl
+            className="ex-record-modes"
             label={t("form.recordMode")}
             options={RECORD_MODES.map((mode) => ({ value: mode, label: t(`recordMode.${mode}`) }))}
             value={recordMode}

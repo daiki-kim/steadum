@@ -15,6 +15,6 @@
   "loadMore": "さらに表示",
   "loadingMore": "読み込み中",
   "listLabel": "完了したセッション",
-  "cardioEntries": "{count, number} 回",
-  "distance": "{value} km"
+  "cardioEntries": "記録 {count, number} 件",
+  "distance": "{value} km"
 }

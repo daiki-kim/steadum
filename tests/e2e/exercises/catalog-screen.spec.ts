@@ -591,15 +591,21 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
     await expect(category(page, "有酸素")).toHaveAttribute("aria-checked", "true");
     await expect(rows(page)).toHaveCount(3);
     for (const name of ["Cycling", "Running", "Walking"]) await expect(row(page, name)).toContainText("有酸素 · その他");
-    // The record format is a badge in words, like 自重.
-    await expect(row(page, "Running").locator(".ui-badge")).toContainText(["共通", "有酸素"]);
+    // The category already reads 有酸素: no second 有酸素 badge.
+    await expect(row(page, "Running").locator(".ui-badge")).toHaveText(["共通"]);
 
     await row(page, "Running").getByRole("link").click();
     await expect(page.getByRole("heading", { level: 1, name: "Running" })).toBeVisible();
     const details = page.locator(".ex-details");
     await expect(details).toContainText("大分類有酸素");
     await expect(details).toContainText("記録形式有酸素");
+    // Cardio has no sides: no 左右倍率 row.
+    await expect(page.getByRole("term")).toHaveText(["名称", "大分類", "器具", "記録形式", "筋肉タグ(任意)"]);
     await expect(page.getByRole("link", { name: "プログレスを見る" })).toHaveCount(0);
+    // Its progress page says not found until WK-5 draws cardio.
+    const runningId = page.url().split("/").at(-1)!;
+    await page.goto(`/workouts/exercises/${runningId}/progress`);
+    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
 
     // A strength exercise still links to its progress.
     await page.goto("/workouts/exercises?q=bench");
@@ -620,7 +626,7 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
     await page.getByLabel("大分類").selectOption({ label: "有酸素" });
     await expect(recordMode.getByRole("radio", { name: "有酸素" })).toHaveAttribute("aria-checked", "true");
     await expect(side).toHaveCount(0);
-    await expect(page.getByText("1 回ごとに時間を記録し、距離も記録できます。")).toBeVisible();
+    await expect(page.getByText("記録ごとに時間を記録し、距離も記録できます。")).toBeVisible();
 
     // The user can still pick another format: the side multiplier comes back.
     await recordMode.getByRole("radio", { name: "通常重量" }).click();
@@ -655,6 +661,11 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
         for (const option of await group.getByRole("radio").all()) {
           expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
+        // One line; when narrow the options scroll sideways like the category filter, and each stays reachable.
+        const tops = await Promise.all((await group.getByRole("radio").all()).map(async (option) => (await option.boundingBox())!.y));
+        expect(new Set(tops).size).toBe(1);
+        await group.getByRole("radio").last().click();
+        await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
         const groupBox = (await group.boundingBox())!;
         expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

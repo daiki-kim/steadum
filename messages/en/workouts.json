@@ -56,7 +56,7 @@
       "reps": "{reps} reps",
       "cardioTime": "Cardio time",
       "cardioDistance": "Cardio distance",
-      "km": "{value} km"
+      "km": "{value} km"
     },
     "errors": {
       "format": "Enter a number",
@@ -214,7 +214,7 @@
       "minutesField": "Min (time)",
       "secondsField": "Sec (time)",
       "distance": "Distance (km)",
-      "pace": "Pace {pace} /km",
+      "pace": "Pace {pace} /km",
       "moveUp": "Move {exercise} entry {number} up",
       "moveDown": "Move {exercise} entry {number} down",
       "remove": "Delete {exercise} entry {number}",

@@ -412,7 +412,7 @@
   display: grid;
   grid-column: span 2;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
+  align-items: start;
   gap: 8px 12px;
 }
 

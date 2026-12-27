@@ -56,7 +56,7 @@
       "reps": "{reps} 回",
       "cardioTime": "有酸素の時間",
       "cardioDistance": "有酸素の距離",
-      "km": "{value} km"
+      "km": "{value} km"
     },
     "errors": {
       "format": "数値で入力してください",
@@ -214,7 +214,7 @@
       "minutesField": "時間(分)",
       "secondsField": "時間(秒)",
       "distance": "距離(km)",
-      "pace": "ペース {pace} /km",
+      "pace": "ペース {pace} /km",
       "moveUp": "{exercise} 記録{number}を上へ",
       "moveDown": "{exercise} 記録{number}を下へ",
       "remove": "{exercise} 記録{number}を削除",

@@ -131,6 +131,7 @@ function Summary({ session }: { session: WorkoutSession }) {
   const locale = useLocale();
   const timeZone = useUserTimeZone();
   const stats = sessionStats(session);
+  const cardioOnly = session.exercises.length > 0 && session.exercises.every((entry) => entry.recordMode === "cardio");
   const started = new Date(session.startedAt);
   const items: Array<[string, ReactNode]> = [
     [
@@ -144,7 +145,8 @@ function Summary({ session }: { session: WorkoutSession }) {
     ],
     ...(session.durationSeconds !== null ? ([[t("summary.duration"), t("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })]] as Array<[string, ReactNode]>) : []),
     [t("summary.workingSets"), String(stats.workingSets)],
-    [t("summary.volume"), `${format.number(stats.volumeKg)} kg`],
+    // A session of cardio alone has no volume to show (not "0 kg").
+    ...(cardioOnly ? [] : ([[t("summary.volume"), `${format.number(stats.volumeKg)} kg`]] as Array<[string, ReactNode]>)),
     ...(stats.bodyweightReps > 0 ? ([[t("summary.bodyweightReps"), t("summary.reps", { reps: stats.bodyweightReps })]] as Array<[string, ReactNode]>) : []),
     ...(stats.cardioSeconds > 0 ? ([[t("summary.cardioTime"), clockText(stats.cardioSeconds)]] as Array<[string, ReactNode]>) : []),
     ...(stats.cardioDistanceM !== null ? ([[t("summary.cardioDistance"), t("summary.km", { value: format.number(stats.cardioDistanceM / 1000) })]] as Array<[string, ReactNode]>) : []),

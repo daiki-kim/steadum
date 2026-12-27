@@ -94,7 +94,7 @@ test.describe("cardio in a session (spec 6.2, 6.4)", () => {
     await distance.fill("5.25");
     await distance.blur();
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets[0]!.distanceM).toBe(5250);
-    await expect(entry.getByText("ペース 5:46 /km", { exact: true })).toBeVisible();
+    await expect(entry.getByText("ペース 5:46\u00a0/km", { exact: true })).toBeVisible();
     await expect(entry.getByText("保存しました")).toHaveCount(1);
 
     // Field errors next to their input; nothing is sent.
@@ -104,13 +104,24 @@ test.describe("cardio in a session (spec 6.2, 6.4)", () => {
     await distance.fill("5.255");
     await distance.blur();
     await expect(entry.locator(".ui-field").filter({ has: distance }).getByText("小数は 2 桁までです。")).toBeVisible();
+    // Both refused: one 「入力内容を確認」 line for the entry, not one per value.
+    await expect(entry.getByText("入力内容を確認してください")).toHaveCount(1);
+    // A minutes problem sits under the minutes, a seconds problem under the seconds, at once.
+    await minutes.fill("abc");
+    await minutes.blur();
+    await expect(entry.locator(".ui-field").filter({ has: minutes }).locator(".ui-field__error")).toHaveCount(1);
+    await expect(entry.locator(".ui-field").filter({ has: seconds }).getByText("秒は 0〜59 で入力してください")).toBeVisible();
+    await expect(entry.locator(".ui-field").filter({ has: seconds }).locator(".ui-field__error")).toHaveCount(1);
+    // The two time boxes stay on one line whatever their errors say.
+    expect((await minutes.boundingBox())!.y).toBe((await seconds.boundingBox())!.y);
+    await minutes.fill("30");
     expect((await readSession(page, id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 1815, distanceM: 5250 });
     await seconds.fill("05");
     await seconds.blur();
     await distance.fill("10");
     await distance.blur();
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 1805, distanceM: 10_000 });
-    await expect(entry.getByText("ペース 3:01 /km", { exact: true })).toBeVisible();
+    await expect(entry.getByText("ペース 3:01\u00a0/km", { exact: true })).toBeVisible();
 
     // Clearing the distance clears it on the server and hides the pace.
     await distance.fill("");
@@ -128,8 +139,9 @@ test.describe("cardio in a session (spec 6.2, 6.4)", () => {
     await expect(page.getByLabel("Running 記録1の時間(分)")).toHaveValue("30");
     await expect(page.getByLabel("Running 記録1の時間(秒)")).toHaveValue("05");
     await expect(page.getByLabel("Running 記録1の距離(km)")).toHaveValue("");
-    // The summary counts the entry and its time.
+    // The summary counts the entry and its time; a session of cardio alone shows no volume.
     await expect(page.locator(".wk-summary")).toContainText("有酸素の時間30:05");
+    await expect(page.locator(".wk-summary")).not.toContainText("ボリューム");
   });
 
   test("moving from minutes to seconds does not save half a time: one save once focus leaves the pair", async ({ page, context }) => {
@@ -155,6 +167,65 @@ test.describe("cardio in a session (spec 6.2, 6.4)", () => {
     await expect.poll(() => sent.length).toBe(1);
     expect(sent).toEqual([{ version: set.version, durationSeconds: 2550 }]);
     await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets[0]!.durationSeconds).toBe(2550);
+  });
+
+  test("a distance changed elsewhere while the time is edited is no conflict: both values are kept (FIX-9)", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session, entry } = await runningSession(page, [{ durationSeconds: 1815, distanceM: 5250 }]);
+    const set = session.exercises[0]!.sets[0]!;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const minutes = page.getByLabel("Running 記録1の時間(分)");
+    await expect(minutes).toHaveValue("30");
+    // Another device changes the distance; this screen has not read it.
+    await send(page, "patch", `${API}/${session.id}/exercises/${entry.id}/sets/${set.id}`, { version: set.version, distanceM: 6000 });
+    const statuses: number[] = [];
+    page.on("response", (response) => {
+      if (response.request().method() === "PATCH" && response.url().endsWith(`/sets/${set.id}`)) statuses.push(response.status());
+    });
+
+    await minutes.fill("31");
+    await minutes.blur();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 1875, distanceM: 6000 });
+    await expect(page.getByRole("group", { name: /ほかの操作で更新されました$/ })).toHaveCount(0);
+    await expect(page.getByLabel("Running 記録1の距離(km)")).toHaveValue("6");
+    await expect(page.getByLabel("Running 記録1の時間(秒)")).toHaveValue("15");
+    // The first send was refused (the entry moved on) and resent on the latest version.
+    expect(statuses).toEqual([409, 200]);
+  });
+
+  test("a time changed elsewhere while the time is edited is a conflict with both times; each choice resolves it (FIX-9)", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session, entry } = await runningSession(page, [{ durationSeconds: 1815, distanceM: 5250 }]);
+    const set = session.exercises[0]!.sets[0]!;
+    const setUrl = `${API}/${session.id}/exercises/${entry.id}/sets/${set.id}`;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const minutes = page.getByLabel("Running 記録1の時間(分)");
+    const seconds = page.getByLabel("Running 記録1の時間(秒)");
+    await expect(minutes).toHaveValue("30");
+    await send(page, "patch", setUrl, { version: set.version, durationSeconds: 2000 });
+
+    const conflict = page.getByRole("group", { name: "Running 記録1の時間はほかの操作で更新されました" });
+    await minutes.fill("31");
+    await minutes.blur();
+    await expect(conflict).toContainText("33:20");
+    await expect(conflict).toContainText("31:15");
+    await conflict.getByRole("button", { name: "最新の値を使う" }).click();
+    await expect(conflict).toHaveCount(0);
+    await expect(minutes).toHaveValue("33");
+    await expect(seconds).toHaveValue("20");
+    expect((await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 2000, distanceM: 5250 });
+
+    const latest = (await readSession(page, session.id)).exercises[0]!.sets[0]!;
+    await send(page, "patch", setUrl, { version: latest.version, durationSeconds: 2100 });
+    await minutes.fill("40");
+    await minutes.blur();
+    await expect(conflict).toContainText("35:00");
+    await expect(conflict).toContainText("40:20");
+    await conflict.getByRole("button", { name: "自分の入力で上書き" }).click();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets[0]).toMatchObject({ durationSeconds: 2420, distanceM: 5250 });
+    await expect(conflict).toHaveCount(0);
   });
 
   test("offline: time and distance of one entry edited offline are both saved after reconnecting", async ({ page, context }) => {
@@ -207,7 +278,7 @@ test.describe("cardio in a template, its targets and history (spec 6.3, 6.5, 6.6
     const id = page.url().split("/").at(-1)!;
     const targets = page.getByRole("region", { name: "Runningの目標" });
     await expect(targets.getByRole("heading", { name: /目標\(前回の記録\)/ })).toBeVisible();
-    await expect(targets.getByRole("listitem")).toHaveText([/30:15 · 5\.25 km/, /5:00/]);
+    await expect(targets.getByRole("listitem")).toHaveText([/30:15 · 5\.25\u00a0km/, /5:00/]);
     await expect(targets.getByRole("listitem").nth(1)).not.toContainText("km");
     // Results start empty.
     await expect(card(page, "Running").getByText("「コピー」で前回の値を入力できます")).toBeVisible();
@@ -225,7 +296,7 @@ test.describe("cardio in a template, its targets and history (spec 6.3, 6.5, 6.6
 
     await page.goto("/workouts/history");
     const line = page.locator(".wh-exercise").filter({ hasText: "Running" }).first();
-    await expect(line).toContainText("1 回 · 30:15 · 5.25 km");
+    await expect(line).toContainText("記録 1 件 · 30:15 · 5.25\u00a0km");
     // No progress chart for cardio yet (WK-5): the name is not a link.
     await expect(line.getByRole("link")).toHaveCount(0);
 
@@ -237,13 +308,13 @@ test.describe("cardio in a template, its targets and history (spec 6.3, 6.5, 6.6
     await minutes.blur();
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets[0]!.durationSeconds).toBe(1875);
     await page.goto("/workouts/history");
-    await expect(page.locator(".wh-exercise").filter({ hasText: "Running" }).first()).toContainText("1 回 · 31:15 · 5.25 km");
+    await expect(page.locator(".wh-exercise").filter({ hasText: "Running" }).first()).toContainText("記録 1 件 · 31:15 · 5.25\u00a0km");
   });
 });
 
 const LAYOUT_TEXT = {
-  ja: { row: "Running 記録1", minutes: "Running 記録1の時間(分)", seconds: "Running 記録1の時間(秒)", distance: "Running 記録1の距離(km)", pace: "ペース 4:14 /km", add: "Runningに記録を追加", time: "有酸素の時間1:30:05", km: "有酸素の距離21.25 km", history: "1 回 · 1:30:05 · 21.25 km" },
-  en: { row: "Running entry 1", minutes: "Running entry 1 Min (time)", seconds: "Running entry 1 Sec (time)", distance: "Running entry 1 Distance (km)", pace: "Pace 4:14 /km", add: "Add entry to Running", time: "Cardio time1:30:05", km: "Cardio distance21.25 km", history: "1 entry · 1:30:05 · 21.25 km" },
+  ja: { row: "Running 記録1", minutes: "Running 記録1の時間(分)", seconds: "Running 記録1の時間(秒)", distance: "Running 記録1の距離(km)", pace: "ペース 4:14\u00a0/km", add: "Runningに記録を追加", time: "有酸素の時間1:30:05", km: "有酸素の距離21.25\u00a0km", history: "記録 1 件 · 1:30:05 · 21.25\u00a0km" },
+  en: { row: "Running entry 1", minutes: "Running entry 1 Min (time)", seconds: "Running entry 1 Sec (time)", distance: "Running entry 1 Distance (km)", pace: "Pace 4:14\u00a0/km", add: "Add entry to Running", time: "Cardio time1:30:05", km: "Cardio distance21.25\u00a0km", history: "1 entry · 1:30:05 · 21.25\u00a0km" },
 } as const;
 
 for (const locale of ["ja", "en"] as const) {

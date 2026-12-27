@@ -16,5 +16,5 @@
   "loadingMore": "Loading",
   "listLabel": "Completed sessions",
   "cardioEntries": "{count, plural, one {# entry} other {# entries}}",
-  "distance": "{value} km"
+  "distance": "{value} km"
 }

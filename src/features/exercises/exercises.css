@@ -46,15 +46,17 @@
   flex: 1 1 200px;
 }
 
-/* The category pills scroll sideways on a phone instead of wrapping into a block. */
-.ex-categories .ui-segment__options {
+/* The category filter and the form's record mode keep their options on one line and scroll sideways when narrow (WK-4). */
+.ex-categories .ui-segment__options,
+.ex-record-modes .ui-segment__options {
   flex-wrap: nowrap;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.ex-categories .ui-segment__option {
+.ex-categories .ui-segment__option,
+.ex-record-modes .ui-segment__option {
   flex: none;
   padding: 0 14px;
 }

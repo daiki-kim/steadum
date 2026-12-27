@@ -38,7 +38,10 @@ export function ExerciseBadges({ exercise, added = false, id }: { exercise: Exer
   const t = useTranslations("exercises");
   const badges: Array<{ key: string; text: string; tone?: BadgeTone }> = [
     exercise.common ? { key: "common", text: t("badge.common") } : { key: "own", text: t("badge.own"), tone: "own" as const },
-    ...(exercise.recordMode === "weighted" ? [] : [{ key: exercise.recordMode, text: t(`recordMode.${exercise.recordMode}`) }]),
+    // The record format in words, unless the category already says it (有酸素 · 有酸素).
+    ...(exercise.recordMode === "weighted" || (exercise.recordMode === "cardio" && exercise.category === "cardio")
+      ? []
+      : [{ key: exercise.recordMode, text: t(`recordMode.${exercise.recordMode}`) }]),
     ...(exercise.sideMultiplier === 2 ? [{ key: "side", text: t("sideBadge") }] : []),
     ...(!exercise.common && exercise.inUse ? [{ key: "inUse", text: t("badge.inUse") }] : []),
     ...(exercise.archived ? [{ key: "archived", text: t("badge.archived"), tone: "archived" as const }] : []),

@@ -212,6 +212,33 @@ export function parseDuration(draft: DurationDraft): Parsed<number | null> {
   return { ok: true, value: total };
 }
 
+/**
+ * The problem of each time input, for an error under the box that caused it
+ * (spec 13): a part that is not a whole number 0 or more, seconds past 59,
+ * and the total (0, or more than 24 hours) under the minutes.
+ */
+export function durationProblems(draft: DurationDraft): { minutes?: ParseProblem; seconds?: ParseProblem } {
+  const minutes = parseWhole(draft.minutes);
+  const seconds = parseWhole(draft.seconds);
+  const problems: { minutes?: ParseProblem; seconds?: ParseProblem } = {};
+  if (!minutes.ok) problems.minutes = minutes.problem;
+  if (!seconds.ok) problems.seconds = seconds.problem;
+  else if (seconds.value > 59) problems.seconds = "seconds";
+  if (problems.minutes === undefined && problems.seconds === undefined) {
+    const total = parseDuration(draft);
+    if (!total.ok) problems.minutes = total.problem;
+  }
+  return problems;
+}
+
+/** Whether two time inputs mean the same time ("5" and "05" seconds), else whether they read the same. */
+export function sameDuration(a: DurationDraft, b: DurationDraft): boolean {
+  const x = parseDuration(a);
+  const y = parseDuration(b);
+  if (x.ok && y.ok) return x.value === y.value;
+  return a.minutes === b.minutes && a.seconds === b.seconds;
+}
+
 /** A stored time as the two inputs show it: "30" and "05". */
 export function durationDraftOf(seconds: number | null): DurationDraft {
   if (seconds === null) return { minutes: "", seconds: "" };
