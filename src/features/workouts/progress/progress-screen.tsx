@@ -175,12 +175,14 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
         />
         <figcaption className="wp-summary" data-testid="progress-summary">
           <span className="sr-only">{t("chartLabel", { metric: t(`metric.${metric}`), range: t(`range.${range}`) })}: </span>
-          {t(lowerIsBetter(metric) ? "summaryPace" : "summary", {
+          {/* Each date with its weekday stays on one line; the messages glue labels, figures, units and separators (FIX-20). */}
+          {t.rich(lowerIsBetter(metric) ? "summaryPace" : "summary", {
             days: values.length,
             latest: formatValue(metric, latest.value),
             latestDate: day(latest.date),
             max: formatValue(metric, max.value),
             maxDate: day(max.date),
+            when: (chunks) => <span className="wp-summary__date">{chunks}</span>,
           })}
         </figcaption>
       </figure>

@@ -137,6 +137,11 @@
   word-break: keep-all;
 }
 
+/* A date and its weekday, "(2026/12/26 (Sat))", never split across lines (FIX-20). */
+.wp-summary__date {
+  white-space: nowrap;
+}
+
 .wp-table {
   margin-top: 16px;
 }

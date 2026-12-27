@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
+
+import { splitPieces } from "./line-breaks";
 
 /**
  * Per-exercise progress and history (B-015, spec 6.6, 6.7, 14) against the production
@@ -328,41 +330,7 @@ test.describe("mobile (390px)", () => {
   });
 });
 
-/**
- * A figure keeps its unit on the same line wherever the summary wraps (FIX-20,
- * DESIGN.md Copy; WK-5 design review: 「最新 1,430 / kg」 at 320px ja). Returns
- * each "figure unit" whose characters lie on more than one line, and how many
- * lines the whole text takes. A " · " separator stays at the end of a line,
- * never the start of the next (as MetaParts, WK-5): each dot with the
- * character before it is returned when split too, and so is a split 最新,
- * 最大 or 最速 (Japanese may break between any two kanji).
- */
-async function splitFigures(line: Locator) {
-  return line.evaluate((el) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const split: string[] = [];
-    const tops = (range: Range) => new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)));
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      for (const match of node.textContent!.matchAll(/\d[\d,.:]*\s(kg|回|reps?|日分|日|days?|km|\/km)/g)) {
-        const range = document.createRange();
-        range.setStart(node, match.index!);
-        range.setEnd(node, match.index! + match[0].length);
-        if (tops(range).size > 1) split.push(match[0]);
-      }
-      for (const match of node.textContent!.matchAll(/\S\s?·|最新|最大|最速/g)) {
-        const range = document.createRange();
-        range.setStart(node, match.index!);
-        range.setEnd(node, match.index! + match[0].length);
-        if (tops(range).size > 1) split.push(match[0]);
-      }
-    }
-    const whole = document.createRange();
-    whole.selectNodeContents(el);
-    return { split, lines: tops(whole).size };
-  });
-}
-
-test.describe("a figure keeps its unit on one line, a separator ends a line (FIX-20)", () => {
+test.describe("a figure keeps its unit, a label its value and a date its weekday on one line; a separator ends a line (FIX-20)", () => {
   for (const locale of ["ja", "en"] as const) {
     for (const width of [320, 390]) {
       test(`${width}px ${locale}: the strength summary and the numbers toggle never split a 4-digit value from kg or a count from its days`, async ({ page }) => {
@@ -381,19 +349,22 @@ test.describe("a figure keeps its unit on one line, a separator ends a line (FIX
         await page.goto(progressUrl(bench));
         const summary = page.getByTestId("progress-summary");
         await expect(summary).toBeVisible();
-        await expect(summary).toContainText(locale === "ja" ? /2\s日分\s· 最新 1,430\skg(.+)· 最大 2,000\skg/ : /2\sdays\s· latest 1,430\skg \(.+\)\s· highest 2,000\skg/);
-        const shown = await splitFigures(summary);
+        await expect(summary).toContainText(locale === "ja" ? /2\s日分\s· 最新\s1,430\skg(.+)· 最大\s2,000\skg/ : /2\sdays\s· latest\s1,430\skg \(.+\)\s· highest\s2,000\skg/);
+        await expect(summary.locator(".wp-summary__date")).toHaveCount(2);
+        const shown = await splitPieces(summary);
         expect(shown.split).toEqual([]);
-        // At 320px the summary does wrap, so the check above is about a real break.
-        if (width === 320) expect(shown.lines).toBeGreaterThan(1);
+        // Only the visible text is measured (not the screen-reader label before it).
+        expect(shown.text).toMatch(/^2\s/);
+        // At 320 and 390px the visible summary wraps, so the check above is about real breaks.
+        expect(shown.lines).toBeGreaterThan(1);
 
         await page.getByRole("radio", { name: locale === "ja" ? "最高重量" : "Top weight" }).click();
-        await expect(summary).toContainText(locale === "ja" ? /最新 71.5\skg/ : /latest 71.5\skg/);
-        expect((await splitFigures(summary)).split).toEqual([]);
+        await expect(summary).toContainText(locale === "ja" ? /最新\s71\.5\skg/ : /latest\s71\.5\skg/);
+        expect((await splitPieces(summary)).split).toEqual([]);
 
         const toggle = page.locator(".wp-table summary");
         await expect(toggle).toHaveText(locale === "ja" ? /数値で見る\(2\s日\)/ : /Show the numbers \(2\sdays\)/);
-        expect((await splitFigures(toggle)).split).toEqual([]);
+        expect((await splitPieces(toggle)).split).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       });
     }
