@@ -71,11 +71,13 @@ describe("LoginPanel", () => {
     expect(brand.querySelector(".ui-logo__wordmark")).toHaveTextContent("Steadum");
     // BETA-1: the beta label in words, in the wordmark's row and read with it (not inside a link here).
     const name = brand.querySelector(".ui-logo__name")!;
+    // FIX-18: a visually hidden space between them, so the brand reads as two words.
     expect([...name.children].map((child) => [child.className, child.textContent])).toEqual([
       ["ui-logo__wordmark", "Steadum"],
+      ["sr-only", " "],
       ["ui-badge ui-beta", "ベータ"],
     ]);
-    expect(brand.textContent).toBe("Steadumベータ");
+    expect(brand.textContent).toBe("Steadum ベータ");
   });
 
   it("renders the Google button with the configured client id and signs in with its credential", async () => {

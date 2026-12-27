@@ -48,7 +48,7 @@ const COPY = {
     contact: "Contact",
     medical: "They do not replace medical diagnosis, treatment or professional advice.",
     operator: "The operator's name is disclosed on request through this address.",
-    effective: "Effective December 1, 2026",
+    effective: "Effective date: December 1, 2026",
     noContact: { privacy: "Questions about this policy are handled by the operator of Steadum.", terms: "Questions about these terms are handled by the operator of Steadum." },
     beta: "Steadum is in beta and free to use for now.",
   },

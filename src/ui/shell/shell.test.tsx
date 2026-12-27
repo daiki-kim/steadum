@@ -130,9 +130,10 @@ describe("AppShell", () => {
     );
     for (const place of [".ui-sidebar", ".ui-mobile-header"]) {
       const name = container.querySelector(`${place} .ui-brand .ui-logo__name`)!;
-      // The wordmark, then the label, in one row: a text badge, not a colored dot.
+      // The wordmark, a visually hidden space (FIX-18), then the label, in one row: a text badge, not a colored dot.
       expect([...name.children].map((child) => [child.className, child.textContent])).toEqual([
         ["ui-logo__wordmark", "Steadum"],
+        ["sr-only", " "],
         ["ui-badge ui-beta", label],
       ]);
     }

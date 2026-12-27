@@ -50,7 +50,7 @@ make up
 | `STEADUM_ADMIN_EMAIL` | The one admin address (exactly one; more is refused). It may sign in, issue and revoke invites and read the allowlist on the admin screen (`/admin`, linked from Settings) or through `/api/v1/admin/*`, and is the development login's account. Add it to an existing `.env` by hand (`dev@steadum.local`) |
 | `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
 | `SESSION_SECRET` | Optional outside production; a fixed development value is used when unset |
-| `STEADUM_CONTACT_EMAIL`, `STEADUM_POLICY_DATE` | Optional: the contact address and the effective date (`YYYY-MM-DD`) that `/privacy` and `/terms` show. Empty keeps the generic contact sentence and no date line. E2E sets synthetic values on its main server only |
+| `STEADUM_CONTACT_EMAIL`, `STEADUM_POLICY_DATE` | Optional: the contact address and the effective date (`YYYY-MM-DD`) that `/privacy` and `/terms` show. Empty keeps the generic contact sentence and no date line; a set but invalid value is ignored the same way, with one warning at server start naming the variable (never its value). E2E sets synthetic values on its main server only |
 
 ## Sign in
 

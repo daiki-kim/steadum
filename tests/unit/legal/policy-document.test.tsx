@@ -69,7 +69,7 @@ describe("the contact section (BETA-1)", () => {
 describe("the effective date (BETA-1)", () => {
   it.each([
     ["ja", "施行日: 2026年12月1日"],
-    ["en", "Effective December 1, 2026"],
+    ["en", "Effective date: December 1, 2026"],
   ] as const)("shows STEADUM_POLICY_DATE after the sections (%s)", (locale, text) => {
     const { container } = renderWithIntl(<PolicyDocument doc="terms" back="login" effectiveDate="2026-12-01" />, { locale, timeZone: "Pacific/Kiritimati" });
     const line = container.querySelector(".legal-date");
