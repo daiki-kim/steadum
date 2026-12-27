@@ -5,6 +5,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
 
+import { splitPieces } from "./line-breaks";
+
 /**
  * Cardio after WK-4 (WK-5, spec 6.7 有酸素, 5.1, 11.2) against the production
  * build and this run's database: the exercise progress of a cardio exercise
@@ -139,7 +141,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     // The value axis reads as clocks: 0 to 100 minutes.
     await expect(chart(page).locator(".wp-chart__tick")).toHaveText(["0:00", "50:00", "1:40:00"]);
     await expect(dot(page, dayA)).toHaveAttribute("style", /bottom: 60\.25%/);
-    await expect(page.getByTestId("progress-summary")).toContainText(/3 日分 · 最新 15:00(.+)· 最大 1:00:15(.+)/);
+    await expect(page.getByTestId("progress-summary")).toContainText(/3\s日分\s· 最新\s15:00(.+)· 最大\s1:00:15(.+)/);
 
     // The numbers, newest first, with each day's link.
     await page.getByText("数値で見る(3 日)").click();
@@ -164,7 +166,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
     await expect(dot(page, old)).toHaveAttribute("title", /: 5:00\s\/km$/);
     // Minutes per km on a clock axis; the best pace is the lowest one.
     await expect(chart(page).locator(".wp-chart__tick")).toHaveText(["0:00", "5:00", "10:00"]);
-    await expect(page.getByTestId("progress-summary")).toContainText(/2 日分 · 最新 5:26\s\/km(.+)· 最速 5:00\s\/km(.+)/);
+    await expect(page.getByTestId("progress-summary")).toContainText(/2\s日分\s· 最新\s5:26\s\/km(.+)· 最速\s5:00\s\/km(.+)/);
 
     // The period: 30 days leaves out the run 40 days back, and keeps the chosen value.
     await page.getByRole("radio", { name: "30日" }).click();
@@ -220,7 +222,7 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
       await metric.getByRole("radio", { name: "Avg pace" }).click();
       await expectOptionsInside(metric, width);
       await expect(page.locator(".wp-hint")).toHaveText("Average over the entries with a distance: time ÷ distance (lower is faster)");
-      await expect(page.getByTestId("progress-summary")).toContainText(/fastest 5:00\s\/km/);
+      await expect(page.getByTestId("progress-summary")).toContainText(/fastest\s5:00\s\/km/);
       await page.getByText("Show the numbers (3 days)").click();
       await expect(page.locator(".wp-table thead th")).toHaveText(["Date", "Time", "Distance", "Pace"]);
       await expect(tableRow(page, dayB)).toHaveText(["15:00", "None", "None"]);
@@ -240,6 +242,30 @@ test.describe("cardio exercise progress (spec 6.7 有酸素)", () => {
       const scroll = page.locator(".wp-table__scroll");
       if (width >= 390) expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+});
+
+test.describe("the cardio summary keeps clocks, units, labels and dates whole (FIX-20)", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`320px ${locale}: total time and average pace`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await signIn(page.context());
+      if (locale === "en") await useEnglish(page);
+      const { running } = await seedRuns(page);
+      await page.goto(progressUrl(running));
+      const summary = page.getByTestId("progress-summary");
+      await expect(summary).toContainText(locale === "ja" ? /最新\s15:00(.+)· 最大\s1:00:15/ : /latest\s15:00 \(.+\)\s· highest\s1:00:15/);
+      let shown = await splitPieces(summary);
+      expect(shown.split).toEqual([]);
+      expect(shown.lines).toBeGreaterThan(1);
+
+      await page.getByRole("radio", { name: locale === "ja" ? "平均ペース" : "Avg pace" }).click();
+      await expect(summary).toContainText(locale === "ja" ? /最新\s5:26\s\/km(.+)· 最速\s5:00\s\/km/ : /latest\s5:26\s\/km \(.+\)\s· fastest\s5:00\s\/km/);
+      shown = await splitPieces(summary);
+      expect(shown.split).toEqual([]);
+      expect(shown.lines).toBeGreaterThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     });
   }
 });

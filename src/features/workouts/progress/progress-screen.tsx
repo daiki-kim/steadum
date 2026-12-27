@@ -27,7 +27,10 @@ export type ExerciseProgressScreenProps = {
 /** Minutes (as the chart holds time and pace) as whole seconds. */
 const minutesToSeconds = (minutes: number) => Math.round(minutes * 60);
 
-/** A value of the chart in its unit: "1,280 kg", "16 回", "30:15", "5.25 km", "5:46 /km". */
+/**
+ * A value of the chart in its unit: "1,280 kg", "16 回", "30:15", "5.25 km", "5:46 /km".
+ * The messages join figure and unit with a no-break space, so a wrapped summary never splits them (FIX-20).
+ */
 function useValueFormat() {
   const t = useTranslations("workoutProgress");
   const { number } = useWorkoutFormat();
@@ -172,12 +175,14 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
         />
         <figcaption className="wp-summary" data-testid="progress-summary">
           <span className="sr-only">{t("chartLabel", { metric: t(`metric.${metric}`), range: t(`range.${range}`) })}: </span>
-          {t(lowerIsBetter(metric) ? "summaryPace" : "summary", {
+          {/* Each date with its weekday stays on one line; the messages glue labels, figures, units and separators (FIX-20). */}
+          {t.rich(lowerIsBetter(metric) ? "summaryPace" : "summary", {
             days: values.length,
             latest: formatValue(metric, latest.value),
             latestDate: day(latest.date),
             max: formatValue(metric, max.value),
             maxDate: day(max.date),
+            when: (chunks) => <span className="wp-summary__date">{chunks}</span>,
           })}
         </figcaption>
       </figure>
