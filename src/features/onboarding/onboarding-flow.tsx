@@ -92,7 +92,7 @@ export function OnboardingFlow({ timeZones, today, onEnd }: { timeZones: readonl
 
   return (
     <div className="onb" data-step={step}>
-      <header className="onb-header">
+      <header className="onb-top">
         <Logo size={24} />
         <Button variant="ghost" className="onb-skip" onClick={() => onEnd("skipped")}>
           {t("skip")}
