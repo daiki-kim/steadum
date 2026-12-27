@@ -347,6 +347,30 @@ describe("Toast exit", () => {
     expect(screen.queryByText("保存しました")).toBeNull();
   });
 
+  it("leaves as soon as its own fade ends, not a child's, without waiting for the fallback", () => {
+    prefersReducedMotion(false);
+    vi.useFakeTimers();
+    renderWithIntl(
+      <ToastProvider>
+        <ToastHarness />
+      </ToastProvider>,
+    );
+    act(() => screen.getByRole("button", { name: "出す" }).click());
+    const toast = screen.getByText("保存しました").closest(".ui-toast")!;
+    const close = toast.querySelector("button") as HTMLButtonElement;
+    act(() => close.click());
+    // A transition inside the toast (the close button's press feedback) bubbles up: not its exit.
+    act(() => {
+      close.dispatchEvent(new Event("transitionend", { bubbles: true }));
+    });
+    expect(screen.getByText("保存しました")).toBeInTheDocument();
+    act(() => {
+      toast.dispatchEvent(new Event("transitionend", { bubbles: true }));
+    });
+    expect(screen.queryByText("保存しました")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("cancels the exit of a toast still leaving when the provider unmounts, and a second dismiss starts no second exit", () => {
     prefersReducedMotion(false);
     vi.useFakeTimers();
