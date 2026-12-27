@@ -48,14 +48,16 @@ Compose reads `/opt/steadum/.env`; the app container only receives the variables
 | `POSTGRES_PASSWORD` | Password of the Postgres superuser `steadum`. Keep it unchanged for an existing database volume |
 | `POSTGRES_APP_PASSWORD` | Password of `steadum_app`, the role the app server uses (see below) |
 | `SESSION_SECRET` | Key for the session cookies (see below) |
-| `STEADUM_ALLOWED_EMAILS` | Comma-separated Google account addresses allowed to sign in |
+| `STEADUM_ALLOWED_EMAILS` | Comma-separated Google account addresses allowed to sign in: the allowlist's first entries (the allowlist lives in the database; other accounts join through invites). No admin rights |
+| `STEADUM_ADMIN_EMAIL` | The one admin's Google address (exactly one; the container refuses to start with more). It may sign in, issue invite links and read the allowlist. Empty means no admin |
 | `GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in, read at runtime. Add `https://<your domain>` as an authorized JavaScript origin of that client |
 | `AWS_S3_BUCKET` | Backup bucket. Not passed to any container |
 | `STEADUM_IMAGE`, `RELEASE_SHA` | The digest-pinned image and its commit. `make release` rewrites them; do not edit them by hand |
 
 Secret rules, checked by the container before it touches the database (it refuses to start otherwise, and the error never quotes the value):
 
-- `SESSION_SECRET` must be at least 32 random bytes, encoded as hex or base64. The `env.example` placeholder, the development value and shorter values are rejected. Generate it with `openssl rand -hex 32`.
+- `SESSION_SECRET` must be at least 32 random bytes, encoded as hex or base64. The `env.example` placeholder, the development value and shorter values are rejected. Generate it with `openssl rand -hex 32`. Changing it signs everyone out and also invalidates every outstanding invite link (the stored invite hashes are keyed from it); issue new invites afterwards.
+- `STEADUM_ADMIN_EMAIL` holds at most one address (spec: one admin); a list is rejected.
 - `POSTGRES_APP_PASSWORD` follows the same rule, as hex or base64url (no characters a URL would need escaped). Generate it with `openssl rand -hex 32`. It must differ from `POSTGRES_PASSWORD`; the placeholder, the local development password and typed patterns are rejected. The start-up step creates the role on the first start and resets its password to this value on every start, so changing it needs only a restart of `app`.
 
 `compose.yaml` builds both database URLs from these values: `BOOTSTRAP_DATABASE_URL` (superuser, used only by the start-up step and unset before the server starts) and `DATABASE_URL` (`steadum_app`, used by the server). Neither is written in `.env`.
@@ -310,4 +312,4 @@ The Caddyfile sends HSTS with `includeSubDomains`. Once the apex domain has been
 - **IPv4 only**: the instance is created with `ip_address_type = "ipv4"`, so nothing is reachable over IPv6. Publish only A records for the domain.
 - **sshd**: new hosts get `/etc/ssh/sshd_config.d/00-steadum.conf` from user-data, which disables password and keyboard-interactive authentication and root login.
 - **Pinned images**: base images are pinned by digest and do not pick up security fixes on their own. Refresh the pins regularly; `tests/unit/release/base-images.test.ts` checks that the pins and the Node.js version lines agree.
-- **Sign-in**: only the Google accounts in `STEADUM_ALLOWED_EMAILS` can sign in. The development login does not exist in production builds.
+- **Sign-in**: only the admin (`STEADUM_ADMIN_EMAIL`), the Google accounts in `STEADUM_ALLOWED_EMAILS` and the accounts on the database allowlist, which joined through a single-use invite link, can sign in. An environment address that has signed in once is on the allowlist, so removing it from the environment does not take away access (for the admin, only admin rights). Invite tokens travel in the link's URL fragment, so they never appear in Caddy's or the app's logs. The development login does not exist in production builds.

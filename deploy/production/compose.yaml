@@ -65,6 +65,8 @@ services:
       # Only X-Forwarded-For from Caddy's fixed address is trusted.
       STEADUM_TRUSTED_PROXY_IPS: 172.30.0.2
       STEADUM_ALLOWED_EMAILS: ${STEADUM_ALLOWED_EMAILS:?required}
+      # The one admin (INV-2); empty means no admin API.
+      STEADUM_ADMIN_EMAIL: ${STEADUM_ADMIN_EMAIL:-}
       # Read at request time by the server; not baked into the image.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
       SESSION_SECRET: ${SESSION_SECRET:?required}

@@ -77,6 +77,11 @@ async function addSession(context: BrowserContext, userId: string, email: string
   return token;
 }
 
+/** Puts `userId` on the database allowlist (INV-2), as a used invite does. */
+export async function allowlist(userId: string, email: string): Promise<void> {
+  await db()`INSERT INTO allowed_accounts (owner_id, email) VALUES (${userId}, ${email.toLowerCase()}) ON CONFLICT DO NOTHING`;
+}
+
 /** Makes every session of `userId` expired, as if it had timed out. */
 export async function expireSessions(userId: string): Promise<void> {
   await db()`UPDATE auth_sessions SET expires_at = now() - interval '1 second' WHERE owner_id = ${userId}`;

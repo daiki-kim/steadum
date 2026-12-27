@@ -96,7 +96,8 @@ describe("GET /api/v1/auth/session", () => {
     const { user, email, token } = await signedIn();
     const res = await callAuth(sessionRoute, "/api/v1/auth/session", { method: "GET", session: token });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ user: { id: user.id, email } });
+    // A STEADUM_ALLOWED_EMAILS address has no admin rights (INV-2); the invite tests cover the admin.
+    expect(res.json).toEqual({ user: { id: user.id, email, isAdmin: false } });
   });
 });
 

@@ -20,6 +20,12 @@ export const sessionCookieName = () => sessionCookieNameFor(isProduction());
  */
 export const loginCookieName = () => (isProduction() ? "__Host-steadum_login" : "steadum_login");
 
+/**
+ * The invite cookie (INV-2): the invite link's token, carried from the link
+ * through Google's sign-in to the login request. `__Host-steadum_invite` in production.
+ */
+export const inviteCookieName = () => (isProduction() ? "__Host-steadum_invite" : "steadum_invite");
+
 export function sessionCookie(token: string, expiresAt: Date): string {
   return `${sessionCookieName()}=${token}; Path=/; Expires=${expiresAt.toUTCString()}${attributes()}`;
 }
@@ -34,6 +40,14 @@ export function loginCookie(value: string, maxAgeSeconds: number): string {
 
 export function clearLoginCookie(): string {
   return `${loginCookieName()}=; Path=/; Max-Age=0${attributes()}`;
+}
+
+export function inviteCookie(token: string, maxAgeSeconds: number): string {
+  return `${inviteCookieName()}=${token}; Path=/; Max-Age=${maxAgeSeconds}${attributes()}`;
+}
+
+export function clearInviteCookie(): string {
+  return `${inviteCookieName()}=; Path=/; Max-Age=0${attributes()}`;
 }
 
 /** The value of cookie `name` from a `Cookie` request header; an empty value counts as none. */
@@ -52,3 +66,5 @@ export function readCookie(header: string | null | undefined, name: string): str
 export const readSessionCookie = (header: string | null | undefined) => readCookie(header, sessionCookieName());
 
 export const readLoginCookie = (header: string | null | undefined) => readCookie(header, loginCookieName());
+
+export const readInviteCookie = (header: string | null | undefined) => readCookie(header, inviteCookieName());

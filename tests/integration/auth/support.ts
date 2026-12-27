@@ -7,7 +7,7 @@ import { getTestDb } from "../../support/db";
 export const ORIGIN = "http://steadum.test";
 export const HOST = "steadum.test";
 
-type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
+type Handler = (request: Request, context: { params: Promise<Record<string, string | string[]>> }) => Promise<Response>;
 
 export type AuthCallOptions = {
   method?: string;
@@ -19,6 +19,8 @@ export type AuthCallOptions = {
   /** `false` sends no Origin; a string overrides it. Default: same origin. */
   origin?: string | false;
   headers?: Record<string, string>;
+  /** Route params, as Next.js passes them (`[id]` → `{ id }`). */
+  params?: Record<string, string | string[]>;
 };
 
 export async function callAuth(handler: Handler, path: string, options: AuthCallOptions = {}) {
@@ -36,7 +38,7 @@ export async function callAuth(handler: Handler, path: string, options: AuthCall
     headers.set("content-type", "application/json");
   }
   const response = await handler(new Request(`${ORIGIN}${path}`, { method, headers, body }), {
-    params: Promise.resolve({}),
+    params: Promise.resolve(options.params ?? {}),
   });
   const text = await response.text();
   return {

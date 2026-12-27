@@ -28,6 +28,9 @@ describe("HMAC_DOMAINS (GAP-6)", () => {
     expect(derivedKey("t".repeat(32), "reauthNonce").equals(key)).toBe(false);
     // SEC-6: the login nonce has a key of its own too.
     expect(derivedKey(SECRET, "loginNonce").equals(key)).toBe(false);
+    // INV-2: and so does the invite token's hash.
+    expect(derivedKey(SECRET, "inviteToken").equals(key)).toBe(false);
+    expect(derivedKey(SECRET, "inviteToken").equals(derivedKey(SECRET, "loginNonce"))).toBe(false);
   });
 
   it("are used by every MAC in src (each file that makes one names its domain)", () => {
@@ -36,7 +39,7 @@ describe("HMAC_DOMAINS (GAP-6)", () => {
       .split("\n")
       .filter((file) => /\.tsx?$/.test(file) && readFileSync(file, "utf8").includes("createHmac("));
     // The detector finds the known ones (so it cannot pass by finding nothing).
-    expect(files).toEqual(expect.arrayContaining(["src/server/auth/session-token.ts", "src/server/auth/reauth.ts", "src/server/auth/reauth-nonce.ts", "src/server/auth/login-nonce.ts"]));
+    expect(files).toEqual(expect.arrayContaining(["src/server/auth/session-token.ts", "src/server/auth/reauth.ts", "src/server/auth/reauth-nonce.ts", "src/server/auth/login-nonce.ts", "src/server/auth/invite-token.ts"]));
     for (const file of files) expect(readFileSync(file, "utf8"), file).toMatch(/HMAC_DOMAINS\.\w+/);
   });
 });

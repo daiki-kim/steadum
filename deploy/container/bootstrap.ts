@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { sessionSecretProblem } from "../../src/server/auth/config";
+import { adminEmailProblem, sessionSecretProblem } from "../../src/server/auth/config";
 import { runMigrations } from "../../src/server/db/migrate";
 import { runSeed } from "../../src/server/db/seed";
 
@@ -72,6 +72,9 @@ export function startupProblems(env: Readonly<Record<string, string | undefined>
   if (!env.DATABASE_URL) problems.push("DATABASE_URL is not set");
   const secret = sessionSecretProblem(env.SESSION_SECRET);
   if (secret) problems.push(secret);
+  // INV-2: one admin at most (spec 4.4).
+  const admin = adminEmailProblem(env.STEADUM_ADMIN_EMAIL);
+  if (admin) problems.push(admin);
   // SEC-3: with BOOTSTRAP_DATABASE_URL (production), DATABASE_URL is the
   // DML-only app role's; both URLs and the role's password are checked here.
   if (env.DATABASE_URL && env.BOOTSTRAP_DATABASE_URL) {

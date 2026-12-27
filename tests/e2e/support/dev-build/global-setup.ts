@@ -32,6 +32,7 @@ export default async function globalSetup() {
       SESSION_SECRET: E2E_SESSION_SECRET,
       GOOGLE_CLIENT_ID: E2E_GOOGLE_CLIENT_ID,
       STEADUM_ALLOWED_EMAILS: E2E_ALLOWED_EMAIL,
+      STEADUM_ADMIN_EMAIL: E2E_ALLOWED_EMAIL,
       // The development sign-in and re-authentication, as `make up` offers them (csp.dev-spec.ts).
       DEV_LOGIN: "1",
       NEXT_TELEMETRY_DISABLED: "1",
