@@ -139,7 +139,7 @@ export function CreateInviteDialog({ open, onClose, onCreated }: CreateInviteDia
               label={t("title")}
               message={t("failed")}
               reason={state.error === "server" || state.error === "network" ? state.error : undefined}
-              detail={state.error === "conflict" || state.error === "rateLimited" || state.error === "refused" ? t(state.error) : undefined}
+              detail={state.error === "conflict" ? t("conflict") : state.error === "rateLimited" ? t("rateLimited") : state.error === "refused" ? t("refused") : undefined}
             />
             <Button type="submit" busy={state.sending}>
               {state.sending ? t("submitting") : retryable ? t("retry") : t("submit")}
