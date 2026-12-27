@@ -31,6 +31,8 @@ const COLUMNS: Record<number, { period: number; 2: number; 3: number }> = {
   360: WRAPPED,
   375: WRAPPED,
   390: ONE_ROW,
+  768: ONE_ROW,
+  1024: ONE_ROW,
   1280: ONE_ROW,
 };
 
@@ -80,7 +82,7 @@ async function layout(group: Locator, viewport: number) {
 }
 
 for (const locale of ["ja", "en"] as const) {
-  for (const width of [320, 344, 360, 375, 390, 1280]) {
+  for (const width of [320, 344, 360, 375, 390, 768, 1024, 1280]) {
     test(`${width}px ${locale}: every period and value option is shown whole, in balanced rows`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await signIn(page.context());

@@ -248,10 +248,13 @@
     padding: 0 18px;
   }
 
+  /* Side by side where both fit whole; otherwise the value switch goes under the period (FIX-22: at
+     1024px the Japanese "トータルボリューム" beside the period squeezed "全期間" and "30 days"). */
   .wp-controls {
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 12px 24px;
   }
 
   .wp-chart__area {
