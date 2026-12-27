@@ -273,7 +273,7 @@ test.describe("invite links", () => {
   });
 
   for (const [answer, state, text, button] of [
-    [{ status: 409, json: { error: { code: "conflict", message: "x" } } }, "networkError", "⚠発行できませんでしたほかの操作と重なりました(もう一度発行してください)", "再試行"],
+    [{ status: 409, json: { error: { code: "conflict", message: "x" } } }, "networkError", "⚠発行できませんでしたほかの操作と重なりました(再試行してください)", "再試行"],
     [{ status: 429, json: { error: { code: "rate_limited", message: "x" } } }, "networkError", "⚠発行できませんでした操作が多すぎます(少し待ってから再試行してください)", "再試行"],
     // A refusal of something other than the address: nothing on screen to fix, and no retry that could pass.
     [{ status: 422, json: { error: { code: "validation_failed", message: "x", fields: { note: "x" } } } }, "validationError", "!発行できませんでしたこの内容では発行できません(再読み込みしてやり直してください)", "発行する"],
@@ -431,7 +431,8 @@ test.describe("invite links", () => {
     await expect(row.getByRole("button")).toHaveCount(1);
     await retry.click();
     await expect(status).toHaveAttribute("data-state", "saving");
-    await expect(status).toHaveText("…取り消し中…");
+    // The glyph is the one "…": the words carry none of their own (FIX-16 review).
+    await expect(status).toHaveText("…取り消し中");
     release();
     await expect(row.locator(".ui-badge")).toHaveText("取り消し済み");
     // The retry is the same request: the same Idempotency-Key.

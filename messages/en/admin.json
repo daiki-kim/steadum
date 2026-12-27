@@ -19,7 +19,7 @@
     "revokeLabel": "Revoke the invite link for {name}",
     "confirmTitle": "Revoke this invite link?",
     "confirmBody": "{name} · Expires {expires}",
-    "revoking": "Revoking…",
+    "revoking": "Revoking",
     "revokeFailed": "Couldn't revoke"
   },
   "create": {
@@ -31,7 +31,7 @@
     "submitting": "Creating…",
     "retry": "Retry",
     "failed": "Couldn't create the link",
-    "conflict": "Clashed with another change (create it again)",
+    "conflict": "Clashed with another change (retry)",
     "rateLimited": "Too many requests (wait a moment, then retry)",
     "refused": "This can't be created (reload the page and try again)",
     "anyAddress": "Any address",
