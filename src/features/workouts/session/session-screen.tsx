@@ -7,18 +7,19 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useMutationQueue } from "@/client/provider";
+import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText } from "@/features/workouts/history";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useToast } from "@/ui";
+import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
 import { FieldStore, FieldStoreContext, useGateField } from "./gate";
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
 import { useCountRows } from "./counts";
-import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type WorkoutSession } from "./model";
+import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type SessionExercise, type WorkoutSession } from "./model";
 import { EXERCISES_INVALIDATES, SESSION_DELETE_INVALIDATES, SESSION_INVALIDATES, sessionKey, sessionPath, useSession, useTargets } from "./queries";
 import { WORKOUTS_HREF, workoutDayHref } from "./routes";
 import { useUserTimeZone } from "./time";
@@ -45,6 +46,8 @@ function RefusedChanges({ prefix, sessionId }: { prefix: string; sessionId: stri
     </>
   );
 }
+
+const entryKey = (entry: SessionExercise) => entry.id;
 
 /** Exercises chosen while offline (or still on their way): shown until the server has them, with retry and discard. */
 function PendingExercise({ slot, label }: { slot: string; label: string }) {
@@ -348,6 +351,13 @@ function SessionBody({ session }: { session: WorkoutSession }) {
     );
   };
   const pendingAdds = jobs.filter((job) => job.slot.startsWith(slots.addExercisePrefix));
+  // An exercise the user adds enters; one they delete fades out, then leaves (DESIGN.md Motion, M6).
+  const exercises = useListPresence(session.exercises, entryKey);
+  useQueueSuccess((job, data) => {
+    if (job.slot.startsWith(slots.addExercisePrefix)) return exercises.markAdded((data as SessionExercise).id);
+    const removed = slots.removedEntryOf(job.slot);
+    if (removed) exercises.markRemoved(removed);
+  });
 
   const targetOf = (entryId: string) => targets.data?.find((item) => item.sessionExerciseId === entryId);
 
@@ -369,13 +379,15 @@ function SessionBody({ session }: { session: WorkoutSession }) {
               </button>
             </p>
           ) : null}
-          {session.exercises.length === 0 ? (
+          {exercises.rows.length === 0 ? (
             <EmptyState title={t("exercise.emptyTitle")} headingLevel={3} />
           ) : (
             <ol className="wk-entry-list" aria-label={t("exercise.title")}>
-              {session.exercises.map((entry, index) => (
+              {exercises.rows.map(({ key, item: entry, index, entered, leaving }) => (
                 <ExerciseCard
-                  key={entry.id}
+                  key={key}
+                  entered={entered}
+                  leaving={leaving}
                   session={session}
                   entry={entry}
                   index={index}
@@ -462,15 +474,15 @@ function SessionBody({ session }: { session: WorkoutSession }) {
         </div>
 
         {/* Mobile: kept just above the bottom navigation (thumb reach). Only buttons and a one-line state. */}
-        <div className="wk-actionbar">
+        <ActionBar>
           <Button variant="secondary" disabled={full} onClick={() => setPicking(true)}>
             <span aria-hidden="true">+</span> {t("exercise.add")}
           </Button>
           {completed ? (
-            <span className="wk-actionbar__state">{t("complete.completedState")}</span>
+            <ActionBarState>{t("complete.completedState")}</ActionBarState>
           ) : (
             <>
-              <span className="wk-actionbar__state" data-state={complete.state} aria-hidden="true">
+              <ActionBarState state={complete.state} aria-hidden="true">
                 {gate.blocking > 0
                   ? t("complete.blockedShort", { count: gate.blocking })
                   : waiting
@@ -478,13 +490,13 @@ function SessionBody({ session }: { session: WorkoutSession }) {
                     : complete.state === "idle"
                       ? ""
                       : t(`complete.state.${complete.state}`)}
-              </span>
+              </ActionBarState>
               <Button onClick={onComplete} busy={waiting || complete.state === "saving" || complete.state === "retrying"}>
                 {t("complete.action")}
               </Button>
             </>
           )}
-        </div>
+        </ActionBar>
       </div>
 
       <Dialog open={picking} onClose={() => setPicking(false)} title={t("exercise.pickerTitle")} className="wk-picker">

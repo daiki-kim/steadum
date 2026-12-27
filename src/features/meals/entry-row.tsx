@@ -10,6 +10,7 @@ import { Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
+import { entryDeleteSlot, entryEditSlot } from "./entry-slots";
 import { useDayHold } from "./day-hold";
 import { correctionBody, correctionOf, entryAsFood, type Correction } from "./model";
 import { ENTRY_INVALIDATES, entryPath } from "./queries";
@@ -92,7 +93,20 @@ function EditBodyWithLiveFood(props: EditBodyProps & { foodId: string }) {
  * version; the queue chains a correction and a deletion made one after the
  * other (offline too) on the same path.
  */
-export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: string; canEdit: boolean }) {
+export function EntryRow({
+  entry,
+  today,
+  canEdit,
+  entered = false,
+  leaving = false,
+}: {
+  entry: FoodEntry;
+  today: string;
+  canEdit: boolean;
+  /** Logged by the user in this tab, or deleted by them (DESIGN.md Motion, `useListPresence`). */
+  entered?: boolean;
+  leaving?: boolean;
+}) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const locale = useLocale();
@@ -111,7 +125,7 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   });
 
   const edit = useSaveField<Correction, FoodEntry>({
-    slot: `meals:entry:${entry.id}:edit`,
+    slot: entryEditSlot(entry.id),
     label: t("edit.label", { name }),
     value: correctionOf(entry),
     // The correction is compared with, and sent on the version of, the entry the
@@ -134,7 +148,7 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   });
 
   const remove = useSaveAction({
-    slot: `meals:entry:${entry.id}:delete`,
+    slot: entryDeleteSlot(entry.id),
     label: t("delete.label", { name }),
     confirm: true,
     request: () => ({ method: "DELETE", path: entryPath(entry.id), body: { version: latest.current.version } }),
@@ -152,6 +166,8 @@ export function EntryRow({ entry, today, canEdit }: { entry: FoodEntry; today: s
   return (
     <ListRow
       data-entry={entry.id}
+      entered={entered}
+      leaving={leaving}
       title={name}
       aside={
         <span data-nutrient="calories">

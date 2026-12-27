@@ -290,6 +290,141 @@ test.describe("list insert and remove", () => {
   });
 });
 
+/** Records, from now on, every meal entry row that mounts entered or turns leaving, and the opacity transitions they run. */
+async function watchEntryMotion(page: Page) {
+  await page.evaluate(() => {
+    const seen = { entered: [] as string[], leaving: [] as string[], runs: [] as string[], notInert: [] as string[], hiddenFocus: [] as string[] };
+    (window as unknown as { __motion: typeof seen }).__motion = seen;
+    const note = (el: Element) => {
+      const id = el.getAttribute("data-entry");
+      if (!id) return;
+      if (el.hasAttribute("data-entered") && !seen.entered.includes(id)) seen.entered.push(id);
+      if (el.hasAttribute("data-leaving") && !seen.leaving.includes(id)) seen.leaving.push(id);
+      if (el.hasAttribute("data-leaving") && !(el as HTMLElement).inert) seen.notInert.push(id);
+    };
+    // Focus never lands on a row that is fading out or invisible.
+    document.addEventListener("focusin", (event) => {
+      const row = (event.target as Element).closest?.("[data-entry]");
+      if (row && (row.hasAttribute("data-leaving") || getComputedStyle(row).opacity === "0")) seen.hiddenFocus.push(row.getAttribute("data-entry")!);
+    });
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") note(record.target as Element);
+        for (const node of record.addedNodes) if (node instanceof Element) [node, ...node.querySelectorAll("[data-entry]")].forEach(note);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-entered", "data-leaving"] });
+    document.addEventListener("transitionrun", (event) => {
+      const el = event.target as Element;
+      const id = el.getAttribute?.("data-entry");
+      if (id && event.propertyName === "opacity") seen.runs.push(`${el.hasAttribute("data-leaving") ? "leave" : "enter"}:${id}`);
+    });
+  });
+}
+type EntryMotion = { entered: string[]; leaving: string[]; runs: string[]; notInert: string[]; hiddenFocus: string[] };
+const entryMotion = (page: Page) => page.evaluate(() => (window as unknown as { __motion: EntryMotion }).__motion);
+/** Where focus is: the data-entry of the row holding it and whether that row is leaving or invisible. */
+const focusedRow = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.activeElement?.closest("[data-entry]");
+    return row ? { entry: row.getAttribute("data-entry"), hidden: row.hasAttribute("data-leaving") || getComputedStyle(row).opacity === "0" } : null;
+  });
+
+test.describe("list insert and remove on a real list: meal entries", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: a food logged in this tab enters, one deleted fades out and then leaves, and a re-read or reload marks none`, async ({ page, context }) => {
+      await page.setViewportSize(viewport);
+      await signIn(context);
+      const today = await ownerToday(page);
+      await page.goto(`/meals/${today}`);
+      const rice = await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
+      await page.reload();
+      const riceRow = entryRow(page, "昼食", "ごはん(精白米)");
+      await expect(riceRow).toBeVisible();
+      await expect(page.locator("[data-entered], [data-leaving]")).toHaveCount(0);
+      await watchEntryMotion(page);
+
+      // Logged in this tab: the new row enters, and settles at full opacity in place.
+      await page.getByRole("region", { name: "朝食", exact: true }).getByRole("button", { name: "朝食に追加" }).click();
+      const dialog = page.getByRole("dialog", { name: "食品を追加" });
+      await dialog.getByLabel("食品を検索").fill("サラダチキン");
+      await dialog.getByRole("button", { name: "サラダチキン(プレーン)を選ぶ" }).click();
+      await dialog.getByLabel("摂取量").fill("110");
+      await dialog.getByRole("button", { name: "朝食に記録する" }).click();
+      const chickenRow = entryRow(page, "朝食", "サラダチキン(プレーン)");
+      await expect(chickenRow).toBeVisible();
+      const chicken = (await chickenRow.getAttribute("data-entry"))!;
+      await expect.poll(async () => (await entryMotion(page)).entered).toEqual([chicken]);
+      await expect.poll(async () => (await entryMotion(page)).runs).toContain(`enter:${chicken}`);
+      await expect.poll(() => style(chickenRow, "opacity")).toBe("1");
+      await expect.poll(() => style(chickenRow, "transform")).toBe("none");
+
+      // Another device logs a dinner; this tab's delete re-reads the day and shows it, with no entrance.
+      await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "dinner", quantity: 100 });
+      await riceRow.getByRole("button", { name: "ごはん(精白米)を削除" }).click();
+      await page.getByRole("dialog", { name: "「ごはん(精白米)」を削除しますか" }).getByRole("button", { name: "削除する" }).click();
+      await expect.poll(async () => (await entryMotion(page)).leaving).toEqual([rice.id]);
+      await expect.poll(async () => (await entryMotion(page)).runs).toContain(`leave:${rice.id}`);
+      await expect(page.locator(`[data-entry="${rice.id}"]`)).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "昼食", exact: true })).toContainText("記録なし");
+      await expect(entryRow(page, "夕食", "ごはん(精白米)")).toBeVisible();
+      expect((await entryMotion(page)).entered).toEqual([chicken]);
+      // The leaving row was inert while it faded, and focus never went into it.
+      expect((await entryMotion(page)).notInert).toEqual([]);
+      expect((await entryMotion(page)).hiddenFocus).toEqual([]);
+      expect((await focusedRow(page))?.hidden ?? false).toBe(false);
+
+      await page.reload();
+      await expect(chickenRow).toBeVisible();
+      await expect(page.locator("[data-entered], [data-leaving]")).toHaveCount(0);
+    });
+  }
+});
+
+test.describe("list remove when the re-read after the delete fails", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: the deleted row stays shown, never an invisible row, and focus never lands on a hidden one`, async ({ page, context }) => {
+      await page.setViewportSize(viewport);
+      await signIn(context);
+      const today = await ownerToday(page);
+      await page.goto(`/meals/${today}`);
+      const rice = await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
+      await page.reload();
+      const riceRow = entryRow(page, "昼食", "ごはん(精白米)");
+      await expect(riceRow).toBeVisible();
+      await watchEntryMotion(page);
+
+      // The delete reaches the server; every re-read of the day after it fails.
+      await page.route(`**/api/v1/food-days/${today}`, (route) =>
+        route.request().method() === "GET" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal", message: "Down." } }) }) : route.continue(),
+      );
+      const reread = page.waitForResponse((response) => response.url().endsWith(`/api/v1/food-days/${today}`) && response.status() === 500);
+      await riceRow.getByRole("button", { name: "ごはん(精白米)を削除" }).click();
+      await page.getByRole("dialog", { name: "「ごはん(精白米)」を削除しますか" }).getByRole("button", { name: "削除する" }).click();
+      await reread;
+      await expect(page.locator("dialog")).toHaveCount(0);
+
+      // The list still holds it: it is shown as it is, not faded and not inert, and stays so.
+      await page.waitForTimeout(500);
+      await expect(riceRow).toBeVisible();
+      expect(await style(riceRow, "opacity")).toBe("1");
+      await expect(riceRow).not.toHaveAttribute("data-leaving");
+      await expect(riceRow).not.toHaveAttribute("inert");
+      expect((await entryMotion(page)).leaving).toEqual([]);
+      expect((await entryMotion(page)).hiddenFocus).toEqual([]);
+      expect((await focusedRow(page))?.hidden ?? false).toBe(false);
+      for (let step = 0; step < 6; step += 1) {
+        await page.keyboard.press("Tab");
+        expect((await focusedRow(page))?.hidden ?? false).toBe(false);
+      }
+
+      // Once the server answers again, a reload shows the day without it.
+      await page.unroute(`**/api/v1/food-days/${today}`);
+      await page.reload();
+      await expect(page.locator(`[data-entry="${rice.id}"]`)).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("prefers-reduced-motion (M7)", () => {
   test.use({ reducedMotion: "reduce" });
 

@@ -71,6 +71,9 @@
   /* Status chips and dots only. */
   --radius-pill: 999px;
 
+  /* Depth: the one faint dark drop under a floating surface (the floating action, the phone's add bars); no glow. */
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 40%);
+
   /*
    * Motion (DESIGN.md Motion, DESIGN-2): short, small, never bouncing; every transition names one of
    * these (limits M1-M8 in src/ui/style-contract.test.ts). --motion-exit is also MOTION_EXIT_MS (src/ui/motion.ts).

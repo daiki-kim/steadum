@@ -79,9 +79,11 @@ function glowingShadows(list: { file: string; css: string }[]): Declaration[] {
   const bad: Declaration[] = [];
   for (const declaration of declarationsIn(list, "(?:-webkit-|-moz-)?box-shadow|text-shadow")) {
     if (declaration.value === "none") continue;
+    // A --shadow-* token is read as its value (tokens.css; the token itself is checked as a declaration too).
+    const value = declaration.value.replace(/^var\((--shadow-[a-z-]+)\)$/, (whole, name: string) => tokens.get(name) ?? whole);
     // Inset layers of a box draw lines and bars; every other layer, each on its own, must be a dark drop.
     const isLine = (layer: string) => declaration.property.endsWith("box-shadow") && /\binset\b/.test(layer);
-    if (layers(declaration.value).some((layer) => !isLine(layer) && !drop.test(layer))) bad.push(declaration);
+    if (layers(value).some((layer) => !isLine(layer) && !drop.test(layer))) bad.push(declaration);
   }
   for (const declaration of declarationsIn(list, "(?:-webkit-)?(?:backdrop-)?filter")) {
     for (const shadow of declaration.value.matchAll(/drop-shadow\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) {
@@ -1029,7 +1031,7 @@ const LAYERS = {
   bar: {
     blur: "--blur-bar",
     background: "--layer-bar",
-    selectors: ["src/ui/styles/components.css .ui-submit-bar", "src/features/workouts/session/session.css .wk-actionbar", "src/ui/save/save.css .ui-unsent"],
+    selectors: ["src/ui/styles/components.css .ui-submit-bar", "src/ui/styles/components.css .ui-action-bar", "src/ui/save/save.css .ui-unsent"],
   },
   scrim: { blur: "--blur-scrim", background: "--layer-scrim", selectors: ["src/ui/styles/components.css .ui-dialog::backdrop"] },
 } as const;
@@ -1105,6 +1107,7 @@ const STARTING_STYLES_ALLOWED = [
   "src/ui/styles/components.css .ui-dialog[open]",
   "src/ui/styles/components.css .ui-dialog[open]::backdrop",
   "src/ui/styles/components.css .ui-list-row[data-entered]",
+  "src/ui/styles/components.css .ui-list-item[data-entered]",
   "src/ui/styles/components.css .ui-toast",
   "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saving\"]",
   "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saved\"]",
@@ -1359,7 +1362,7 @@ function overshootingEasings(css: string): string[] {
 /** M3: on :active only the press scales, each on its own kind of part; no translate or rotate. */
 const PRESS_SCALES: Array<{ value: string; parts: RegExp }> = [
   { value: "scale(var(--press-scale))", parts: /^\.ui-button(?:--[a-z]+)?:active|^\.ui-save-status__action:active|^\.ui-unsent__action:active/ },
-  { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active|^\.fd-chip:active|^\.wk-kind:active/ },
+  { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active|^\.ui-chip:active/ },
   { value: "scale(0.9)", parts: /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/ },
 ];
 /** The "Press:" rows of the DESIGN.md Motion table, each part they name (a parenthesised list names parts too). */
@@ -1384,10 +1387,8 @@ const PRESS_PARTS: Record<string, Array<{ selector: string; property: "transform
     { selector: ".ui-unsent__action:active", property: "transform", value: "scale(var(--press-scale))" },
   ],
   chips: [
-    { selector: ".fd-chip:active", property: "transform", value: "scale(var(--press-scale-small))" },
-    { selector: ".fd-chip:active", property: "background" },
-    { selector: ".wk-kind:active", property: "transform", value: "scale(var(--press-scale-small))" },
-    { selector: ".wk-kind:active", property: "background" },
+    { selector: ".ui-chip:active", property: "transform", value: "scale(var(--press-scale-small))" },
+    { selector: ".ui-chip:active", property: "background" },
   ],
   "segment options": [
     { selector: ".ui-segment__option:active", property: "transform", value: "scale(var(--press-scale-small))" },
@@ -1609,11 +1610,10 @@ describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
         for (let at = css.indexOf(`${selector} {`); at !== -1; at = css.indexOf(`${selector} {`)) css = css.slice(0, at) + css.slice(css.indexOf("}", at) + 1);
         return { ...s, css };
       });
-    expect(missingPresses(without(".fd-chip:active"))).toEqual([
-      "chips: .fd-chip:active { transform: scale(var(--press-scale-small)) }",
-      "chips: .fd-chip:active { background }",
+    expect(missingPresses(without(".ui-chip:active"))).toEqual([
+      "chips: .ui-chip:active { transform: scale(var(--press-scale-small)) }",
+      "chips: .ui-chip:active { background }",
     ]);
-    expect(missingPresses(without(".wk-kind:active"))).toHaveLength(2);
     expect(pressPartsNamed("| Press: toggles, chips | x | same |\n| Press: buttons (primary, save-status actions) | x | y |")).toEqual(["toggles", "chips", "buttons", "primary", "save-status actions"]);
     expect(pressPartsNamed(`${designMd}\n| Press: toggles | x | same |`).sort()).not.toEqual(Object.keys(PRESS_PARTS).sort());
   });
@@ -1676,5 +1676,137 @@ describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
     expect(contrast(resolve("--color-error"), over(resolve("--layer-bar"), BRIGHTEST_BELOW))).toBeCloseTo(4.54, 1);
     // A lower alpha needs a new calculation: the bar at 88% fails for the error colour.
     expect(weakTextOn("rgb(29 32 36 / 88%)")).toEqual(["--color-error"]);
+  });
+});
+
+
+/*
+ * DESIGN-4: feature screens use only the v2 primitives. Motion, blur and translucency live in src/ui
+ * (Button, Chip, ListRow and ListItem, Dialog, ActionBar, the save states, the busy dim): a feature sheet
+ * moves nothing and blurs nothing, and takes every colour and shadow from a token.
+ */
+const featureSheets = sheets.filter(({ file }) => file.startsWith("src/features/"));
+
+const LOCAL_MOTION = `${VENDOR}(?:transition|animation)(?:-[a-z]+)*|${VENDOR}backdrop-filter|${VENDOR}filter|will-change`;
+const LOCAL_MOTION_AT_RULE = new RegExp(`@${VENDOR}keyframes\\b[^{]*|@starting-style\\b`, "gi");
+/** Transitions, animations, filters (blur), will-change, keyframes and starting styles a feature sheet sets. */
+function localMotion(list: { file: string; css: string }[]): string[] {
+  const declared = ruleDeclarationsIn(list, LOCAL_MOTION).map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+  const atRules = list.flatMap(({ file, css }) => [...css.matchAll(LOCAL_MOTION_AT_RULE)].map((m) => `${file} ${m[0].trim()}`));
+  return [...declared, ...atRules];
+}
+/** The same, counted in the raw text with no rule parsing (brace-agnostic cross-check, STYLE-3). */
+const LOCAL_MOTION_WORD = new RegExp(
+  `(?:^|[^a-z-])(?:${VENDOR}(?:transition|animation|backdrop-filter|filter)(?:-[a-z]+)*\\s*:|will-change\\s*:|@${VENDOR}keyframes\\b|@starting-style\\b)`,
+  "gi",
+);
+const localMotionWords = (css: string) => (css.match(LOCAL_MOTION_WORD) ?? []).length;
+
+/** The CSS named colours (CSS Color 4, all 148 including the grey/gray pairs); `transparent` and `currentColor` are not literals of a colour. */
+const NAMED_COLOURS = [
+  "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue",
+  "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk",
+  "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki",
+  "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen",
+  "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue",
+  "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro",
+  "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred",
+  "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral",
+  "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon",
+  "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime",
+  "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple",
+  "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue",
+  "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange",
+  "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff",
+  "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown",
+  "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray",
+  "slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet",
+  "wheat", "white", "whitesmoke", "yellow", "yellowgreen",
+];
+/** A colour written as a literal (hex, a colour function, a named colour) instead of a token. A name inside a token (`--color-red`) or a longer word is not one. */
+const COLOUR_LITERAL = new RegExp(`#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w-])(?:${NAMED_COLOURS.join("|")})(?![\\w-])`, "i");
+const localColours = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, "-?-?[a-z][a-z-]*")
+    .filter((d) => COLOUR_LITERAL.test(d.value))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+
+/** Translucency: an opacity between 0 and 1 (0 hides, as a visually hidden input does; the busy dim is shared). */
+const localTranslucency = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, "opacity")
+    .filter((d) => !/^(?:0|1)$/.test(d.value))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+
+/** Shadows are lines and bars (an inset in a colour token or currentColor) or a --shadow-* token; nothing else. */
+const LINE = /^inset(?: -?\d*\.?\d+(?:px)?){3,4} (?:var\(--color-[a-z-]+\)|currentColor)$/;
+const localShadows = (list: { file: string; css: string }[]) =>
+  ruleDeclarationsIn(list, `${VENDOR}box-shadow|text-shadow`)
+    .filter((d) => d.value !== "none" && !layers(d.value).every((layer) => LINE.test(layer) || /^var\(--shadow-[a-z-]+\)$/.test(layer)))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+
+describe("feature screens use only the v2 primitives (DESIGN-4)", () => {
+  it("reads every feature stylesheet", () => {
+    expect(featureSheets.map(({ file }) => file)).toContain("src/features/workouts/session/session.css");
+    expect(featureSheets.length).toBeGreaterThan(10);
+  });
+
+  it("sets no transition, animation, blur, filter, keyframes or starting style in a feature sheet", () => {
+    expect(localMotion(featureSheets)).toEqual([]);
+    for (const { file, css } of featureSheets) expect(localMotionWords(css), file).toBe(0);
+  });
+
+  it("catches local motion and blur: prefixed, nested, and in the raw count too", () => {
+    const planted = [
+      ".x { transition: color var(--motion-fast) var(--ease-standard); }",
+      ".x:active { transition-duration: var(--motion-press); }",
+      ".x { -webkit-transition: opacity 1s; }",
+      ".x { animation: pulse 1s; }",
+      ".x { animation-name: pulse; }",
+      ".x { backdrop-filter: blur(var(--blur-bar)); }",
+      ".x { -webkit-backdrop-filter: blur(4px); }",
+      ".x { filter: blur(2px); }",
+      ".x { will-change: transform; }",
+      "@media (min-width: 1px) { @supports (display: grid) { .x { transition: none; } } }",
+      ".x { color: red; .y { transition: opacity 1s; } }",
+    ];
+    for (const css of planted) {
+      expect(localMotion(one(css)), css).toHaveLength(1);
+      expect(localMotionWords(css), css).toBe(1);
+    }
+    for (const css of ["@keyframes pulse { from { opacity: 0; } }", "@-webkit-keyframes pulse { to { opacity: 1; } }", "@starting-style { .x { opacity: 0; } }"]) {
+      expect(localMotion(one(css)), css).toHaveLength(1);
+      expect(localMotionWords(css), css).toBe(1);
+    }
+    expect(localMotion(one(".x { transform: translate(-50%, 50%); opacity: 0; } .ui-list-item { position: relative; }"))).toEqual([]);
+    expect(localMotionWords(".x { transform: translateY(50%); text-transform: uppercase; }")).toBe(0);
+  });
+
+  it("writes no colour literal, translucency or own shadow in a feature sheet", () => {
+    expect(localColours(featureSheets)).toEqual([]);
+    expect(localTranslucency(featureSheets)).toEqual([]);
+    expect(localShadows(featureSheets)).toEqual([]);
+  });
+
+  it("catches a hex, an rgb() or keyword colour, a half opacity and a drop shadow; lets lines, tints and tokens through", () => {
+    expect(localColours(one(".x { color: #fff; }"))).toHaveLength(1);
+    expect(localColours(one(".x { background: rgb(0 0 0 / 40%); }"))).toHaveLength(1);
+    expect(localColours(one(".x { --tint: hsl(10 20% 30%); }"))).toHaveLength(1);
+    expect(localColours(one(".x { border-color: white; }"))).toHaveLength(1);
+    expect(localColours(one(".x { color: rebeccapurple; }"))).toHaveLength(1);
+    expect(localColours(one(".x { outline: 1px solid Tomato; }"))).toHaveLength(1);
+    expect(localColours(one(".x { background: lightgoldenrodyellow; }"))).toHaveLength(1);
+    expect(NAMED_COLOURS).toHaveLength(148);
+    expect(localColours(one(".x { color: var(--color-red); animation-name: none; transition-property: transform; }"))).toEqual([]);
+    expect(localColours(one(".x { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 8%, transparent); border: 1px solid currentColor; }"))).toEqual([]);
+    expect(localTranslucency(one(".x { opacity: 0.6; }"))).toHaveLength(1);
+    expect(localTranslucency(one(".x { opacity: 0.55; }"))).toHaveLength(1);
+    expect(localTranslucency(one(".x { opacity: 0; } .y { opacity: 1; }"))).toEqual([]);
+    expect(localShadows(one(".x { box-shadow: 0 4px 16px rgb(0 0 0 / 40%); }"))).toHaveLength(1);
+    expect(localShadows(one(".x { -webkit-box-shadow: 0 1px 2px var(--color-bg); }"))).toHaveLength(1);
+    expect(localShadows(one(".x { text-shadow: 0 0 4px var(--color-accent); }"))).toHaveLength(1);
+    expect(
+      localShadows(
+        one(".x { box-shadow: inset 0 0 0 1px var(--color-line); } .y { box-shadow: inset 3px 0 0 var(--color-tertiary), inset 0 -2px 0 currentColor; } .z { box-shadow: var(--shadow-float); }"),
+      ),
+    ).toEqual([]);
   });
 });

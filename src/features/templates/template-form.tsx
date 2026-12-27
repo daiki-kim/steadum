@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
-import { Button, FormSubmitBar, Notice, PageNotices, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, Notice, PageNotices, TextField, useListPresence, useToast } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import {
@@ -24,6 +24,7 @@ import {
   validateDraft,
   type Template,
   type TemplateDraft,
+  type TemplateExercise,
 } from "./model";
 import { AddExerciseDialog, ExerciseItems, useExerciseNames } from "./parts";
 import { templateDetailKey, TEMPLATES_KEY } from "./queries";
@@ -32,6 +33,8 @@ import { templateHref } from "./routes";
 import "./templates.css";
 
 export type TemplateFormProps = { mode: "create" } | { mode: "edit"; template: Template };
+
+const exerciseKey = (exercise: TemplateExercise) => exercise.exerciseId;
 
 /**
  * Create or edit a template (spec 6.3): name, optional note and exercises in
@@ -86,6 +89,8 @@ export function TemplateForm(props: TemplateFormProps) {
 
   const draft = field.draft;
   const set = (changes: Partial<TemplateDraft>) => field.setDraft({ ...draft, ...changes });
+  // The exercises the user adds or removes here enter and leave (DESIGN.md Motion).
+  const exercisePresence = useListPresence(draft.exercises, exerciseKey);
 
   // Errors under each input: the local check after a refused submit, or the API's 422.
   const serverKeys = new Set(Object.keys(field.fieldErrors ?? {}).map((key) => key.split(".")[0]!));
@@ -132,7 +137,7 @@ export function TemplateForm(props: TemplateFormProps) {
             {t("exercises.title")}
           </ExercisesHeading>
           <Notice plain>{t("exercises.hint", { max: TEMPLATE_EXERCISES_MAX })}</Notice>
-          <ExerciseItems exercises={draft.exercises} onChange={(exercises) => set({ exercises })} />
+          <ExerciseItems exercises={draft.exercises} presence={exercisePresence} onChange={(exercises) => set({ exercises })} />
           {exercisesError ? <p className="ui-field__error">{exercisesError}</p> : null}
           {full ? <Notice plain>{t("exercises.full", { max: TEMPLATE_EXERCISES_MAX })}</Notice> : null}
           <div>
@@ -170,6 +175,7 @@ export function TemplateForm(props: TemplateFormProps) {
         exercises={draft.exercises}
         onClose={() => setPicking(false)}
         onPick={(exercise) => {
+          exercisePresence.markAdded(exercise.exerciseId);
           set({ exercises: addExercise(draft.exercises, exercise) });
           setPicking(false);
         }}

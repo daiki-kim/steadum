@@ -240,51 +240,6 @@
   gap: 8px;
 }
 
-.fd-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard),
-    transform var(--motion-fast) var(--ease-out);
-}
-
-.fd-chip:hover {
-  color: var(--color-text);
-}
-
-/* Pressed: an accent line, fill, weight and a ✓ mark, not color alone (spec 14). */
-.fd-chip.is-pressed {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  color: var(--color-accent);
-  font-weight: var(--weight-medium);
-}
-
-/* Press (DESIGN.md Motion): the chip scale and one fill step. */
-.fd-chip:active {
-  background: var(--color-surface-high);
-  transform: scale(var(--press-scale-small));
-  transition-duration: var(--motion-press);
-}
-
-.fd-chip__mark {
-  width: 1em;
-  text-align: center;
-}
-
 .fd-preview {
   display: grid;
   gap: 8px;

@@ -129,3 +129,31 @@ for (const locale of ["ja", "en"] as const) {
     });
   }
 }
+
+/*
+ * DESIGN-4 (FIX-22 review): the switch points are in rem, so with the text enlarged (the root at 125%) every
+ * label still fits whole and the rows stay balanced: each point moves with the labels it was measured from.
+ */
+for (const locale of ["ja", "en"] as const) {
+  for (const width of [320, 390, 1280]) {
+    test(`${width}px ${locale}, text at 125%: every option is shown whole and the switch points scale with the text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(page.context());
+      if (locale === "en") await useEnglish(page);
+      for (const mode of MODES) {
+        await page.goto(`/workouts/exercises/${await exerciseId(page, mode.exercise)}/progress`);
+        await page.evaluate(() => (document.documentElement.style.fontSize = "125%"));
+        const period = page.getByRole("radiogroup", { name: locale === "ja" ? "期間" : "Period" });
+        const value = page.getByRole("radiogroup", { name: locale === "ja" ? "表示する値" : "Value" });
+        await expect(value.getByRole("radio")).toHaveCount(mode.options);
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("20px");
+        const controls = await page.locator(".wp-controls").evaluate((element) => element.getBoundingClientRect().width);
+        for (const [name, group] of [["period", period], [mode.value, value]] as [Switch, Locator][]) {
+          const oneRow = controls >= ONE_ROW_FROM[locale][name] * 1.25;
+          expect(await layout(group, width), `${mode.exercise} ${name} at ${controls}px of controls`).toEqual(rowsOf(OPTIONS[name], oneRow ? OPTIONS[name] : WRAPPED[name]));
+        }
+      }
+    });
+  }
+}

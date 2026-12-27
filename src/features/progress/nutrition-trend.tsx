@@ -107,7 +107,7 @@ function NutritionBody({ trend, nutrient, range }: { trend: NutritionTrend; nutr
   const name = t(`nutrition.nutrient.${nutrient}`);
   return (
     <>
-      <figure className="pg-figure">
+      <figure className="pg-figure ui-busy-dim">
         <TrendChart
           values={values}
           targets={targets}

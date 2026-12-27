@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
 import type { SetKind } from "@/shared/workouts";
 import { setVolume } from "@/shared/workouts";
-import { Button, NumberField, SegmentedControl } from "@/ui";
+import { Button, Chip, ListItem, NumberField, SegmentedControl } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { CardioSetRow } from "./cardio-row";
@@ -69,6 +69,9 @@ export type SetRowProps = {
   onMove: (setId: string, delta: -1 | 1) => void;
   moving: boolean;
   autoFocus: boolean;
+  /** Added or removed by the user in this tab (DESIGN.md Motion, `useListPresence`). */
+  entered?: boolean;
+  leaving?: boolean;
 };
 
 /** One result set, or one cardio entry (time and distance, `CardioSetRow`). */
@@ -83,7 +86,7 @@ export function SetRow(props: SetRowProps) {
  * set's path; the queue carries the set's version from one save to the next,
  * so editing weight and reps while offline does not conflict with itself.
  */
-function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus }: SetRowProps) {
+function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving, autoFocus, entered, leaving }: SetRowProps) {
   const t = useTranslations("workouts.session");
   const slots = sessionSlots(session.id);
   const base = slots.set(entry.id, set.id);
@@ -162,7 +165,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
   });
 
   const remove = useSaveAction({
-    slot: `${base}delete`,
+    slot: slots.removeSet(entry.id, set.id),
     label: label(t("set.removeTarget")),
     request: () => ({ method: "DELETE", path, body: { version: latest.current.version } }),
     confirm: true,
@@ -192,21 +195,14 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
   const rowLabel = t("set.rowLabel", { exercise: entryLabel, number });
 
   return (
-    <li className={["wk-set", warmup && "wk-set--warmup"].filter(Boolean).join(" ")} aria-label={rowLabel}>
+    <ListItem className={["wk-set", warmup && "wk-set--warmup"].filter(Boolean).join(" ")} aria-label={rowLabel} entered={entered} leaving={leaving}>
       <div className="wk-set__head">
         <span className="wk-set__number" aria-hidden="true">
           {number}
         </span>
-        <button
-          type="button"
-          className="wk-kind"
-          aria-pressed={warmup}
-          aria-label={t("set.warmupToggle", { exercise: entryLabel, number })}
-          onClick={() => kind.setDraft(warmup ? "working" : "warmup")}
-        >
-          <span aria-hidden="true">{warmup ? "✓ " : ""}</span>
+        <Chip compact tone="state" pressed={warmup} aria-label={t("set.warmupToggle", { exercise: entryLabel, number })} onClick={() => kind.setDraft(warmup ? "working" : "warmup")}>
           {t("set.kinds.warmup")}
-        </button>
+        </Chip>
         <div className="wk-set__tools">
           <Button variant="ghost" className="wk-icon-button" aria-label={t("set.moveUp", { exercise: entryLabel, number })} disabled={index === 0 || moving} onClick={() => onMove(set.id, -1)}>
             <span aria-hidden="true">↑</span>
@@ -313,7 +309,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
         onConfirm={remove.confirm}
         onCancel={remove.cancel}
       />
-    </li>
+    </ListItem>
   );
 }
 

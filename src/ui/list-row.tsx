@@ -25,6 +25,22 @@ export function List({ ordered = false, columns = 1, className, ...rest }: ListP
   return <Tag {...rest} className={["ui-list", columns === 2 && "ui-list--columns", className].filter(Boolean).join(" ")} />;
 }
 
+export type ListItemProps = LiHTMLAttributes<HTMLLIElement> & {
+  /** The user just added this item in this tab (as ListRow `entered`). */
+  entered?: boolean;
+  /** The user just removed this item (as ListRow `leaving`). */
+  leaving?: boolean;
+};
+
+/**
+ * An item of a list whose content keeps its own anatomy (the live session's exercise cards and set
+ * rows, UX-1; the item editors of a template or menu form): no row look of its own, but it enters and
+ * leaves as a ListRow does (DESIGN.md Motion). Mark it from `useListPresence` (`src/ui/list-presence.ts`).
+ */
+export function ListItem({ entered = false, leaving = false, className, ...rest }: ListItemProps) {
+  return <li {...rest} className={["ui-list-item", className].filter(Boolean).join(" ")} data-entered={entered ? "" : undefined} data-leaving={leaving ? "" : undefined} inert={leaving || undefined} />;
+}
+
 export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
   /** The name line: what the row is (a name, or the date of a record). */
   title: ReactNode;
@@ -148,6 +164,7 @@ export function ListRow({
       className={["ui-list-row", tone && `ui-list-row--${tone}`, className].filter(Boolean).join(" ")}
       data-entered={entered ? "" : undefined}
       data-leaving={leaving ? "" : undefined}
+      inert={leaving || undefined}
     >
       {href !== undefined ? (
         <Link className={targetClass} href={href} prefetch={prefetch} {...naming}>

@@ -1,18 +1,23 @@
 export { AreaNav, areaSectionOf, type AreaSection } from "./area-nav";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Card, type CardProps } from "./card";
+export { Chip, ChipCheckbox, type ChipCheckboxProps, type ChipProps } from "./chip";
 export { DayNav, type DayNavProps } from "./day-nav";
 export { Dialog, type DialogProps } from "./dialog";
 export { NumberField, SelectField, TextField, type NumberFieldProps, type SelectFieldProps, type TextFieldProps } from "./field";
 export { Icon, type IconName } from "./icons";
 export { Logo, type LogoProps } from "./logo/logo";
 export {
+  ActionBar,
+  ActionBarState,
   BackLink,
   Badge,
   Checkbox,
   FloatingAction,
   FormSubmitBar,
   Notice,
+  type ActionBarProps,
+  type ActionBarStateProps,
   type BackLinkProps,
   type BadgeProps,
   type BadgeTone,
@@ -29,5 +34,6 @@ export { afterExit, MOTION_EXIT_MS, useDialogPresence } from "./motion";
 export { PressFeedback } from "./press-feedback";
 export { FrameNoticeProvider, FrameNotices, Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";
-export { List, ListRow, type ListProps, type ListRowProps } from "./list-row";
+export { List, ListItem, ListRow, type ListItemProps, type ListProps, type ListRowProps } from "./list-row";
+export { useListPresence, type ListPresence, type PresenceRow } from "./list-presence";
 export { DashboardLayout, LogLayout, type DashboardLayoutProps, type LogLayoutProps } from "./layouts";

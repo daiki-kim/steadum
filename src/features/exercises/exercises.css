@@ -101,11 +101,6 @@
   padding: 0;
 }
 
-.ex-fixed:disabled .ui-segment__option {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .ex-tag-group {
   display: grid;
   gap: 6px;
@@ -122,50 +117,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.ex-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  padding: 0 14px;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  font-weight: var(--weight-regular);
-  cursor: pointer;
-}
-
-.ex-tag:hover {
-  color: var(--color-text);
-}
-
-/* Checked: an accent line, fill, weight and a ✓ mark, not color alone (spec 14). */
-.ex-tag.is-checked {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
-  color: var(--color-primary);
-  font-weight: var(--weight-medium);
-}
-
-.ex-tag__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.ex-tag:has(.ex-tag__input:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.ex-tag__mark {
-  width: 1em;
-  text-align: center;
 }
 
 .ex-form__feedback {

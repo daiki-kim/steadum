@@ -38,10 +38,6 @@
   margin: 0;
 }
 
-.pg-card[aria-busy="true"] .pg-figure {
-  opacity: 0.6;
-}
-
 /* Each switch is one row of equal options on a 390px screen. */
 .pg-controls {
   grid-template-columns: minmax(0, 1fr);

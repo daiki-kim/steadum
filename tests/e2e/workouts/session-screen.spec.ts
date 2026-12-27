@@ -79,7 +79,7 @@ async function templateWithHistory(page: Page) {
 }
 
 const exerciseCard = (page: Page, name: string) => page.getByRole("article", { name });
-const actionBar = (page: Page) => page.locator(".wk-actionbar");
+const actionBar = (page: Page) => page.locator(".ui-action-bar");
 
 test.describe("starting and the targets (spec 6.4, 6.5)", () => {
   test("a template start shows last time's working sets as targets; one tap copies one into a recorded set that stays editable apart from its target", async ({ page, context }) => {

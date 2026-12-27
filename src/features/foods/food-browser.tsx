@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
-import { Button, Checkbox, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
+import { Button, Checkbox, Chip, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
 import { FoodBadges, NutrientList, usePer100 } from "./parts";
@@ -199,22 +199,18 @@ function FoodPortion({
             {food.servings.map((candidate) => {
               const pressed = serving?.id === candidate.id;
               return (
-                <button
+                <Chip
                   key={candidate.id}
-                  type="button"
-                  className={`fd-chip${pressed ? " is-pressed" : ""}`}
-                  aria-pressed={pressed}
+                  pressed={pressed}
+                  offMark="+"
                   onClick={() => {
                     setServingId(candidate.id);
                     setQuantity(String(candidate.quantity));
                     setShowError(false);
                   }}
                 >
-                  <span className="fd-chip__mark" aria-hidden="true">
-                    {pressed ? "✓" : "+"}
-                  </span>
                   {t("servingOption", { label: servingLabel(candidate, locale), quantity: candidate.quantity, unit })}
-                </button>
+                </Chip>
               );
             })}
           </div>

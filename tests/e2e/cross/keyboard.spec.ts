@@ -75,7 +75,7 @@ test("セットの入力: start a session, add an exercise, record weight and re
   await expect(page.getByRole("heading", { name: "種目はまだありません" })).toBeVisible();
 
   await fromTop(page);
-  await tabTo(page, page.locator(".wk-actionbar").getByRole("button", { name: "種目を追加" }));
+  await tabTo(page, page.locator(".ui-action-bar").getByRole("button", { name: "種目を追加" }));
   await page.keyboard.press("Enter");
   const picker = page.getByRole("dialog", { name: "種目を追加" });
   await expect(picker).toBeVisible();

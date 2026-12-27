@@ -10,7 +10,7 @@ import { FoodPicker } from "@/features/foods/food-browser";
 import { foodName } from "@/features/foods/model";
 import { MENU_ITEMS_MAX, MENU_NAME_MAX, MENU_NOTE_MAX } from "@/shared/menus";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX } from "@/shared/nutrition";
-import { Badge, Button, Dialog, FormSubmitBar, NumberField, TextField, useToast } from "@/ui";
+import { Badge, Button, Dialog, FormSubmitBar, ListItem, NumberField, TextField, useListPresence, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { addItem, draftFromMenu, draftItemFromFood, draftTotals, EMPTY_DRAFT, itemsChanged, menuPath, MENUS_API, moveItem, toCreateBody, toUpdateBody, validateDraft, type DraftErrors, type Menu, type MenuDraft } from "./model";
@@ -22,6 +22,8 @@ import "@/features/foods/foods.css";
 import "./menus.css";
 
 export type MenuFormProps = { mode: "create" } | { mode: "edit"; menu: Menu };
+
+const itemKey = (item: MenuDraft["items"][number]) => item.foodId;
 
 /**
  * Create or edit a menu (spec 7.5): name, optional note, foods in order with
@@ -97,6 +99,8 @@ export function MenuForm(props: MenuFormProps) {
   const mineSummary = (value: MenuDraft) =>
     base && !itemsChanged(value, base) ? t("form.summaryNameOnly", { name: value.name.trim(), note: value.note.trim() || "—" }) : summary(value);
   const full = draft.items.length >= MENU_ITEMS_MAX;
+  // The foods the user adds or removes here enter and leave (DESIGN.md Motion).
+  const items = useListPresence(draft.items, itemKey);
 
   return (
     <>
@@ -106,9 +110,11 @@ export function MenuForm(props: MenuFormProps) {
 
         <fieldset className="fd-fieldset">
           <legend className="ui-field__label">{t("form.items")}</legend>
-          {draft.items.length > 0 ? (
+          {items.rows.length > 0 ? (
             <ol className="mn-items" aria-label={t("form.items")}>
-              {draft.items.map((item, index) => {
+              {items.rows.map(({ key, item, entered, leaving }) => {
+                // A removed one still leaving is no longer in the list: its controls do nothing.
+                const index = draft.items.indexOf(item);
                 const name = foodName(item, locale);
                 const unit = tFoods(`unit.${item.unit}`);
                 const error = errors.quantities?.[item.foodId];
@@ -117,7 +123,7 @@ export function MenuForm(props: MenuFormProps) {
                   if (items) set({ items });
                 };
                 return (
-                  <li key={item.foodId} className="mn-item">
+                  <ListItem key={key} className="mn-item" entered={entered} leaving={leaving}>
                     <NumberField
                       label={
                         <>
@@ -139,17 +145,25 @@ export function MenuForm(props: MenuFormProps) {
                       onChange={(event) => set({ items: draft.items.map((other) => (other.foodId === item.foodId ? { ...other, quantity: event.target.value } : other)) })}
                     />
                     <div className="fd-actions">
-                      <Button variant="ghost" aria-label={t("form.moveUp", { name })} disabled={index === 0} onClick={() => move(-1)}>
+                      <Button variant="ghost" aria-label={t("form.moveUp", { name })} disabled={index <= 0} onClick={() => move(-1)}>
                         <span aria-hidden="true">↑</span>
                       </Button>
-                      <Button variant="ghost" aria-label={t("form.moveDown", { name })} disabled={index === draft.items.length - 1} onClick={() => move(1)}>
+                      <Button variant="ghost" aria-label={t("form.moveDown", { name })} disabled={index === -1 || index === draft.items.length - 1} onClick={() => move(1)}>
                         <span aria-hidden="true">↓</span>
                       </Button>
-                      <Button variant="ghost" aria-label={t("form.removeLabel", { name })} onClick={() => set({ items: draft.items.filter((other) => other.foodId !== item.foodId) })}>
+                      <Button
+                        variant="ghost"
+                        aria-label={t("form.removeLabel", { name })}
+                        disabled={index === -1}
+                        onClick={() => {
+                          items.markRemoved(item.foodId);
+                          set({ items: draft.items.filter((other) => other.foodId !== item.foodId) });
+                        }}
+                      >
                         {t("form.remove")}
                       </Button>
                     </div>
-                  </li>
+                  </ListItem>
                 );
               })}
             </ol>
@@ -203,6 +217,7 @@ export function MenuForm(props: MenuFormProps) {
             pickLabel={t("form.pickConfirm")}
             quantityText={{ label: tAmounts("pickQuantity") }}
             onPick={({ food, quantity }) => {
+              items.markAdded(food.id);
               set({ items: addItem(draft.items, draftItemFromFood(food, quantity)) });
               setPicking(false);
             }}

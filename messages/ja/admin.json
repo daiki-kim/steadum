@@ -19,7 +19,7 @@
     "revokeLabel": "{name}の招待リンクを取り消す",
     "confirmTitle": "招待リンクを取り消しますか",
     "confirmBody": "{name} · 期限 {expires}",
-    "revoking": "取り消し中…",
+    "revoking": "取り消し中",
     "revokeFailed": "取り消せませんでした"
   },
   "create": {
@@ -31,7 +31,7 @@
     "submitting": "発行しています…",
     "retry": "再試行",
     "failed": "発行できませんでした",
-    "conflict": "ほかの操作と重なりました(もう一度発行してください)",
+    "conflict": "ほかの操作と重なりました(再試行してください)",
     "rateLimited": "操作が多すぎます(少し待ってから再試行してください)",
     "refused": "この内容では発行できません(再読み込みしてやり直してください)",
     "anyAddress": "宛先指定なし",

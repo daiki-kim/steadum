@@ -5,7 +5,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
-import { BackLink, Badge, Button, Checkbox, FloatingAction, FormSubmitBar, Notice } from "./index";
+import { ActionBar, ActionBarState, BackLink, Badge, Button, Checkbox, Chip, ChipCheckbox, FloatingAction, FormSubmitBar, Notice } from "./index";
 
 /** UI-3: the parts every list, detail and edit screen shares (one look, one markup). */
 describe("BackLink", () => {
@@ -153,5 +153,68 @@ describe("FormSubmitBar", () => {
       { locale: "en" },
     );
     expect(document.querySelector(".ui-submit-bar__state")!.textContent).toMatch(/Saving/);
+  });
+});
+
+describe("Chip (DESIGN-4)", () => {
+  it("is a toggle button: on carries aria-pressed and a ✓, off its own mark or none", async () => {
+    function Toggle() {
+      const [on, setOn] = useState(false);
+      return (
+        <Chip pressed={on} offMark="+" onClick={() => setOn(!on)}>
+          1袋 (110 g)
+        </Chip>
+      );
+    }
+    renderWithIntl(
+      <>
+        <Toggle />
+        <Chip pressed={false} tone="state" compact>
+          ウォームアップ
+        </Chip>
+      </>,
+    );
+    const serving = screen.getByRole("button", { name: "1袋 (110 g)" });
+    expect(serving).toHaveAttribute("type", "button");
+    expect(serving).toHaveAttribute("aria-pressed", "false");
+    expect(serving).toHaveClass("ui-chip");
+    expect(serving.querySelector(".ui-chip__mark[aria-hidden='true']")).toHaveTextContent("+");
+    await userEvent.click(serving);
+    expect(serving).toHaveAttribute("aria-pressed", "true");
+    expect(serving.querySelector(".ui-chip__mark")).toHaveTextContent("✓");
+
+    const warmup = screen.getByRole("button", { name: "ウォームアップ" });
+    expect(warmup).toHaveClass("ui-chip", "ui-chip--state", "ui-chip--compact");
+    expect(warmup.querySelector(".ui-chip__mark")).toBeNull();
+  });
+
+  it("as a checkbox, the whole chip is the label: + while off, ✓ while on", async () => {
+    function Tag() {
+      const [on, setOn] = useState(false);
+      return <ChipCheckbox label="胸" checked={on} onChange={(event) => setOn(event.target.checked)} />;
+    }
+    renderWithIntl(<Tag />);
+    const box = screen.getByRole("checkbox", { name: "胸" });
+    const chip = box.closest("label")!;
+    expect(chip).toHaveClass("ui-chip");
+    expect(chip.querySelector(".ui-chip__mark")).toHaveTextContent("+");
+    await userEvent.click(chip);
+    expect(box).toBeChecked();
+    expect(chip.querySelector(".ui-chip__mark")).toHaveTextContent("✓");
+  });
+});
+
+describe("ActionBar (DESIGN-4)", () => {
+  it("holds the buttons and one state line that carries its save state", () => {
+    renderWithIntl(
+      <ActionBar data-testid="bar">
+        <Button>追加</Button>
+        <ActionBarState state="networkError">未送信</ActionBarState>
+      </ActionBar>,
+    );
+    expect(screen.getByTestId("bar")).toHaveClass("ui-action-bar");
+    const state = screen.getByText("未送信");
+    expect(state).toHaveClass("ui-action-bar__state");
+    expect(state).toHaveAttribute("data-state", "networkError");
   });
 });
