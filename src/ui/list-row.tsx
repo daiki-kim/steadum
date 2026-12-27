@@ -61,6 +61,13 @@ export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
   editor?: ReactNode;
   /** `pending`: an add not sent yet (no record exists). */
   tone?: "pending";
+  /**
+   * The user just added this row in this tab: it fades in and rises 4px (DESIGN.md Motion). Never set
+   * on first render, a re-fetch or a cache restore (M6).
+   */
+  entered?: boolean;
+  /** The user just removed this row: it fades out; unmount it with `afterExit` (`src/ui/motion.ts`). */
+  leaving?: boolean;
   /** Dialogs of the row (they take no room while closed). */
   children?: ReactNode;
 };
@@ -90,6 +97,8 @@ export function ListRow({
   status,
   editor,
   tone,
+  entered = false,
+  leaving = false,
   className,
   children,
   ...rest
@@ -134,7 +143,12 @@ export function ListRow({
   const targetClass = ["ui-list-row__main", "ui-list-row__target", alone && "ui-list-row__target--alone"].filter(Boolean).join(" ");
 
   return (
-    <li {...rest} className={["ui-list-row", tone && `ui-list-row--${tone}`, className].filter(Boolean).join(" ")}>
+    <li
+      {...rest}
+      className={["ui-list-row", tone && `ui-list-row--${tone}`, className].filter(Boolean).join(" ")}
+      data-entered={entered ? "" : undefined}
+      data-leaving={leaving ? "" : undefined}
+    >
       {href !== undefined ? (
         <Link className={targetClass} href={href} prefetch={prefetch} {...naming}>
           {content}

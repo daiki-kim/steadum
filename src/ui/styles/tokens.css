@@ -71,12 +71,41 @@
   /* Status chips and dots only. */
   --radius-pill: 999px;
 
+  /*
+   * Motion (DESIGN.md Motion, DESIGN-2): short, small, never bouncing; every transition names one of
+   * these (limits M1-M8 in src/ui/style-contract.test.ts). --motion-exit is also MOTION_EXIT_MS (src/ui/motion.ts).
+   */
+  --motion-press: 80ms;
   --motion-fast: 120ms;
+  --motion-exit: 140ms;
+  --motion-base: 180ms;
+  --motion-sheet: 220ms;
+  /* Arriving and press release; leaving; colour and state changes. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+  /* Buttons; chips, segment options and area-nav items. */
+  --press-scale: 0.98;
+  --press-scale-small: 0.96;
+
+  /*
+   * Layers (DESIGN.md Layers, DESIGN-2): translucency only where content moves under a layer that
+   * stays put. Every text colour reads 4.5:1 on chrome and bar over #f9f9fd with no credit for the
+   * blur; a lower alpha needs a new calculation. The -solid values are the fallbacks.
+   */
+  --layer-chrome: rgb(12 14 17 / 85%);
+  --layer-chrome-solid: var(--color-bg);
+  --layer-bar: rgb(29 32 36 / 90%);
+  --layer-bar-solid: var(--color-surface-high);
+  --layer-scrim: rgb(6 7 9 / 56%);
+  --layer-scrim-solid: rgb(6 7 9 / 72%);
+  --blur-chrome: 16px;
+  --blur-bar: 12px;
+  --blur-scrim: 4px;
 
   /* DESIGN.md Layout / spec 14: every tap target is at least this tall (and wide when it has no text). */
   --tap-target: 44px;
 
-  --header-blur: 12px;
   /* Focus is drawn with `outline`, never box-shadow, so no part's own shadow can hide it. */
   --focus-ring-width: 2px;
   --focus-ring-color: var(--color-focus);

@@ -446,7 +446,24 @@
   gap: 12px;
   padding: 12px;
   border-radius: var(--radius-card);
-  background: var(--color-surface-high);
+  /* DESIGN.md Layers: a bar over the scrolling session (DESIGN-3). */
+  background: var(--layer-bar);
+  -webkit-backdrop-filter: blur(var(--blur-bar));
+  backdrop-filter: blur(var(--blur-bar));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .wk-actionbar {
+    background: var(--layer-bar-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .wk-actionbar {
+    background: var(--layer-bar-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .wk-actionbar__state {

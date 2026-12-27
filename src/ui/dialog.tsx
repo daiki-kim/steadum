@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "./icons";
+import { afterExit } from "./motion";
 
 export type DialogProps = {
   open: boolean;
@@ -30,6 +31,10 @@ export type DialogProps = {
  * control inside the dialog that had it. On close, focus returns to
  * `returnFocusTo` when given, otherwise to the element that had it when the
  * dialog opened.
+ *
+ * Motion (DESIGN.md, DESIGN-3): once closed it stays mounted, closed and inert,
+ * for --motion-exit so its exit transition runs (at once under reduced motion);
+ * opening it again meanwhile shows the same element again.
  */
 export function Dialog({ open, onClose, title, description, children, className, returnFocusTo }: DialogProps) {
   const t = useTranslations("ui");
@@ -40,6 +45,13 @@ export function Dialog({ open, onClose, title, description, children, className,
   const returnFocusRef = useRef(returnFocusTo);
   const lastFocusedInside = useRef<HTMLElement | null>(null);
   const [closedByBrowser, setClosedByBrowser] = useState(0);
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+
+  useEffect(() => {
+    if (open || !present) return;
+    return afterExit(() => setPresent(false));
+  }, [open, present]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -96,7 +108,7 @@ export function Dialog({ open, onClose, title, description, children, className,
     };
   }, [open, closedByBrowser]);
 
-  if (!open) return null;
+  if (!open && !present) return null;
 
   return (
     <dialog
@@ -104,6 +116,9 @@ export function Dialog({ open, onClose, title, description, children, className,
       className={["ui-dialog", className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      // Leaving (closed, still drawn for its exit): out of the accessibility tree and not interactive.
+      aria-hidden={open ? undefined : true}
+      inert={!open}
     >
       <div className="ui-dialog__header">
         <h2 className="ui-dialog__title" id={titleId}>

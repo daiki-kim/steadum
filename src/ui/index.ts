@@ -25,6 +25,8 @@ export { Section, type SectionProps } from "./section";
 export { SegmentedControl, type SegmentOption, type SegmentedControlProps } from "./segmented-control";
 export { EmptyState, Loading, NotFound, Unavailable, type EmptyStateProps, type NotFoundProps, type UnavailableProps } from "./states";
 export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";
+export { afterExit, MOTION_EXIT_MS } from "./motion";
+export { PressFeedback } from "./press-feedback";
 export { Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";
 export { List, ListRow, type ListProps, type ListRowProps } from "./list-row";

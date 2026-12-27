@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { gsubFeatures, variationAxes } from "../../tests/support/woff2";
+import { MOTION_EXIT_MS } from "./motion";
 
 /**
  * STYLE-1 (PO, 2026-11-29): a quiet Linear/Tailscale-like finish. Colors,
@@ -100,14 +101,14 @@ function largeRadii(list: { file: string; css: string }[]): Declaration[] {
   );
 }
 
-/** Durations above 150ms in transitions, animations and --motion-* tokens. An infinite loop (a spinner) is a status, not a transition. */
+/** Durations above 240ms (DESIGN.md Motion, M1) in transitions, animations and --motion-* tokens. An infinite loop (a spinner) is a status, not a transition. */
 function slowMotion(list: { file: string; css: string }[]): Declaration[] {
   const seconds = (value: string) =>
     [...value.matchAll(/(?:^|[\s,(])(\d*\.?\d+)(ms|s)\b/g)].map(([, n, unit]) => Number(n) / (unit === "ms" ? 1000 : 1));
   return declarationsIn(list, "transition(?:-duration)?|animation(?:-duration)?|--motion-[a-z-]+").filter(({ property, value }) =>
     layers(value).some((layer) => {
       if (property.startsWith("animation") && /\binfinite\b/.test(layer)) return false;
-      return seconds(layer).some((s) => s > 0.15);
+      return seconds(layer).some((s) => s > 0.24);
     }),
   );
 }
@@ -483,7 +484,7 @@ describe("style contract", () => {
     expect(componentsCss).toMatch(/\.ui-field__input\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--color-input-line\)/);
   });
 
-  it("keeps transitions short (150ms or less)", () => {
+  it("keeps transitions short (240ms or less, M1)", () => {
     expect(slowMotion(sheets)).toEqual([]);
     expect(slowMotion([{ file: "tokens.css", css: tokensCss }])).toEqual([]);
   });
@@ -491,10 +492,11 @@ describe("style contract", () => {
   it("catches a slow transition in s or ms, a duration property, an animation and a --motion-* token", () => {
     expect(slowMotion(one(".x { transition: color 0.3s ease; }"))).toHaveLength(1);
     expect(slowMotion(one(".x { transition: color 300ms ease; }"))).toHaveLength(1);
-    expect(slowMotion(one(".x { transition-duration: 200ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition-duration: 250ms; }"))).toHaveLength(1);
     expect(slowMotion(one(".x { animation: fade 400ms ease-out; }"))).toHaveLength(1);
     expect(slowMotion(one(":root { --motion-slow: 250ms; }"))).toHaveLength(1);
-    expect(slowMotion(one(".x { transition: color 120ms ease 0s; animation: spin 0.8s linear infinite; }"))).toEqual([]);
+    expect(slowMotion(one(":root { --motion-sheet: 241ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition: color 240ms ease 0s; animation: spin 0.8s linear infinite; }"))).toEqual([]);
   });
 
   it("loads Inter 4 variable (the font of linear.app) with the cv01, ss03 and zero features and the opsz axis", () => {
@@ -1024,11 +1026,25 @@ const GRADIENTS_ALLOWED: Allowed = {
 /** AI-3: blur behind a surface. */
 const BACKDROP = `${VENDOR}backdrop-filter`;
 const backdropBlurs = (list: { file: string; css: string }[]) => ruleDeclarationsIn(list, BACKDROP);
-/** AI-3: translucency only for UI over moving content: the sticky mobile header and the fixed bottom nav. Never a card. */
-const BACKDROP_ALLOWED: Allowed = {
-  "src/ui/styles/components.css .ui-mobile-header": { value: /^blur\(var\(--header-blur\)\)$/, reason: "sticky bar over scrolling content" },
-  "src/ui/styles/components.css .ui-bottom-nav": { value: /^blur\(var\(--header-blur\)\)$/, reason: "fixed bar over scrolling content" },
-};
+/**
+ * AI-3, DESIGN.md Layers (DESIGN-2): translucency only on the layers over moving content — the chrome
+ * (mobile top bar, bottom navigation), the bars (phone submit bar, live-session action bar, unsent
+ * notice) and the dialog scrim — each with its own blur token. Never a card, dialog, sheet or toast.
+ */
+const LAYERS = {
+  chrome: { blur: "--blur-chrome", background: "--layer-chrome", selectors: ["src/ui/styles/components.css .ui-mobile-header", "src/ui/styles/components.css .ui-bottom-nav"] },
+  bar: {
+    blur: "--blur-bar",
+    background: "--layer-bar",
+    selectors: ["src/ui/styles/components.css .ui-submit-bar", "src/features/workouts/session/session.css .wk-actionbar", "src/ui/save/save.css .ui-unsent"],
+  },
+  scrim: { blur: "--blur-scrim", background: "--layer-scrim", selectors: ["src/ui/styles/components.css .ui-dialog::backdrop"] },
+} as const;
+const BACKDROP_ALLOWED: Allowed = Object.fromEntries(
+  Object.entries(LAYERS).flatMap(([layer, { blur, selectors }]) =>
+    selectors.map((key) => [key, { value: new RegExp(`^blur\\(var\\(${blur}\\)\\)$`), reason: `${layer} layer` }]),
+  ),
+);
 
 /** Every radius property, the prefixed ones (`-webkit-border-radius`, `-moz-border-radius-topleft`) included. */
 const RADIUS = `${VENDOR}border(?:-[a-z]+)*-radius(?:-[a-z]+)*`;
@@ -1064,8 +1080,47 @@ const ANIMATIONS_ALLOWED: Allowed = {
 };
 const keyframes = (list: { file: string; css: string }[]) =>
   list.flatMap(({ css }) => [...css.matchAll(new RegExp(`@${VENDOR}keyframes\\s+([a-z0-9-]+)`, "gi"))].map((m) => m[1]!));
-/** AI-14: `@starting-style` runs a transition when an element first renders, i.e. on load. */
-const startingStyles = (list: { file: string; css: string }[]) => list.filter(({ css }) => /@starting-style\b/i.test(css)).map(({ file }) => file);
+/**
+ * AI-14: `@starting-style` runs a transition when an element first renders, so it may only start what an
+ * action renders (DESIGN.md Motion, M6): every rule inside one, or wrapping one, as `file selector`.
+ */
+function startingStyles(list: { file: string; css: string }[]): string[] {
+  const out = new Set<string>();
+  for (const { file, css } of list) {
+    const stack: string[] = [];
+    let text = "";
+    for (const char of css) {
+      if (char === "{") {
+        const selector = text.slice(Math.max(text.lastIndexOf(";"), text.lastIndexOf("}")) + 1).trim().replace(/\s+/g, " ");
+        const inside = stack.some((s) => /^@starting-style\b/i.test(s));
+        if (/^@starting-style\b/i.test(selector)) {
+          // Nested in a rule (`.a { @starting-style { … } }`): that rule; at the top, its own rules (below).
+          const owner = [...stack].reverse().find((s) => !s.startsWith("@"));
+          for (const one of owner ? layers(owner) : []) out.add(`${file} ${one}`);
+        } else if (inside && !selector.startsWith("@")) {
+          for (const one of layers(selector)) out.add(`${file} ${one}`);
+        }
+        stack.push(selector);
+        text = "";
+      } else if (char === "}") {
+        stack.pop();
+        text = "";
+      } else text += char;
+    }
+  }
+  return [...out];
+}
+/** What a user's action renders: a dialog opened, a row they added, a toast they caused, a save state that changed. */
+const STARTING_STYLES_ALLOWED = [
+  "src/ui/styles/components.css .ui-dialog[open]",
+  "src/ui/styles/components.css .ui-dialog[open]::backdrop",
+  "src/ui/styles/components.css .ui-list-row[data-entered]",
+  "src/ui/styles/components.css .ui-toast",
+  "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saving\"]",
+  "src/ui/styles/components.css .ui-submit-bar__state[data-changed][data-state=\"saved\"]",
+  "src/ui/save/save.css .ui-save-status[data-changed][data-state=\"saving\"] > *",
+  "src/ui/save/save.css .ui-save-status[data-changed][data-state=\"saved\"] > *",
+];
 
 /** AI-1/2/3/10/14 in inline styles: the app's components set none of these in a style prop (prefixed spellings included). */
 const INLINE_STYLE = /\b(?:Webkit|Moz|ms)?(?:boxShadow|BoxShadow|textShadow|backdropFilter|BackdropFilter|borderRadius|BorderRadius|animation|Animation|animationName|AnimationName|filter|Filter)\s*:|gradient\(/;
@@ -1118,7 +1173,7 @@ describe("anti-AI patterns (mechanical rules)", () => {
   it("reads every declaration of every sheet, those after a nested rule included (AI-1, AI-3, AI-10, AI-14)", () => {
     const gradientCalls = (css: string) => [...css.matchAll(GRADIENT)].length;
     for (const sheet of sheets) {
-      for (const property of [BACKDROP, RADIUS, ANIMATION]) {
+      for (const property of [BACKDROP, RADIUS, ANIMATION, `${VENDOR}transition(?:-[a-z]+)*`, `${VENDOR}(?:transform|translate|rotate|scale)`]) {
         expect(ruleDeclarationsIn([sheet], property).length, `${sheet.file} ${property}`).toBe(declarationsIn([sheet], property).length);
       }
       const parsed = gradients([sheet]).reduce((sum, { value }) => sum + gradientCalls(value), 0);
@@ -1142,7 +1197,7 @@ describe("anti-AI patterns (mechanical rules)", () => {
     expect(glowingShadows(one(".x { -webkit-filter: drop-shadow(0 0 12px var(--color-primary)); }"))).toHaveLength(1);
   });
 
-  it("blurs behind a surface only on the sticky and fixed bars (AI-3)", () => {
+  it("blurs behind a surface only on the DESIGN.md Layers selectors (AI-3)", () => {
     expect(outside(backdropBlurs(sheets), BACKDROP_ALLOWED)).toEqual([]);
     expect(stale(backdropBlurs(sheets), BACKDROP_ALLOWED)).toEqual([]);
   });
@@ -1150,8 +1205,15 @@ describe("anti-AI patterns (mechanical rules)", () => {
   it("catches a glass card, the prefixed property, and the bars' blur in another sheet (AI-3)", () => {
     expect(outside(backdropBlurs(one(".ui-card { backdrop-filter: blur(16px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
     expect(outside(backdropBlurs(one(".x { -webkit-backdrop-filter: saturate(180%) blur(20px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
-    expect(outside(backdropBlurs(one(".ui-bottom-nav { backdrop-filter: blur(var(--header-blur)); }")), BACKDROP_ALLOWED)).toHaveLength(1);
-    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-bottom-nav { backdrop-filter: blur(var(--header-blur)); }" }]), BACKDROP_ALLOWED)).toEqual([]);
+    expect(outside(backdropBlurs(one(".ui-bottom-nav { backdrop-filter: blur(var(--blur-chrome)); }")), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-bottom-nav { backdrop-filter: blur(var(--blur-chrome)); -webkit-backdrop-filter: blur(var(--blur-chrome)); }" }]), BACKDROP_ALLOWED)).toEqual([]);
+    // The retired token, another layer's blur, a dialog or toast surface, the desktop sidebar.
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-bottom-nav { backdrop-filter: blur(var(--header-blur)); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-submit-bar { backdrop-filter: blur(var(--blur-chrome)); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-dialog { backdrop-filter: blur(var(--blur-scrim)); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-toast { backdrop-filter: blur(var(--blur-bar)); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-sidebar { backdrop-filter: blur(var(--blur-chrome)); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
+    expect(outside(backdropBlurs([{ file: "src/ui/save/save.css", css: ".ui-unsent { backdrop-filter: blur(var(--blur-bar)); }" }]), BACKDROP_ALLOWED)).toEqual([]);
     expect(outside(backdropBlurs(one(".x { backdrop-filter: none; }")), BACKDROP_ALLOWED)).toEqual([]);
     expect(outside(backdropBlurs([{ file: "src/ui/styles/components.css", css: ".ui-bottom-nav { backdrop-filter: blur(24px) saturate(180%); }" }]), BACKDROP_ALLOWED)).toHaveLength(1);
     expect(outside(backdropBlurs(one(".x { -moz-backdrop-filter: blur(8px); }")), BACKDROP_ALLOWED)).toHaveLength(1);
@@ -1191,7 +1253,8 @@ describe("anti-AI patterns (mechanical rules)", () => {
     expect(outside(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
     expect(stale(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
     expect(keyframes(sheets)).toEqual(["ui-spin"]);
-    expect(startingStyles(sheets)).toEqual([]);
+    expect(startingStyles(sheets).filter((key) => !STARTING_STYLES_ALLOWED.includes(key))).toEqual([]);
+    expect(STARTING_STYLES_ALLOWED.filter((key) => !startingStyles(sheets).includes(key))).toEqual([]);
   });
 
   it("catches a fade-in on load, a named animation, a shimmer keyframe and the spinner's animation on another part (AI-14)", () => {
@@ -1206,8 +1269,15 @@ describe("anti-AI patterns (mechanical rules)", () => {
     expect(outside(animations(spinner("ui-spin 0.8s linear infinite")), ANIMATIONS_ALLOWED)).toEqual([]);
     expect(outside(animations(spinner("pulse 1s ease-in-out infinite")), ANIMATIONS_ALLOWED)).toHaveLength(1);
     // A transition from @starting-style runs when the element first renders: motion on load.
-    expect(startingStyles(one(".ui-card { transition: opacity 120ms; @starting-style { opacity: 0; } }"))).toEqual(["example.css"]);
-    expect(startingStyles(one("@starting-style { .ui-card { opacity: 0; } }"))).toEqual(["example.css"]);
+    expect(startingStyles(one(".ui-card { transition: opacity 120ms; @starting-style { opacity: 0; } }"))).toEqual(["example.css .ui-card"]);
+    expect(startingStyles(one("@starting-style { .ui-card { opacity: 0; } }"))).toEqual(["example.css .ui-card"]);
+    expect(startingStyles(one("@media (min-width: 1px) { @starting-style { .a, .b { opacity: 0; } } }"))).toEqual(["example.css .a", "example.css .b"]);
+    // Allowed only on the selectors an action renders, in their own sheet.
+    const inComponents = (css: string) => startingStyles([{ file: "src/ui/styles/components.css", css }]);
+    expect(inComponents("@starting-style { .ui-dialog[open] { opacity: 0; } }").every((key) => STARTING_STYLES_ALLOWED.includes(key))).toBe(true);
+    expect(inComponents("@starting-style { .ui-dialog { opacity: 0; } }").every((key) => STARTING_STYLES_ALLOWED.includes(key))).toBe(false);
+    expect(inComponents(".ui-list-row { @starting-style { opacity: 0; } }").every((key) => STARTING_STYLES_ALLOWED.includes(key))).toBe(false);
+    expect(startingStyles(one("@starting-style { .ui-list-row[data-entered] { opacity: 0; } }")).every((key) => STARTING_STYLES_ALLOWED.includes(key))).toBe(false);
   });
 
   it("sets no shadow, blur, radius, filter, animation or gradient in a component's inline style (AI-1, AI-2, AI-3, AI-10, AI-14)", () => {
@@ -1221,5 +1291,312 @@ describe("anti-AI patterns (mechanical rules)", () => {
     expect(inlineStyled([{ file: "x.tsx", source: "style={{ width: 1, ...(open ? { borderRadius: 16 } : {}) }}" }])).toEqual(["x.tsx"]);
     // Only style props are read: the same words elsewhere in a component are not styles.
     expect(inlineStyled([{ file: "x.tsx", source: "const filter: Filter = { animation: true };\n<p style={{ width: 1 }}>{filter.animation}</p>" }])).toEqual([]);
+  });
+});
+
+/*
+ * DESIGN.md Layers and Motion (DESIGN-2, implemented by DESIGN-3): the tokens, the limits M1-M8, the
+ * contrast of text over the translucent layers and their solid fallbacks. Each detector is fed a
+ * planted violation below.
+ */
+const DURATION = String.raw`var\(--motion-(?:press|fast|exit|base|sheet)\)`;
+const EASING = String.raw`var\(--ease-(?:out|in|standard)\)`;
+/** M5: the only properties that move. */
+const MOVING = "opacity|transform|color|background-color|box-shadow";
+const TRANSITION_LAYER = new RegExp(`^(?:(?:${MOVING}) ${DURATION} ${EASING}|(?:overlay|display) ${DURATION}(?: ${EASING})? allow-discrete)$`);
+
+/** M1, M2, M5: transitions name a moving property, a --motion-* duration and an --ease-* easing, and nothing else. */
+function offContractTransitions(list: { file: string; css: string }[]): string[] {
+  const every = (value: string, pattern: RegExp) => layers(value).every((layer) => pattern.test(layer));
+  return ruleDeclarationsIn(list, `${VENDOR}transition(?:-[a-z]+)*`)
+    .filter(({ property, value }) => {
+      if (value === "none") return false;
+      switch (property.replace(/^-[a-z]+-/, "")) {
+        case "transition":
+          return !every(value, TRANSITION_LAYER);
+        case "transition-duration":
+          return !every(value, new RegExp(`^${DURATION}$`));
+        case "transition-timing-function":
+          return !every(value, new RegExp(`^${EASING}$`));
+        case "transition-property":
+          return !every(value, new RegExp(`^(?:${MOVING}|overlay|display)$`));
+        case "transition-behavior":
+          return !every(value, /^(?:normal|allow-discrete)$/);
+        default:
+          return true;
+      }
+    })
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+}
+
+/** M2: easing written anywhere but the --ease-* tokens (the spinner's linear turn aside). */
+function rawEasings(list: { file: string; css: string }[]): string[] {
+  const raw = /cubic-bezier\(|steps\(|\bstep-(?:start|end)\b|(?:^|[\s,])(?:ease|ease-in|ease-out|ease-in-out|linear)(?=$|[\s,])/;
+  return ruleDeclarationsIn(list, "[a-z-]+")
+    .filter(({ property }) => !/^--ease-/.test(property))
+    .filter((d) => raw.test(d.value) && !allowedHere(d, ANIMATIONS_ALLOWED))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+}
+
+/** M2: an --ease-* token is a cubic-bezier with every control point inside 0-1 (no overshoot). */
+function overshootingEasings(css: string): string[] {
+  return [...tokenValues(css)]
+    .filter(([name]) => name.startsWith("--ease-"))
+    .filter(([, value]) => {
+      const points = /^cubic-bezier\(([^)]*)\)$/.exec(value)?.[1]?.split(",").map(Number);
+      return !points || points.length !== 4 || points.some((n) => !(n >= 0 && n <= 1));
+    })
+    .map(([name, value]) => `${name}: ${value}`);
+}
+
+/** M3: on :active only the press scales, each on its own kind of part; no translate or rotate. */
+const PRESS_SCALES: Array<{ value: string; parts: RegExp }> = [
+  { value: "scale(var(--press-scale))", parts: /^\.ui-button(?:--[a-z]+)?:active|^\.ui-save-status__action:active|^\.ui-unsent__action:active/ },
+  { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active/ },
+  { value: "scale(0.9)", parts: /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/ },
+];
+function offContractPresses(list: { file: string; css: string }[]): string[] {
+  return ruleDeclarationsIn(list, `${VENDOR}(?:transform|translate|rotate|scale)`)
+    .filter((d) => /:active\b/.test(d.selector) && d.value !== "none")
+    .filter((d) => {
+      if (d.property.replace(/^-[a-z]+-/, "") !== "transform") return true;
+      const parts = layers(d.selector);
+      return !PRESS_SCALES.some(({ value, parts: allowed }) => value === d.value && parts.every((part) => allowed.test(part)));
+    })
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+}
+
+/** The body of every at-rule block of a sheet whose prelude matches `prelude` (nested blocks included). */
+function atRuleBodies(css: string, prelude: RegExp): string[] {
+  return atRuleBlocks(css, prelude).map(({ body }) => body);
+}
+/** Like atRuleBodies, with where each block starts in the sheet. */
+function atRuleBlocks(css: string, prelude: RegExp): Array<{ index: number; body: string }> {
+  const out: Array<{ index: number; body: string }> = [];
+  for (const match of css.matchAll(new RegExp(prelude.source, "g"))) {
+    let i = css.indexOf("{", match.index!);
+    if (i === -1) continue;
+    const start = ++i;
+    for (let depth = 1; i < css.length && depth > 0; i++) {
+      if (css[i] === "{") depth += 1;
+      else if (css[i] === "}") depth -= 1;
+    }
+    out.push({ index: match.index!, body: css.slice(start, i - 1) });
+  }
+  return out;
+}
+const NO_BACKDROP_SUPPORT = /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/;
+const PREFERS_SOLID = /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\)/;
+
+/**
+ * Layers: each selector of each layer draws its token and blurs with its own token (prefixed for Safari),
+ * and both fallbacks (no backdrop-filter; reduced transparency or more contrast) give it the solid token,
+ * the second one with no filter. Returns what is missing.
+ */
+function layerGaps(list: { file: string; css: string }[]): string[] {
+  const gaps: string[] = [];
+  for (const [layer, { blur, background, selectors }] of Object.entries(LAYERS)) {
+    for (const key of selectors) {
+      const file = key.slice(0, key.indexOf(" "));
+      const selector = key.slice(key.indexOf(" ") + 1);
+      const sheet = list.find((s) => s.file === file);
+      if (!sheet) {
+        gaps.push(`${key}: sheet missing`);
+        continue;
+      }
+      const rulesOf = (css: string, property: string) =>
+        ruleDeclarationsIn([{ file, css }], property).filter((d) => layers(d.selector).includes(selector));
+      const has = (css: string, property: string, value: string) => rulesOf(css, property).some((d) => d.value === value);
+      if (!has(sheet.css, "background", `var(${background})`)) gaps.push(`${key}: background var(${background})`);
+      for (const property of ["backdrop-filter", "-webkit-backdrop-filter"]) {
+        if (!has(sheet.css, property, `blur(var(${blur}))`)) gaps.push(`${key}: ${property} blur(var(${blur}))`);
+      }
+      const unsupported = atRuleBodies(sheet.css, NO_BACKDROP_SUPPORT).join("\n");
+      if (!has(unsupported, "background", `var(${background}-solid)`)) gaps.push(`${key}: @supports not → var(${background}-solid)`);
+      const solid = atRuleBodies(sheet.css, PREFERS_SOLID).join("\n");
+      if (!has(solid, "background", `var(${background}-solid)`)) gaps.push(`${key}: reduced transparency / more contrast → var(${background}-solid)`);
+      for (const property of ["backdrop-filter", "-webkit-backdrop-filter"]) {
+        if (!has(solid, property, "none")) gaps.push(`${key}: reduced transparency / more contrast → ${property}: none`);
+      }
+      // A fallback wins by coming later (same specificity): after the last rule that draws the layer.
+      const lastDrawn = sheet.css.lastIndexOf(`background: var(${background});`);
+      for (const [name, prelude] of [["@supports not", NO_BACKDROP_SUPPORT], ["reduced transparency / more contrast", PREFERS_SOLID]] as const) {
+        const blocks = atRuleBlocks(sheet.css, prelude).filter(({ body }) => rulesOf(body, "background").length > 0);
+        if (blocks.some(({ index }) => index < lastDrawn)) gaps.push(`${key}: ${name} fallback before the rule it overrides`);
+      }
+      void layer;
+    }
+  }
+  return gaps;
+}
+
+/** `rgb(r g b / a%)` composited over an opaque `#rrggbb`, as `#rrggbb`. */
+function over(layer: string, below: string): string {
+  const m = /^rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)$/.exec(layer);
+  if (!m) throw new Error(`not an rgb() with alpha: ${layer}`);
+  const alpha = Number(m[4]) / 100;
+  return (
+    "#" +
+    [1, 2, 3]
+      .map((i) => Math.round(Number(m[i]) * alpha + parseInt(below.slice(1 + (i - 1) * 2, 3 + (i - 1) * 2), 16) * (1 - alpha)))
+      .map((n) => n.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+/** The brightest content that can pass beneath a layer (DESIGN.md Layers). */
+const BRIGHTEST_BELOW = "#f9f9fd";
+const TEXT_ON_LAYERS = ["--color-text", "--color-text-muted", "--color-primary", "--color-secondary", "--color-tertiary", "--color-error"];
+/** Text colors that read under 4.5:1 on a layer over the brightest content, with no credit for the blur. */
+function weakTextOn(layer: string): string[] {
+  const ground = over(layer, BRIGHTEST_BELOW);
+  return TEXT_ON_LAYERS.filter((name) => contrast(resolve(name), ground) < 4.5);
+}
+
+describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
+  it("defines the motion, press and layer tokens with the DESIGN.md values, and no --header-blur", () => {
+    expect(Object.fromEntries([...tokens].filter(([name]) => /^--(?:motion|ease|press|layer|blur)-/.test(name)))).toEqual({
+      "--motion-press": "80ms",
+      "--motion-fast": "120ms",
+      "--motion-exit": "140ms",
+      "--motion-base": "180ms",
+      "--motion-sheet": "220ms",
+      "--ease-out": "cubic-bezier(0.2, 0, 0, 1)",
+      "--ease-in": "cubic-bezier(0.4, 0, 1, 1)",
+      "--ease-standard": "cubic-bezier(0.2, 0, 0.2, 1)",
+      "--press-scale": "0.98",
+      "--press-scale-small": "0.96",
+      "--layer-chrome": "rgb(12 14 17 / 85%)",
+      "--layer-chrome-solid": "var(--color-bg)",
+      "--layer-bar": "rgb(29 32 36 / 90%)",
+      "--layer-bar-solid": "var(--color-surface-high)",
+      "--layer-scrim": "rgb(6 7 9 / 56%)",
+      "--layer-scrim-solid": "rgb(6 7 9 / 72%)",
+      "--blur-chrome": "16px",
+      "--blur-bar": "12px",
+      "--blur-scrim": "4px",
+    });
+    for (const { file, css } of sheets) expect(css, file).not.toMatch(/--header-blur/);
+  });
+
+  it("keeps the exit duration the components wait for equal to --motion-exit", () => {
+    expect(`${MOTION_EXIT_MS}ms`).toBe(tokens.get("--motion-exit"));
+  });
+
+  it("caps every duration at 240ms and every blur at 16px (M1, Layers)", () => {
+    for (const [name, value] of tokens) {
+      if (name.startsWith("--motion-")) expect(Number.parseFloat(value), name).toBeLessThanOrEqual(240);
+      if (name.startsWith("--blur-")) expect(Number.parseFloat(value), name).toBeLessThanOrEqual(16);
+    }
+  });
+
+  it("writes every transition with a moving property, a --motion-* duration and an --ease-* easing (M1, M2, M5)", () => {
+    expect(offContractTransitions(sheets)).toEqual([]);
+    expect(rawEasings(sheets)).toEqual([]);
+    expect(overshootingEasings(tokensCss)).toEqual([]);
+  });
+
+  it("catches a literal duration, a keyword easing, a raw curve, a layout property and an overshoot (M1, M2, M5)", () => {
+    expect(offContractTransitions(one(".x { transition: color 120ms ease; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: color var(--motion-fast) ease; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: color var(--motion-fast) ease-in-out; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: height var(--motion-base) var(--ease-out); }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: backdrop-filter var(--motion-base) var(--ease-out); }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: outline-color var(--motion-fast) var(--ease-standard); }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition: all var(--motion-fast) var(--ease-standard); }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition-duration: 300ms; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition-timing-function: linear; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { transition-delay: 1s; }"))).toHaveLength(1);
+    expect(offContractTransitions(one(".x { -webkit-transition: color 1s ease; }"))).toHaveLength(1);
+    expect(
+      offContractTransitions(
+        one(
+          ".x { transition: color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-out); } .x:active { transition-duration: var(--motion-press); } dialog { transition: overlay var(--motion-exit) allow-discrete, display var(--motion-exit) allow-discrete; } * { transition: none !important; }",
+        ),
+      ),
+    ).toEqual([]);
+    expect(rawEasings(one(".x { transition-timing-function: cubic-bezier(0.3, 1.6, 0.6, 1); }"))).toHaveLength(1);
+    expect(rawEasings(one(":root { --bounce: cubic-bezier(0.3, 1.6, 0.6, 1); }"))).toHaveLength(1);
+    expect(rawEasings(one(".x { animation-timing-function: steps(4); }"))).toHaveLength(1);
+    expect(rawEasings(one(".x { transition: color 1s ease; }"))).toHaveLength(1);
+    expect(rawEasings(one(".x { background: linear-gradient(red, blue); }"))).toEqual([]);
+    expect(rawEasings([{ file: "src/ui/styles/components.css", css: ".ui-loading__spinner { animation: ui-spin 0.8s linear infinite; }" }])).toEqual([]);
+    expect(overshootingEasings(":root { --ease-spring: cubic-bezier(0.3, 1.6, 0.6, 1); }")).toHaveLength(1);
+    expect(overshootingEasings(":root { --ease-back: cubic-bezier(0.3, -0.4, 0.6, 1); }")).toHaveLength(1);
+    expect(overshootingEasings(":root { --ease-steps: steps(4); }")).toHaveLength(1);
+    expect(overshootingEasings(":root { --ease-out: cubic-bezier(0.2, 0, 0, 1); }")).toEqual([]);
+  });
+
+  it("presses only by the three scales, each on its own kind of part, moving no edge more than 4px (M3)", () => {
+    expect(offContractPresses(sheets)).toEqual([]);
+    const pressed = (name: string) => Number(tokens.get(name));
+    // The widest of each kind: a full-width 358px button at 390px, a 100px chip, a 20px bottom-nav icon.
+    expect(((1 - pressed("--press-scale")) * 358) / 2).toBeLessThanOrEqual(4);
+    expect(((1 - pressed("--press-scale-small")) * 100) / 2).toBeLessThanOrEqual(4);
+    expect(((1 - 0.9) * 20) / 2).toBeLessThanOrEqual(4);
+    // Every part DESIGN.md names has its press.
+    const presses = ruleDeclarationsIn(sheets, "transform").filter((d) => /:active\b/.test(d.selector)).flatMap((d) => layers(d.selector));
+    for (const part of [/^\.ui-button:active/, /^\.ui-segment__option:active/, /^\.ui-area-nav__link:active/, /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/, /^\.ui-save-status__action:active/, /^\.ui-unsent__action:active/]) {
+      expect(presses.some((selector) => part.test(selector)), part.source).toBe(true);
+    }
+  });
+
+  it("catches a translate, a rotate, a bigger scale, a chip scale on a button and a scale on a row (M3)", () => {
+    expect(offContractPresses(one(".ui-button:active { transform: translateY(1px); }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-button:active { transform: rotate(2deg); }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-button:active { transform: scale(0.9); }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-button:active { transform: scale(var(--press-scale-small)); }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-list-row__target:active { transform: scale(var(--press-scale)); }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-button:active { translate: 0 1px; }"))).toHaveLength(1);
+    expect(offContractPresses(one(".ui-bottom-nav .ui-nav__link:active { transform: scale(0.9); }"))).toHaveLength(1);
+    expect(
+      offContractPresses(
+        one(
+          ".ui-button:active:not(:disabled) { transform: scale(var(--press-scale)); } .ui-segment__option:active { transform: scale(var(--press-scale-small)); } .ui-bottom-nav .ui-nav__link:active .ui-nav__icon { transform: scale(0.9); } .ui-skip-link { transform: translateY(-200%); }",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("turns every transition and animation off under prefers-reduced-motion, the dialog scrim's included (M7)", () => {
+    const reduced = atRuleBodies(componentsCss, /@media \(prefers-reduced-motion: reduce\)/).join("\n");
+    const off = ruleDeclarationsIn([{ file: "components.css", css: reduced }], "transition|animation");
+    for (const property of ["transition", "animation"]) {
+      const rule = off.find((d) => d.property === property && d.value === "none");
+      expect(rule, property).toBeDefined();
+      expect(layers(rule!.selector).sort()).toEqual(["*", "*::after", "*::backdrop", "*::before"]);
+    }
+  });
+
+  it("drops the grey tap flash and lets iOS apply :active (M8)", () => {
+    expect(componentsCss).toMatch(/html\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
+  });
+
+  it("draws each layer on its token with its own blur and a solid fallback (Layers)", () => {
+    expect(layerGaps(sheets)).toEqual([]);
+  });
+
+  it("catches a layer on a raw colour, a missing prefix and missing fallbacks (Layers)", () => {
+    const nav = (css: string) => layerGaps(sheets.map((s) => (s.file === "src/ui/styles/components.css" ? { ...s, css } : s))).filter((gap) => gap.includes(".ui-bottom-nav"));
+    const good = `.ui-bottom-nav { background: var(--layer-chrome); -webkit-backdrop-filter: blur(var(--blur-chrome)); backdrop-filter: blur(var(--blur-chrome)); }
+      @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ui-mobile-header, .ui-bottom-nav { background: var(--layer-chrome-solid); } }
+      @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .ui-bottom-nav { background: var(--layer-chrome-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }`;
+    expect(nav(good)).toEqual([]);
+    expect(nav(good.replace("var(--layer-chrome);", "rgb(12 14 17 / 92%);"))).toHaveLength(1);
+    expect(nav(good.replace("-webkit-backdrop-filter: blur(var(--blur-chrome)); ", ""))).toHaveLength(1);
+    expect(nav(good.replace(/@supports[^\n]*\n/, ""))).toHaveLength(1);
+    expect(nav(good.replace(/@media[^\n]*/, ""))).toHaveLength(3);
+    expect(nav(good.replace("backdrop-filter: none; }", "}"))).toHaveLength(1);
+    // A fallback placed before the rule it overrides loses to it.
+    const [base, ...fallbacks] = good.split("\n");
+    expect(nav([...fallbacks, base].join("\n"))).toHaveLength(2);
+  });
+
+  it("keeps every text colour at 4.5:1 on the chrome and bar layers over the brightest content (Layers)", () => {
+    for (const name of ["--layer-chrome", "--layer-bar"]) expect(weakTextOn(resolve(name)), name).toEqual([]);
+    // DESIGN.md's figures, recomputed from the tokens.
+    expect(contrast(resolve("--color-text"), over(resolve("--layer-chrome"), BRIGHTEST_BELOW))).toBeCloseTo(12.36, 1);
+    expect(contrast(resolve("--color-error"), over(resolve("--layer-bar"), BRIGHTEST_BELOW))).toBeCloseTo(4.54, 1);
+    // A lower alpha needs a new calculation: the bar at 88% fails for the error colour.
+    expect(weakTextOn("rgb(29 32 36 / 88%)")).toEqual(["--color-error"]);
   });
 });

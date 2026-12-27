@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { settledBox } from "./support/layout";
 
 const mobile = { width: 390, height: 844 };
 
@@ -101,14 +102,15 @@ test("the sheet sits at the bottom on mobile and the dialog is centered on deskt
   await page.setViewportSize(mobile);
   await page.goto("/ui-fixtures");
   await page.getByRole("button", { name: "ダイアログを開く" }).click();
-  const sheet = await page.getByRole("dialog").boundingBox();
+  // Measured once the sheet has slid in (DESIGN.md Motion).
+  const sheet = await settledBox(page.getByRole("dialog"));
   expect(sheet!.y + sheet!.height).toBeCloseTo(mobile.height, 0);
   expect(sheet!.width).toBeCloseTo(mobile.width, 0);
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "ダイアログを開く" }).click();
-  const dialog = await page.getByRole("dialog").boundingBox();
+  const dialog = await settledBox(page.getByRole("dialog"));
   expect(dialog!.width).toBeLessThanOrEqual(560);
   expect(Math.abs(dialog!.x + dialog!.width / 2 - 640)).toBeLessThan(2);
 });

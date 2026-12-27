@@ -41,6 +41,19 @@
   color: var(--color-error);
 }
 
+/* DESIGN.md Motion: saving and saved fade in, without moving, once the state changed after the part mounted (M6).
+   A validation error, network error or conflict appears at once. */
+.ui-save-status > * {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+@starting-style {
+  .ui-save-status[data-changed][data-state="saving"] > *,
+  .ui-save-status[data-changed][data-state="saved"] > * {
+    opacity: 0;
+  }
+}
+
 .ui-save-status__reason {
   flex-basis: 100%;
   color: var(--color-text-muted);
@@ -59,11 +72,20 @@
   font: inherit;
   font-weight: var(--weight-strong);
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-out);
 }
 
 .ui-save-status__action:hover,
 .ui-unsent__action:hover {
   background: var(--color-surface-highest);
+}
+
+/* Press: the button scale and one fill step. */
+.ui-save-status__action:active,
+.ui-unsent__action:active {
+  background: var(--color-surface-highest);
+  transform: scale(var(--press-scale));
+  transition-duration: var(--motion-press);
 }
 
 /* Conflict: latest value vs mine */
@@ -141,13 +163,30 @@
   margin: 0 0 24px;
   padding: 12px 16px;
   border-radius: var(--radius-card);
-  background: var(--color-surface-high);
+  /* DESIGN.md Layers: a bar over the scrolling screen. */
+  background: var(--layer-bar);
+  -webkit-backdrop-filter: blur(var(--blur-bar));
+  backdrop-filter: blur(var(--blur-bar));
   box-shadow: inset 3px 0 0 var(--color-error);
 }
 
 @media (min-width: 1024px) {
   .ui-unsent {
     top: 16px;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-unsent {
+    background: var(--layer-bar-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-unsent {
+    background: var(--layer-bar-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
