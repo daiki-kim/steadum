@@ -2,7 +2,7 @@
 
 ## Creative direction
 
-Steadum is quiet, focused, and performance-oriented, with a chic, simple finish in the manner of Linear and Tailscale (PO, 2026-11-29). Use a near-black canvas, surfaces that sit only just above it and are separated by a faint 1px line, one restrained type family (the font of linear.app), and calm accents — a sage green that reads healthy without shouting, a soft sky blue and a muted gold (PO, 2026-11-29) — kept to lines, text and small marks. No glow, glass, or decorative gradients. Screens are dense and glanceable; this document governs the look and the interaction contract, not the feature set.
+Steadum is quiet, focused, and performance-oriented, with a chic, simple finish in the manner of Linear and Tailscale (PO, 2026-11-29). Use a near-black canvas, surfaces that sit only just above it and are separated by a faint 1px line, one restrained type family (the font of linear.app), and calm accents — a sage green that reads healthy without shouting, a soft sky blue and a muted gold (PO, 2026-11-29) — kept to lines, text and small marks. No glow and no gradients, ever. Translucency is not decoration: it is allowed only on the layers that sit over moving content (see Layers), and every action is answered by short, small motion (see Motion) — never motion of its own. Screens are dense and glanceable; this document governs the look and the interaction contract, not the feature set.
 
 ## Tokens
 
@@ -17,8 +17,9 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 - Links (UX-9): text links (back links, the dates and names in tables and lists, in-text links) are body text (`--color-link`) with a grey underline (`--color-link-underline`, the outline grey) that brightens to the text color on hover. Disclosure toggles (`summary`, such as 「数値で見る」) and the 「自作」 badge are body text. Navigation items are not links in this sense: the current item keeps its area accent.
 - Focus (UX-9): the focus ring is a 2px outline in a neutral near the body text (`--color-focus`, the body text color; 14:1 or more on every surface, at least 3:1 required). Exception (UI-10): a non-interactive heading that receives programmatic focus when a view changes (the login headline) uses a 1px `--color-text-muted` ring, 6px offset, 6px radius; still 3:1 or more on its surface. The loading spinner turns in the muted text color. Secondary buttons, links, toggles, the spinner, the retrying state and every outline never name an accent (checked in `src/ui/style-contract.test.ts`).
 - Accents: only the primary button is filled (the Today screen's two actions are the exception the other way: both are outlined on the page background — workout in the primary accent, meal in the secondary — so neither shouts over the other). Secondary actions are outlined (1px line) or text buttons; toggles and chips mark the selected state with a quiet neutral fill, an accent line and accent text, plus a ✓. Selected sidebar items, segments and tabs add a quiet fill and a thin bar in the area accent; the bottom navigation has no fill, only text and a short bar in the area accent. State never rests on color alone.
-- Depth: no glow. An outer shadow is allowed only as a faint dark drop under floating surfaces (dialogs, toasts, the floating action on mobile).
-- Motion: short (120ms) color/background transitions only; nothing moves under `prefers-reduced-motion`.
+- Depth: no glow. An outer shadow is allowed only as a faint dark drop under floating surfaces (dialogs, toasts, the floating action on mobile). Floating surfaces are opaque.
+- Layers (DESIGN-2): `--layer-chrome: rgb(12 14 17 / 85%)` with `--blur-chrome: 16px`; `--layer-bar: rgb(29 32 36 / 90%)` with `--blur-bar: 12px`; `--layer-scrim: rgb(6 7 9 / 56%)` with `--blur-scrim: 4px`. Solid fallbacks: `--layer-chrome-solid: var(--color-bg)`, `--layer-bar-solid: var(--color-surface-high)`, `--layer-scrim-solid: rgb(6 7 9 / 72%)`. Where each applies: see Layers.
+- Motion (DESIGN-2): durations `--motion-press: 80ms`, `--motion-fast: 120ms`, `--motion-exit: 140ms`, `--motion-base: 180ms`, `--motion-sheet: 220ms`; easings `--ease-out: cubic-bezier(0.2, 0, 0, 1)` (arriving, press release), `--ease-in: cubic-bezier(0.4, 0, 1, 1)` (leaving), `--ease-standard: cubic-bezier(0.2, 0, 0.2, 1)` (color and state changes); press scales `--press-scale: 0.98`, `--press-scale-small: 0.96`. Where each applies: see Motion.
 
 ## Logo
 
@@ -36,6 +37,56 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 - Pages use one of three named layouts from `src/ui` (UI-7); feature sheets draw no page columns of their own. "Log" (`LogLayout`): the summary, input or start on the left and the records on the right, 2:3 from 1024px, one column below it with the left part first — Meals day, Workouts day, Body, Targets, Goals (a day without a left part gives the records the whole width). "Dashboard" (`DashboardLayout`): Today and Progress, groups 32px apart; Today keeps its measured placement from 1024px (UX-5). "Form" (`Page layout="form"`): every new, detail and edit page of a definition (exercises, foods, menus, templates) is one column at most 720px wide from the content's left edge. Settings keeps two equal columns of cards. Fields inside a narrow column go one per row (container queries, not the viewport).
 - Every list draws one row (UI-5, `List` and `ListRow` in `src/ui`): exercises, foods, templates, menus, workout history, the workout day's sessions, meal entries and body records. A row sits inside a card, on the row surface with 14px 16px padding and the card's 8px radius. Its parts come in one order: the name line (with an optional trailing figure such as kcal or a duration), muted meta lines, badges, then an optional body (nutrients on demand, totals), a nested list (a session's exercises), the secondary actions (outlined buttons in one row at the end, under the content), the save states, and an inline form an action opened. When a row only opens or picks something, the whole row is the link or button; when it also has actions, the part above them is. The live session's set rows keep their compact actions (UX-1).
 - Tap targets are at least 44px (except the 継続マップ grid of small squares, reached by keyboard and by its table instead, UX-7). Forms keep labels visible, support keyboard navigation, and never communicate state by color alone.
+
+## Layers
+
+Translucency shows that content continues under a layer that stays put; it is never a surface style.
+
+| Layer | Selector(s) | Background | Blur |
+| --- | --- | --- | --- |
+| Chrome | mobile top bar (`.ui-mobile-header`), bottom navigation (`.ui-bottom-nav`) | `--layer-chrome` (canvas at 85%) | `--blur-chrome` 16px |
+| Bar | phone submit bar (`.ui-submit-bar` below 1024px), live-session action bar (`.wk-actionbar`), app-wide unsent notice (`.ui-unsent`) | `--layer-bar` (high surface at 90%) | `--blur-bar` 12px |
+| Scrim | `.ui-dialog::backdrop` | `--layer-scrim` | `--blur-scrim` 4px |
+
+- Page title rows are not sticky: titles and their actions stay in the flow, and the mobile top bar is the chrome layer.
+- Nothing else is translucent: not cards, rows, panels, dialogs, sheets, toasts, buttons, chips, the floating action, Today's and Meals' floating actions, inputs or the desktop sidebar (it is a grid column, so no content passes beneath it; translucency there would be decoration). Their own fill is opaque.
+- `backdrop-filter` takes `blur()` only — no `saturate()`, `brightness()` or tint — and is never animated. Blur is at most 16px. No light "glass edge" (a white top line or inner highlight); a layer keeps its usual 1px `--color-line` border.
+- Contrast: every text color drawn on a layer (body, muted, the area accents, gold, error) reads at least 4.5:1 against the layer composited over `#f9f9fd` (the brightest content that can pass beneath), computed without credit for the blur. Chrome at 85%: body 12.36, muted 5.66, green 5.40, sky 5.78, gold 7.23, error 4.84. Bar at 90%: body 11.60, muted 5.31, green 5.06, sky 5.43, gold 6.79, error 4.54. A lower alpha needs a new calculation (bar at 88% fails for error, 4.25).
+- Fallback: without `backdrop-filter` support (`@supports not`), and under `prefers-reduced-transparency: reduce` or `prefers-contrast: more`, each layer uses its `-solid` token and no filter.
+
+## Motion
+
+Motion only answers something the user did — press, open, close, save, add, remove. It is short, small and never bounces.
+
+| What | Start → end | Duration, easing |
+| --- | --- | --- |
+| Hover, selection, color/background/line changes | color only | `--motion-fast`, `--ease-standard` |
+| Press: buttons (primary, secondary, ghost, danger, save-status actions) | `scale(1)` → `scale(var(--press-scale))` (0.98) on `:active`, plus one fill step: primary `color-mix(in srgb, accent 88%, black)`, outlined/ghost → high surface | in `--motion-press` `--ease-out`; release `--motion-fast` `--ease-out` |
+| Press: chips, segment options, area-nav items | `scale(var(--press-scale-small))` (0.96) + fill step | same |
+| Press: list rows, sidebar items | no transform; the surface steps once (row → highest surface, sidebar item → surface) | same |
+| Press: bottom-navigation item | icon only `scale(0.9)`; the label does not move | same |
+| Dialog (from 1024px) enter / exit | opacity 0 → 1 and `translateY(8px)` → 0 / opacity 1 → 0 and 0 → `translateY(4px)` | `--motion-base` `--ease-out` / `--motion-exit` `--ease-in` |
+| Sheet (below 1024px) enter / exit | `translateY(100%)` → 0 / 0 → `translateY(100%)` (from and to the edge it is attached to) | `--motion-sheet` `--ease-out` / `--motion-exit` `--ease-in` |
+| Scrim | opacity 0 → 1 / 1 → 0, with its dialog or sheet | as its dialog or sheet |
+| Save state saving → saved (`SaveStatus`, submit-bar state) | the new glyph and text fade in, opacity 0 → 1; no movement, no width change | `--motion-fast` `--ease-standard` |
+| Save state → validation error, network error, conflict | appears at once: a failure is never softened or delayed | none |
+| Busy button (`aria-busy`) | the spinner is added before the label; the button keeps its width while busy | spinner as today |
+| List insert (a row the user just added in this tab) | opacity 0 → 1 and `translateY(4px)` → 0 | `--motion-base` `--ease-out` |
+| List remove (a row the user just removed) | opacity 1 → 0, then unmounted; the rows below close up without animation | `--motion-exit` `--ease-in` |
+| Toast enter / exit | opacity 0 → 1 and `translateY(8px)` → 0 / opacity 1 → 0 | `--motion-base` `--ease-out` / `--motion-exit` `--ease-in` |
+
+Not animated: page navigation (no view transitions), `details` disclosures (open at once), the focus ring (never transitioned), tab and segment indicators (color only, no sliding bar), charts and the 継続マップ, numbers (no counting up), the loading spinner (as today).
+
+### Limits
+
+- M1 Duration: every `transition` and `animation` uses a `--motion-*` token; nothing exceeds 240ms. Only exception: the spinner's 0.8s turn.
+- M2 Easing: only `--ease-out`, `--ease-in`, `--ease-standard` (and `linear` for the spinner). No `cubic-bezier` with a y value outside 0–1 (no overshoot), no spring or bounce keyframes, no `steps()`.
+- M3 Press travel: on `:active` the only transforms are `scale(0.98)` for buttons, `scale(0.96)` for chips, segment options and area-nav items, `scale(0.9)` for a bottom-nav icon — no translate, no rotate. No edge moves more than 4px at the widest element of its kind (a full-width 358px button at 0.98 moves 3.6px per edge; a 100px chip at 0.96, 2px).
+- M4 Enter travel: dialogs 8px, toasts 8px, list insert 4px; the sheet is the only element that travels its full height.
+- M5 Properties: only `opacity`, `transform`, `color`, `background-color`, `box-shadow` (the inset 1px lines and bars) and, for `<dialog>`, `overlay`/`display` with `allow-discrete`. Never `width`, `height`, `margin`, `top`/`left`, `filter`, `backdrop-filter` or `outline`.
+- M6 Triggers: `:hover`, `:active`, `[open]`, a change of `data-state`, a row the user added or removed (`data-entered` / a leaving state, set only by the user's own action in this tab — never on first render, a re-fetch or a cache restore). No animation on page load, on scroll (no scroll-driven animations, no reveal-on-scroll), on a timer, or repeating (`infinite`) except the spinner.
+- M7 Reduced motion: under `prefers-reduced-motion: reduce` every transition and animation is off (as today) and a removed row unmounts at once; every state still shows its text and glyph.
+- M8 Touch: `-webkit-tap-highlight-color: transparent` on `html` (the press states replace the grey flash) and one passive `touchstart` listener on the document so iOS Safari applies `:active`. Hit areas keep their size: the scale is visual only.
 
 ## Navigation and URLs
 
