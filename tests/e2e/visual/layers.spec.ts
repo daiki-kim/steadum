@@ -47,12 +47,22 @@ for (const locale of LOCALES) {
       { name: "desktop", width: 1280, height: 800 },
     ]) {
       test(`${viewport.width}px: the meal dialog over its scrim`, async ({ page, context }) => {
+        // The dialog is pictured without its slide-in (FIX-22). After the sheet's transform transition Chrome
+        // drew its top edge and corners either crisp or blended across two rows (a 2-4 level difference on
+        // about 300 pixels), depending on how the sliding layer had last been rastered: under load most runs
+        // of the 390px case differed from the baseline. With reduced motion there is no transition, every run
+        // draws the same sheet (15 of 15 under load, against 5 of 15 with motion), and the screen it pictures
+        // is the same end state (DESIGN.md Motion M7). The motion itself is pinned by ../motion.spec.ts.
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await seedOwner(page, context, locale);
         await page.goto("/meals");
         await expect(page.locator(".ml-meal .ui-list-row").first()).toBeVisible();
         await page.getByRole("button", { name: locale === "en" ? "Add to Breakfast" : "朝食に追加", exact: true }).first().click();
-        await expect(page.getByRole("dialog")).toBeVisible();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        // Settled: no transition on the dialog or its scrim, and nothing animating on the page.
+        expect(await dialog.evaluate((element) => [getComputedStyle(element).transitionDuration, getComputedStyle(element, "::backdrop").transitionDuration])).toEqual(["0s", "0s"]);
         await snapshot(page, `dialog-${viewport.name}-${locale}.png`);
       });
     }
