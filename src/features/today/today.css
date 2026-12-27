@@ -199,9 +199,14 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
   }
 
+  /* A label too long for half the bar wraps centred, balanced, and in Japanese only between phrases
+     (checked against 空のセッションを開始 / セッションを再開 / 食事を記録 and the en labels at 320 and 390px). */
   .td-actions > * {
     flex: 1 1 0;
     min-width: 0;
+    text-align: center;
+    text-wrap: balance;
+    word-break: auto-phrase;
   }
 
   .td-actions .td-actions__workout,

@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { addDays, headers, logFood, ownerToday } from "../meals/support";
+import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { scrollToBottom, waitForTodayLoaded } from "../support/layout";
 import { signIn } from "../support/login";
 import { NOW as VISUAL_NOW, seedOwner } from "../visual/seed";
@@ -539,72 +540,48 @@ test.describe("mobile (390px)", () => {
 /**
  * FIX-14: below 1024px the two floating actions sit on one opaque container (the high surface,
  * DESIGN.md: floating surfaces are opaque), so the gap between them never shows the cards that
- * scroll under them, and a tap in the gap does not reach the content beneath.
+ * scroll under them, and a tap in the gap does not reach the content beneath. With or without a
+ * session in progress, a label that wraps is centred and breaks only between phrases.
  */
-for (const { width, locale } of [
-  { width: 390, locale: "ja" },
-  { width: 390, locale: "en" },
-  { width: 320, locale: "ja" },
-  { width: 320, locale: "en" },
-] as const) {
-  test(`${width}px ${locale}: the floating actions share one opaque container over scrolled content`, async ({ page, context }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await signIn(context);
-    if (locale === "en") {
-      const response = await page.request.patch("/api/v1/profile", { headers: headers(), data: { version: 1, locale: "en" } });
-      expect(response.status()).toBe(200);
-    }
-    // With a session in progress the pair is "resume" and "log a meal".
-    await post(page, "/api/v1/workout-sessions", {});
-    await page.goto("/today");
-    await waitForTodayLoaded(page);
-    const group = page.getByRole("group", { name: locale === "en" ? "Today's actions" : "今日の操作" });
-    const resume = group.getByRole("link", { name: locale === "en" ? "Resume session" : "セッションを再開" });
-    const meal = group.getByRole("link", { name: locale === "en" ? "Log a meal" : "食事を記録" });
-    await expect(resume).toBeVisible();
-    await expect(meal).toBeVisible();
-    // Cards pass under the bar.
-    await page.evaluate(() => window.scrollTo(0, 300));
+const PHRASES = {
+  ja: { start: ["空の", "セッションを", "開始"], resume: ["セッションを", "再開"], meal: ["食事を", "記録"] },
+  en: { start: ["Start", "an", "empty", "session"], resume: ["Resume", "session"], meal: ["Log", "a", "meal"] },
+} as const;
 
-    const look = await group.evaluate((el) => {
-      const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--color-surface-high)";
-      document.body.append(probe);
-      const surfaceHigh = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      const style = getComputedStyle(el);
-      return { background: style.backgroundColor, surfaceHigh, filter: style.backdropFilter };
-    });
-    expect(look.background, "opaque high surface").toBe(look.surfaceHigh);
-    expect(look.filter).toBe("none");
+for (const width of [390, 320]) {
+  for (const locale of ["ja", "en"] as const) {
+    for (const session of [false, true]) {
+      test(`${width}px ${locale}, ${session ? "a session in progress" : "no session"}: the floating actions share one opaque container over scrolled content`, async ({ page, context }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await signIn(context);
+        if (locale === "en") {
+          const response = await page.request.patch("/api/v1/profile", { headers: headers(), data: { version: 1, locale: "en" } });
+          expect(response.status()).toBe(200);
+        }
+        if (session) await post(page, "/api/v1/workout-sessions", {});
+        await page.goto("/today");
+        await waitForTodayLoaded(page);
+        const phrases = PHRASES[locale];
+        const group = page.getByRole("group", { name: locale === "en" ? "Today's actions" : "今日の操作" });
+        const workoutLabel = (session ? phrases.resume : phrases.start).join(locale === "en" ? " " : "");
+        const workout = group.getByRole(session ? "link" : "button", { name: workoutLabel, exact: true });
+        const meal = group.getByRole("link", { name: phrases.meal.join(locale === "en" ? " " : ""), exact: true });
+        await expect(workout).toBeVisible();
+        await expect(meal).toBeVisible();
+        // Cards pass under the bar.
+        await page.evaluate(() => window.scrollTo(0, 300));
 
-    const [bar, a, b] = [(await group.boundingBox())!, (await resume.boundingBox())!, (await meal.boundingBox())!];
-    for (const button of [a, b]) {
-      expect(button.x).toBeGreaterThanOrEqual(bar.x);
-      expect(button.y).toBeGreaterThanOrEqual(bar.y);
-      expect(button.x + button.width).toBeLessThanOrEqual(bar.x + bar.width);
-      expect(button.y + button.height).toBeLessThanOrEqual(bar.y + bar.height);
+        const { buttons } = await expectOpaqueFloatingBar(page, group, [workout, meal]);
+        await expectTapTarget(workout);
+        await expectTapTarget(meal);
+        // The buttons stay where they were: 16px from the edges.
+        expect(buttons[0].x).toBe(16);
+        expect(buttons[1].x + buttons[1].width).toBe(width - 16);
+        await expectPhraseBreaks(workout, [...(session ? phrases.resume : phrases.start)]);
+        await expectPhraseBreaks(meal, [...phrases.meal]);
+      });
     }
-    await expectTapTarget(resume);
-    await expectTapTarget(meal);
-    // The point between the two buttons is the container, not the card scrolled beneath it.
-    const gap = { x: (a.x + a.width + b.x) / 2, y: a.y + a.height / 2 };
-    expect(b.x - (a.x + a.width)).toBeGreaterThan(0);
-    const hit = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return el?.closest(".td-actions") ? "actions" : (el?.className ?? String(el));
-    }, gap);
-    expect(hit).toBe("actions");
-    // The labels fit their buttons.
-    for (const button of [resume, meal]) {
-      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    }
-    // The bar keeps clear of the bottom navigation; the buttons stay where they were (16px from the edges).
-    const nav = (await page.locator(".ui-bottom-nav").boundingBox())!;
-    expect(bar.y + bar.height).toBeLessThanOrEqual(nav.y);
-    expect(a.x).toBe(16);
-    expect(b.x + b.width).toBe(width - 16);
-  });
+  }
 }
 
 test.describe("desktop (1280px)", () => {

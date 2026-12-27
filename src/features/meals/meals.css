@@ -365,31 +365,45 @@
     display: none;
   }
 
+  /* FIX-14: the two adds sit on one opaque container on the high surface, as Today's actions (DESIGN.md:
+     floating surfaces are opaque), so the meals scrolling beneath never read through the gap between them. Its 1px
+     line and 7px padding keep the buttons 16px from the edges and the bottom navigation, where they were. */
   .ml-add-bar {
     position: fixed;
-    right: 16px;
-    left: 16px;
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
+    right: 8px;
+    left: 8px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
     z-index: 25;
     flex-wrap: nowrap;
-    pointer-events: none;
-  }
-
-  .ml-add-bar > * {
-    pointer-events: auto;
-  }
-
-  .ml-add-fab {
+    padding: 7px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-high);
     box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
   }
 
-  /* Floating over the meals, the outlined button needs an opaque canvas behind its text. */
-  .ml-add-bar__menu {
-    background: var(--color-bg);
+  /* A label too long for half the bar wraps centred, balanced, and in Japanese only between phrases
+     (checked against メニューから追加 / ＋ 食品を追加 and the en labels at 320 and 390px). */
+  .ml-add-bar > * {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+
+  /* The outlined add has no fill of its own: it takes the bar's surface, and hover and press step one surface up. */
+  .ml-add-bar .ml-add-bar__menu {
+    background: var(--color-surface-high);
+  }
+
+  .ml-add-bar .ml-add-bar__menu:hover:not(:disabled),
+  .ml-add-bar .ml-add-bar__menu:active:not(:disabled) {
+    background: var(--color-surface-highest);
   }
 
   .ml-page {
-    padding-bottom: calc(var(--tap-target) + 32px);
+    padding-bottom: calc(var(--tap-target) + 40px);
   }
 }
 
