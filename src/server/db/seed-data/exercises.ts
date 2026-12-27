@@ -77,6 +77,10 @@ export const catalogExercises: readonly CatalogExercise[] = [
   { slug: "ab-wheel-rollout", name: "Ab Wheel Rollout", category: "core", muscleTags: ["rectus-abdominis", "obliques", "latissimus-dorsi"], equipment: "other", recordMode: "bodyweight", sideMultiplier: 1 },
   { slug: "cable-crunch", name: "Cable Crunch", category: "core", muscleTags: ["rectus-abdominis"], equipment: "cable", recordMode: "weighted", sideMultiplier: 1 },
   { slug: "dumbbell-side-bend", name: "Dumbbell Side Bend", category: "core", muscleTags: ["obliques", "quadratus-lumborum"], equipment: "dumbbell", recordMode: "weighted", sideMultiplier: 2 },
+  // Cardio (WK-3): a duration and an optional distance per entry, one side.
+  { slug: "running", name: "Running", category: "cardio", muscleTags: ["quadriceps", "hamstrings", "gluteus-maximus", "gastrocnemius"], equipment: "other", recordMode: "cardio", sideMultiplier: 1 },
+  { slug: "walking", name: "Walking", category: "cardio", muscleTags: ["quadriceps", "gluteus-maximus", "gastrocnemius"], equipment: "other", recordMode: "cardio", sideMultiplier: 1 },
+  { slug: "cycling", name: "Cycling", category: "cardio", muscleTags: ["quadriceps", "gluteus-maximus", "hamstrings"], equipment: "other", recordMode: "cardio", sideMultiplier: 1 },
   // Other
   { slug: "kettlebell-swing", name: "Kettlebell Swing", category: "other", muscleTags: ["gluteus-maximus", "hamstrings", "erector-spinae"], equipment: "kettlebell", recordMode: "weighted", sideMultiplier: 1 },
   { slug: "farmers-walk", name: "Farmer's Walk", category: "other", muscleTags: ["forearm-flexors", "trapezius-upper", "rectus-abdominis"], equipment: "dumbbell", recordMode: "weighted", sideMultiplier: 2 },

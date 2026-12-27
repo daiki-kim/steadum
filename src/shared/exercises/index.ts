@@ -5,8 +5,8 @@
  * catalog uses; tests/unit/exercises/vocabulary.test.ts keeps both in sync.
  */
 
-/** Major categories, in display order: chest, back, legs, shoulders, arms, core, other. */
-export const EXERCISE_CATEGORIES = ["chest", "back", "legs", "shoulders", "arms", "core", "other"] as const;
+/** Major categories, in display order: chest, back, legs, shoulders, arms, core, cardio, other. */
+export const EXERCISE_CATEGORIES = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"] as const;
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
 export const EQUIPMENT = [
@@ -21,13 +21,18 @@ export const EQUIPMENT = [
 ] as const;
 export type Equipment = (typeof EQUIPMENT)[number];
 
-/** Weighted / bodyweight. */
-export const RECORD_MODES = ["weighted", "bodyweight"] as const;
+/** Weighted / bodyweight / cardio (duration and optional distance per entry, WK-3). */
+export const RECORD_MODES = ["weighted", "bodyweight", "cardio"] as const;
 export type RecordMode = (typeof RECORD_MODES)[number];
 
 /** 1 normally; 2 for bilateral exercises entered per side. */
 export const SIDE_MULTIPLIERS = [1, 2] as const;
 export type SideMultiplier = (typeof SIDE_MULTIPLIERS)[number];
+
+/** Cardio has no sides: a cardio exercise (and its snapshot) always has side multiplier 1 (WK-3). */
+export function sideMultiplierFits(recordMode: RecordMode, sideMultiplier: SideMultiplier): boolean {
+  return recordMode !== "cardio" || sideMultiplier === 1;
+}
 
 /** Longest exercise name accepted (B-010). */
 export const EXERCISE_NAME_MAX = 100;

@@ -93,6 +93,8 @@ function presentSet(row: SetRow): WorkoutSet {
     reps: row.reps,
     addedWeightKg: row.addedWeightKg,
     assistanceWeightKg: row.assistanceWeightKg,
+    durationSeconds: row.durationSeconds,
+    distanceM: row.distanceM,
     version: row.version,
   };
 }
@@ -393,7 +395,12 @@ async function reorderSets(db: Executor, ownerId: string, entryId: string, liste
 /** Whether session `sessionId` has a working set with a result entered (spec 6.6). */
 async function hasRecordedWorkingSet(db: Executor, ownerId: string, sessionId: string): Promise<boolean> {
   const rows = await db
-    .select({ recordMode: workoutSessionExercises.recordModeSnapshot, weightKg: workoutSets.weightKg, reps: workoutSets.reps })
+    .select({
+      recordMode: workoutSessionExercises.recordModeSnapshot,
+      weightKg: workoutSets.weightKg,
+      reps: workoutSets.reps,
+      durationSeconds: workoutSets.durationSeconds,
+    })
     .from(workoutSets)
     .innerJoin(
       workoutSessionExercises,
@@ -579,16 +586,31 @@ export async function removeSessionExercise(
   if (deleted.length === 0) await refuseDelete(() => readEntry(db, ownerId, sessionId, entryId));
 }
 
-type SetLoad = Pick<SetRow, "weightKg" | "addedWeightKg" | "assistanceWeightKg">;
+type SetValues = Pick<SetRow, "kind" | "weightKg" | "reps" | "addedWeightKg" | "assistanceWeightKg" | "durationSeconds" | "distanceM">;
+
+const STRENGTH_FIELDS = ["weightKg", "reps", "addedWeightKg", "assistanceWeightKg"] as const;
+const CARDIO_FIELDS = ["durationSeconds", "distanceM"] as const;
 
 /**
  * The record-mode rules of a set (spec 6.2) on its values after the change:
  * weighted records a weight and no added / assistance weight; bodyweight records no
- * weight, and added and assistance weight are never both set. Errors name the
- * keys the request sent.
+ * weight, and added and assistance weight are never both set; cardio records a
+ * duration and a distance only, always as a working set (WK-3), and strength
+ * sets never hold them. Errors name the keys the request sent where it
+ * matters (the added / assistance pair).
  */
-function checkSet(values: SetLoad, recordMode: RecordMode, sent: ReadonlySet<string>): FieldErrors {
+function checkSet(values: SetValues, recordMode: RecordMode, sent: ReadonlySet<string>): FieldErrors {
   const fields: FieldErrors = {};
+  if (recordMode === "cardio") {
+    for (const key of STRENGTH_FIELDS) {
+      if (values[key] !== null) fields[key] = "Cardio exercises record a duration and a distance instead.";
+    }
+    if (values.kind !== "working") fields.kind = "Cardio entries are always working sets.";
+    return fields;
+  }
+  for (const key of CARDIO_FIELDS) {
+    if (values[key] !== null) fields[key] = "Only cardio exercises record a duration or a distance.";
+  }
   if (recordMode === "weighted") {
     if (values.addedWeightKg !== null) fields.addedWeightKg = "Only bodyweight exercises record an added weight.";
     if (values.assistanceWeightKg !== null) fields.assistanceWeightKg = "Only bodyweight exercises record an assistance weight.";
@@ -643,10 +665,14 @@ export async function updateSet(
   if (!locked) throw notFound();
   if (locked.version === version) {
     const sent = new Set(Object.keys(values).filter((key) => values[key as keyof typeof values] !== undefined));
-    const merged: SetLoad = {
+    const merged: SetValues = {
+      kind: values.kind ?? locked.kind,
       weightKg: values.weightKg === undefined ? locked.weightKg : values.weightKg,
+      reps: values.reps === undefined ? locked.reps : values.reps,
       addedWeightKg: values.addedWeightKg === undefined ? locked.addedWeightKg : values.addedWeightKg,
       assistanceWeightKg: values.assistanceWeightKg === undefined ? locked.assistanceWeightKg : values.assistanceWeightKg,
+      durationSeconds: values.durationSeconds === undefined ? locked.durationSeconds : values.durationSeconds,
+      distanceM: values.distanceM === undefined ? locked.distanceM : values.distanceM,
     };
     const fields = checkSet(merged, entry.recordModeSnapshot, sent);
     if (Object.keys(fields).length > 0) throw validationFailed(fields);

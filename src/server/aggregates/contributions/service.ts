@@ -21,13 +21,24 @@ async function ownerTimeZone(db: Executor, ownerId: string): Promise<string> {
 /**
  * `hasResult` of `src/shared/workouts` in SQL, for a set joined with its
  * session exercise: reps entered, and a weight too unless the exercise is
- * recorded by bodyweight. The integration test compares the two definitions
- * over every combination of values.
+ * recorded by bodyweight; a cardio entry needs its duration (WK-3). The
+ * integration tests compare the two definitions over every combination of values.
  */
-export const setHasResultSql: SQL = sql`(${workoutSets.reps} IS NOT NULL AND (${workoutSessionExercises.recordModeSnapshot} = 'bodyweight' OR ${workoutSets.weightKg} IS NOT NULL))`;
+export const setHasResultSql: SQL = sql`(CASE WHEN ${workoutSessionExercises.recordModeSnapshot} = 'cardio' THEN ${workoutSets.durationSeconds} IS NOT NULL
+  ELSE ${workoutSets.reps} IS NOT NULL AND (${workoutSessionExercises.recordModeSnapshot} = 'bodyweight' OR ${workoutSets.weightKg} IS NOT NULL) END)`;
 
 /**
- * Working sets with a result per local start date (spec 11.2, the design decisions
+ * Sets one recorded working set counts for (spec 11.2): 1 for a strength set;
+ * for a cardio entry one per 10 minutes, rounded up (600 s = 1, 601 s = 2).
+ * Integer arithmetic: ceil(s / 600) = (s + 599) / 600 for s > 0.
+ */
+const CARDIO_SET_SECONDS = 600;
+const setWeightSql: SQL = sql`CASE WHEN ${workoutSessionExercises.recordModeSnapshot} = 'cardio'
+  THEN (${workoutSets.durationSeconds} + ${CARDIO_SET_SECONDS - 1}::integer) / ${CARDIO_SET_SECONDS}::integer ELSE 1 END`;
+
+/**
+ * Working sets with a result per local start date, cardio entries weighted by
+ * `setWeightSql` (spec 11.2, the design decisions
  * legacy: a session belongs to the day it started). The day boundaries are
  * computed with `localDayRange` like the day listing of `/workouts/<date>`,
  * so a cell and the screen it opens agree; Postgres only buckets
@@ -41,7 +52,7 @@ async function workoutCounts(db: Executor, ownerId: string, dates: string[], tim
   const bucket = sql<number>`width_bucket(${workoutSessions.startedAt}, ${array}::timestamptz[])`;
 
   const rows = await db
-    .select({ bucket, count: sql<number>`count(*)::int` })
+    .select({ bucket, count: sql<number>`sum(${setWeightSql})::int` })
     .from(workoutSessions)
     .innerJoin(
       workoutSessionExercises,

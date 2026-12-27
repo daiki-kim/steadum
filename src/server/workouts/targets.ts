@@ -12,6 +12,9 @@ export type TargetSet = {
   reps: number | null;
   addedWeightKg: number | null;
   assistanceWeightKg: number | null;
+  /** Cardio (WK-3): the duration and distance of last time's entry; null for strength. */
+  durationSeconds: number | null;
+  distanceM: number | null;
 };
 
 /** The target of one exercise of a session. */
@@ -33,7 +36,8 @@ export type SessionTargets = { items: ExerciseTarget[] };
  * test runs the same table of sets through both definitions.
  */
 export function hasResultSql(set: SQL, entry: SQL): SQL {
-  return sql`(${set}.reps IS NOT NULL AND (${entry}.record_mode_snapshot = 'bodyweight' OR ${set}.weight_kg IS NOT NULL))`;
+  return sql`(CASE WHEN ${entry}.record_mode_snapshot = 'cardio' THEN ${set}.duration_seconds IS NOT NULL
+    ELSE ${set}.reps IS NOT NULL AND (${entry}.record_mode_snapshot = 'bodyweight' OR ${set}.weight_kg IS NOT NULL) END)`;
 }
 
 const keyOf = (exerciseId: string, recordMode: RecordMode) => `${exerciseId}:${recordMode}`;
@@ -183,6 +187,8 @@ export async function getSessionTargets(db: Executor, ownerId: string, sessionId
             reps: workoutSets.reps,
             addedWeightKg: workoutSets.addedWeightKg,
             assistanceWeightKg: workoutSets.assistanceWeightKg,
+            durationSeconds: workoutSets.durationSeconds,
+            distanceM: workoutSets.distanceM,
             recordMode: workoutSessionExercises.recordModeSnapshot,
           })
           .from(workoutSets)
@@ -199,6 +205,8 @@ export async function getSessionTargets(db: Executor, ownerId: string, sessionId
             reps: row.reps,
             addedWeightKg: row.addedWeightKg,
             assistanceWeightKg: row.assistanceWeightKg,
+            durationSeconds: row.durationSeconds,
+            distanceM: row.distanceM,
           });
         }
       }

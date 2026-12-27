@@ -23,9 +23,22 @@ const commonFoods = () => db.select().from(foods).where(isNull(foods.ownerId));
 describe("common exercise catalog", () => {
   it("covers all seven major categories", async () => {
     const rows = await commonExercises();
-    expect(new Set(rows.map((row) => row.category))).toEqual(
-      new Set(["chest", "back", "legs", "shoulders", "arms", "core", "other"]),
+    expect([...new Set(rows.map((row) => row.category))]).toEqual(
+      expect.arrayContaining(["chest", "back", "legs", "shoulders", "arms", "core", "other"]),
     );
+  });
+
+  it("covers the cardio category with Running, Walking and Cycling, one side each (spec 6.1, WK-3)", async () => {
+    const rows = await commonExercises();
+    expect(new Set(rows.map((row) => row.category))).toEqual(
+      new Set(["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"]),
+    );
+    const cardio = rows.filter((row) => row.category === "cardio");
+    expect(cardio.map((row) => [row.name, row.recordMode, row.sideMultiplier]).sort()).toEqual([
+      ["Cycling", "cardio", 1],
+      ["Running", "cardio", 1],
+      ["Walking", "cardio", 1],
+    ]);
   });
 
   it("has barbell, Smith machine and dumbbell bench press as separate exercises", async () => {

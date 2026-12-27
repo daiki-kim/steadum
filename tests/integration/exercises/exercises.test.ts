@@ -127,7 +127,7 @@ describe("GET /api/v1/exercises", () => {
   it("orders by category (spec order), then name", async () => {
     const owner = await createOwner();
     const all = items(await list(owner));
-    const order = ["chest", "back", "legs", "shoulders", "arms", "core", "other"];
+    const order = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"];
     const ranks = all.map((e) => order.indexOf(e.category));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
   });

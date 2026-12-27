@@ -28,8 +28,15 @@ function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
       ? t("noWorkingSets")
       : [
           t("workingSets", { count: exercise.workingSets }),
-          exercise.recordMode === "weighted" ? t("volume", { value: number(exercise.totalVolumeKg ?? 0) }) : t("reps", { value: number(exercise.totalReps ?? 0) }),
-        ].join(" · ");
+          // Cardio (WK-3) shows its entry count only until its time and distance get copy (WK-4).
+          exercise.recordMode === "weighted"
+            ? t("volume", { value: number(exercise.totalVolumeKg ?? 0) })
+            : exercise.recordMode === "bodyweight"
+              ? t("reps", { value: number(exercise.totalReps ?? 0) })
+              : null,
+        ]
+          .filter((part) => part !== null)
+          .join(" · ");
   return (
     <li className="wh-exercise">
       {exercise.exerciseId ? (

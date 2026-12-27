@@ -6,6 +6,7 @@ import {
   progressRangeStart,
   roundKg,
   type BodyweightProgressPoint,
+  type CardioProgressPoint,
   type ExerciseProgress,
   type HistoryExercise,
   type HistorySession,
@@ -34,6 +35,11 @@ type SessionTotals = {
   maxWeight: number | null;
   reps: number;
   maxAdded: number | null;
+  /** Cardio: seconds of every counted entry. */
+  duration: number;
+  /** Cardio: metres of the entries with a distance (`null` when none has one), and their seconds. */
+  distance: number | null;
+  pacedDuration: number;
 };
 
 /**
@@ -59,12 +65,18 @@ async function sessionTotals(
     max_weight: string | number | null;
     reps: string | number | null;
     max_added: string | number | null;
+    duration: string | number;
+    distance: string | number | null;
+    paced_duration: string | number;
   }>(sql`
     SELECT s.id, s.started_at,
       coalesce(sum(ws.weight_kg * ws.reps * se.side_multiplier_snapshot), 0)::text AS volume,
       max(ws.weight_kg)::text AS max_weight,
       coalesce(sum(ws.reps), 0)::text AS reps,
-      max(ws.added_weight_kg)::text AS max_added
+      max(ws.added_weight_kg)::text AS max_added,
+      coalesce(sum(ws.duration_seconds), 0)::text AS duration,
+      sum(ws.distance_m)::text AS distance,
+      coalesce(sum(ws.duration_seconds) FILTER (WHERE ws.distance_m IS NOT NULL), 0)::text AS paced_duration
     FROM workout_sessions s
     JOIN workout_session_exercises se ON se.session_id = s.id AND se.owner_id = ${ownerId}
     JOIN workout_sets ws ON ws.session_exercise_id = se.id AND ws.owner_id = ${ownerId}
@@ -85,6 +97,9 @@ async function sessionTotals(
     maxWeight: numOrNull(row.max_weight),
     reps: num(row.reps),
     maxAdded: numOrNull(row.max_added),
+    duration: num(row.duration),
+    distance: numOrNull(row.distance),
+    pacedDuration: num(row.paced_duration),
   }));
 }
 
@@ -144,6 +159,20 @@ export async function getExerciseProgress(
     }));
     return { ...base, recordMode: "weighted", points };
   }
+  if (exercise.recordMode === "cardio") {
+    const points: CardioProgressPoint[] = [...byDate].map(([date, sessions]) => {
+      const distance = sessions.reduce<number | null>((sum, s) => (s.distance === null ? sum : (sum ?? 0) + s.distance), null);
+      const pacedDuration = sessions.reduce((sum, s) => sum + s.pacedDuration, 0);
+      return {
+        date,
+        sessionIds: sessions.map((s) => s.id),
+        totalDurationSeconds: sessions.reduce((sum, s) => sum + s.duration, 0),
+        totalDistanceM: distance,
+        averagePaceSecondsPerKm: distance === null ? null : Math.round((pacedDuration * 1000) / distance),
+      };
+    });
+    return { ...base, recordMode: "cardio", points };
+  }
   const points: BodyweightProgressPoint[] = [...byDate].map(([date, sessions]) => ({
     date,
     sessionIds: sessions.map((s) => s.id),
@@ -177,8 +206,8 @@ export function parseHistoryCursor(cursor: string): HistoryCursor | null {
 /**
  * The completed sessions of `ownerId`, newest start first (then id), `limit`
  * per page after `cursor` (spec 6.6 history). Each with its local start date and,
- * per exercise in display order, the counted sets and their volume (weighted)
- * or reps (bodyweight). Sessions in progress are not history, and neither
+ * per exercise in display order, the counted sets and their volume (weighted),
+ * reps (bodyweight) or time and distance (cardio). Sessions in progress are not history, and neither
  * is a completed one left without a recorded working set by a correction
  * (spec 6.6 "do not save an empty session to history", QA-4): it stays on its day's
  * screen, which offers to delete it.
@@ -221,12 +250,16 @@ export async function listWorkoutHistory(
     sets: string | number;
     volume: string | number;
     reps: string | number;
+    duration: string | number;
+    distance: string | number | null;
   }>(sql`
     SELECT se.session_id, se.exercise_id, se.name_snapshot AS name,
       se.record_mode_snapshot AS record_mode,
       count(ws.id) FILTER (WHERE ${COUNTED}) AS sets,
       coalesce(sum(ws.weight_kg * ws.reps * se.side_multiplier_snapshot) FILTER (WHERE ${COUNTED}), 0)::text AS volume,
-      coalesce(sum(ws.reps) FILTER (WHERE ${COUNTED}), 0) AS reps
+      coalesce(sum(ws.reps) FILTER (WHERE ${COUNTED}), 0) AS reps,
+      coalesce(sum(ws.duration_seconds) FILTER (WHERE ${COUNTED}), 0) AS duration,
+      sum(ws.distance_m) FILTER (WHERE ${COUNTED}) AS distance
     FROM workout_session_exercises se
     LEFT JOIN workout_sets ws ON ws.session_exercise_id = se.id AND ws.owner_id = ${ownerId}
     WHERE se.owner_id = ${ownerId} AND se.session_id IN (${ids})
@@ -235,14 +268,16 @@ export async function listWorkoutHistory(
   `);
   const bySession = new Map<string, HistoryExercise[]>(page.map((s) => [s.id, []]));
   for (const row of entries) {
-    const weighted = row.record_mode === "weighted";
+    const mode = row.record_mode;
     bySession.get(row.session_id)?.push({
       exerciseId: row.exercise_id,
       name: row.name,
-      recordMode: row.record_mode,
+      recordMode: mode,
       workingSets: num(row.sets),
-      totalVolumeKg: weighted ? roundKg(num(row.volume)) : null,
-      totalReps: weighted ? null : num(row.reps),
+      totalVolumeKg: mode === "weighted" ? roundKg(num(row.volume)) : null,
+      totalReps: mode === "bodyweight" ? num(row.reps) : null,
+      totalDurationSeconds: mode === "cardio" ? num(row.duration) : null,
+      totalDistanceM: mode === "cardio" ? numOrNull(row.distance) : null,
     });
   }
 

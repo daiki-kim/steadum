@@ -3,9 +3,10 @@ import { and, asc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
 import { exercises, workoutSessionExercises } from "@/server/db/schema";
 import { EXERCISE_CATEGORIES, type SideMultiplier } from "@/server/db/tables/enums";
-import { HttpError, notFound, updateVersioned, type Transaction } from "@/server/http";
+import { HttpError, notFound, updateVersioned, validationFailed, type Transaction } from "@/server/http";
+import { sideMultiplierFits } from "@/shared/exercises";
 
-import type { CreateExercise, Exercise, ListExercisesQuery, UpdateExercise } from "./schema";
+import { CARDIO_SIDE_ERROR, type CreateExercise, type Exercise, type ListExercisesQuery, type UpdateExercise } from "./schema";
 
 /** A handler's `tx`, or the database itself (scripts, tests). */
 export type Executor = Database | Transaction;
@@ -112,6 +113,8 @@ function exerciseInUse(fields: Record<string, string>): HttpError {
  *   catalog is read-only, and the answer must not reveal that it exists).
  * - `changes.version` must be the current version (it is in the UPDATE's
  *   WHERE), else 409 `version_conflict` with the latest exercise.
+ * - A cardio exercise keeps side multiplier 1 (WK-3): a change that would
+ *   leave a cardio exercise with 2 is a 422 on the key that was sent.
  * - Changing the record mode or side multiplier of an exercise with usage
  *   history is a 422 `exercise_in_use`. The row is locked `FOR UPDATE` first:
  *   that conflicts with the key-share lock a session's insert takes through
@@ -125,6 +128,11 @@ export async function updateExercise(db: Executor, ownerId: string, id: string, 
   if (values.recordMode !== undefined || values.sideMultiplier !== undefined) {
     const [locked] = await db.select().from(exercises).where(owned).for("update");
     if (!locked) throw notFound();
+    const mode = values.recordMode ?? locked.recordMode;
+    const side = values.sideMultiplier ?? (locked.sideMultiplier as SideMultiplier);
+    if (!sideMultiplierFits(mode, side)) {
+      throw validationFailed({ [values.sideMultiplier !== undefined ? "sideMultiplier" : "recordMode"]: CARDIO_SIDE_ERROR });
+    }
     const fields: Record<string, string> = {};
     if (values.recordMode !== undefined && values.recordMode !== locked.recordMode) {
       fields.recordMode = "Cannot change once the exercise has been recorded.";

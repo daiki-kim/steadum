@@ -79,6 +79,6 @@ describe("sets refuse RPE, RIR, subjective intensity and notes (spec 6.2)", () =
 
   it("a set's representation has none of them", async () => {
     const { set } = await setup();
-    expect(Object.keys(set).sort()).toEqual(["addedWeightKg", "assistanceWeightKg", "id", "kind", "reps", "version", "weightKg"]);
+    expect(Object.keys(set).sort()).toEqual(["addedWeightKg", "assistanceWeightKg", "distanceM", "durationSeconds", "id", "kind", "reps", "version", "weightKg"]);
   });
 });

@@ -8,6 +8,7 @@ import {
   isMuscleTag,
   MUSCLE_TAGS,
   RECORD_MODES,
+  sideMultiplierFits,
 } from "@/shared/exercises";
 
 const name = z
@@ -32,15 +33,20 @@ const fields = {
   sideMultiplier,
 };
 
+/** Cardio has no sides (WK-3). */
+export const CARDIO_SIDE_ERROR = "Cardio exercises have one side.";
+
 /**
  * `POST /api/v1/exercises`. Strict: a client cannot set the owner, a catalog
- * slug or create an archived exercise.
+ * slug or create an archived exercise. A cardio exercise has side multiplier 1.
  */
-export const createExerciseSchema = z.strictObject({
-  ...fields,
-  muscleTags: muscleTags.default([]),
-  sideMultiplier: sideMultiplier.default(1),
-});
+export const createExerciseSchema = z
+  .strictObject({
+    ...fields,
+    muscleTags: muscleTags.default([]),
+    sideMultiplier: sideMultiplier.default(1),
+  })
+  .refine((value) => sideMultiplierFits(value.recordMode, value.sideMultiplier), { error: CARDIO_SIDE_ERROR, path: ["sideMultiplier"] });
 
 /**
  * `PATCH /api/v1/exercises/[id]`. Omitted keys keep their value; `muscleTags:
