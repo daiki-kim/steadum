@@ -18,9 +18,13 @@ const MUTED = "rgb(170, 171, 175)"; // --color-text-muted
 const GIS = "https://accounts.google.com/gsi/client";
 
 /**
- * Google's script in place of the real one (no network in tests). Like the real
- * button (an iframe as wide as the `width` it is given), the fake button is
- * exactly that wide, so the card is measured as a phone shows it.
+ * Google's script in place of the real one (no network in tests), building what
+ * the real one builds once its button frame has reported its size (the FIX-11
+ * frame model, tests/e2e/settings/account-deletion-google-button.spec.ts): a
+ * relatively positioned wrapper holding a frame 20px wider than the pill and
+ * 44px high, with -2px / -10px margins, around a pill exactly as wide as the
+ * `width` asked for and 40px high (300×44 around 280×40 where the card has
+ * room). So the card is measured as a phone shows it.
  */
 async function fakeGoogle(page: Page) {
   await page.route(GIS, (route) =>
@@ -29,12 +33,18 @@ async function fakeGoogle(page: Page) {
       body: `window.google = { accounts: { id: {
         initialize() {},
         renderButton(host, options) {
+          const wrapper = document.createElement("div");
+          wrapper.style.position = "relative";
+          const frame = document.createElement("div");
+          frame.className = "fake-gis-frame";
+          Object.assign(frame.style, { display: "block", position: "relative", width: options.width + 20 + "px", height: "44px", margin: "-2px -10px", padding: "2px 10px", boxSizing: "border-box" });
           const button = document.createElement("div");
           button.className = "fake-gis-button";
           button.textContent = "Fake Google";
-          button.style.width = options.width + "px";
-          button.style.height = "40px";
-          host.replaceChildren(button);
+          Object.assign(button.style, { width: options.width + "px", height: "40px" });
+          frame.append(button);
+          wrapper.append(frame);
+          host.replaceChildren(wrapper);
         },
       } } };`,
     }),
@@ -134,7 +144,8 @@ for (const locale of ["ja", "en"] as const) {
       // Read with the brand (not hidden from assistive technology), as two words (FIX-18: a visually hidden space).
       await expect(brand).toHaveText(locale === "ja" ? "Steadum ベータ" : "Steadum Beta");
       await expect(brand).toMatchAriaSnapshot(`- paragraph: Steadum ${locale === "ja" ? "ベータ" : "Beta"}`);
-      // The card stays inside the page's 16px margins, and Google's button (at most 280px) inside the card's padding.
+      // The card stays inside the page's 16px margins, Google's pill (at most 280px) inside the card's padding,
+      // and the frame around it (10px wider on each side) inside the card.
       const card = await page.locator(".login-card").evaluate((el) => {
         const box = el.getBoundingClientRect();
         const s = getComputedStyle(el);
@@ -150,6 +161,10 @@ for (const locale of ["ja", "en"] as const) {
       expect(button.width).toBe(Math.min(280, Math.floor(card.right - card.left)));
       expect(button.x).toBeGreaterThanOrEqual(card.left);
       expect(button.x + button.width).toBeLessThanOrEqual(card.right);
+      const frame = (await google.locator(".fake-gis-frame").boundingBox())!;
+      expect(frame.width).toBe(button.width + 20);
+      expect(frame.x).toBeGreaterThanOrEqual(card.outer.left);
+      expect(frame.x + frame.width).toBeLessThanOrEqual(card.outer.right);
       await noSidewaysScroll(page);
     });
   }
