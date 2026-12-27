@@ -173,3 +173,29 @@ export async function fixContributions(page: Page, today: string = DAY) {
   const meals = days.flatMap((date, index) => (index % 5 === 4 ? [] : [{ date, count: 1 + (index % 4), level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }]));
   await page.route("**/api/v1/contributions", (route) => route.fulfill({ json: { today, from: weeks[0]![0]!, workouts, meals } }));
 }
+
+/** The exercise of {@link fixCardioProgress}: Running's progress answered with fixed points. */
+export const CARDIO_EXERCISE_ID = "5f0c2a52-8a43-4f55-9d6e-0b3a3c1f7a10";
+
+/**
+ * Running's progress over 90 days ending on {@link DAY}, fixed (WK-5): six days,
+ * one of them without a distance (no pace point), times from 20 minutes to over an hour.
+ */
+export async function fixCardioProgress(page: Page) {
+  const point = (back: number, seconds: number, metres: number | null) => ({
+    date: addDays(DAY, -back),
+    sessionIds: [randomUUID()],
+    totalDurationSeconds: seconds,
+    totalDistanceM: metres,
+    averagePaceSecondsPerKm: metres === null ? null : Math.round((seconds * 1000) / metres),
+  });
+  const body = {
+    exercise: { id: CARDIO_EXERCISE_ID, name: "Running", archived: false },
+    recordMode: "cardio",
+    range: "90d",
+    today: DAY,
+    from: addDays(DAY, -89),
+    points: [point(60, 1815, 5250), point(45, 2400, 7000), point(30, 1200, null), point(21, 3725, 12340), point(9, 1500, 4500), point(2, 1900, 5500)],
+  };
+  await page.route(`**/api/v1/exercises/${CARDIO_EXERCISE_ID}/progress*`, (route) => route.fulfill({ json: body }));
+}

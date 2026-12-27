@@ -11,7 +11,7 @@
   "workout": {
     "title": "Workout",
     "activeLabel": "Session in progress",
-    "activeMeta": "Started {time} · {sets, plural, one {# working set} other {# working sets}}",
+    "activeStarted": "Started {time}",
     "activeHint": "Your sets are saved",
     "none": "No session in progress"
   },

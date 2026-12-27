@@ -54,6 +54,14 @@
   text-align: right;
 }
 
+.wp-chart__sizer {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
 .wp-chart__tick {
   position: absolute;
   right: 0;
@@ -163,6 +171,17 @@
   /* Headers wrap so the four columns fit a 390px screen. */
   white-space: normal;
   vertical-align: bottom;
+}
+
+/* "No distance" may wrap: the four cardio columns fit a 390px screen (WK-5). */
+.wp-table td.wp-table__none {
+  white-space: normal;
+}
+
+/* Four cardio columns: a narrower gap between them keeps 390px without a sideways scroll. */
+.wp-table--cardio th,
+.wp-table--cardio td {
+  padding-inline: 6px;
 }
 
 .wp-table thead th:first-child,

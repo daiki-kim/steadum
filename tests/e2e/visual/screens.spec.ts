@@ -4,7 +4,7 @@ import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
 import { signIn } from "../support/login";
-import { DAY, fixContributions, NOW, seedCardioSession, seedOwner, type Locale } from "./seed";
+import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, NOW, seedCardioSession, seedOwner, type Locale } from "./seed";
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
 const SESSION_STARTED = new Date(`${DAY}T18:40:00+09:00`).toISOString();
@@ -187,6 +187,21 @@ for (const size of WIDTHS) {
         await expect(page.locator(".wk-set__values--cardio .wk-set__volume")).toHaveText(locale === "en" ? "Pace 5:45 /km" : "ペース 5:45 /km");
         await expect(page.getByRole("article").nth(1).locator(".wk-target")).toHaveCount(2);
         await snapshot(page, `session-cardio-${size.name}-${locale}.png`);
+      });
+
+      test("exercise progress of a cardio exercise", async ({ page, context }) => {
+        await signIn(context);
+        if (locale === "en") {
+          const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { version: 1, locale: "en" } });
+          expect(res.ok()).toBe(true);
+        }
+        // The response is fixed to the fixed day (the server's today is the real one), as the maps' (WK-5).
+        await fixCardioProgress(page);
+        await page.goto(`/workouts/exercises/${CARDIO_EXERCISE_ID}/progress?metric=pace`);
+        await expect(page.getByTestId("progress-chart").locator("a[data-date]")).toHaveCount(5);
+        await page.locator(".wp-table summary").click();
+        await expect(page.locator(".wp-table tbody tr")).toHaveCount(6);
+        await snapshot(page, `exercise-progress-cardio-${size.name}-${locale}.png`);
       });
 
       test("workouts day", async ({ page, context }) => {

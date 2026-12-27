@@ -103,6 +103,45 @@ export function recordedWorkingSets(session: WorkoutSession): number {
   return count;
 }
 
+export type RecordedCounts = { sets: number; entries: number };
+
+/**
+ * The recorded strength working sets and the recorded cardio entries of a
+ * session, apart (WK-5): the copy calls a cardio entry 記録, never 本番セット,
+ * though both count for completion (spec 6.2, 6.6).
+ */
+export function recordedCounts(session: WorkoutSession): RecordedCounts {
+  const counts = { sets: 0, entries: 0 };
+  for (const entry of session.exercises) {
+    for (const set of entry.sets) {
+      if (set.kind !== "working" || !hasResult(set, entry.recordMode)) continue;
+      if (entry.recordMode === "cardio") counts.entries += 1;
+      else counts.sets += 1;
+    }
+  }
+  return counts;
+}
+
+/** Which counts a session's copy names: its sets, its entries or both. */
+export type RecordKind = "sets" | "entries" | "both";
+
+/**
+ * The counts a session's copy names: the recorded ones; with nothing
+ * recorded, entries for a session of cardio alone and sets for any other.
+ */
+export function recordKind(session: WorkoutSession): RecordKind {
+  const { sets, entries } = recordedCounts(session);
+  if (sets > 0 && entries > 0) return "both";
+  if (entries > 0) return "entries";
+  if (sets > 0) return "sets";
+  return isCardioOnly(session) ? "entries" : "sets";
+}
+
+/** A session whose exercises are all cardio (and at least one). */
+export function isCardioOnly(session: WorkoutSession): boolean {
+  return session.exercises.length > 0 && session.exercises.every((entry) => entry.recordMode === "cardio");
+}
+
 export type SessionStats = {
   exercises: number;
   workingSets: number;

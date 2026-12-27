@@ -41,7 +41,9 @@ a.wh-exercise__name:hover {
   text-decoration-color: currentColor;
 }
 
+/* Its own block padding: wrapped under the name (a long cardio line at 390px), it does not touch the row's bottom edge (WK-5). */
 .wh-exercise__amount {
+  padding-block: 8px;
   color: var(--color-text-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;

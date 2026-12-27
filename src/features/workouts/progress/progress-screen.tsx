@@ -5,13 +5,13 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { CATALOG_HREF, exerciseHref, exerciseProgressHref } from "@/features/exercises";
-import { useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
+import { clockText, useWorkoutFormat, workoutDayHref } from "@/features/workouts/history";
 import { formatDay } from "@/shared/time";
 import { PROGRESS_RANGES, type ProgressRange } from "@/shared/workouts/progress";
 import { Card, EmptyState, Notice, Page, ResourceView, SegmentedControl } from "@/ui";
 
 import type { ChartValue } from "./chart";
-import { isKgMetric, metricFor, metricValues, METRICS, type ProgressMetric } from "./metrics";
+import { lowerIsBetter, metricFor, metricUnit, metricValues, METRICS, type ProgressMetric } from "./metrics";
 import { ProgressChart } from "./progress-chart";
 import { useExerciseProgress, type ShownProgress } from "./queries";
 
@@ -24,28 +24,55 @@ export type ExerciseProgressScreenProps = {
   initialMetric: string | null;
 };
 
+/** Minutes (as the chart holds time and pace) as whole seconds. */
+const minutesToSeconds = (minutes: number) => Math.round(minutes * 60);
+
+/** A value of the chart in its unit: "1,280 kg", "16 回", "30:15", "5.25 km", "5:46 /km". */
 function useValueFormat() {
   const t = useTranslations("workoutProgress");
   const { number } = useWorkoutFormat();
-  return (metric: ProgressMetric, value: number) => (isKgMetric(metric) ? t("valueKg", { value: number(value) }) : t("valueReps", { value: number(value) }));
+  return (metric: ProgressMetric, value: number) => {
+    switch (metricUnit(metric)) {
+      case "kg":
+        return t("valueKg", { value: number(value) });
+      case "reps":
+        return t("valueReps", { value: number(value) });
+      case "clock":
+        return clockText(minutesToSeconds(value));
+      case "km":
+        return t("valueKm", { value: number(value) });
+      case "pace":
+        return t("valuePace", { value: clockText(minutesToSeconds(value)) });
+    }
+  };
 }
 
-/** The latest value and the highest one (its latest day), for the caption. */
-function extremes(values: readonly ChartValue[]) {
+/** An axis value without its unit: a number, or a clock for time and pace (whole minutes on the axis). */
+function useTickFormat() {
+  const { number } = useWorkoutFormat();
+  return (metric: ProgressMetric, value: number) => {
+    const unit = metricUnit(metric);
+    return unit === "clock" || unit === "pace" ? clockText(minutesToSeconds(value)) : number(value);
+  };
+}
+
+/** The latest value and the best one (its latest day), for the caption: the highest, or the lowest pace (the fastest). */
+function extremes(values: readonly ChartValue[], lower: boolean) {
   const latest = values.at(-1)!;
-  let max = values[0]!;
-  for (const v of values) if (v.value >= max.value) max = v;
-  return { latest, max };
+  let best = values[0]!;
+  for (const v of values) if (lower ? v.value <= best.value : v.value >= best.value) best = v;
+  return { latest, max: best };
 }
 
 function NumbersTable({ progress, name }: { progress: ShownProgress; name: string }) {
   const t = useTranslations("workoutProgress");
   const { day, number } = useWorkoutFormat();
   const kg = (value: number) => t("valueKg", { value: number(value) });
-  const weighted = progress.recordMode === "weighted";
-  const rows = [...progress.points].reverse();
+  const columns = METRICS[progress.recordMode];
+  const sessionsColumn = progress.recordMode !== "cardio";
+  const rows: Array<ShownProgress["points"][number]> = [...progress.points].reverse();
   return (
-    <details className="wp-table">
+    <details className={sessionsColumn ? "wp-table" : "wp-table wp-table--cardio"}>
       <summary>{t("table.summary", { days: rows.length })}</summary>
       <div className="wp-table__scroll">
         <table>
@@ -53,9 +80,14 @@ function NumbersTable({ progress, name }: { progress: ShownProgress; name: strin
           <thead>
             <tr>
               <th scope="col">{t("table.date")}</th>
-              <th scope="col">{weighted ? t("metric.volume") : t("metric.reps")}</th>
-              <th scope="col">{weighted ? t("metric.maxWeight") : t("metric.maxAdded")}</th>
-              <th scope="col">{t("table.sessions")}</th>
+              {columns.map((metric) => (
+                <th key={metric} scope="col">
+                  {/* Cardio's headers are short words, so its four columns fit 390px unbroken (WK-5). */}
+                  {metric === "duration" || metric === "distance" || metric === "pace" ? t(`table.${metric}`) : t(`metric.${metric}`)}
+                </th>
+              ))}
+              {/* Cardio has three values: five columns do not fit 390px, and the day's link opens its sessions (WK-5). */}
+              {sessionsColumn ? <th scope="col">{t("table.sessions")}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -71,13 +103,23 @@ function NumbersTable({ progress, name }: { progress: ShownProgress; name: strin
                     <td>{kg(point.totalVolumeKg)}</td>
                     <td>{kg(point.maxWeightKg)}</td>
                   </>
-                ) : (
+                ) : "totalReps" in point ? (
                   <>
                     <td>{t("valueReps", { value: number(point.totalReps) })}</td>
                     <td>{point.maxAddedWeightKg === null ? t("noAddedWeight") : kg(point.maxAddedWeightKg)}</td>
                   </>
+                ) : (
+                  <>
+                    <td>{clockText(point.totalDurationSeconds)}</td>
+                    {point.totalDistanceM === null ? <td className="wp-table__none">{t("noDistance")}</td> : <td>{t("valueKm", { value: number(point.totalDistanceM / 1000) })}</td>}
+                    {point.averagePaceSecondsPerKm === null ? (
+                      <td className="wp-table__none">{t("noDistance")}</td>
+                    ) : (
+                      <td>{t("valuePace", { value: clockText(point.averagePaceSecondsPerKm) })}</td>
+                    )}
+                  </>
                 )}
-                <td>{number(point.sessionIds.length)}</td>
+                {sessionsColumn ? <td>{number(point.sessionIds.length)}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -89,8 +131,9 @@ function NumbersTable({ progress, name }: { progress: ShownProgress; name: strin
 
 function ProgressBody({ progress, metric, range }: { progress: ShownProgress; metric: ProgressMetric; range: ProgressRange }) {
   const t = useTranslations("workoutProgress");
-  const { day, shortDay, number } = useWorkoutFormat();
+  const { day, shortDay } = useWorkoutFormat();
   const formatValue = useValueFormat();
+  const formatTick = useTickFormat();
   const name = progress.exercise.name;
   const values = metricValues(progress, metric);
 
@@ -111,10 +154,10 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
 
   let chart: ReactNode;
   if (values.length === 0) {
-    // Bodyweight days exist, but none with added weight.
-    chart = <EmptyState headingLevel={3} title={t("noAddedTitle")} />;
+    // Days exist, but none with added weight (bodyweight) or with a distance (cardio).
+    chart = <EmptyState headingLevel={3} title={progress.recordMode === "cardio" ? t("noDistanceTitle") : t("noAddedTitle")} />;
   } else {
-    const { latest, max } = extremes(values);
+    const { latest, max } = extremes(values, lowerIsBetter(metric));
     // `all` starts at the first recorded day of any value, so switching the value keeps the same time axis.
     const span = { from: progress.from ?? progress.points[0]!.date, to: progress.today };
     chart = (
@@ -122,14 +165,14 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
         <ProgressChart
           values={values}
           span={span}
-          formatTick={(value) => number(value)}
+          formatTick={(value) => formatTick(metric, value)}
           formatDate={shortDay}
           dotLabel={(v) => t("dot", { date: day(v.date), value: formatValue(metric, v.value) })}
           dayHref={workoutDayHref}
         />
         <figcaption className="wp-summary" data-testid="progress-summary">
           <span className="sr-only">{t("chartLabel", { metric: t(`metric.${metric}`), range: t(`range.${range}`) })}: </span>
-          {t("summary", {
+          {t(lowerIsBetter(metric) ? "summaryPace" : "summary", {
             days: values.length,
             latest: formatValue(metric, latest.value),
             latestDate: day(latest.date),

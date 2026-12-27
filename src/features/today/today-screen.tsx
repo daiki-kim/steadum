@@ -14,7 +14,8 @@ import { BodyGoalPanel } from "@/features/goals";
 import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
-import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
+import { clockText } from "@/features/workouts/history";
+import { sessionHref, sessionStats, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useRecordCounts, useStart } from "@/features/workouts/session";
 import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
@@ -47,8 +48,10 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
   const ts = useTranslations("workouts.start");
   const tSession = useTranslations("workouts.session");
   const format = useFormatter();
+  const counts = useRecordCounts();
   const active = useActiveSession();
   const session = active.data ?? null;
+  const cardioSeconds = session ? sessionStats(session).cardioSeconds : 0;
 
   return (
     <Card title={t("workout.title")} headingLevel={3} region className="td-workout ui-area--workout" data-testid="today-workout">
@@ -61,7 +64,14 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
           <p className="td-eyebrow">{t("workout.activeLabel")}</p>
           <p className="td-active__name">{session.name || tSession("untitled")}</p>
           <p className="td-muted">
-            {t("workout.activeMeta", { time: format.dateTime(new Date(session.startedAt), { timeStyle: "short" }), sets: recordedWorkingSets(session) })}
+            {/* The recorded sets and entries, and the cardio time so far (WK-5). */}
+            {[
+              t("workout.activeStarted", { time: format.dateTime(new Date(session.startedAt), { timeStyle: "short" }) }),
+              ...counts(session),
+              cardioSeconds > 0 ? clockText(cardioSeconds) : null,
+            ]
+              .filter((part) => part !== null)
+              .join(" · ")}
           </p>
           <p className="td-muted">{t("workout.activeHint")}</p>
         </div>

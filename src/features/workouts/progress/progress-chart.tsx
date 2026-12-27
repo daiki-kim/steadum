@@ -32,6 +32,8 @@ export function ProgressChart({ values, span, formatTick, formatDate, dotLabel, 
     <div className="wp-chart" aria-hidden="true" data-testid="progress-chart">
       <div className="wp-chart__area">
         <div className="wp-chart__ticks">
+          {/* The widest label in the flow sizes the column, so a long one (a clock such as 1:40:00) is not cut off (WK-5). */}
+          <span className="wp-chart__sizer">{ticks.map(formatTick).reduce((a, b) => (b.length > a.length ? b : a), "")}</span>
           {ticks.map((tick, index) => (
             <span key={index} className="wp-chart__tick" style={{ bottom: `${(index / (ticks.length - 1)) * 100}%` }}>
               {formatTick(tick)}

@@ -585,7 +585,7 @@ test.describe("preset names in English only (UX-2)", () => {
 });
 
 test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
-  test("the cardio presets are listed and filtered under 有酸素; a preset reads 有酸素 and has no progress link until WK-5", async ({ page, context }) => {
+  test("the cardio presets are listed and filtered under 有酸素; a preset reads 有酸素 and links to its progress (WK-5)", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/workouts/exercises?category=cardio");
     await expect(category(page, "有酸素")).toHaveAttribute("aria-checked", "true");
@@ -601,11 +601,11 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
     await expect(details).toContainText("記録形式有酸素");
     // Cardio has no sides: no 左右倍率 row.
     await expect(page.getByRole("term")).toHaveText(["名称", "大分類", "器具", "記録形式", "筋肉タグ(任意)"]);
-    await expect(page.getByRole("link", { name: "プログレスを見る" })).toHaveCount(0);
-    // Its progress page says not found until WK-5 draws cardio.
+    // Its progress charts the cardio values (WK-5).
     const runningId = page.url().split("/").at(-1)!;
-    await page.goto(`/workouts/exercises/${runningId}/progress`);
-    await expect(page.getByRole("heading", { name: "種目が見つかりません" })).toBeVisible();
+    await page.getByRole("link", { name: "プログレスを見る" }).click();
+    await expect(page).toHaveURL(`/workouts/exercises/${runningId}/progress`);
+    await expect(page.getByRole("radio", { name: "合計時間" })).toHaveAttribute("aria-checked", "true");
 
     // A strength exercise still links to its progress.
     await page.goto("/workouts/exercises?q=bench");

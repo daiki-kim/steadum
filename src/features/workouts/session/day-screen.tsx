@@ -3,10 +3,12 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
+import { clockText } from "@/features/workouts/history";
 import { dayNavigation } from "@/shared/time";
 import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
+import { useRecordCounts } from "./counts";
 import { START_SLOT, useJobs } from "./jobs";
 import { sessionStats, startConflictOf, type WorkoutSession } from "./model";
 import { useActiveSession, useDaySessions } from "./queries";
@@ -21,6 +23,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
   const ts = useTranslations("workouts.session");
   const format = useFormatter();
   const stats = sessionStats(session);
+  const counts = useRecordCounts();
   const name = session.name || ts("untitled");
   return (
     <ListRow
@@ -30,7 +33,16 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       asideAction
       meta={[
         `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
-        `${t("rowStats", { exercises: stats.exercises, sets: stats.workingSets })}${stats.volumeKg > 0 ? ` · ${format.number(stats.volumeKg)} kg` : ""}${stats.bodyweightReps > 0 ? ` · ${ts("summary.reps", { reps: stats.bodyweightReps })}` : ""}`,
+        [
+          t("rowExercises", { exercises: stats.exercises }),
+          ...counts(session),
+          stats.volumeKg > 0 ? `${format.number(stats.volumeKg)} kg` : null,
+          stats.bodyweightReps > 0 ? ts("summary.reps", { reps: stats.bodyweightReps }) : null,
+          // The cardio time, as in history (WK-5).
+          stats.cardioSeconds > 0 ? clockText(stats.cardioSeconds) : null,
+        ]
+          .filter((part) => part !== null)
+          .join(" · "),
       ]}
       badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
     />
