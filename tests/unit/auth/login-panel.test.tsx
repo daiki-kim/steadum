@@ -69,7 +69,13 @@ describe("LoginPanel", () => {
     const brand = document.querySelector(".login-brand")!;
     expect(brand.querySelector("svg.ui-logo__mark")).toHaveAttribute("aria-hidden", "true");
     expect(brand.querySelector(".ui-logo__wordmark")).toHaveTextContent("Steadum");
-    expect(brand.textContent).toBe("Steadum");
+    // BETA-1: the beta label in words, in the wordmark's row and read with it (not inside a link here).
+    const name = brand.querySelector(".ui-logo__name")!;
+    expect([...name.children].map((child) => [child.className, child.textContent])).toEqual([
+      ["ui-logo__wordmark", "Steadum"],
+      ["ui-badge ui-beta", "ベータ"],
+    ]);
+    expect(brand.textContent).toBe("Steadumベータ");
   });
 
   it("renders the Google button with the configured client id and signs in with its credential", async () => {
@@ -103,6 +109,7 @@ describe("LoginPanel", () => {
         expect(screen.queryByText("記録は本人だけが閲覧できます。")).toBeNull();
         expect(screen.queryByRole("group", { name: "Google でログイン" })).toBeNull();
         expect(document.querySelector(".login-brand .ui-logo__wordmark")).toHaveTextContent("Steadum");
+        expect(document.querySelector(".login-brand .ui-beta")).toHaveTextContent("ベータ");
 
         await user.click(screen.getByRole("button", { name: "別のアカウントでログイン" }));
         expect(screen.getByRole("heading", { level: 1, name: "日々の記録を、静かな前進へ。" })).toHaveFocus();

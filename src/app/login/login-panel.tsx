@@ -9,6 +9,7 @@ import { receivedNow, watchNonceExpiry } from "@/client/nonce-expiry";
 import { PolicyLinks } from "@/features/legal";
 import { Button } from "@/ui/button";
 import { Logo } from "@/ui/logo/logo";
+import { BetaLabel } from "@/ui/shell/beta-label";
 
 export type { GoogleIdentityServices };
 
@@ -191,7 +192,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
   return (
     <section className="login-card" aria-labelledby="login-title">
       <p className="login-brand">
-        <Logo size={32} />
+        <Logo size={32} badge={<BetaLabel />} />
       </p>
       {comingSoon ? null : <p className="login-eyebrow">{t("eyebrow")}</p>}
       <h1 id="login-title" className="login-headline" ref={heading} tabIndex={-1}>

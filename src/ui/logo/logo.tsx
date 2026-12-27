@@ -9,6 +9,8 @@ export type LogoProps = {
   wordmark?: boolean;
   /** A line under the mark and the wordmark, across both (the sidebar's tagline). */
   caption?: ReactNode;
+  /** A small label beside the wordmark, in its row (the beta label, BETA-1). */
+  badge?: ReactNode;
 };
 
 /**
@@ -17,7 +19,7 @@ export type LogoProps = {
  * wordmark's text. Colors come from the tokens through CSS (`.ui-logo__line`:
  * --color-text, `.ui-logo__peak`: --color-primary), so green stays on the peak.
  */
-export function Logo({ size, wordmark = true, caption }: LogoProps) {
+export function Logo({ size, wordmark = true, caption, badge }: LogoProps) {
   const drawing = LOGO_MARKS[markVariantFor(size)];
   const stroke = String(drawing.stroke);
   return (
@@ -29,7 +31,14 @@ export function Logo({ size, wordmark = true, caption }: LogoProps) {
       </svg>
       {wordmark ? (
         <span className="ui-logo__text">
-          <span className="ui-logo__wordmark">Steadum</span>
+          {badge ? (
+            <span className="ui-logo__name">
+              <span className="ui-logo__wordmark">Steadum</span>
+              {badge}
+            </span>
+          ) : (
+            <span className="ui-logo__wordmark">Steadum</span>
+          )}
           {caption ? <span className="ui-logo__caption">{caption}</span> : null}
         </span>
       ) : null}
