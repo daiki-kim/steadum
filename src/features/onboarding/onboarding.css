@@ -65,7 +65,6 @@
   font-weight: var(--weight-strong);
   line-height: 1.25;
   letter-spacing: var(--tracking-heading);
-  word-break: auto-phrase;
 }
 
 /* Focus moves here when the step changes; the ring is the quiet one of a heading focused by a view change
