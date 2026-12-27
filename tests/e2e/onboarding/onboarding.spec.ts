@@ -56,7 +56,7 @@ const COPY = {
       today: "Today's records and targets come together here.",
       workouts: "Start a session from Log, then add your sets.",
       meals: "Add foods or menus to a meal of the day.",
-      progress: "Switch the period to compare trends and your consistency map.",
+      progress: "Switch the period to compare your trends.",
     },
     dismiss: "Dismiss tip",
     replay: "Show the guide and tips again",
@@ -134,11 +134,6 @@ for (const locale of ["ja", "en"] as const) {
       if (width === 390) {
         await expectInThumbReach(page, b.next);
         await expectInThumbReach(page, b.back);
-        // Scrolled to the last field, the bar still does not cover it.
-        await page.getByLabel(copy.height).focus();
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Tab");
-        await expectInThumbReach(page, b.next);
       }
       await b.back.click();
       await expect(heading(page)).toHaveText(copy.titles[0]);
@@ -192,6 +187,26 @@ for (const locale of ["ja", "en"] as const) {
     await context.close();
   });
 }
+
+test("390px: a profile field reached with Tab is scrolled clear of the sticky actions", async ({ page, context }) => {
+  // A short phone screen, so fields in the middle of the step need scrolling (the last one is clear at the page end anyway).
+  await page.setViewportSize({ width: 390, height: 600 });
+  await signUp(context);
+  await page.goto("/today");
+  await buttons(page, "ja").start.click();
+  await page.locator("#settings-time-zone").focus();
+  const last = page.locator(".onb-profile input").last();
+  let checked = 0;
+  for (let i = 0; i < 12 && !(await last.evaluate((el) => el === document.activeElement)); i += 1) {
+    await page.keyboard.press("Tab");
+    const field = await page.evaluate(() => document.activeElement?.getBoundingClientRect().bottom ?? 0);
+    const bar = await page.evaluate(() => document.querySelector(".onb-actions")!.getBoundingClientRect().top);
+    expect(field).toBeLessThanOrEqual(bar);
+    checked += 1;
+  }
+  await expect(last).toBeFocused();
+  expect(checked).toBeGreaterThan(2);
+});
 
 test("a profile already saved keeps its time zone when the intro is shown again", async ({ browser }) => {
   const context = await browser.newContext({ timezoneId: "America/New_York", baseURL: process.env.E2E_BASE_URL });
@@ -339,6 +354,12 @@ test.describe("area hints", () => {
       }
       // A screen inside an area carries the area's hint too.
       await page.goto("/workouts/history");
+      await expect(hint(page)).toContainText(COPY[locale].hints.workouts);
+      await expectHintUnderTitle(page);
+      // The session screen (its own layout) too: a new user often enters Workouts there.
+      await page.goto("/workouts");
+      await page.getByRole("button", { name: locale === "en" ? "Start an empty session" : "空のセッションを開始", exact: true }).click();
+      await expect(page).toHaveURL(/\/workouts\/sessions\/[^/]+$/);
       await expect(hint(page)).toContainText(COPY[locale].hints.workouts);
       await expectHintUnderTitle(page);
       await page.goto("/settings");

@@ -143,6 +143,15 @@ describe("the page frame (UI-4)", () => {
     }
   });
 
+  it("places the frame's notices (the area hint, ONB-2) under the title of every screen with its own layout but Settings", () => {
+    // Page places them in its notices slot; a screen with its own layout places them itself. Settings has no area hint.
+    for (const screen of OWN_LAYOUT.filter((name) => name !== "SettingsScreen")) {
+      const file = definitionOf(screen);
+      expect(count(read(file), /<FrameNotices\b/g), `${file} ${screen}`).toBe(1);
+    }
+    expect(count(read("src/ui/page.tsx"), /<FrameNoticeContent \/>/g)).toBe(2);
+  });
+
   it("reads through ResourceView (loading, unavailable, not found, kept data), never its own read states", () => {
     for (const screen of RESOURCE_VIEWS) {
       const file = definitionOf(screen);

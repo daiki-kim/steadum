@@ -1253,6 +1253,12 @@ textarea {
   margin-top: 0;
 }
 
+/* A wrapped tip breaks between phrases (Japanese too) and keeps no lone word or two on its last line. */
+.ui-notice--help > .ui-notice__body {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}
+
 .ui-notice--plain {
   padding: 0;
   background: none;

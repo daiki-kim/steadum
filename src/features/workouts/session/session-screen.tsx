@@ -11,7 +11,7 @@ import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-sav
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText } from "@/features/workouts/history";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, Notice, ResourceView, TextField, useToast } from "@/ui";
+import { BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -535,6 +535,7 @@ export function SessionScreen({ id }: { id: string }) {
       <BackLink href={back}>{t("backToDay")}</BackLink>
       <p className="wk-eyebrow">{session ? (session.status === "active" ? t("status.active") : t("status.completed")) : t("eyebrow")}</p>
       <h1 className="ui-page-title wk-title">{session ? session.name || t("untitled") : t("title")}</h1>
+      <FrameNotices />
       <ResourceView query={query} notFound={{ title: t("notFoundTitle"), backHref: WORKOUTS_HREF, backLabel: t("backToWorkouts") }}>
         {(session) => <SessionBody session={session} />}
       </ResourceView>
