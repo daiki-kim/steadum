@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, memo, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "./icons";
 import { afterExit } from "./motion";
@@ -36,8 +36,8 @@ export type DialogProps = {
  *
  * Motion (DESIGN.md, DESIGN-3): once closed it stays mounted, closed and inert,
  * until its exit transition has ended (at once under reduced motion), drawing
- * the title and body it had when it closed, so a caller that clears its body on
- * close does not collapse the surface mid-exit; then it calls `onExited`.
+ * the title and body it had when it closed (`Held`, without a state update during render), so a
+ * caller that clears its body on close does not collapse the surface mid-exit; then it calls `onExited`.
  * Opening it again meanwhile shows the same element again, with a fresh body.
  */
 export function Dialog({ open, onClose, title, description, children, className, returnFocusTo, onExited }: DialogProps) {
@@ -53,10 +53,6 @@ export function Dialog({ open, onClose, title, description, children, className,
   const [closedByBrowser, setClosedByBrowser] = useState(0);
   const [present, setPresent] = useState(open);
   if (open && !present) setPresent(true);
-  // What it shows while open, kept for its exit.
-  const [shown, setShown] = useState({ title, description, children });
-  if (open && (shown.title !== title || shown.description !== description || shown.children !== children)) setShown({ title, description, children });
-  const content = open ? { title, description, children } : shown;
   // Each opening starts a fresh body, as when the dialog unmounted on close: one opened
   // again mid-exit must not keep the state its last body had (a picker on its last step).
   const [openings, setOpenings] = useState({ open, count: 0 });
@@ -144,27 +140,44 @@ export function Dialog({ open, onClose, title, description, children, className,
       ref={ref}
       className={["ui-dialog", className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
-      aria-describedby={content.description ? descriptionId : undefined}
+      aria-describedby={open && description ? descriptionId : undefined}
       // Leaving (closed, still drawn for its exit): out of the accessibility tree and not interactive.
       aria-hidden={open ? undefined : true}
       inert={!open}
     >
       <div className="ui-dialog__header">
         <h2 className="ui-dialog__title" id={titleId}>
-          {content.title}
+          <Held open={open}>{title}</Held>
         </h2>
         <button type="button" className="ui-icon-button" aria-label={t("close")} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
-      {content.description ? (
-        <p className="ui-dialog__description" id={descriptionId}>
-          {content.description}
-        </p>
-      ) : null}
+      <Held open={open}>
+        {description ? (
+          <p className="ui-dialog__description" id={descriptionId}>
+            {description}
+          </p>
+        ) : null}
+      </Held>
       <div className="ui-dialog__body">
-        <Fragment key={openings.count}>{content.children}</Fragment>
+        <Held open={open}>
+          <Fragment key={openings.count}>{children}</Fragment>
+        </Held>
       </div>
     </dialog>
   );
 }
+
+/**
+ * Draws its children while `open`; once closed it skips every render, so it keeps showing what it drew
+ * last while open (the dialog's title and body during its exit) without holding them in state or reading
+ * a ref during render (FIX-15). It has no state or context of its own, so nothing else re-renders it;
+ * the parts inside still update themselves.
+ */
+const Held = memo(
+  function Held({ children }: { open: boolean; children: ReactNode }) {
+    return children;
+  },
+  (_previous, next) => !next.open,
+);
