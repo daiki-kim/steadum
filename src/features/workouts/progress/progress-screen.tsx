@@ -241,13 +241,14 @@ export function ExerciseProgressScreen({ exerciseId, initialRange, initialMetric
           <Card className="wp-card" aria-busy={query.isPlaceholderData || undefined}>
             <div className="wp-controls">
               <SegmentedControl
-                className="wp-range"
+                className="wp-switch wp-switch--period"
                 label={t("rangeLabel")}
                 options={PROGRESS_RANGES.map((value) => ({ value, label: t(`range.${value}`) }))}
                 value={range}
                 onChange={onRange}
               />
               <SegmentedControl
+                className={`wp-switch wp-switch--${progress.recordMode}`}
                 label={t("metricLabel")}
                 options={METRICS[progress.recordMode].map((value) => ({ value, label: t(`metric.${value}`) }))}
                 value={metric!}

@@ -6,35 +6,38 @@ import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
 
 /**
- * The exercise progress switches fit every phone width in both locales (FIX-22): at 320px the English
- * period switch cut "30 days" and left "90 days" and "1 year" touching, and the Japanese "トータルボリューム"
- * did not fit half a row. A switch that cannot hold every option whole on one row of equal options wraps
- * into balanced rows (four as two by two, two or three one under the other) instead of shrinking its labels.
+ * The exercise progress switches fit every width in both locales (FIX-22): at 320px the English period
+ * switch cut "30 days" and left "90 days" and "1 year" touching, and the Japanese "トータルボリューム" did not
+ * fit half a row. Each switch stays one row of equal options wherever its own labels fit whole; below that
+ * it wraps into two columns (the period two by two, the three cardio values two and one), or one per row for
+ * a two-option switch, instead of shrinking its labels.
  */
 
+type Switch = "period" | "weighted" | "bodyweight" | "cardio";
+
 const MODES = [
-  { exercise: "Barbell Bench Press", metrics: 2 },
-  { exercise: "Pull-Up", metrics: 2 },
-  { exercise: "Running", metrics: 3 },
+  { exercise: "Barbell Bench Press", value: "weighted", options: 2 },
+  { exercise: "Pull-Up", value: "bodyweight", options: 2 },
+  { exercise: "Running", value: "cardio", options: 3 },
 ] as const;
 
 /**
- * Options per row at each width, per switch. All switches change at one point, where the longest label of
- * either locale stops fitting a row of equal options ("90 days" in a row of four, "トータルボリューム" in a
- * row of two): between 375 and 390px.
+ * Width of the controls (px) from which each switch is one row, per locale: its options times its longest
+ * label (selected weight, 8px padding each side) plus the track's gaps and padding, rounded up. Measured:
+ * period "90 days" 73.6 / 「全期間」 61; values 「トータルボリューム」 149.2, "Total volume" 107.3,
+ * "Top added weight" 144.0, 「最大追加重量」 106, 「平均ペース」 89.1, "Total time" 86.1. Phones lose 74px to
+ * the page and card padding (246px of controls at 320).
  */
-const WRAPPED = { period: 2, 2: 1, 3: 1 };
-const ONE_ROW = { period: 4, 2: 2, 3: 3 };
-const COLUMNS: Record<number, { period: number; 2: number; 3: number }> = {
-  320: WRAPPED,
-  344: WRAPPED,
-  360: WRAPPED,
-  375: WRAPPED,
-  390: ONE_ROW,
-  768: ONE_ROW,
-  1024: ONE_ROW,
-  1280: ONE_ROW,
+const ONE_ROW_FROM: Record<"ja" | "en", Record<Switch, number>> = {
+  ja: { period: 256, weighted: 306, bodyweight: 220, cardio: 276 },
+  en: { period: 306, weighted: 222, bodyweight: 296, cardio: 268 },
 };
+/** Columns once wrapped. */
+const WRAPPED: Record<Switch, number> = { period: 2, weighted: 1, bodyweight: 1, cardio: 2 };
+const OPTIONS: Record<Switch, number> = { period: 4, weighted: 2, bodyweight: 2, cardio: 3 };
+
+/** Options per row, top to bottom, for `count` options in `columns` columns. */
+const rowsOf = (count: number, columns: number) => Array.from({ length: Math.ceil(count / columns) }, (_, row) => Math.min(columns, count - row * columns));
 
 async function useEnglish(page: Page) {
   const { version } = (await (await page.request.get("/api/v1/profile")).json()) as { version: number };
@@ -77,13 +80,32 @@ async function layout(group: Locator, viewport: number) {
     const top = Math.round(box.y);
     rows.set(top, (rows.get(top) ?? 0) + 1);
   }
-  const counts = [...rows.values()];
-  return { rows: counts.length, perRow: counts };
+  return [...rows.values()];
+}
+
+/** The width one row of equal options needs: the longest label (selected weight, padding included) per option, plus gaps and track padding. */
+async function oneRowNeed(group: Locator) {
+  return group.evaluate((track) => {
+    const options = Array.from(track.querySelectorAll<HTMLElement>("[role=radio]"));
+    const widest = Math.max(
+      ...options.map((option) => {
+        const copy = option.cloneNode(true) as HTMLElement;
+        copy.classList.add("is-selected");
+        Object.assign(copy.style, { position: "absolute", width: "max-content" });
+        track.append(copy);
+        const width = copy.getBoundingClientRect().width;
+        copy.remove();
+        return width;
+      }),
+    );
+    const style = getComputedStyle(track);
+    return options.length * widest + (options.length - 1) * parseFloat(style.columnGap) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  });
 }
 
 for (const locale of ["ja", "en"] as const) {
   for (const width of [320, 344, 360, 375, 390, 768, 1024, 1280]) {
-    test(`${width}px ${locale}: every period and value option is shown whole, in balanced rows`, async ({ page }) => {
+    test(`${width}px ${locale}: every period and value option is shown whole, one row wherever it fits`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await signIn(page.context());
       if (locale === "en") await useEnglish(page);
@@ -91,17 +113,17 @@ for (const locale of ["ja", "en"] as const) {
         await page.goto(`/workouts/exercises/${await exerciseId(page, mode.exercise)}/progress`);
         const period = page.getByRole("radiogroup", { name: locale === "ja" ? "期間" : "Period" });
         const value = page.getByRole("radiogroup", { name: locale === "ja" ? "表示する値" : "Value" });
-        await expect(value.getByRole("radio")).toHaveCount(mode.metrics);
+        await expect(value.getByRole("radio")).toHaveCount(mode.options);
         await page.evaluate(() => document.fonts.ready);
+        const controls = await page.locator(".wp-controls").evaluate((element) => element.getBoundingClientRect().width);
 
-        const expected = COLUMNS[width]!;
-        const periodColumns = expected.period;
-        expect(await layout(period, width), `${mode.exercise} period`).toEqual({ rows: 4 / periodColumns, perRow: Array(4 / periodColumns).fill(periodColumns) });
-        const valueColumns = expected[mode.metrics];
-        expect(await layout(value, width), `${mode.exercise} value`).toEqual({
-          rows: mode.metrics / valueColumns,
-          perRow: Array(mode.metrics / valueColumns).fill(valueColumns),
-        });
+        for (const [name, group] of [["period", period], [mode.value, value]] as [Switch, Locator][]) {
+          const oneRow = controls >= ONE_ROW_FROM[locale][name];
+          const columns = oneRow ? OPTIONS[name] : WRAPPED[name];
+          expect(await layout(group, width), `${mode.exercise} ${name} at ${controls}px of controls`).toEqual(rowsOf(OPTIONS[name], columns));
+          // Never wrapped where one row would hold every label whole (2px for rounding the switch point up).
+          if (!oneRow) expect(await oneRowNeed(group), `${name} wraps although one row fits`).toBeGreaterThan(controls - 2);
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     });
