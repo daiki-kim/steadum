@@ -87,6 +87,8 @@ function InviteRow({ invite, entered }: { invite: Invite; entered: boolean }) {
         <SaveStatus
           state={STATE[revoke.phase]}
           label={name}
+          // A revoke keeps no input: its own words, not the save's "saving" and "input is kept".
+          message={revoke.phase === "pending" ? t("revoking") : revoke.phase === "failed" ? t("revokeFailed") : undefined}
           reason={revoke.phase === "failed" ? revoke.reason : undefined}
           onRetry={revoke.phase === "failed" ? () => void send(revoke.key, revoke.version) : undefined}
         />
