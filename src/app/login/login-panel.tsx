@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "@/client/api";
+import { googleButtonWidth } from "@/client/google-button-width";
 import { loadGoogleIdentityServices, type GoogleIdentityServices } from "@/client/google-identity";
 import { receivedNow, watchNonceExpiry } from "@/client/nonce-expiry";
 import { PolicyLinks } from "@/features/legal";
@@ -17,19 +18,6 @@ export type { GoogleIdentityServices };
 type Failure = "denied" | "network" | "rateLimited" | "googleUnavailable" | "nonceUnavailable";
 
 const LOGIN_NONCE_PATH = "/api/v1/auth/login-nonce";
-
-/** Google's button is an iframe exactly as wide as asked; this is its width where the card has room. */
-const GOOGLE_BUTTON_WIDTH = 280;
-
-/**
- * The width to ask Google for: never more than the button's row inside the card, which is narrower than
- * 280px on a 320px phone, where a wider button stuck out of the card and the page scrolled sideways (FIX-19).
- * An unmeasured row (0, no layout) gets the usual width.
- */
-function googleButtonWidth(host: HTMLElement): number {
-  const room = Math.floor(host.parentElement?.clientWidth ?? 0);
-  return room > 0 ? Math.min(GOOGLE_BUTTON_WIDTH, room) : GOOGLE_BUTTON_WIDTH;
-}
 
 /** A sign-in request; a connection failure retries the same one. */
 type Attempt = { kind: "google"; credential: string } | { kind: "dev" };

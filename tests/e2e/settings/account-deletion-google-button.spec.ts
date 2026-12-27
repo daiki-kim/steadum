@@ -11,10 +11,11 @@ import { signIn } from "../support/login";
  * Google's script is replaced by a fake that builds what the real one builds
  * after its button frame has reported its size (client `renderButton` and the
  * button frame's resize command, accounts.google.com/gsi): a relatively
- * positioned wrapper holding a 300×44 frame with -2px / -10px margins, around a
- * 280×40 pill. The frame's box must lie inside the card, inside every ancestor
- * that clips, inside the viewport once scrolled to, and nothing on the page may
- * cover any part of it.
+ * positioned wrapper holding a frame 20px wider than the pill and 44px high,
+ * with -2px / -10px margins, around a pill exactly as wide as the `width` asked
+ * for and 40px high (300×44 around 280×40 where the card has room). The frame's
+ * box must lie inside the card, inside every ancestor that clips, inside the
+ * viewport once scrolled to, and nothing on the page may cover any part of it.
  */
 
 const GIS = "https://accounts.google.com/gsi/client";
@@ -37,17 +38,17 @@ async function fakeGoogleFrame(page: Page) {
       contentType: "text/javascript",
       body: `window.google = { accounts: { id: {
         initialize(options) { window.__gisCallback = options.callback; },
-        renderButton(host) {
+        renderButton(host, options) {
           const wrapper = document.createElement("div");
           wrapper.style.position = "relative";
           const frame = document.createElement("div");
           frame.setAttribute("data-testid", "gis-frame");
-          Object.assign(frame.style, { display: "block", position: "relative", top: "0", left: "0", width: "300px", height: "44px", margin: "-2px -10px", padding: "2px 10px" });
+          Object.assign(frame.style, { display: "block", position: "relative", top: "0", left: "0", width: options.width + 20 + "px", height: "44px", margin: "-2px -10px", padding: "2px 10px" });
           const pill = document.createElement("button");
           pill.type = "button";
           pill.textContent = "Fake Google";
           pill.onclick = () => window.__gisCallback({ credential: "header.payload.signature" });
-          Object.assign(pill.style, { display: "block", width: "280px", height: "40px", margin: "0", padding: "0", border: "0", borderRadius: "20px", boxSizing: "border-box" });
+          Object.assign(pill.style, { display: "block", width: options.width + "px", height: "40px", margin: "0", padding: "0", border: "0", borderRadius: "20px", boxSizing: "border-box" });
           frame.append(pill);
           wrapper.append(frame);
           host.append(wrapper);
@@ -102,7 +103,8 @@ async function frameGeometry(page: Page): Promise<Geometry> {
 }
 
 for (const locale of ["ja", "en"] as const) {
-  for (const width of [390, 1280]) {
+  // 320-360: the row inside the card is narrower than Google's usual 280px (FIX-21).
+  for (const width of [320, 344, 360, 390, 1280]) {
     test(`the whole Google button is visible in the re-authentication step (${locale}, ${width}px)`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       await fakeGoogleFrame(page);
@@ -118,10 +120,18 @@ for (const locale of ["ja", "en"] as const) {
       await expect(group).not.toHaveAttribute("aria-busy", "true");
       const pill = card.getByRole("button", { name: "Fake Google" });
       await expect(pill).toBeVisible();
+      // Measured once the page's fonts are in: a late font swap moved the frame by a fraction of a pixel
+      // after it had been scrolled to, past the viewport's bottom edge, under a loaded machine.
+      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
       await page.getByTestId("gis-frame").scrollIntoViewIfNeeded();
 
+      // Google is asked for no more than the group's row: 280px where it has room, the row's width below that.
+      const row = await group.evaluate((g) => g.clientWidth);
+      const asked = Math.min(280, Math.floor(row));
+      // The row measured above is the card's own (it does not grow to fit a wider button): 246px at 320, 270px at 344.
+      expect(asked).toBe(({ 320: 246, 344: 270 } as Record<number, number>)[width] ?? 280);
       const geometry = await frameGeometry(page);
-      expect(geometry.frame.width).toBe(300);
+      expect(geometry.frame.width).toBe(asked + 20);
       expect(geometry.frame.height).toBe(44);
       expect(geometry.clippedBy).toEqual([]);
       expect(geometry.outsideCard).toBe(false);
@@ -133,7 +143,10 @@ for (const locale of ["ja", "en"] as const) {
 
       // The button keeps Google's own width: the group does not stretch it to the card.
       const host = await group.evaluate((g) => (g.lastElementChild as HTMLElement).getBoundingClientRect().width);
-      expect(host).toBe(280);
+      expect(host).toBe(asked);
+      expect(await pill.evaluate((p) => p.getBoundingClientRect().width)).toBe(asked);
+      // Nothing sticks out of the page (a 280px button on a 320px phone scrolled it sideways).
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       // The text under it starts below the frame (the frame's negative margins pull nothing over it).
       const below = await group.evaluate((g) => {
         let next = g.nextElementSibling as HTMLElement | null;
