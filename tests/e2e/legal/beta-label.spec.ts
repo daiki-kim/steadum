@@ -15,6 +15,31 @@ import { signIn } from "../support/login";
 type Locale = "ja" | "en";
 const LABEL: Record<Locale, string> = { ja: "ベータ", en: "BETA" };
 const MUTED = "rgb(170, 171, 175)"; // --color-text-muted
+const GIS = "https://accounts.google.com/gsi/client";
+
+/**
+ * Google's script in place of the real one (no network in tests). Like the real
+ * button (an iframe as wide as the `width` it is given), the fake button is
+ * exactly that wide, so the card is measured as a phone shows it.
+ */
+async function fakeGoogle(page: Page) {
+  await page.route(GIS, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { id: {
+        initialize() {},
+        renderButton(host, options) {
+          const button = document.createElement("div");
+          button.className = "fake-gis-button";
+          button.textContent = "Fake Google";
+          button.style.width = options.width + "px";
+          button.style.height = "40px";
+          host.replaceChildren(button);
+        },
+      } } };`,
+    }),
+  );
+}
 
 async function signInAs(page: Page, context: BrowserContext, locale: Locale) {
   await signIn(context);
@@ -94,12 +119,37 @@ for (const locale of ["ja", "en"] as const) {
     test(`the login card labels the brand as a beta at ${width}px (${locale})`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 800 });
       await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_BASE_URL! }]);
+      await fakeGoogle(page);
       await page.goto("/login");
+      // Settled: Google's button has arrived (FIX-19). The real script answered a few hundred ms after
+      // the page loaded, so a quick run measured the card before its 280px button was in it, and a run
+      // slowed by a full suite measured after it, when it stuck out of the card at 320px and the page
+      // scrolled sideways. The card is measured only once the button is in it.
+      const google = page.locator(".login-google");
+      await expect(google.locator(".fake-gis-button")).toBeVisible();
+      await expect(google).not.toHaveAttribute("aria-busy");
+      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
       const brand = page.locator(".login-brand");
       await expectBesideWordmark(brand, locale, width);
       // Read with the brand (not hidden from assistive technology), as two words (FIX-18: a visually hidden space).
       await expect(brand).toHaveText(locale === "ja" ? "Steadum ベータ" : "Steadum Beta");
       await expect(brand).toMatchAriaSnapshot(`- paragraph: Steadum ${locale === "ja" ? "ベータ" : "Beta"}`);
+      // The card stays inside the page's 16px margins, and Google's button (at most 280px) inside the card's padding.
+      const card = await page.locator(".login-card").evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return {
+          outer: { left: box.left, right: box.right },
+          left: box.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft),
+          right: box.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight),
+        };
+      });
+      expect(card.outer.left).toBeGreaterThanOrEqual(16);
+      expect(card.outer.right).toBeLessThanOrEqual(width - 16);
+      const button = (await google.locator(".fake-gis-button").boundingBox())!;
+      expect(button.width).toBe(Math.min(280, Math.floor(card.right - card.left)));
+      expect(button.x).toBeGreaterThanOrEqual(card.left);
+      expect(button.x + button.width).toBeLessThanOrEqual(card.right);
       await noSidewaysScroll(page);
     });
   }

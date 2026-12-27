@@ -18,6 +18,19 @@ type Failure = "denied" | "network" | "rateLimited" | "googleUnavailable" | "non
 
 const LOGIN_NONCE_PATH = "/api/v1/auth/login-nonce";
 
+/** Google's button is an iframe exactly as wide as asked; this is its width where the card has room. */
+const GOOGLE_BUTTON_WIDTH = 280;
+
+/**
+ * The width to ask Google for: never more than the button's row inside the card, which is narrower than
+ * 280px on a 320px phone, where a wider button stuck out of the card and the page scrolled sideways (FIX-19).
+ * An unmeasured row (0, no layout) gets the usual width.
+ */
+function googleButtonWidth(host: HTMLElement): number {
+  const room = Math.floor(host.parentElement?.clientWidth ?? 0);
+  return room > 0 ? Math.min(GOOGLE_BUTTON_WIDTH, room) : GOOGLE_BUTTON_WIDTH;
+}
+
 /** A sign-in request; a connection failure retries the same one. */
 type Attempt = { kind: "google"; credential: string } | { kind: "dev" };
 
@@ -139,7 +152,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
           nonce: nonceValue,
         });
         if (host.current) {
-          gis.renderButton(host.current, { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 280, locale });
+          gis.renderButton(host.current, { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: googleButtonWidth(host.current), locale });
         }
         setReadyLoad(googleLoad);
         // Before the nonce expires, the button is set up again with a new one (a stale one would only be refused).
