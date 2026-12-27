@@ -1,0 +1,47 @@
+{
+  "flow": {
+    "label": "Getting started",
+    "stepCount": "{step} / {total}",
+    "progress": {
+      "title": "Progress",
+      "body": "Look back on body composition, trends and your consistency map."
+    },
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "start": "Start",
+    "finish": "Get started",
+    "welcome": {
+      "title": "Welcome to Steadum",
+      "body": "Log workouts and meals quickly, and look back on how you kept going."
+    },
+    "profile": {
+      "title": "Profile",
+      "body": "Leave these blank to move on, and fill them in later in Settings."
+    },
+    "today": {
+      "title": "Today",
+      "body": "Check today's records and how your targets are going on one screen."
+    },
+    "record": {
+      "title": "Workouts and meals",
+      "body": "Log your sets and what you eat, quickly and on the spot."
+    },
+    "endLabel": "End of getting started"
+  },
+  "hint": {
+    "label": "Tip",
+    "dismiss": "Dismiss",
+    "dismissLabel": "Dismiss tip",
+    "saveLabel": "Dismissed tip",
+    "today": "Today's records and targets come together here.",
+    "workouts": "Start a session from Log, then add your sets.",
+    "meals": "Add foods or menus to a meal of the day.",
+    "progress": "Switch the period to compare trends and your consistency map."
+  },
+  "replay": {
+    "title": "Getting started",
+    "action": "Show the guide and tips again",
+    "label": "Showing getting started again"
+  }
+}

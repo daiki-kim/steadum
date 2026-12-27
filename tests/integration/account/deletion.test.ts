@@ -293,7 +293,10 @@ describe("POST /api/v1/account/deletion (spec 12.3, 17.4)", () => {
     const again = await db.transaction((tx) => findOrCreateUser(tx, { sub: me.user.googleSub }));
     expect(again.id).not.toBe(me.user.id);
     const counts = await ownedRowCounts(again.id);
-    // Only the default profile that every new account gets.
-    expect(Object.entries(counts).filter(([, n]) => n > 0)).toEqual([["profiles", 1]]);
+    // Only the default profile and the first-run onboarding (ONB-2) that every new account gets.
+    expect(Object.entries(counts).filter(([, n]) => n > 0)).toEqual([
+      ["profiles", 1],
+      ["onboarding_states", 1],
+    ]);
   });
 });

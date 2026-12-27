@@ -25,6 +25,8 @@ import { normalizeTimeZone, todayIn } from "@/shared/time";
 import { NumberField, SegmentedControl, TextField } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
+import "./settings.css";
+
 export const PROFILE_QUERY = ["profile"];
 
 /** Element ids of the body profile inputs, so the BMR/TDEE section can send the user to a missing one. */
@@ -180,7 +182,18 @@ const searchable = (text: string) => text.toLowerCase().replace(/_/g, " ");
  * matches) and then follows the browser's clock in the profile's zone
  * (`useOwnerToday`): left open past midnight it shows the new day (GAP-8).
  */
-export function TimeZoneField({ profile, choices, today }: { profile: Profile; choices: readonly TimeZoneChoice[]; today: string }) {
+export function TimeZoneField({
+  profile,
+  choices,
+  today,
+  suggested,
+}: {
+  profile: Profile;
+  choices: readonly TimeZoneChoice[];
+  today: string;
+  /** A zone to start from instead of the profile's (the intro's browser zone, ONB-2): chosen and saved once, if offered. */
+  suggested?: string;
+}) {
   const t = useTranslations("settings");
   const dayText = useDayText();
   const ownerToday = useOwnerToday(today);
@@ -199,6 +212,21 @@ export function TimeZoneField({ profile, choices, today }: { profile: Profile; c
       void queryClient.invalidateQueries();
       router.refresh();
     },
+  });
+  // The suggestion is taken like a choice: set as the draft, then submitted once the field holds it
+  // (the render after `setDraft`, when the field's own effects have taken the new draft).
+  const suggestion = useRef<"untried" | "submit" | "done">("untried");
+  useEffect(() => {
+    if (suggestion.current === "submit" && field.draft === suggested) {
+      suggestion.current = "done";
+      field.submit();
+      return;
+    }
+    if (suggestion.current !== "untried" || suggested === undefined) return;
+    suggestion.current = "done";
+    if (suggested === profile.timezone || !choices.some((choice) => choice.value === suggested)) return;
+    suggestion.current = "submit";
+    field.setDraft(suggested);
   });
   const options = useMemo(() => {
     const wanted = searchable(query.trim());

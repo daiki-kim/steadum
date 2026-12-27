@@ -35,8 +35,8 @@ const FRAMED = [
 ];
 /** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
 const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen", "SettingsScreen"];
-/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card). */
-const SLOTS = ["AdminEntry"];
+/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card; ONB-2: the intro's replay card). */
+const SLOTS = ["AdminEntry", "OnboardingReplay"];
 /** Routes of the signed-in app that draw no feature screen. */
 const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
 /** The screens whose read states come from ResourceView (P5). */

@@ -1,10 +1,18 @@
 import { redirect } from "next/navigation";
+import { getTimeZone } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { AppDataProvider } from "@/client/provider";
 import { UnsentChangesIndicator } from "@/client/unsent-changes-indicator";
+import { AreaHint, OnboardingGate, type IntroData } from "@/features/onboarding";
 import { getPageSession } from "@/server/auth";
 import { loginPathFor } from "@/server/auth/page-session";
+import { getDb } from "@/server/db/client";
+import { safeError } from "@/server/http";
+import { readOnboarding } from "@/server/onboarding";
+import type { OnboardingView } from "@/shared/onboarding";
+import { timeZoneChoices } from "@/shared/profile";
+import { todayIn } from "@/shared/time";
 import { AppShell } from "@/ui/shell/app-shell";
 import type { NavArea } from "@/ui/shell/nav";
 import { ToastProvider } from "@/ui/toast";
@@ -29,18 +37,35 @@ import { SessionUnavailable } from "./session-unavailable";
  *
  * `currentArea`: the area a screen outside the five belongs to (the admin
  * screen, under Settings), marked current in the navigation.
+ *
+ * First-run onboarding (spec 4.5, ONB-2): the user's stored state is read on
+ * every load. While the intro is pending it is shown in place of the app
+ * (`OnboardingGate`), and each area shows its first-visit hint above the
+ * screen until it is dismissed (`AreaHint`).
  */
 export async function AppFrame({ children, currentArea }: { children: ReactNode; currentArea?: NavArea }) {
   const session = await getPageSession();
   if (session.state === "unavailable") return <SessionUnavailable />;
   if (session.state !== "active") redirect(loginPathFor(session));
+  let onboarding: OnboardingView;
+  try {
+    onboarding = await readOnboarding(getDb(), session.userId);
+  } catch (error) {
+    console.error("[onboarding] state lookup failed", safeError(error));
+    return <SessionUnavailable />;
+  }
+  // The profile step's zone list and today, only while the intro is to be shown.
+  const intro: IntroData | null = onboarding.introPending ? { timeZones: timeZoneChoices(), today: todayIn(await getTimeZone()) } : null;
   return (
     <AppDataProvider key={session.userId} owner={session.userId}>
       <ToastProvider>
-        <AppShell currentArea={currentArea}>
-          <UnsentChangesIndicator />
-          {children}
-        </AppShell>
+        <OnboardingGate view={onboarding} intro={intro}>
+          <AppShell currentArea={currentArea}>
+            <UnsentChangesIndicator />
+            <AreaHint />
+            {children}
+          </AppShell>
+        </OnboardingGate>
       </ToastProvider>
     </AppDataProvider>
   );
