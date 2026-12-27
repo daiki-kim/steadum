@@ -873,8 +873,8 @@ textarea {
   font-weight: var(--weight-medium);
 }
 
+/* A chip that marks a state (the warm-up set) takes the state color for its line and text, on the same neutral fill (DESIGN.md Accents). */
 .ui-chip--state[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-tertiary) 8%, transparent);
   box-shadow: inset 0 0 0 1px var(--color-tertiary);
   color: var(--color-tertiary);
 }

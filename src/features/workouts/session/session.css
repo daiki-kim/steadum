@@ -346,17 +346,15 @@
   margin-top: 4px;
 }
 
+/*
+ * The number, the warm-up chip and the three tools share one line where they fit; where they do not (a phone in
+ * Japanese needs about 313px), the tools wrap under them, still at the end, instead of widening the page (QA-4, DESIGN-4).
+ */
 .wk-set__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-/* Below 360px the number, the warm-up toggle and the three tools do not fit on one line: the tools wrap under it instead of widening the page (QA-4). */
-@media (max-width: 359px) {
-  .wk-set__head {
-    flex-wrap: wrap;
-  }
 }
 
 .wk-set__number {
