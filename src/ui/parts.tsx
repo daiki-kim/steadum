@@ -109,6 +109,27 @@ export function FloatingAction(props: FloatingActionProps) {
   return <Button {...rest} variant="primary" className={classes(className)} />;
 }
 
+export type ActionBarProps = HTMLAttributes<HTMLDivElement>;
+
+/**
+ * A screen's bar of current-task actions over a page that scrolls under it (the live session's add
+ * and finish): sticky at the bottom at every width, above the bottom navigation on a phone, on the bar
+ * layer (DESIGN.md Layers). It holds only buttons and one `ActionBarState` line; details stay in the page.
+ */
+export function ActionBar({ className, ...rest }: ActionBarProps) {
+  return <div {...rest} className={["ui-action-bar", className].filter(Boolean).join(" ")} />;
+}
+
+export type ActionBarStateProps = HTMLAttributes<HTMLSpanElement> & {
+  /** The save state it reports; a failure is drawn in the error colour (with its words). */
+  state?: SaveState;
+};
+
+/** The one-line state of an ActionBar: it takes the room between the buttons and ends in an ellipsis. */
+export function ActionBarState({ state, className, ...rest }: ActionBarStateProps) {
+  return <span {...rest} className={["ui-action-bar__state", className].filter(Boolean).join(" ")} data-state={state} />;
+}
+
 export type FormSubmitBarProps = HTMLAttributes<HTMLDivElement> & {
   /** The form's save state; anything but idle adds a one-line state next to the button on a phone. */
   state: SaveState;

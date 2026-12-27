@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, SelectField, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Chip, ChipCheckbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, SelectField, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -58,6 +58,8 @@ export function UiFixtures() {
   const [closeRequests, setCloseRequests] = useState(0);
   const [period, setPeriod] = useState("week");
   const [archived, setArchived] = useState(false);
+  const [chipOn, setChipOn] = useState(false);
+  const [tagOn, setTagOn] = useState(false);
   return (
     <ToastProvider>
       <main id="main" className="ui-main">
@@ -122,6 +124,10 @@ export function UiFixtures() {
         <Card title="画面の部品" region>
           <BackLink href="/ui-fixtures">一覧へ戻る</BackLink>
           <Checkbox label="アーカイブ済みも表示" checked={archived} onChange={(event) => setArchived(event.target.checked)} />
+          <Chip pressed={chipOn} offMark="+" onClick={() => setChipOn(!chipOn)}>
+            チップ
+          </Chip>
+          <ChipCheckbox label="タグのチップ" checked={tagOn} onChange={(event) => setTagOn(event.target.checked)} />
           <span className="ui-badges">
             <Badge>共通</Badge>
             <Badge tone="archived">アーカイブ済み</Badge>

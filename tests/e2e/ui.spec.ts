@@ -151,9 +151,11 @@ async function tabAndCollectOutlines(page: import("@playwright/test").Page, step
 
 test("every kind of control shows a focus outline when reached with Tab", async ({ page }) => {
   await page.goto("/ui-fixtures");
-  const seen = await tabAndCollectOutlines(page, 34);
+  const seen = await tabAndCollectOutlines(page, 38);
   // UI-3's parts too: the back link, the checkbox and the floating create action; UI-5's list rows (a link, a button, a row action).
-  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a ←一覧へ戻る", "input[type=checkbox]", "a 作成する", "a 行のリンク", "button 行のボタン", "button 行の操作", "a エリアの記録", "a エリアの項目"];
+  const kinds = ["主ボタン", "副ボタン", "ゴースト", "削除", "input", "button[radio]", "a ←一覧へ戻る", "input[type=checkbox]", "a 作成する", "a 行のリンク", "button 行のボタン", "button 行の操作", "a エリアの記録", "a エリアの項目", "button +チップ"];
+  // DESIGN-4: the chip and the checkbox chip (its input; the ring is drawn on the whole chip).
+  expect(seen.filter((s) => s.label.startsWith("input[type=checkbox]"))).toHaveLength(2);
   for (const kind of kinds) expect(seen.some((s) => s.label.includes(kind)), `reached ${kind}`).toBe(true);
   // FIX-13: the shared select, plain and with an error (the disabled one is skipped by Tab).
   expect(seen.filter((s) => s.label.startsWith("select")).map((s) => s.label)).toEqual(["select グラムミリリットル", "select 選択してください朝食"]);

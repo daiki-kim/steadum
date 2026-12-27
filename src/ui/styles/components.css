@@ -827,6 +827,89 @@ textarea {
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
+/* A segment that cannot change now (a disabled fieldset around it) says so by its cursor and a dimmed label. */
+.ui-segment__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/*
+ * Chip (src/ui/chip.tsx, DESIGN.md Accents): an outlined toggle. On is a quiet fill, an accent line and
+ * accent text with a ✓ (never colour alone); the state tone is on in gold. Pressed: the chip scale and one
+ * fill step (Motion). A checkbox chip hides its input and draws the focus ring on the whole chip.
+ */
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--weight-regular);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.ui-chip:hover {
+  color: var(--color-text);
+}
+
+.ui-chip[aria-pressed="true"],
+.ui-chip:has(> .ui-chip__input:checked) {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent);
+  font-weight: var(--weight-medium);
+}
+
+.ui-chip--state[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-tertiary) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-tertiary);
+  color: var(--color-tertiary);
+}
+
+/* Press (DESIGN.md Motion): the chip scale and one fill step. */
+.ui-chip:active {
+  background: var(--color-surface-high);
+  transform: scale(var(--press-scale-small));
+  transition-duration: var(--motion-press);
+}
+
+.ui-chip--compact {
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.ui-chip__mark {
+  width: 1em;
+  text-align: center;
+}
+
+.ui-chip__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ui-chip:has(> .ui-chip__input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* Card */
 /* Surfaces sit just above the canvas and are told apart by a faint line (STYLE-1). */
 .ui-card {
@@ -906,6 +989,11 @@ textarea {
 /* A list being replaced by a newer search result. */
 .ui-list[aria-busy="true"] {
   opacity: 0.7;
+}
+
+/* A figure read again for a new period dims while its card is busy, so the old values do not read as the new. */
+[aria-busy="true"] .ui-busy-dim {
+  opacity: 0.6;
 }
 
 @media (min-width: 1024px) {
@@ -1338,6 +1426,58 @@ textarea {
   margin-top: 8px;
 }
 
+/*
+ * Action bar (ActionBar, DESIGN.md Layers: bar): the live session's add and finish, sticky at the bottom of
+ * the page at every width so the current task's action stays in thumb reach (Layout). Only buttons and a
+ * one-line state; details stay in the page (lessons: sticky bars).
+ */
+.ui-action-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--layer-bar);
+  -webkit-backdrop-filter: blur(var(--blur-bar));
+  backdrop-filter: blur(var(--blur-bar));
+}
+
+.ui-action-bar__state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-action-bar__state[data-state="networkError"],
+.ui-action-bar__state[data-state="validationError"] {
+  color: var(--color-error);
+}
+
+/* A control reached with Tab is scrolled clear of the bar. */
+html:has(.ui-action-bar) {
+  scroll-padding-bottom: 112px;
+}
+
+@media (max-width: 1023.98px) {
+  .ui-action-bar {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
+    margin: 0 -12px;
+  }
+
+  html:has(.ui-action-bar) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  }
+}
+
 /* Submit bar: inline on a PC. */
 .ui-submit-bar {
   display: flex;
@@ -1404,7 +1544,7 @@ textarea {
     right: 16px;
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
     z-index: 25;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+    box-shadow: var(--shadow-float);
   }
 
   /* Room for the floating button (its height and gap) below the last row. */
@@ -1413,8 +1553,12 @@ textarea {
   }
 }
 
-/* Bar fallbacks (DESIGN.md Layers): the phone bar turns solid, with no filter. */
+/* Bar fallbacks (DESIGN.md Layers): the phone submit bar and the action bar turn solid, with no filter. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-action-bar {
+    background: var(--layer-bar-solid);
+  }
+
   @media (max-width: 1023.98px) {
     .ui-submit-bar {
       background: var(--layer-bar-solid);
@@ -1423,6 +1567,12 @@ textarea {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-action-bar {
+    background: var(--layer-bar-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   @media (max-width: 1023.98px) {
     .ui-submit-bar {
       background: var(--layer-bar-solid);
