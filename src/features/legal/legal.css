@@ -57,6 +57,11 @@
   overflow-wrap: anywhere;
 }
 
+/* No point ends on a line holding only its last characters (「す。」). */
+.legal-section__items {
+  text-wrap: pretty;
+}
+
 .legal-body + .legal-links {
   margin-top: 16px;
 }

@@ -11,7 +11,7 @@ export const POLICY_HREF: Record<PolicyDocumentKind, string> = { privacy: "/priv
 export type PolicyLinksProps = {
   /** The page this nav is on: its link is marked `aria-current="page"`. */
   current?: PolicyDocumentKind;
-  /** `center` under the login card and the policy pages, `start` at the end of Settings. */
+  /** `center` at the foot of the login card and on the policy pages, `start` at the end of Settings. */
   align?: "center" | "start";
 };
 

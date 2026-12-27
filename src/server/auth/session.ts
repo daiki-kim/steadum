@@ -6,7 +6,7 @@ import { getDb } from "@/server/db/client";
 import { allowedAccounts, authSessions } from "@/server/db/schema";
 import type { Transaction } from "@/server/http";
 
-import { isEnvironmentEmail } from "./access";
+import { isEnvironmentEmail, purgeEndedInvites } from "./access";
 import { sessionSecret } from "./config";
 import { readSessionCookie } from "./cookie";
 import { hashSessionTokenWith, newSessionToken, SESSION_TTL_DAYS } from "./session-token";
@@ -38,6 +38,8 @@ export async function createSession(tx: Transaction, userId: string, email: stri
       FOR UPDATE SKIP LOCKED
     )
   `);
+  // The same for invites that ended unused long enough ago (INV-4: the privacy policy promises it).
+  await purgeEndedInvites(tx);
   const [row] = await tx
     .insert(authSessions)
     .values({ ownerId: userId, tokenHash: hashSessionToken(token), expiresAt, email })

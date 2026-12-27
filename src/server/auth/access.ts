@@ -29,7 +29,9 @@ export const ENDED_INVITE_RETENTION_DAYS = 30;
 const INVITE_PURGE_BATCH = 100;
 
 /**
- * Housekeeping run when an invite is created or redeemed: deletes up to a
+ * Housekeeping run when an invite is created and on every successful sign-in
+ * (createSession, beside the expired-session sweep; a refused sign-in rolls
+ * its transaction back, so it purges nothing): deletes up to a
  * batch of unused invites that ended at least ENDED_INVITE_RETENTION_DAYS
  * ago, oldest first. Rows another call is deleting are skipped, so concurrent
  * calls never wait on each other.
@@ -75,7 +77,6 @@ export async function isOnAllowlist(tx: Transaction, userId: string): Promise<bo
  * invite registers at most one account. Every way to fail is the same `false`.
  */
 export async function redeemInvite(tx: Transaction, token: string, account: { userId: string; email: string }): Promise<boolean> {
-  await purgeEndedInvites(tx);
   if (!isInviteTokenShape(token)) return false;
   const rows = await tx
     .update(invites)

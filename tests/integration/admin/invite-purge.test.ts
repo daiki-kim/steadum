@@ -4,10 +4,15 @@ import { inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminRoutes } from "@/server/admin";
-import { ENDED_INVITE_RETENTION_DAYS, purgeEndedInvites, redeemInvite } from "@/server/auth/access";
+import { ENDED_INVITE_RETENTION_DAYS, purgeEndedInvites } from "@/server/auth/access";
+import { verifyGoogleIdToken } from "@/server/auth/google";
+import { issueLoginNonce } from "@/server/auth/login-nonce";
+import { createRateLimiter } from "@/server/auth/rate-limit";
+import { loginRoute } from "@/server/auth/routes";
 import { closeAllDbClients } from "@/server/db/client";
 import { invites, users } from "@/server/db/schema";
 
+import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
 import { callAuth } from "../auth/support";
 import { closeTestDb, getTestDb, testDatabaseUrl, uniqueTestEmail } from "../../support/db";
 import { userWithSession } from "../admin/support";
@@ -15,8 +20,10 @@ import { userWithSession } from "../admin/support";
 /**
  * INV-4: the privacy policy says an address typed into an invite that was
  * never used is deleted about ${ENDED_INVITE_RETENTION_DAYS} days after the
- * invite ended (expired or revoked). Used invites stay with the account they
- * registered (deleted with it on withdrawal, INV-2).
+ * invite ended (expired or revoked). The purge runs on invite creation and on
+ * every successful sign-in, like the expired-session sweep, so it keeps
+ * running after the admin's last invite. Used invites stay with the account
+ * they registered (deleted with it on withdrawal, INV-2).
  */
 
 const days = (n: number) => sql`now() - make_interval(days => ${n})`;
@@ -103,11 +110,19 @@ describe("unused invites are deleted ${ENDED_INVITE_RETENTION_DAYS} days after t
     expect((await remaining(kept)).sort()).toEqual([...kept].sort());
   });
 
-  it("an invite sign-in purges them, even when its token is refused", async () => {
+  it("a successful sign-in of any account purges them, through the real login route", async () => {
     const { gone, kept } = await fixtures();
-    const [user] = await getTestDb().insert(users).values({ googleSub: `sub-${randomUUID()}` }).returning();
-    const used = await getTestDb().transaction((tx) => redeemInvite(tx, "not-a-token", { userId: user!.id, email: uniqueTestEmail("someone") }));
-    expect(used).toBe(false);
+    const email = uniqueTestEmail("owner");
+    vi.stubEnv("STEADUM_ALLOWED_EMAILS", email);
+    const key = createFakeKey();
+    const loginCookie = "Zm9vYmFyYmF6cXV4MDEyMzQ1Njc4OWFiY2RlZmdoaWo";
+    const handler = loginRoute({
+      verify: (token: string) => verifyGoogleIdToken(token, { jwks: fakeJwks(key), audience: TEST_AUDIENCE }),
+      limiter: createRateLimiter({ limit: 100, windowMs: 60_000 }),
+    });
+    const credential = signIdToken(key, googleClaims({ sub: `sub-${randomUUID()}`, email, nonce: issueLoginNonce({ cookie: loginCookie }).nonce }));
+    const response = await callAuth(handler, "/api/v1/auth/login", { body: { credential }, cookies: { steadum_login: loginCookie } });
+    expect(response.status, response.text).toBe(200);
     expect(await remaining(gone)).toEqual([]);
     expect((await remaining(kept)).sort()).toEqual([...kept].sort());
   });
