@@ -13,6 +13,7 @@ import {
   foods,
   nutritionTargets,
 } from "./tables/meals";
+import { onboardingStates } from "./tables/onboarding";
 import { authSessions, idempotencyRecords, profiles, users } from "./tables/users";
 import {
   exercises,
@@ -38,6 +39,7 @@ export {
   idempotencyRecords,
   invites,
   nutritionTargets,
+  onboardingStates,
   profiles,
   users,
   workoutSessionExercises,
@@ -60,6 +62,7 @@ export const ownedTables = [
   authSessions,
   allowedAccounts,
   profiles,
+  onboardingStates,
   idempotencyRecords,
   exercises,
   workoutTemplates,
@@ -105,6 +108,7 @@ export type NewUser = InferInsertModel<typeof users>;
 export type AuthSession = InferSelectModel<typeof authSessions>;
 export type NewAuthSession = InferInsertModel<typeof authSessions>;
 export type Profile = InferSelectModel<typeof profiles>;
+export type OnboardingState = InferSelectModel<typeof onboardingStates>;
 export type NewProfile = InferInsertModel<typeof profiles>;
 export type IdempotencyRecord = InferSelectModel<typeof idempotencyRecords>;
 export type NewIdempotencyRecord = InferInsertModel<typeof idempotencyRecords>;

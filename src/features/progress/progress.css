@@ -7,6 +7,11 @@
   margin-bottom: 24px;
 }
 
+/* The area hint under the title (the frame's notices), spaced as the title is from the groups. */
+.pg-title + .ui-frame-notices {
+  margin: -8px 0 24px;
+}
+
 .pg-side {
   grid-template-columns: minmax(0, 1fr);
   display: grid;

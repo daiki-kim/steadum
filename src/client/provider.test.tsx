@@ -12,12 +12,16 @@ const auth = vi.hoisted(() => ({ session: { state: "active", userId: "user-a", s
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/today",
+  useRouter: () => ({ replace: () => undefined, refresh: () => undefined }),
   redirect: (path: string) => {
     throw new Error(`redirect:${path}`);
   },
 }));
 vi.mock("@/server/auth", () => ({ getPageSession: async () => auth.session }));
 vi.mock("@/server/auth/page-session", () => ({ loginPathFor: () => "/login" }));
+// An account with nothing of the first-run onboarding (ONB-2) left to show.
+vi.mock("@/server/db/client", () => ({ getDb: () => ({}) }));
+vi.mock("@/server/onboarding", () => ({ readOnboarding: async () => ({ introPending: false, hints: [], round: "none" }) }));
 
 const { default: AppLayout } = await import("@/app/(app)/layout");
 

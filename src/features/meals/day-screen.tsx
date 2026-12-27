@@ -12,7 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { defaultMealFor, type FoodDay, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
-import { Button, DayNav, EmptyState, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence } from "@/ui";
+import { Button, DayNav, EmptyState, FrameNotices, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence } from "@/ui";
 import { PageError } from "@/ui/save";
 
 import { withoutResumeAdd } from "../foods";
@@ -290,6 +290,7 @@ export function MealDayScreen({
           todayHref={nav.isToday ? null : mealsHref(dated === undefined ? today : undefined)}
           note={dated === undefined ? t("dayNav.held") : undefined}
         />
+        <FrameNotices />
         {/* The adds, where they are seen in the order of the page (QA-5): on a PC in the page right after the day
             navigation (a fixed bar would cover the meal cards on the right, QA-3); on a phone fixed above the bottom
             navigation (thumb reach), so placed after the day's content below. CSS shows one of the two, and the hidden

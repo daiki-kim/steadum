@@ -15,7 +15,7 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { recordedWorkingSets, sessionHref, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useStart } from "@/features/workouts/session";
-import { Button, Card, DashboardLayout, EmptyState, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
+import { Button, Card, DashboardLayout, EmptyState, FrameNotices, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -292,6 +292,7 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
           </Link>
         </div>
       </div>
+      <FrameNotices />
       {live !== today ? (
         <p className="td-held" role="status">
           {t("held", { date: dateText(today) })}

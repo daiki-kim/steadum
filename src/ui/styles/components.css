@@ -1245,6 +1245,27 @@ textarea {
   box-shadow: inset 3px 0 0 var(--color-error);
 }
 
+/* Help (a first-visit tip): a quiet neutral rule, not the gold of a state, and the action at the end of the
+   text's row; a long text wraps beside it. */
+.ui-notice--help {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding-block: 4px;
+  padding-right: 4px;
+  box-shadow: inset 3px 0 0 var(--color-line-strong);
+}
+
+.ui-notice--help > .ui-notice__action {
+  margin-top: 0;
+}
+
+/* A wrapped tip breaks between phrases (Japanese too) and keeps no lone word or two on its last line. */
+.ui-notice--help > .ui-notice__body {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}
+
 .ui-notice--plain {
   padding: 0;
   background: none;
@@ -1416,6 +1437,16 @@ textarea {
 }
 
 .ui-page__notices:empty {
+  display: none;
+}
+
+/* The frame's notice on a screen with its own layout (Today, the day screens, Progress): spaced by the screen. */
+.ui-frame-notices {
+  display: grid;
+  gap: 12px;
+}
+
+.ui-frame-notices:empty {
   display: none;
 }
 

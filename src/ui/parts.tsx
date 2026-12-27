@@ -64,9 +64,12 @@ export type NoticeProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
   title?: ReactNode;
   /** Muted text without the box and the rule (a short hint under a control). */
   plain?: boolean;
-  /** `alert`: the rule and a faint tint in the error colour (an action was refused and needs the user). */
-  tone?: "alert";
-  /** The way out under the text (a button or two), stacked at the start. */
+  /**
+   * `alert`: the rule and a faint tint in the error colour (an action was refused and needs the user).
+   * `help`: a quiet neutral rule (help, not a state), and the action at the end of the text's row (a one-line tip with its Dismiss).
+   */
+  tone?: "alert" | "help";
+  /** The way out under the text (a button or two), stacked at the start; at the row's end with `tone="help"`. */
   action?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 };

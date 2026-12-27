@@ -1,0 +1,158 @@
+/* First-run onboarding (spec 4.5, ONB-2). The intro takes the whole screen in place of the app frame:
+   a top row (the logo and Skip), then one step. On a phone the step's actions sit at the bottom of the
+   screen, in thumb reach; from 1024px the step is one panel at most 560px wide. Nothing moves or fades. */
+.onb {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  padding: 12px 16px 0;
+}
+
+.onb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.onb-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  width: 100%;
+  min-width: 0;
+  max-width: 560px;
+  margin-inline: auto;
+  padding-top: 24px;
+}
+
+.onb-main:focus {
+  outline: none;
+}
+
+.onb-step {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.onb-count,
+.onb-body {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.onb-count {
+  font-size: 0.8125rem;
+}
+
+.onb-icons {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.onb-title {
+  margin: 0;
+  padding-inline: 4px;
+  margin-inline: -4px;
+  font-size: 1.5rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.25;
+  letter-spacing: var(--tracking-heading);
+}
+
+/* Focus moves here when the step changes; the ring is the quiet one of a heading focused by a view change
+   (DESIGN.md Focus, as the login headline). */
+.onb-title:focus-visible {
+  outline-width: 1px;
+  outline-color: var(--color-text-muted);
+  outline-offset: 6px;
+  border-radius: var(--radius-control);
+}
+
+.onb-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.onb-profile {
+  display: grid;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+/* On a phone the step's actions stick to the bottom of the screen, in thumb reach on every step however long
+   it is (DESIGN.md Layout). The bar is opaque: the page background, edge to edge, over the scrolling step. */
+.onb-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  margin-inline: -16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+
+/* A field reached with Tab is scrolled clear of the bar. */
+html:has(.onb-actions) {
+  scroll-padding-bottom: calc(var(--tap-target) + 40px + env(safe-area-inset-bottom));
+}
+
+/* On a phone Back and Next share the bottom row; Next is the one on the right, nearer the thumb. */
+.onb-actions > .ui-button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .onb {
+    padding: 24px 40px 64px;
+  }
+
+  .onb-main {
+    align-self: start;
+    justify-content: flex-start;
+    margin-top: 48px;
+    padding: 32px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-low);
+  }
+
+  .onb-actions {
+    position: static;
+    justify-content: flex-end;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+
+  html:has(.onb-actions) {
+    scroll-padding-bottom: 0;
+  }
+
+  .onb-actions > .ui-button {
+    flex: 0 0 auto;
+  }
+}
+
+.onb-replay {
+  display: grid;
+  justify-items: start;
+}
+
+/* The replay's state takes no room while there is nothing to say (the live region stays mounted). */
+.onb-replay > .ui-save-status {
+  margin-top: 8px;
+}
+
+.onb-replay > .ui-save-status[data-state="idle"] {
+  min-height: 0;
+  margin-top: 0;
+}

@@ -112,6 +112,8 @@ describe("the export covers every owned table (spec 12.2, 17.4)", () => {
     // The profile has no `id`: it is the owner's single row.
     expect(data.profile).toMatchObject({ heightCm: 172.5, activityFactor: 1.55 });
     expect(data.profile).not.toHaveProperty("displayName");
+    // The onboarding state (ONB-2) is the owner's single row too.
+    expect(data.onboarding).toMatchObject({ intro: "completed", dismissedHints: ["today", "meals"] });
 
     const theirs = Object.values(await ownedIds(other.id)).flat();
     expect(theirs.length).toBeGreaterThan(0);
@@ -139,6 +141,7 @@ describe("GET /api/v1/account/export", () => {
       expect.arrayContaining([
         "account",
         "profile",
+        "onboarding",
         "exercises",
         "workoutTemplates",
         "workoutSessions",

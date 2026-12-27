@@ -14,6 +14,7 @@ import {
   foods,
   idempotencyRecords,
   nutritionTargets,
+  onboardingStates,
   profiles,
   users,
   workoutTemplateExercises,
@@ -133,6 +134,7 @@ export async function createUserWithEverything(db: Database) {
   const ownerId = user.id;
   const email = uniqueTestEmail();
   await db.insert(profiles).values({ ownerId, heightCm: 172.5, activityFactor: 1.55 });
+  await db.insert(onboardingStates).values({ ownerId, intro: "completed", dismissedHints: ["today", "meals"] });
   await db.insert(authSessions).values({
     ownerId,
     tokenHash: uniqueTestId("token"),

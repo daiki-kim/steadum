@@ -16,6 +16,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The area hint under the session's title (the frame's notices). */
+.wk-title + .ui-frame-notices {
+  margin: 8px 0 16px;
+}
+
 /* The day screen's head (UX-11): the heading, then the shared day navigation, spaced like the
    Meals day screen so the navigation sits at the same place in both areas. */
 .wk-day-head {

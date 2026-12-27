@@ -78,6 +78,17 @@ describe("Notice", () => {
     expect(note.lastElementChild).toBe(action.parentElement);
   });
 
+  it("has a help tone: a quiet rule, with its action at the end of the text's row", () => {
+    renderWithIntl(
+      <Notice tone="help" role="note" action={<Button>閉じる</Button>}>
+        <p>ここに今日の記録がまとまります</p>
+      </Notice>,
+    );
+    const note = screen.getByRole("note");
+    expect(note).toHaveClass("ui-notice", "ui-notice--help");
+    expect(note.lastElementChild).toBe(screen.getByRole("button", { name: "閉じる" }).parentElement);
+  });
+
   it("has a plain (unruled) hint form", () => {
     renderWithIntl(<Notice plain>指標の説明</Notice>);
     expect(screen.getByText("指標の説明").closest(".ui-notice")).toHaveClass("ui-notice--plain");
