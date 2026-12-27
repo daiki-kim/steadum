@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
-import { Button, FormSubmitBar, Notice, SegmentedControl, TextField, useToast } from "@/ui";
+import { Button, FormSubmitBar, Notice, SegmentedControl, SelectField, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { MUSCLE_TAG_GROUPS } from "./labels";
@@ -40,34 +40,15 @@ function VocabularySelect<T extends string>({
   onChange: (value: T | "") => void;
 }) {
   const t = useTranslations("exercises.form");
-  const id = useId();
-  const errorId = `${id}-error`;
   return (
-    <div className="ui-field">
-      <label className="ui-field__label" htmlFor={id}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className="ui-field__input ex-select"
-        value={value}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(event) => onChange(event.target.value as T | "")}
-      >
-        <option value="">{t("choose")}</option>
-        {values.map((option) => (
-          <option key={option} value={option}>
-            {labelOf(option)}
-          </option>
-        ))}
-      </select>
-      {error ? (
-        <p className="ui-field__error" id={errorId}>
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <SelectField label={label} value={value} error={error} onChange={(event) => onChange(event.target.value as T | "")}>
+      <option value="">{t("choose")}</option>
+      {values.map((option) => (
+        <option key={option} value={option}>
+          {labelOf(option)}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 

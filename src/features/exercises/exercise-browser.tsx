@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory } from "@/shared/exercises";
-import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, TextField, Unavailable, type BadgeTone } from "@/ui";
+import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, SelectField, TextField, Unavailable, type BadgeTone } from "@/ui";
 
 import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, type Exercise, type ExerciseFilters } from "./model";
 import { useExerciseCatalog } from "./queries";
@@ -80,21 +80,15 @@ function ExerciseRow({ exercise, action, added }: { exercise: Exercise; action: 
 /** A native select in the field look of `src/ui` (label always visible). */
 function EquipmentSelect({ value, onChange }: { value: Equipment | null; onChange: (value: Equipment | null) => void }) {
   const t = useTranslations("exercises");
-  const id = useId();
   return (
-    <div className="ui-field">
-      <label className="ui-field__label" htmlFor={id}>
-        {t("browser.equipment")}
-      </label>
-      <select id={id} className="ui-field__input ex-select" value={value ?? ALL} onChange={(event) => onChange(event.target.value === ALL ? null : (event.target.value as Equipment))}>
-        <option value={ALL}>{t("browser.allEquipment")}</option>
-        {EQUIPMENT.map((equipment) => (
-          <option key={equipment} value={equipment}>
-            {t(`equipment.${equipment}`)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField label={t("browser.equipment")} value={value ?? ALL} onChange={(event) => onChange(event.target.value === ALL ? null : (event.target.value as Equipment))}>
+      <option value={ALL}>{t("browser.allEquipment")}</option>
+      {EQUIPMENT.map((equipment) => (
+        <option key={equipment} value={equipment}>
+          {t(`equipment.${equipment}`)}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 

@@ -1,6 +1,6 @@
 /* Consistency maps (B-040, UX-7). Tonal surfaces, no decorative borders (DESIGN.md).
    GitHub's contribution graph (UX-7, PO): every cell is the same small square
-   with a narrow gap and a small radius, and the levels differ in shade only
+   with a narrow gap and square corners (FIX-13), and the levels differ in shade only
    (dark surface for no records, then the map's area accent ever stronger:
    green for workouts, sky blue for meals, UX-8). The
    days and counts are also written out (the selected-day line, the table) and
@@ -153,7 +153,6 @@
   flex: none;
   width: var(--hm-cell);
   height: var(--hm-cell);
-  border-radius: 2px;
   background: var(--color-surface-highest);
 }
 
