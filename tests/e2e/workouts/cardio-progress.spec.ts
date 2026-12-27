@@ -341,7 +341,7 @@ test.describe("cardio entries are 記録 … 件, never 本番セット (WK-4 re
     await send(page, "delete", `${API}/${id}/exercises/${entry.id}/sets/${entry.sets[0].id}`, { version: entry.sets[0].version });
     await page.goto(`/workouts/sessions/${id}`);
     await expect(page.locator(".wk-summary").getByRole("term")).toHaveText(["開始", "有酸素の記録"]);
-    await page.locator(".wk-actionbar").getByRole("button", { name: "完了する" }).click();
+    await page.locator(".ui-action-bar").getByRole("button", { name: "完了する" }).click();
     const ask = page.getByRole("dialog", { name: "有酸素の記録がありません" });
     await expect(ask).toBeVisible();
   });

@@ -51,7 +51,7 @@ async function useEnglish(page: Page) {
   await send(page, "patch", "/api/v1/profile", { version: profile.version, locale: "en" });
 }
 
-const actionBar = (page: Page) => page.locator(".wk-actionbar");
+const actionBar = (page: Page) => page.locator(".ui-action-bar");
 const card = (page: Page, name: string) => page.getByRole("article", { name });
 
 test.describe("cardio in a session (spec 6.2, 6.4)", () => {

@@ -196,7 +196,7 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-card);
     background: var(--color-surface-high);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+    box-shadow: var(--shadow-float);
   }
 
   /* A label too long for half the bar wraps centred, balanced, and in Japanese only between phrases

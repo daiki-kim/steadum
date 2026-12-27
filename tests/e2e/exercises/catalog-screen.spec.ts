@@ -157,7 +157,7 @@ test.describe("exercise catalog list", () => {
     await page.getByRole("radio", { name: "×2 片側入力" }).focus();
     await page.keyboard.press("Tab");
     await expect(tag).toBeFocused();
-    const pill = page.locator(".ex-tag").filter({ has: tag });
+    const pill = page.locator(".ui-chip").filter({ has: tag });
     expect(await pill.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
     await expectTapTarget(pill);
   });
@@ -476,7 +476,7 @@ test.describe("mobile (390px)", () => {
 
     // Put a tag right under the bar, then reach it with Tab from the tag before it.
     const target = page.getByRole("checkbox", { name: "上腕三頭筋", exact: true });
-    const pill = page.locator(".ex-tag").filter({ has: target });
+    const pill = page.locator(".ui-chip").filter({ has: target });
     await page.getByRole("checkbox", { name: "前腕屈筋群", exact: true }).focus();
     const barTop = (await bar.boundingBox())!.y;
     const pillTop = (await pill.boundingBox())!.y;
@@ -496,7 +496,7 @@ test.describe("mobile (390px)", () => {
     const archive = page.getByRole("button", { name: "アーカイブ", exact: true });
     const firstTag = page.getByRole("checkbox", { name: "大胸筋", exact: true });
     await expect(archive).toBeVisible();
-    expect((await archive.boundingBox())!.y).toBeGreaterThan((await page.locator(".ex-tag").filter({ has: firstTag }).boundingBox())!.y);
+    expect((await archive.boundingBox())!.y).toBeGreaterThan((await page.locator(".ui-chip").filter({ has: firstTag }).boundingBox())!.y);
     const save = page.getByRole("button", { name: "変更を保存" });
     await expect(save).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

@@ -164,7 +164,7 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
     // `all` starts at the first recorded day of any value, so switching the value keeps the same time axis.
     const span = { from: progress.from ?? progress.points[0]!.date, to: progress.today };
     chart = (
-      <figure className="wp-figure">
+      <figure className="wp-figure ui-busy-dim">
         <ProgressChart
           values={values}
           span={span}

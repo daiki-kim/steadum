@@ -363,40 +363,6 @@
   min-width: 24px;
 }
 
-.wk-kind {
-  min-height: var(--tap-target);
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard),
-    transform var(--motion-fast) var(--ease-out);
-}
-
-/* An outlined toggle (STYLE-1): the accent is the line and the text, with the check mark. */
-.wk-kind[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-tertiary) 8%, transparent);
-  box-shadow: inset 0 0 0 1px var(--color-tertiary);
-  color: var(--color-tertiary);
-}
-
-/* Press (DESIGN.md Motion): the chip scale and one fill step. */
-.wk-kind:active {
-  background: var(--color-surface-high);
-  transform: scale(var(--press-scale-small));
-  transition-duration: var(--motion-press);
-}
-
 .wk-set__values,
 .wk-set__load {
   max-width: 520px;
@@ -476,70 +442,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-/* The action bar (add exercise, finish): sticky at the bottom so the current
-   task's action stays in thumb reach (DESIGN.md Layout). It holds only buttons
-   and a one-line state; details stay in the page (lessons: sticky bars). */
-.wk-actionbar {
-  position: sticky;
-  bottom: 16px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  /* DESIGN.md Layers: a bar over the scrolling session (DESIGN-3). */
-  background: var(--layer-bar);
-  -webkit-backdrop-filter: blur(var(--blur-bar));
-  backdrop-filter: blur(var(--blur-bar));
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .wk-actionbar {
-    background: var(--layer-bar-solid);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .wk-actionbar {
-    background: var(--layer-bar-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-.wk-actionbar__state {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  font-weight: var(--weight-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wk-actionbar__state[data-state="networkError"],
-.wk-actionbar__state[data-state="validationError"] {
-  color: var(--color-error);
-}
-
-html:has(.wk-actionbar) {
-  scroll-padding-bottom: 112px;
-}
-
-@media (max-width: 1023.98px) {
-  .wk-actionbar {
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
-    margin: 0 -12px;
-  }
-
-  html:has(.wk-actionbar) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
-  }
 }
 
 .wk-picker {

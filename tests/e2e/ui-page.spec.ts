@@ -407,7 +407,7 @@ test.describe("read states in the frame (ResourceView)", () => {
     await weight.fill("65");
     await weight.blur();
     await expect(staleNotice(page)).toBeVisible();
-    const finish = page.locator(".wk-actionbar").getByRole("button", { name: "完了する" });
+    const finish = page.locator(".ui-action-bar").getByRole("button", { name: "完了する" });
     await expect(finish).toBeEnabled();
     await finish.click();
     await expect(page).toHaveURL(/\/workouts\/\d{4}-\d{2}-\d{2}$/);

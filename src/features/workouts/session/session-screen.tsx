@@ -12,7 +12,7 @@ import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-sav
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText } from "@/features/workouts/history";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
+import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
@@ -476,15 +476,15 @@ function SessionBody({ session }: { session: WorkoutSession }) {
         </div>
 
         {/* Mobile: kept just above the bottom navigation (thumb reach). Only buttons and a one-line state. */}
-        <div className="wk-actionbar">
+        <ActionBar>
           <Button variant="secondary" disabled={full} onClick={() => setPicking(true)}>
             <span aria-hidden="true">+</span> {t("exercise.add")}
           </Button>
           {completed ? (
-            <span className="wk-actionbar__state">{t("complete.completedState")}</span>
+            <ActionBarState>{t("complete.completedState")}</ActionBarState>
           ) : (
             <>
-              <span className="wk-actionbar__state" data-state={complete.state} aria-hidden="true">
+              <ActionBarState state={complete.state} aria-hidden="true">
                 {gate.blocking > 0
                   ? t("complete.blockedShort", { count: gate.blocking })
                   : waiting
@@ -492,13 +492,13 @@ function SessionBody({ session }: { session: WorkoutSession }) {
                     : complete.state === "idle"
                       ? ""
                       : t(`complete.state.${complete.state}`)}
-              </span>
+              </ActionBarState>
               <Button onClick={onComplete} busy={waiting || complete.state === "saving" || complete.state === "retrying"}>
                 {t("complete.action")}
               </Button>
             </>
           )}
-        </div>
+        </ActionBar>
       </div>
 
       <Dialog open={picking} onClose={() => setPicking(false)} title={t("exercise.pickerTitle")} className="wk-picker">

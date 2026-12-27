@@ -89,7 +89,7 @@ function SeriesChart({
     <section className="pg-series" aria-label={name}>
       <h4 className="pg-series__title">{name}</h4>
       <Figures series={series} summary={summary} />
-      <figure className={`pg-figure pg-figure--${series}`}>
+      <figure className={`pg-figure pg-figure--${series} ui-busy-dim`}>
         <TrendChart
           values={values}
           targets={targets}

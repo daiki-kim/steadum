@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
-import { Button, FormSubmitBar, Notice, SegmentedControl, SelectField, TextField, useToast } from "@/ui";
+import { Button, ChipCheckbox, FormSubmitBar, Notice, SegmentedControl, SelectField, TextField, useToast } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { MUSCLE_TAG_GROUPS } from "./labels";
@@ -67,13 +67,7 @@ function MuscleTagPicker({ value, onChange }: { value: readonly MuscleTag[]; onC
             {group.tags.map((tag) => {
               const checked = value.includes(tag);
               return (
-                <label key={tag} className={`ex-tag${checked ? " is-checked" : ""}`}>
-                  <input type="checkbox" className="ex-tag__input" checked={checked} onChange={(event) => toggle(tag, event.target.checked)} />
-                  <span className="ex-tag__mark" aria-hidden="true">
-                    {checked ? "✓" : "+"}
-                  </span>
-                  {t(`muscle.${tag}`)}
-                </label>
+                <ChipCheckbox key={tag} label={t(`muscle.${tag}`)} checked={checked} onChange={(event) => toggle(tag, event.target.checked)} />
               );
             })}
           </div>

@@ -45,7 +45,7 @@ Translucency shows that content continues under a layer that stays put; it is ne
 | Layer | Selector(s) | Background | Blur |
 | --- | --- | --- | --- |
 | Chrome | mobile top bar (`.ui-mobile-header`), bottom navigation (`.ui-bottom-nav`) | `--layer-chrome` (canvas at 85%) | `--blur-chrome` 16px |
-| Bar | phone submit bar (`.ui-submit-bar` below 1024px), live-session action bar (`.wk-actionbar`), app-wide unsent notice (`.ui-unsent`) | `--layer-bar` (high surface at 90%) | `--blur-bar` 12px |
+| Bar | phone submit bar (`.ui-submit-bar` below 1024px), live-session action bar (`.ui-action-bar`, `ActionBar`), app-wide unsent notice (`.ui-unsent`) | `--layer-bar` (high surface at 90%) | `--blur-bar` 12px |
 | Scrim | `.ui-dialog::backdrop` | `--layer-scrim` | `--blur-scrim` 4px |
 
 - Page title rows are not sticky: titles and their actions stay in the flow, and the mobile top bar is the chrome layer.

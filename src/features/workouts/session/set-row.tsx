@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
 import type { SetKind } from "@/shared/workouts";
 import { setVolume } from "@/shared/workouts";
-import { Button, ListItem, NumberField, SegmentedControl } from "@/ui";
+import { Button, Chip, ListItem, NumberField, SegmentedControl } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { CardioSetRow } from "./cardio-row";
@@ -200,16 +200,9 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
         <span className="wk-set__number" aria-hidden="true">
           {number}
         </span>
-        <button
-          type="button"
-          className="wk-kind"
-          aria-pressed={warmup}
-          aria-label={t("set.warmupToggle", { exercise: entryLabel, number })}
-          onClick={() => kind.setDraft(warmup ? "working" : "warmup")}
-        >
-          <span aria-hidden="true">{warmup ? "✓ " : ""}</span>
+        <Chip compact tone="state" pressed={warmup} aria-label={t("set.warmupToggle", { exercise: entryLabel, number })} onClick={() => kind.setDraft(warmup ? "working" : "warmup")}>
           {t("set.kinds.warmup")}
-        </button>
+        </Chip>
         <div className="wk-set__tools">
           <Button variant="ghost" className="wk-icon-button" aria-label={t("set.moveUp", { exercise: entryLabel, number })} disabled={index === 0 || moving} onClick={() => onMove(set.id, -1)}>
             <span aria-hidden="true">↑</span>
