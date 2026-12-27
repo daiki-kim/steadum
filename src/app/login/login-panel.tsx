@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/client/api";
 import { loadGoogleIdentityServices, type GoogleIdentityServices } from "@/client/google-identity";
 import { receivedNow, watchNonceExpiry } from "@/client/nonce-expiry";
+import { PolicyLinks } from "@/features/legal";
 import { Button } from "@/ui/button";
 import { Logo } from "@/ui/logo/logo";
 
@@ -265,6 +266,9 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
       ) : null}
 
       {comingSoon ? null : <p className="login-privacy">{t("privacy")}</p>}
+
+      {/* Readable before signing in, in every view of the card (spec 15, INV-4). */}
+      <PolicyLinks />
     </section>
   );
 }
