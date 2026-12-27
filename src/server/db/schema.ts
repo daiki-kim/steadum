@@ -3,6 +3,7 @@
 // Tables live in ./tables/<domain>.ts.
 import type { InferInsertModel, InferSelectModel } from "drizzle-orm";
 
+import { allowedAccounts, invites } from "./tables/access";
 import { bodyGoals, bodyRecords } from "./tables/body";
 import {
   customMenuItems,
@@ -24,6 +25,7 @@ import {
 
 export * from "./tables/enums";
 export {
+  allowedAccounts,
   authSessions,
   bodyGoals,
   bodyRecords,
@@ -34,6 +36,7 @@ export {
   foodServings,
   foods,
   idempotencyRecords,
+  invites,
   nutritionTargets,
   profiles,
   users,
@@ -55,6 +58,7 @@ export {
  */
 export const ownedTables = [
   authSessions,
+  allowedAccounts,
   profiles,
   idempotencyRecords,
   exercises,
@@ -88,9 +92,15 @@ export const exportExcludedTables: readonly { table: OwnedTable; reason: string 
     table: idempotencyRecords,
     reason: "Internal replay records of API responses for retried requests; they duplicate exported data and expire.",
   },
+  {
+    table: allowedAccounts,
+    reason: "Access control for sign-in (the allowlist entry); its address is the account's, already exported as account.email.",
+  },
 ];
 
 export type User = InferSelectModel<typeof users>;
+export type Invite = InferSelectModel<typeof invites>;
+export type AllowedAccount = InferSelectModel<typeof allowedAccounts>;
 export type NewUser = InferInsertModel<typeof users>;
 export type AuthSession = InferSelectModel<typeof authSessions>;
 export type NewAuthSession = InferInsertModel<typeof authSessions>;

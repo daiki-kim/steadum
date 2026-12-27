@@ -71,10 +71,19 @@ const API_WITHOUT_SESSION: readonly { file: string; methods: readonly string[] }
   { file: "api/v1/auth/dev-reauth/route.ts", methods: ["POST"] }, // 404 in production
   { file: "api/v1/auth/logout/route.ts", methods: ["POST"] },
   { file: "api/v1/auth/session/route.ts", methods: ["GET"] }, // says only that the caller has no session
+  // The invite link (INV-2): sets the invite cookie and redirects to /login; reads nothing.
+  { file: "api/v1/auth/invite/[token]/route.ts", methods: ["GET"] },
   // Public so a re-sent withdrawal still answers 200 after the account is gone; it checks the
   // session inside its transaction (401 without one: tests/integration/account).
   { file: "api/v1/account/deletion/route.ts", methods: ["POST"] },
 ];
+
+/**
+ * The admin API (spec 4.4, INV-2) refuses anyone but an admin with the plain
+ * 404 an unknown address gets, a session or not: stricter than 401, which
+ * would tell that the address exists.
+ */
+const ADMIN_PREFIX = "api/v1/admin/";
 
 /** Whether `method` of `file` is a listed data-free exception. */
 function isListed(file: string, method: string): boolean {
@@ -153,11 +162,30 @@ describe("no public, shared or ranking addresses (spec 15-1)", () => {
     expect(outside.map((r) => r.file)).toEqual([]);
   });
 
+  it("every handler of the admin API answers the not-found 404 without a session (INV-2)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const admin = api.filter((r) => r.file.startsWith(ADMIN_PREFIX));
+    const answered: string[] = [];
+    let checked = 0;
+    for (const r of admin) {
+      for (const [method, handler] of await handlersOf(r.file)) {
+        const response = await handler(anonymous(method, r.url), { params: Promise.resolve(paramsOf(r.url)) });
+        checked++;
+        const body = await response.text();
+        if (response.status !== 404 || body !== JSON.stringify({ error: { code: "not_found", message: "Resource not found." } })) answered.push(`${method} ${r.url} → ${response.status}`);
+      }
+    }
+    expect(answered).toEqual([]);
+    // Four route files, each exporting every method, so this is not vacuous.
+    expect(checked).toBe(4 * METHODS.length);
+  });
+
   it("every handler of every API route answers 401 without a session, but for the listed data-free routes", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const answered: string[] = [];
     let checked = 0;
     for (const r of api) {
+      if (r.file.startsWith(ADMIN_PREFIX)) continue;
       const handlers = await handlersOf(r.file);
       expect(handlers.length, r.file).toBeGreaterThan(0);
       for (const [method, handler] of handlers) {

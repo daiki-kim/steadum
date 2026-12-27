@@ -9,7 +9,8 @@ import { issueLoginNonce } from "@/server/auth/login-nonce";
 import { createRateLimiter } from "@/server/auth/rate-limit";
 import { loginRoute, logoutRoute, sessionRoute } from "@/server/auth/routes";
 import { closeAllDbClients } from "@/server/db/client";
-import { authSessions } from "@/server/db/schema";
+import { createSession } from "@/server/auth/session";
+import { authSessions, users } from "@/server/db/schema";
 import { defineRoute, ok } from "@/server/http";
 
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
@@ -30,6 +31,8 @@ const login = (claims: { sub: string; email: string }) =>
     body: { credential: signIdToken(key, googleClaims({ nonce: issueLoginNonce({ cookie: LOGIN_COOKIE }).nonce, ...claims })) },
     cookies: { steadum_login: LOGIN_COOKIE },
   });
+
+const LISTED = "allowed_accounts";
 
 const whoami = defineRoute({ auth: sessionAuth, handler: async ({ user }) => ok({ id: user.id }) });
 
@@ -76,6 +79,9 @@ describe("data minimisation (SEC-7)", () => {
     expect(await columnsOf("users")).toEqual(["created_at", "google_sub", "id"]);
     expect(await columnsOf("auth_sessions")).toEqual(["created_at", "email", "expires_at", "id", "owner_id", "reauthenticated_at", "token_hash"]);
     expect(await columnsOf("profiles")).not.toContain("display_name");
+    // INV-2: the allowlist keeps the address the admin sees with the date, nothing else; invites keep no account data.
+    expect(await columnsOf("allowed_accounts")).toEqual(["created_at", "email", "owner_id"]);
+    expect(await columnsOf("invites")).toEqual(["created_at", "email", "expires_at", "id", "revoked_at", "token_hash", "used_at", "used_by", "version"]);
   });
 
   it("writes the token's email on the session row, never on the user, and each session keeps the address it signed in with", async () => {
@@ -97,21 +103,25 @@ describe("data minimisation (SEC-7)", () => {
     // The settings screen reads the address of its own session.
     for (const [response, email] of [[one, first], [two, second]] as const) {
       const me = await callAuth(sessionRoute, "/api/v1/auth/session", { method: "GET", session: sessionTokenFrom(response.headers) });
-      expect(me.json).toEqual({ user: { id: user!.id, email } });
+      expect(me.json).toEqual({ user: { id: user!.id, email, isAdmin: true } });
     }
   });
 
-  it("checks the allow-list against the session's address on every request", async () => {
-    const sub = `sub-${randomUUID()}`;
+  it("checks access on every request: the session's address in the environment, or the account on the allowlist", async () => {
     const kept = uniqueTestEmail("kept");
     const dropped = uniqueTestEmail("dropped");
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", `${kept},${dropped}`);
-    const keptToken = sessionTokenFrom((await login({ sub, email: kept })).headers);
-    const droppedToken = sessionTokenFrom((await login({ sub, email: dropped })).headers);
+    // A sign-in through the login route records the account on the allowlist (the environment is its first registration).
+    const recorded = sessionTokenFrom((await login({ sub: `sub-${randomUUID()}`, email: dropped })).headers);
+    // A session written without that record (an account from before INV-2 that has not signed in since).
+    const [user] = await getTestDb().insert(users).values({ googleSub: `sub-${randomUUID()}` }).returning();
+    const unrecorded = (await getTestDb().transaction((tx) => createSession(tx, user!.id, dropped))).token;
+    const keptToken = sessionTokenFrom((await login({ sub: `sub-${randomUUID()}`, email: kept })).headers);
 
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", kept);
     expect((await callAuth(whoami, "/x", { method: "GET", session: keptToken })).status).toBe(200);
-    expect((await callAuth(whoami, "/x", { method: "GET", session: droppedToken })).status).toBe(401);
+    expect((await callAuth(whoami, "/x", { method: "GET", session: recorded })).status).toBe(200);
+    expect((await callAuth(whoami, "/x", { method: "GET", session: unrecorded })).status).toBe(401);
   });
 
   it("a sign-in by anyone deletes other users' expired sessions, so an expired session does not keep its address", async () => {
@@ -126,21 +136,27 @@ describe("data minimisation (SEC-7)", () => {
 
     expect((await login(b)).status).toBe(200);
     expect(await sessionsOf(userA!.id)).toEqual([]);
-    expect(await tablesContaining(a.email)).toEqual([]);
+    // Only the allowlist entry keeps it, until the account is withdrawn.
+    expect(await tablesContaining(a.email)).toEqual([LISTED]);
   });
 
-  it("stores the address only on the session, and signing out removes the last stored copy", async () => {
+  it("stores the address on the session and the allowlist only; signing out removes the session's copy, withdrawal the last one", async () => {
     const sub = `sub-${randomUUID()}`;
     const email = uniqueTestEmail("last-copy");
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", email);
     const res = await login({ sub, email });
     expect(res.status).toBe(200);
     // The detector finds the address where it is (it would pass vacuously otherwise).
-    expect(await tablesContaining(email)).toEqual(["auth_sessions"]);
+    expect(await tablesContaining(email)).toEqual([LISTED, "auth_sessions"]);
 
     const out = await callAuth(logoutRoute, "/api/v1/auth/logout", { session: sessionTokenFrom(res.headers) });
     expect(out.status).toBe(204);
+    // Spec 4.4: the admin sees the allowlist's addresses, so the entry stays while the account exists.
+    expect(await tablesContaining(email)).toEqual([LISTED]);
+    const user = await userBySub(sub);
+    expect(user).toBeDefined();
+
+    await getTestDb().delete(users).where(eq(users.id, user!.id));
     expect(await tablesContaining(email)).toEqual([]);
-    expect(await userBySub(sub)).toBeDefined();
   });
 });

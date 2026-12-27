@@ -48,5 +48,12 @@ export function createRateLimiter(options: { limit: number; windowMs: number; no
 /** Login: 10 rejected attempts per client address per 15 minutes. */
 export const loginLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000 });
 
+/**
+ * Invite redemption (INV-2): 5 sign-ins per client address per hour that carried
+ * an invite the server could not use. On top of the login limit; invite
+ * tokens carry 256 random bits, so this bounds noise rather than guessing.
+ */
+export const inviteLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
+
 /** Re-authentication: 5 rejected attempts per user per 15 minutes. */
 export const reauthLimiter = createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 });

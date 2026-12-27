@@ -96,7 +96,8 @@ describe("GET /api/v1/auth/session", () => {
     const { user, email, token } = await signedIn();
     const res = await callAuth(sessionRoute, "/api/v1/auth/session", { method: "GET", session: token });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ user: { id: user.id, email } });
+    // The environment's address is an admin's (spec 4.4); the invite tests cover `isAdmin: false`.
+    expect(res.json).toEqual({ user: { id: user.id, email, isAdmin: true } });
   });
 });
 

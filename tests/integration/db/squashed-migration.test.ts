@@ -73,6 +73,24 @@ async function schemaOf(url: string): Promise<string[]> {
   });
 }
 
+/** A migrations folder holding only the first `count` migrations of `source` (journal and SQL files). */
+function firstMigrations(source: string, count: number): { folder: string; remove: () => void } {
+  const folder = mkdtempSync(path.join(tmpdir(), "REL-2-migrations-"));
+  const journal = JSON.parse(readFileSync(path.join(source, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+  const entries = journal.entries.slice(0, count);
+  mkdirSync(path.join(folder, "meta"));
+  writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
+  for (const entry of entries) cpSync(path.join(source, `${entry.tag}.sql`), path.join(folder, `${entry.tag}.sql`));
+  return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
+}
+
+function journalTags(): string[] {
+  const journal = JSON.parse(readFileSync(path.join(migrationsFolder(), "meta/_journal.json"), "utf8")) as {
+    entries: { idx: number; tag: string }[];
+  };
+  return journal.entries.map((entry) => entry.tag);
+}
+
 async function journalOf(url: string): Promise<string[]> {
   return withClient(url, async (sql) => {
     const rows = await sql<{ hash: string }[]>`SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id`;
@@ -81,16 +99,21 @@ async function journalOf(url: string): Promise<string[]> {
 }
 
 describe("squashed migrations (REL-2)", () => {
-  it("db/migrations holds exactly one migration, 0000_init", () => {
-    const journal = JSON.parse(readFileSync(path.join(migrationsFolder(), "meta/_journal.json"), "utf8")) as {
-      entries: { idx: number; tag: string }[];
-    };
-    expect(journal.entries.map((entry) => entry.tag)).toEqual(["0000_init"]);
+  it("db/migrations starts with the squash, 0000_init; later migrations follow it", () => {
+    const tags = journalTags();
+    expect(tags[0]).toBe("0000_init");
+    // INV-2 added the first migration after the squash.
+    expect(tags).toContain("0001_invites");
   });
 
-  it("produce on an empty database exactly the schema of the old 0000–0003 chain", async () => {
+  it("produce with 0000_init on an empty database exactly the schema of the old 0000–0003 chain", async () => {
     const [squashed, chained] = await Promise.all([emptyDatabase(), emptyDatabase()]);
-    await runMigrations(squashed.url);
+    const squashOnly = firstMigrations(migrationsFolder(), 1);
+    try {
+      await runMigrations(squashed.url, squashOnly.folder);
+    } finally {
+      squashOnly.remove();
+    }
     await runMigrations(chained.url, PRE_SQUASH_MIGRATIONS);
 
     const expected = await schemaOf(chained.url);
@@ -142,12 +165,27 @@ describe("squashed migrations (REL-2)", () => {
     await expect(runMigrations(db.url)).rejects.toThrow(/squashed into 0000_init/);
   });
 
-  it("apply again to a database migrated with 0000_init as a no-op", async () => {
+  it("apply again to a fully migrated database as a no-op", async () => {
     const db = await emptyDatabase();
     await runMigrations(db.url);
     const journal = await journalOf(db.url);
     await runMigrations(db.url);
     expect(await journalOf(db.url)).toEqual(journal);
-    expect(journal).toHaveLength(1);
+    expect(journal).toHaveLength(journalTags().length);
+  });
+
+  it("bring a database migrated with 0000_init alone (production before INV-2) up to the full schema", async () => {
+    const [upgraded, fresh] = await Promise.all([emptyDatabase(), emptyDatabase()]);
+    const squashOnly = firstMigrations(migrationsFolder(), 1);
+    try {
+      await runMigrations(upgraded.url, squashOnly.folder);
+    } finally {
+      squashOnly.remove();
+    }
+    expect(await journalOf(upgraded.url)).toHaveLength(1);
+    await runMigrations(upgraded.url);
+    await runMigrations(fresh.url);
+    expect(await journalOf(upgraded.url)).toHaveLength(journalTags().length);
+    expect(await schemaOf(upgraded.url)).toEqual(await schemaOf(fresh.url));
   });
 });

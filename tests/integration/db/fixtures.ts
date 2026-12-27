@@ -2,6 +2,7 @@ import { expect } from "vitest";
 
 import type { Database } from "@/server/db/client";
 import {
+  allowedAccounts,
   authSessions,
   bodyGoals,
   bodyRecords,
@@ -138,6 +139,7 @@ export async function createUserWithEverything(db: Database) {
     expiresAt: new Date(Date.now() + 60_000),
     email,
   });
+  await db.insert(allowedAccounts).values({ ownerId, email });
   const exercise = await createExercise(db, ownerId);
   const [template] = await db.insert(workoutTemplates).values({ ownerId, name: "Push day" }).returning();
   await db.insert(workoutTemplateExercises).values({ ownerId, templateId: template!.id, exerciseId: exercise.id, position: 0 });

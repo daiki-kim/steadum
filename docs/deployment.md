@@ -48,7 +48,7 @@ Compose reads `/opt/steadum/.env`; the app container only receives the variables
 | `POSTGRES_PASSWORD` | Password of the Postgres superuser `steadum`. Keep it unchanged for an existing database volume |
 | `POSTGRES_APP_PASSWORD` | Password of `steadum_app`, the role the app server uses (see below) |
 | `SESSION_SECRET` | Key for the session cookies (see below) |
-| `STEADUM_ALLOWED_EMAILS` | Comma-separated Google account addresses allowed to sign in |
+| `STEADUM_ALLOWED_EMAILS` | Comma-separated Google account addresses of the admins. They can always sign in and issue invite links; other accounts sign in through an invite (the allowlist lives in the database) |
 | `GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in, read at runtime. Add `https://<your domain>` as an authorized JavaScript origin of that client |
 | `AWS_S3_BUCKET` | Backup bucket. Not passed to any container |
 | `STEADUM_IMAGE`, `RELEASE_SHA` | The digest-pinned image and its commit. `make release` rewrites them; do not edit them by hand |
@@ -310,4 +310,4 @@ The Caddyfile sends HSTS with `includeSubDomains`. Once the apex domain has been
 - **IPv4 only**: the instance is created with `ip_address_type = "ipv4"`, so nothing is reachable over IPv6. Publish only A records for the domain.
 - **sshd**: new hosts get `/etc/ssh/sshd_config.d/00-steadum.conf` from user-data, which disables password and keyboard-interactive authentication and root login.
 - **Pinned images**: base images are pinned by digest and do not pick up security fixes on their own. Refresh the pins regularly; `tests/unit/release/base-images.test.ts` checks that the pins and the Node.js version lines agree.
-- **Sign-in**: only the Google accounts in `STEADUM_ALLOWED_EMAILS` can sign in. The development login does not exist in production builds.
+- **Sign-in**: only the Google accounts in `STEADUM_ALLOWED_EMAILS` (the admins) and the accounts on the database allowlist, which joined through a single-use invite link, can sign in. Removing an address from `STEADUM_ALLOWED_EMAILS` takes away admin rights but not an account already on the allowlist. The development login does not exist in production builds.

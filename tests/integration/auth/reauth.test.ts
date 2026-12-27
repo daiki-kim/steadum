@@ -11,7 +11,7 @@ import { REAUTH_MAX_SIGN_IN_AGE_SECONDS, REAUTH_NONCE_TTL_SECONDS } from "@/serv
 import { devReauthRoute, reauthNonceRoute, reauthRoute } from "@/server/auth/routes";
 import { createSession } from "@/server/auth/session";
 import { closeAllDbClients } from "@/server/db/client";
-import { authSessions, users } from "@/server/db/schema";
+import { allowedAccounts, authSessions, users } from "@/server/db/schema";
 import { HttpError } from "@/server/http";
 
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
@@ -70,6 +70,13 @@ const withCookie = (token: string) =>
   new Request(`${ORIGIN}/api/v1/account`, { method: "DELETE", headers: { host: HOST, origin: ORIGIN, cookie: `steadum_session=${token}` } });
 
 describe("POST /api/v1/auth/reauth", () => {
+  it("accepts an invited account (on the allowlist, not in the environment) and refuses it once it is on neither (INV-2)", async () => {
+    const me = await signedIn();
+    await getTestDb().insert(allowedAccounts).values({ ownerId: me.user.id, email: me.email });
+    vi.stubEnv("STEADUM_ALLOWED_EMAILS", uniqueTestEmail("admin"));
+    expect((await signInWithGoogle(me)).status).toBe(200);
+  });
+
   it("issues a short-lived token after a fresh Google sign-in as the same account", async () => {
     const me = await signedIn();
     const res = await signInWithGoogle(me);

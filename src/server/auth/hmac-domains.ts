@@ -20,6 +20,8 @@ export const HMAC_DOMAINS = {
   reauthNonce: "reauth-nonce:",
   /** The login nonce for Google's sign-in, bound to the login cookie (login-nonce.ts). */
   loginNonce: "login-nonce:",
+  /** invites.token_hash, the stored form of an invite link's token (invite-token.ts). */
+  inviteToken: "invite:",
 } as const;
 
 export type HmacDomain = keyof typeof HMAC_DOMAINS;
