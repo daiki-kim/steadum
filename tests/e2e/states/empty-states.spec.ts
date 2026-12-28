@@ -105,6 +105,16 @@ function emptyStates(page: Page) {
             shadow: style.boxShadow,
           },
           inCard: node.closest(".ui-card") !== null,
+          // Every element between the empty state and its card (or the main area): none may draw a box either (AI-9).
+          wrappers: (() => {
+            const boxes: string[] = [];
+            for (let el = node.parentElement; el && !el.matches(".ui-card, #main"); el = el.parentElement) {
+              const s = getComputedStyle(el);
+              const bordered = [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].some((w) => w !== "0px");
+              if (bordered || s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none") boxes.push(el.className || el.tagName);
+            }
+            return boxes;
+          })(),
           headings: [...node.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((h) => h.textContent?.trim() ?? ""),
           firstIsHeading: /^H[1-6]$/.test(node.firstElementChild?.tagName ?? ""),
           actions: actions.map((a) => ({ text: a.textContent?.trim() ?? "", secondary: a.classList.contains("ui-button--secondary"), primary: a.classList.contains("ui-button--primary") })),
@@ -145,6 +155,7 @@ for (const width of [390, 1280]) {
           const title = state.headings[0]!;
           const where = `${name}: ${title}`;
           expect(state.box, where).toEqual({ border: "0px 0px 0px 0px", background: "rgba(0, 0, 0, 0)", image: "none", shadow: "none" });
+          expect(state.wrappers, where).toEqual([]);
           expect(state.firstIsHeading, where).toBe(true);
           expect(state.actions.length, where).toBeLessThanOrEqual(1);
           for (const action of state.actions) {
@@ -171,6 +182,40 @@ test.describe("empty screens say it once and offer only possible actions", () =>
     await expect(meals.getByRole("list", { name: "食事区分ごとの記録状態" })).toHaveCount(0);
     await expect(meals.getByText("未記録", { exact: true })).toHaveCount(0);
   });
+
+  for (const width of [390, 1280]) {
+    test(`an empty state sits as far under its card title as the sibling cards' content (16px), ${width}px`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(context);
+      const gapUnderTitle = async (card: ReturnType<Page["locator"]>, below: string) => {
+        const title = (await card.locator(":scope > .ui-card__title").boundingBox())!;
+        const next = (await card.locator(below).first().boundingBox())!;
+        return Math.round(next.y - (title.y + title.height));
+      };
+      await page.goto("/today");
+      await expect(page.getByTestId("body-goal-panel").locator(".ui-empty")).toBeVisible();
+      for (const id of ["today-meals", "today-workout", "today-body", "body-goal-panel"]) {
+        expect(await gapUnderTitle(page.getByTestId(id), ".ui-empty"), id).toBe(16);
+      }
+      await page.goto("/progress");
+      await expect(page.getByTestId("body-goal-panel").locator(".ui-empty")).toBeVisible();
+      expect(await gapUnderTitle(page.getByTestId("body-goal-panel"), ".ui-empty"), "progress goal").toBe(16);
+      // The cards' standing links sit in a footer row of their own, apart from the empty state's one next step.
+      for (const id of ["nutrition-trend", "exercise-progress-links"]) {
+        const footer = page.getByTestId(id).locator(":scope > .pg-links");
+        await expect(footer).toBeVisible();
+        expect(await footer.evaluate((el) => getComputedStyle(el).borderTopWidth), id).toBe("1px");
+        const empty = (await page.getByTestId(id).locator(".ui-empty").boundingBox())!;
+        const link = (await footer.getByRole("link").boundingBox())!;
+        // A line 16px under the empty state, the link 16px under the line.
+        expect(link.y - (empty.y + empty.height), id).toBeGreaterThanOrEqual(32);
+      }
+      await page.goto("/workouts");
+      const start = page.locator(".wk-day__start");
+      await expect(start.locator(".ui-empty")).toBeVisible();
+      expect(await gapUnderTitle(start, ":scope > .wk-subtitle"), "workouts start").toBe(16);
+    });
+  }
 
   test("Progress shows no filled button while every trend is empty", async ({ page, context }) => {
     await signIn(context);
@@ -200,5 +245,30 @@ test.describe("empty screens say it once and offer only possible actions", () =>
     await page.goto("/meals/menus");
     await expect(page.locator("#main .ui-empty").getByRole("heading", { name: "メニューはまだありません" })).toBeVisible();
     await expect(page.locator("#main").getByRole("button", { name: "メニューから追加" })).toHaveCount(0);
+  });
+
+  test("Menus offers no 「メニューから追加」 with archived menus only, shown or not; a live menu brings it back", async ({ page, context }) => {
+    await signIn(context);
+    const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
+    const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };
+    const rice = foods.items.find((food) => food.name === "ごはん(精白米)")!;
+    const created = await page.request.post("/api/v1/custom-menus", { headers: headers(), data: { name: "古い定番", items: [{ foodId: rice.id, quantity: 150 }] } });
+    expect(created.status()).toBe(201);
+    const menu = (await created.json()) as { id: string; version: number };
+    const archived = await page.request.patch(`/api/v1/custom-menus/${menu.id}`, { headers: headers(), data: { version: menu.version, archived: true } });
+    expect(archived.ok()).toBe(true);
+
+    await page.goto("/meals/menus");
+    const add = page.locator("#main").getByRole("button", { name: "メニューから追加", exact: true });
+    await expect(page.locator("#main .ui-empty").getByRole("heading", { name: "メニューはまだありません" })).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await page.getByLabel("アーカイブ済みも表示").check();
+    await expect(page.getByRole("list", { name: "メニュー一覧" }).getByText("古い定番")).toBeVisible();
+    await expect(add).toHaveCount(0);
+
+    const live = await page.request.post("/api/v1/custom-menus", { headers: headers(), data: { name: "朝の定番", items: [{ foodId: rice.id, quantity: 150 }] } });
+    expect(live.status()).toBe(201);
+    await page.reload();
+    await expect(add).toBeVisible();
   });
 });

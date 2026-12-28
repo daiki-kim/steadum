@@ -1280,6 +1280,9 @@ textarea {
   color: var(--color-text-muted);
   font-size: 0.9375rem;
   font-weight: var(--weight-medium);
+  /* Japanese breaks between phrases, so no line ends on one or two kana (320px). */
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 
 .ui-empty__description,

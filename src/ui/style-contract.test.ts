@@ -426,6 +426,36 @@ function boxedEmptyStates(list: { file: string; css: string }[]): string[] {
     .flatMap((rule) => [...rule.body.matchAll(boxProperty)].map((match) => `${rule.file}: ${rule.selector} ${match[1]}`));
 }
 
+/** The class names of elements that directly wrap an <EmptyState> in TSX sources (a feature box around it, AI-9). */
+function emptyStateWrappers(sources: Array<{ file: string; source: string }>): Set<string> {
+  const out = new Set<string>();
+  const pattern = /<[a-z][a-z0-9]*\b[^<>]*?\bclassName="([^"]+)"[^<>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<EmptyState\b/g;
+  for (const { source } of sources) for (const match of source.matchAll(pattern)) for (const name of match[1]!.split(/\s+/)) out.add(name);
+  return out;
+}
+
+/** Border, fill, shadow or outline declarations (not none/0/transparent) on rules whose subject carries one of `classes`. */
+function boxedWrappers(list: { file: string; css: string }[], classes: Set<string>): string[] {
+  const box = /(?:^|[;\s])((?:-[a-z]+-)?(?:border(?:-[a-z]+)*|background(?:-[a-z]+)*|box-shadow|outline(?:-[a-z]+)*))\s*:\s*([^;}]+)/g;
+  return rulesOf(list)
+    .filter((rule) =>
+      rule.selector.split(",").some((selector) => {
+        const subject = selector.trim().split(/[\s>+~]+/).pop() ?? "";
+        return [...classes].some((name) => new RegExp(`\\.${name}(?![\\w-])`).test(subject));
+      }),
+    )
+    .flatMap((rule) =>
+      [...rule.body.matchAll(box)]
+        .filter((match) => !/^(?:none|0|0px|transparent)$/.test(match[2]!.replace(/!important/, "").trim()))
+        .map((match) => `${rule.file}: ${rule.selector} ${match[1]}`),
+    );
+}
+
+const tsxSources = execFileSync("git", ["ls-files", "src/**/*.tsx"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter(Boolean)
+  .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+
 const accentNames = ["--color-primary", "--color-secondary", "--color-tertiary", "--color-error"];
 const surfaceNames = [...tokens.keys()].filter((name) => name === "--color-bg" || name.startsWith("--color-surface"));
 
@@ -813,6 +843,24 @@ describe("style contract", () => {
     expect(boxedEmptyStates(sheets)).toEqual([]);
     // The rule itself is in the shared sheet, so the sweep reads something.
     expect(rulesOf(one(componentsCss)).some((rule) => /\.ui-empty(?![\w-])/.test(rule.selector))).toBe(true);
+  });
+
+  it("draws no box around an empty state either: the elements wrapping one have no border, fill or shadow (FIX-27)", () => {
+    const wrappers = emptyStateWrappers(tsxSources);
+    // The day summary's no-target note wraps one, so the scan reads real wrappers.
+    expect(wrappers).toContain("ml-notarget");
+    expect(boxedWrappers(sheets, wrappers)).toEqual([]);
+  });
+
+  it("catches a feature box wrapped around an empty state (FIX-27)", () => {
+    const source = [{ file: "x.tsx", source: `<div className="x-note" role="note">\n  {/* why */}\n  <EmptyState title="t" />\n</div><section className="x-other"><p /></section>` }];
+    const wrappers = emptyStateWrappers(source);
+    expect([...wrappers]).toEqual(["x-note"]);
+    for (const css of [".x-note { background: var(--color-surface-high); }", ".a .x-note { border: 1px solid red; }", ".x-note:hover{box-shadow:0 0 0 1px red}", ".x-note { -webkit-box-shadow: 0 1px red; }"]) {
+      expect(boxedWrappers(one(css), wrappers).length, css).toBeGreaterThan(0);
+    }
+    // Spacing, a cleared box, a box on a child of it or on another class are fine.
+    expect(boxedWrappers(one(".x-note { margin-bottom: 16px; background: none; border: 0; } .x-note > p { border: 1px solid red; } .x-notes { background: red; }"), wrappers)).toEqual([]);
   });
 
   it("catches a box on an empty state: shared with another selector, nested, prefixed, or on its parts (FIX-27)", () => {

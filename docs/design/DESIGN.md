@@ -123,7 +123,7 @@ On-screen text is short (PO, 2026-11-29). Information the screen needs (values, 
 - No long inline lists: show a count, the first few items and "n more", chips or a table.
 - Actions are buttons, and primary navigation is a button-shaped link, never an underlined link in running text.
 - State messages use short fixed phrases (saved, could not save, retry, no data, known values only), with at most one sentence of reason.
-- An empty state is a heading and the button for the next action.
+- An empty state is an unboxed heading (part of the card it sits in, never a box in the card) and at most one outlined button for the next action. That button is never a copy of the screen's primary action, and never an action that cannot work yet. A line under the heading only where it changes what to do (a search hint, a narrower period).
 - Disclaimers are one small sentence; details go into a disclosure or Settings. Help text is never shown permanently (use `aria-describedby`, or show it on error).
 - Japanese and English carry the same amount of information, and accessible names include the visible text (WCAG 2.5.3).
 - The privacy policy and the terms (`/privacy`, `/terms`, INV-4) are documents, not screens: their points are longer than the 40-character note limit, but each is one sentence in its own list item under a short h2 (a section with one point is a plain paragraph), in one panel at most 720px wide, with no intro line under the title. Figures keep their units on the same line (a no-break space, as in 「約 5 週間」). They open without a session and are linked by a small "Terms and policies" nav of text links at the foot of the login card, at the end of Settings and at the end of each page.

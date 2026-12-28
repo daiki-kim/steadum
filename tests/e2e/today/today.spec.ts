@@ -666,9 +666,15 @@ test.describe("desktop (1280px)", () => {
       await page.goto("/today");
       await expect(goal(page)).toContainText("進行中の目標はありません");
       await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
-      // At 1280px the empty left column leaves room; at 1024px its unboxed empty states (FIX-27) may not, so the rule decides.
+      // At 1280px the empty left column leaves room. At 1024px its unboxed empty states (FIX-27) leave less than half
+      // the goal's height, so it spans both columns, by the rule.
       if (width === 1280) await expectInRightColumn();
-      else await expectPlacedByRoom();
+      else {
+        const { panel, maps } = await layout();
+        expect(panel.x).toBeCloseTo(maps.x, 0);
+        expect(panel.width).toBeCloseTo(maps.width, 0);
+        await expectPlacedByRoom();
+      }
 
       // An active goal (tall) on a day whose left cards are still the tall empty states.
       await putBody(page, await ownerToday(page), { weightKg: 72, bodyFatPercent: 20, version: null });
