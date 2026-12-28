@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
+import { useDurationText } from "@/features/workouts/history";
 import { dayNavigation } from "@/shared/time";
 import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, FrameNotices, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
@@ -25,6 +26,7 @@ function SessionRow({ session }: { session: WorkoutSession }) {
   const stats = sessionStats(session);
   const counts = useRecordCounts();
   const cardioTime = useCardioTimeText();
+  const duration = useDurationText();
   const name = session.name || ts("untitled");
   return (
     <ListRow
@@ -33,7 +35,11 @@ function SessionRow({ session }: { session: WorkoutSession }) {
       aside={session.status === "active" ? t("resume") : t("open")}
       asideAction
       meta={[
-        `${format.dateTime(new Date(session.startedAt), { timeStyle: "short" })}${session.durationSeconds !== null ? ` · ${ts("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })}` : ""}`,
+        // The start time, then the duration as history writes it (FIX-29), each kept whole.
+        <MetaParts
+          key="time"
+          parts={[format.dateTime(new Date(session.startedAt), { timeStyle: "short" }), session.durationSeconds !== null ? duration(session.durationSeconds) : null]}
+        />,
         // The counts, volume, reps and labelled cardio time; the line breaks only between them (WK-5).
         <MetaParts
           key="stats"

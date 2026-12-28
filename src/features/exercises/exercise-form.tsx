@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, type FormEvent } from "react";
+import { useEffect, useId, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { EQUIPMENT, EXERCISE_CATEGORIES, RECORD_MODES, type MuscleTag, type RecordMode } from "@/shared/exercises";
@@ -126,17 +126,6 @@ export function ExerciseForm(props: ExerciseFormProps) {
   const set = (changes: Partial<ExerciseDraft>) => field.setDraft({ ...draft, ...changes });
   const inUse = exercise?.inUse ?? false;
   const recordMode: RecordMode = inUse && exercise ? exercise.recordMode : draft.recordMode;
-  // The record-mode options scroll sideways when narrow (exercises.css): keep the checked one fully in view,
-  // also when the category picked it. Only the track scrolls, never the page.
-  const recordModesRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const checked = recordModesRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
-    const track = checked?.parentElement;
-    if (!checked || !track) return;
-    const left = checked.offsetLeft - track.offsetLeft;
-    if (left < track.scrollLeft) track.scrollLeft = left;
-    else if (left + checked.offsetWidth > track.scrollLeft + track.clientWidth) track.scrollLeft = left + checked.offsetWidth - track.clientWidth;
-  }, [recordMode]);
   const side = inUse && exercise ? (String(exercise.sideMultiplier) as "1" | "2") : draft.sideMultiplier;
 
   // The API refused a record-mode or side-multiplier change: the exercise was
@@ -177,6 +166,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
     event.preventDefault();
     field.submit();
   };
+  const validating = field.state === "validationError";
 
   const summary = (value: ExerciseDraft) =>
     t("form.summary", {
@@ -215,7 +205,7 @@ export function ExerciseForm(props: ExerciseFormProps) {
             {t("form.inUseBody")}
           </Notice>
         ) : null}
-        <div ref={recordModesRef}>
+        <div>
           <SegmentedControl
             className="ex-record-modes"
             label={t("form.recordMode")}
@@ -254,17 +244,22 @@ export function ExerciseForm(props: ExerciseFormProps) {
         />
       ) : null}
 
-      {/* The full state (reason, retry, discard) and form-wide errors stay in the form's flow. */}
+      {/* The full state (reason, retry, discard) and form-wide errors stay in the form's flow. The form-level
+          validation state alone is drawn in the submit bar, once, with its "!" (FIX-29: it was shown twice);
+          this live region still announces it, out of sight meanwhile. */}
       <div className="ex-form__feedback">
-        <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
+        <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} className={validating ? "sr-only" : undefined} />
         {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
       </div>
       {/* Sticky on a phone: only the button and a one-line state (the announced one is above),
           so the bar stays short and never hides the control that has focus (WCAG 2.4.11). */}
-      <FormSubmitBar state={field.state}>
+      <FormSubmitBar state={validating ? "idle" : field.state}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {exercise ? t("form.save") : t("form.create")}
         </Button>
+        <div className="ex-form__bar-status" aria-hidden="true">
+          {validating ? <SaveStatus state="validationError" label={label} /> : null}
+        </div>
       </FormSubmitBar>
     </form>
   );
