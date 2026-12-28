@@ -213,6 +213,8 @@
   font-family: var(--font-display-stack);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
+  /* Figures that change as sets are recorded keep their width (FIX-26: the page sets no tabular figures). */
+  font-variant-numeric: tabular-nums;
 }
 
 .wk-info {

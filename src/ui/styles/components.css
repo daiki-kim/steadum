@@ -530,6 +530,7 @@ textarea {
   filter: brightness(1.06);
 }
 
+/* Press darkens the accent towards the page colour, a token, so no sheet but tokens.css writes a colour (FIX-26). */
 .ui-button--primary:active:not(:disabled) {
   filter: none;
   background: color-mix(in srgb, var(--color-accent) 88%, var(--color-bg));
@@ -1016,6 +1017,8 @@ textarea {
   min-width: 0;
   padding: 14px 16px;
   border-radius: var(--radius-card);
+  /* A row stretched to its neighbour's height in a two-column list keeps its lines together at the top (FIX-26). */
+  align-content: start;
   background: var(--color-surface);
   color: var(--color-text);
   transition: background-color var(--motion-fast) var(--ease-standard), opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
@@ -1065,7 +1068,7 @@ textarea {
 }
 
 /* In a dialog or sheet (itself on the surface) a row steps up once more, so it still reads as a row (FIX-26);
-   hover and press take the highest surface. */
+   hover takes the highest surface and press lightens it once more (below). */
 .ui-dialog .ui-list-row {
   background: var(--color-surface-high);
 }
@@ -1084,6 +1087,12 @@ textarea {
 .ui-list-row__target:not(.ui-list-row__target--alone):active {
   background: var(--color-surface-highest);
   transition-duration: var(--motion-press);
+}
+
+/* In a dialog hover already takes the highest surface: press mixes in a little of the text colour (FIX-26). */
+.ui-dialog .ui-list-row:has(> .ui-list-row__target--alone:active),
+.ui-dialog .ui-list-row__target:not(.ui-list-row__target--alone):active {
+  background: color-mix(in srgb, var(--color-surface-highest) 92%, var(--color-text));
 }
 
 .ui-list-row__main {

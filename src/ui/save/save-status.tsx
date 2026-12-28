@@ -71,10 +71,13 @@ export function SaveStatus({ state, label, reason, onRetry, onDiscard, message, 
       {state === "idle" ? null : (
         // Keyed by state: each state's glyph and text are new elements, so their fade runs again.
         <Fragment key={state}>
-          <span className="ui-save-status__glyph" aria-hidden="true">
-            {GLYPHS[state]}
+          {/* The mark and its phrase stay on one line together; only the reason and the action wrap (FIX-26). */}
+          <span className="ui-save-status__line">
+            <span className="ui-save-status__glyph" aria-hidden="true">
+              {GLYPHS[state]}
+            </span>
+            <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
           </span>
-          <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
           {/* A save waiting for the connection: its fixed phrase (no connection, input kept) and Retry say it all (FIX-26);
               an action in its own words still says why it failed. */}
           {detail !== undefined ? (

@@ -449,6 +449,26 @@ describe("style contract", () => {
     for (const selector of ["table", "\\.ui-field__input--number", "\\.ui-list-row__aside"]) expect(componentsCss, selector).toMatch(rule(selector));
   });
 
+  // Feature figures that change in place or line up in a grid relied on the old page-wide setting; each sets its own.
+  it("keeps tabular figures on the feature figures that update or line up (FIX-26)", () => {
+    const rule = (selector: string) => new RegExp(`(?:^|[},])\\s*${selector}\\s*\\{[^}]*font-variant-numeric:\\s*tabular-nums`);
+    const figures: [file: string, selector: string][] = [
+      ["src/features/workouts/session/session.css", "\\.wk-summary dd"],
+      ["src/features/menus/menus.css", "\\.mn-totals__value"],
+      ["src/features/foods/foods.css", "\\.fd-nutrients__item dd"],
+      ["src/features/meals/meals.css", "\\.ml-total"],
+      ["src/features/goals/goals.css", "\\.goal-figure dd"],
+      ["src/features/body/body.css", "\\.body-values"],
+    ];
+    for (const [file, selector] of figures) {
+      const sheet = sheets.find((candidate) => candidate.file === file);
+      expect(sheet, file).toBeDefined();
+      expect(sheet!.css, `${file} ${selector}`).toMatch(rule(selector));
+    }
+    // The detector's positive case: the same rule without the setting is caught.
+    expect(".wk-summary dd { margin: 0; }").not.toMatch(rule("\\.wk-summary dd"));
+  });
+
   it("has no glow, glass or decorative gradient", () => {
     expect(tokensCss).not.toMatch(/--glow|--glass/);
     for (const { file, css } of sheets) expect(css, file).not.toMatch(/--glow|--glass|radial-gradient/);

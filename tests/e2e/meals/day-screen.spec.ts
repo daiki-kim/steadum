@@ -188,7 +188,7 @@ test.describe("adding", () => {
     await context.setOffline(true);
     await dialog.getByRole("button", { name: "夕食に記録する" }).click();
     await expect(dialog.getByRole("status").last()).toContainText("通信できず保存できませんでした");
-    await expect(dialog).toContainText("同じ内容でもう一度「記録する」を押すと再送します(2 件にはなりません)。");
+    await expect(dialog).toContainText("同じ内容でもう一度「記録する」を押すと再試行します(2 件にはなりません)。");
     // The same input again: the failed add is resent, not queued a second time.
     await dialog.getByRole("button", { name: "夕食に記録する" }).click();
     await expect(dialog.getByRole("status").last()).toContainText("通信できず保存できませんでした");

@@ -98,6 +98,19 @@ test.describe("figures (FIX-26)", () => {
       const table = page.locator("table").first();
       await expect(table).toBeAttached();
       expect(await numericOf(table.locator("td").first())).toBe("tabular-nums");
+
+      // A session's summary (it changes as sets are recorded) and a menu's totals.
+      const session = await sessionWithSet(page);
+      await page.goto(`/workouts/sessions/${session.id}`);
+      const summary = page.locator(".wk-summary dd").first();
+      await expect(summary).toBeVisible();
+      expect(await numericOf(summary)).toBe("tabular-nums");
+      const granola = await post<{ id: string }>(page, "/api/v1/foods", { name: `Granola ${randomUUID().slice(0, 4)}`, baseUnit: "g", calories: 400, proteinG: 10, fatG: 8, carbG: 70 });
+      await post(page, "/api/v1/custom-menus", { name: "Breakfast set", items: [{ foodId: granola.id, quantity: 50 }] });
+      await page.goto("/meals/menus");
+      const menuTotal = page.locator(".mn-totals__value:not(.mn-nodata)").first();
+      await expect(menuTotal).toBeVisible();
+      expect(await numericOf(menuTotal)).toBe("tabular-nums");
     });
   }
 });
@@ -190,6 +203,8 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
         rowHeights: [short.getBoundingClientRect().height, long.getBoundingClientRect().height],
         badge: short.querySelector(".ui-badge")!.getBoundingClientRect().height,
         badgeBeside: long.querySelector(".ui-badge")!.getBoundingClientRect().height,
+        // How far the meta line sits below the title, in the stretched row and in a row of its own height.
+        titleToMeta: [short, byName("うどん(ゆで)")].map((row) => row.querySelector(".ui-list-row__meta")!.getBoundingClientRect().top - row.querySelector(".ui-list-row__title")!.getBoundingClientRect().bottom),
       };
     });
     expect(layout.columns).toBe(2);
@@ -198,6 +213,29 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
     expect(layout.rowHeights[0]).toBeCloseTo(layout.rowHeights[1]!, 0);
     expect(layout.badge).toBeLessThan(26);
     expect(layout.badge).toBeCloseTo(layout.badgeBeside, 0);
+    // The stretched row keeps its lines together at the top instead of spreading them (align-content: start).
+    expect(layout.titleToMeta[0]).toBeCloseTo(layout.titleToMeta[1]!, 0);
+  });
+
+  test("ja 390px: a sheet row lights up on hover and steps once more on press", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signUp(context, { locale: "ja", introSkipped: true });
+    const dialog = await openAddSheet(page, "ja");
+    const row = dialog.locator(".ui-list-row").nth(1);
+    await expect(row).toBeVisible();
+    const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const rest = await background(row);
+    // The sheet slides in: hover once it has settled, then wait for the colour's transition.
+    await expect.poll(async () => (await row.boundingBox())!.y).toBe((await row.boundingBox())!.y);
+    const box = (await row.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 20);
+    await expect.poll(async () => background(row)).toBe("rgb(35, 38, 42)");
+    expect(rest).toBe("rgb(29, 32, 36)");
+    await page.mouse.down();
+    await expect.poll(async () => background(row)).not.toBe("rgb(35, 38, 42)");
+    const pressed = await background(row);
+    expect([rest, "rgb(35, 38, 42)"]).not.toContain(pressed);
+    await page.mouse.up();
   });
 
   test("1280px: a list of one row keeps the row at a column's width (the second column stays)", async ({ page, context }) => {
@@ -358,9 +396,9 @@ test.describe("a save waiting for the connection (FIX-26)", () => {
     en: { weight: "Barbell Bench Press set 1 Weight", row: "Barbell Bench Press set 1", retry: "Retry", retryAll: "Retry all", body: "Your input is kept and retried once you're back online.", phrase: "Couldn't save — no connection (your input is kept)", region: /1 unsent change/, other: "resen" },
   } as const;
 
-  for (const locale of ["ja", "en"] as const) {
-    test(`${locale} 390px: the failed set shows "!", one fixed phrase and Retry; the unsent notice says the same verb`, async ({ page, context }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
+  for (const [locale, width] of [["ja", 320], ["ja", 390], ["en", 320], ["en", 390]] as const) {
+    test(`${locale} ${width}px: the failed set shows "!", one fixed phrase and Retry; the unsent notice says the same verb`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
       await signUp(context, { locale, introSkipped: true });
       await page.goto("/workouts");
       const session = await sessionWithSet(page);
@@ -378,6 +416,16 @@ test.describe("a save waiting for the connection (FIX-26)", () => {
       await expect(status.locator(".ui-save-status__glyph")).toHaveText("!");
       await expect(status).toHaveText(`!${W[locale].phrase}${W[locale].retry}`);
       await expect(status.locator(".ui-save-status__reason")).toHaveCount(0);
+      // The mark sits beside the first line of its phrase, never on a line of its own.
+      const mark = await status.evaluate((element) => {
+        const glyph = element.querySelector(".ui-save-status__glyph")!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element.querySelector(".ui-save-status__text")!);
+        const first = range.getClientRects()[0]!;
+        return { glyphRight: glyph.right, glyphMid: glyph.top + glyph.height / 2, textLeft: first.left, textMid: first.top + first.height / 2 };
+      });
+      expect(mark.glyphRight).toBeLessThanOrEqual(mark.textLeft);
+      expect(Math.abs(mark.glyphMid - mark.textMid)).toBeLessThan(4);
 
       const notice = page.getByRole("region", { name: W[locale].region });
       await expect(notice).toBeVisible();
@@ -385,6 +433,17 @@ test.describe("a save waiting for the connection (FIX-26)", () => {
       await expect(notice.locator(".ui-unsent__body")).toHaveText(W[locale].body);
       await expect(notice.getByRole("button", { name: W[locale].retryAll })).toBeVisible();
       expect((await notice.innerText()).toLowerCase()).not.toContain(W[locale].other);
+      // Pinned under the header, the 8px gap above the notice is the page colour, not the screen scrolling under it.
+      await page.mouse.wheel(0, 600);
+      await expect.poll(async () => notice.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(80);
+      const gap = await notice.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const before = getComputedStyle(element, "::before");
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top - 4);
+        return { background: before.backgroundColor, page: getComputedStyle(document.body).backgroundColor, hit: hit === element || hit?.closest("header") !== null };
+      });
+      expect(gap.background).toBe(gap.page);
+      expect(gap.hit).toBe(true);
       expect((await row.innerText()).toLowerCase()).not.toContain(W[locale].other);
       await context.setOffline(false);
     });

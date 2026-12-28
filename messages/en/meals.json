@@ -57,7 +57,7 @@
     "createFood": "Create a food",
     "discard": "Discard",
     "date": "Logging to: {date}",
-    "retryHint": "Press “Log” again with the same input to resend (not logged twice)."
+    "retryHint": "Press “Log” again with the same input to retry (not logged twice)."
   },
   "edit": {
     "title": "Correct entry",

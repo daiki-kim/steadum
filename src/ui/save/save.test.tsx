@@ -229,10 +229,12 @@ describe("UnsentChanges", () => {
 
 describe("save copy (FIX-26)", () => {
   // The field's button, the notice's button and the notice's promise all say the same verb.
-  it("speaks of sending a change again with one verb: 再試行 / retry, never 再送 / resend", () => {
+  it("speaks of sending a change again with one verb: 再試行 / retry, never 再送 / resend, in every catalog", () => {
     const words = (value: unknown): string[] => (typeof value === "string" ? [value] : Object.values(value as object).flatMap(words));
-    expect(words(ja.save).filter((text) => text.includes("再送"))).toEqual([]);
-    expect(words(en.save).filter((text) => /resen[dt]/i.test(text))).toEqual([]);
+    // Every namespace: the session's finish block and the meal log's hint sit next to the rows' Retry.
+    expect(words(ja).length).toBeGreaterThan(words(ja.save).length);
+    expect(words(ja).filter((text) => text.includes("再送"))).toEqual([]);
+    expect(words(en).filter((text) => /resen[dt]/i.test(text))).toEqual([]);
     expect([ja.save.retry, ja.save.unsent.retryAll, ja.save.retryStale, ja.save.unsent.autoResend].every((text) => text.includes("再試行"))).toBe(true);
     expect([en.save.retry, en.save.unsent.retryAll, en.save.retryStale, en.save.unsent.autoResend].every((text) => /retr(y|ied)/i.test(text))).toBe(true);
     // The named retry buttons hold their visible text verbatim (WCAG 2.5.3).

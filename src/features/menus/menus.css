@@ -51,6 +51,8 @@
   font-family: var(--font-display-stack);
   font-weight: var(--weight-strong);
   overflow-wrap: anywhere;
+  /* Totals that follow the amounts as they are typed keep their width (FIX-26: the page sets no tabular figures). */
+  font-variant-numeric: tabular-nums;
 }
 
 .mn-totals__unit {
