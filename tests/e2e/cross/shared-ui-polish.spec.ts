@@ -226,7 +226,7 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
     const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
     const rest = await background(row);
     // The sheet slides in: hover once it has settled, then wait for the colour's transition.
-    await expect.poll(async () => (await row.boundingBox())!.y).toBe((await row.boundingBox())!.y);
+    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const box = (await row.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + 20);
     await expect.poll(async () => background(row)).toBe("rgb(35, 38, 42)");
