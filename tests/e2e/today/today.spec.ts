@@ -200,7 +200,7 @@ test.describe("spec 5.1 contents", () => {
     await expect(page).toHaveURL(new RegExp(`${sessionUrl}$`));
   });
 
-  test("starts from a template; a session started elsewhere meanwhile makes the start ask to resume or discard", async ({ page, context }) => {
+  test("starts from a template; with a session in progress the start asks to resume or discard", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/today");
     const catalog = (await (await page.request.get("/api/v1/exercises?category=chest")).json()) as { items: { id: string }[] };
@@ -692,8 +692,16 @@ test.describe("desktop (1280px)", () => {
       expect(panel.width).toBeCloseTo(maps.width, 0);
       expect(panel.y).toBeGreaterThan(Math.max(main.y + main.height, side.y + side.height));
       expect(maps.y).toBeGreaterThan(panel.y + panel.height);
-      // Under the right column it would have hung more than half its height below the left column.
-      expect(main.y + main.height - (side.y + side.height)).toBeLessThan(panel.height / 2);
+      // Under the right column it would have hung more than half its height below the left column: the room the
+      // right column leaves (less the groups' 8px margin) is under half the goal's height there (useWideGoal).
+      const narrow = await page.locator(".td-grid").evaluate((grid) => {
+        grid.classList.remove("td-grid--wide-goal");
+        const height = grid.querySelector(".td-goal")!.getBoundingClientRect().height;
+        grid.classList.add("td-grid--wide-goal");
+        return height;
+      });
+      expect(narrow).toBeGreaterThan(panel.height);
+      expect(main.y + main.height - (side.y + side.height) - 8).toBeLessThan(narrow / 2);
     });
   }
 
