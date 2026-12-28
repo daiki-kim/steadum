@@ -127,7 +127,6 @@
       "count": "{count} 件",
       "listLabel": "種目一覧",
       "noMatchTitle": "条件に合う種目はありません",
-      "noMatchBody": "検索語や絞り込みを変えてください",
       "clearFilters": "絞り込みを解除",
       "filtersLabel": "種目の検索と絞り込み",
       "filtersToggle": "絞り込み",

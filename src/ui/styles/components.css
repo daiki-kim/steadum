@@ -1245,7 +1245,20 @@ textarea {
 }
 
 /* Read-surface states */
-.ui-empty,
+/* An empty state is unboxed (FIX-27): a heading and at most one action, part of the card it sits in. */
+.ui-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+
+/* A label that carries the user's text (a search to create) wraps inside the card at any width. */
+.ui-empty__action .ui-button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .ui-unavailable {
   display: grid;
   justify-items: start;
@@ -1256,10 +1269,17 @@ textarea {
   background: var(--color-surface-low);
 }
 
-.ui-empty__title,
 .ui-unavailable__title {
   margin: 0;
   font-size: 1rem;
+}
+
+/* Quieter than the card title it sits under: a state, not a second title (FIX-27). */
+.ui-empty__title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-medium);
 }
 
 .ui-empty__description,

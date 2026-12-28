@@ -57,6 +57,7 @@
     "hasMore": "Showing the first {count} only (narrow the search)",
     "noMatchTitle": "No foods match",
     "clearFilters": "Clear search",
+    "createNamed": "Create “{name}”",
     "select": "Choose {name}",
     "summary": "{per} {calories} kcal"
   },

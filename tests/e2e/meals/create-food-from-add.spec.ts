@@ -82,7 +82,7 @@ test.describe("creating a food from the add dialog", () => {
     await signIn(context);
     await page.goto("/meals/foods?q=%E6%89%8B%E4%BD%9C%E3%82%8A%E3%83%97%E3%83%AA%E3%83%B3");
     await expect(page.getByRole("heading", { name: "条件に合う食品はありません" })).toBeVisible();
-    await page.getByRole("main").getByRole("link", { name: "食品を作成" }).last().click();
+    await page.locator("#main .ui-empty").getByRole("link", { name: "「手作りプリン」を作成" }).click();
     await expect(newFoodForm(page).getByLabel("名称")).toHaveValue("手作りプリン");
     await expect(page.getByRole("link", { name: "食品カタログへ戻る" })).toBeVisible();
     await fillRequired(page);

@@ -171,6 +171,11 @@
   margin: 0 0 16px;
 }
 
+/* The empty state sits where the values would, as far above the form. */
+.td-body > .ui-empty {
+  margin-bottom: 16px;
+}
+
 .td-body__values dt {
   color: var(--color-text-muted);
   font-size: 0.875rem;

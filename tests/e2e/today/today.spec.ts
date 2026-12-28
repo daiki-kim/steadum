@@ -160,7 +160,8 @@ test.describe("spec 5.1 contents", () => {
     await expect(page.getByRole("heading", { level: 1, name: "今日" })).toBeVisible();
 
     await expect(meals(page).getByRole("heading", { name: "今日の食事はまだ記録されていません" })).toBeVisible();
-    for (const meal of ["breakfast", "lunch", "dinner", "snack"]) await expect(mealStatus(page, meal)).toContainText("未記録");
+    // Said once (FIX-27): no four 「未記録」 tiles under the heading.
+    await expect(meals(page).getByRole("list", { name: "食事区分ごとの記録状態" })).toHaveCount(0);
     await expect(meals(page).getByRole("link", { name: "食事画面を開く" })).toHaveAttribute("href", `/meals/${await ownerToday(page)}`);
     await expect(actions(page).getByRole("link", { name: "食事を記録" })).toHaveAttribute("href", "/meals");
     await expect(meals(page).getByRole("button", { name: "メニューから追加" })).toBeVisible();
@@ -285,7 +286,7 @@ test.describe("unavailable reads", () => {
     await page.unrouteAll();
     await mealsAlert.getByRole("button", { name: "再試行" }).click();
     // One read behind both: the meals and the nutrition card recover together.
-    await expect(mealStatus(page, "breakfast")).toContainText("未記録");
+    await expect(meals(page).getByRole("heading", { name: "今日の食事はまだ記録されていません" })).toBeVisible();
     await expect(nutrition(page)).toBeVisible();
     await expect(nutritionAlert).toHaveCount(0);
     await workoutAlert.getByRole("button", { name: "再試行" }).click();
@@ -380,7 +381,8 @@ test.describe("across midnight (page.clock, a day other than the run's)", () => 
     await expect(mealStatus(page, "breakfast")).toContainText("記録済み 1 品");
     await page.clock.fastForward(90_000);
     await expect(headerDate(page)).toHaveAttribute("datetime", addDays(day, 1));
-    await expect(mealStatus(page, "breakfast")).toContainText("未記録");
+    await expect(meals(page).getByRole("heading", { name: "今日の食事はまだ記録されていません" })).toBeVisible();
+    await expect(mealStatus(page, "breakfast")).toHaveCount(0);
   });
 
   test("an open menu dialog keeps the day (and its 記録先) until it is closed", async ({ page, context }) => {
@@ -664,7 +666,9 @@ test.describe("desktop (1280px)", () => {
       await page.goto("/today");
       await expect(goal(page)).toContainText("進行中の目標はありません");
       await expect(page.getByRole("heading", { name: "ワークアウトの継続" })).toBeVisible();
-      await expectInRightColumn();
+      // At 1280px the empty left column leaves room; at 1024px its unboxed empty states (FIX-27) may not, so the rule decides.
+      if (width === 1280) await expectInRightColumn();
+      else await expectPlacedByRoom();
 
       // An active goal (tall) on a day whose left cards are still the tall empty states.
       await putBody(page, await ownerToday(page), { weightKg: 72, bodyFatPercent: 20, version: null });
@@ -851,7 +855,9 @@ for (const width of [390, 1280]) {
       const today = await ownerToday(page);
       const empty = meals(page).locator(".ui-empty");
       await expect(empty.getByRole("heading", { name: "今日の食事はまだ記録されていません" })).toBeVisible();
-      await expectEvenGaps(page, [title(page), empty, statusList(page), buttons(page)]);
+      // Nothing logged says so once: the heading, no four "not logged" tiles under it (FIX-27).
+      await expect(statusList(page)).toHaveCount(0);
+      await expectEvenGaps(page, [title(page), empty, buttons(page)]);
 
       await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
       const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };

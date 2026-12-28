@@ -70,13 +70,6 @@
   letter-spacing: 0.02em;
 }
 
-.ex-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
 .ex-form__pair {
   display: grid;
   gap: 20px;

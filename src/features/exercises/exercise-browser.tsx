@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { EQUIPMENT, EXERCISE_CATEGORIES, type Equipment, type ExerciseCategory } from "@/shared/exercises";
-import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, SelectField, TextField, Unavailable, type BadgeTone } from "@/ui";
+import { Badge, Button, Checkbox, EmptyState, List, ListRow, Loading, SegmentedControl, SelectField, TextField, Unavailable, type BadgeTone, type EmptyStateAction } from "@/ui";
 
 import { filterExercises, hasFilters, hasNonLatinLetters, NO_FILTERS, type Exercise, type ExerciseFilters } from "./model";
 import { useExerciseCatalog } from "./queries";
@@ -23,8 +23,12 @@ export type ExerciseBrowserProps = {
   /** Exercises already in the caller's session or template: badged "Added", or left out with `hideAdded`. */
   addedIds?: readonly string[];
   hideAdded?: boolean;
-  /** The next step offered when nothing matches (e.g. a link to create an exercise). */
-  emptyAction?: ReactNode;
+  /**
+   * The next step offered when nothing matches and no category or equipment
+   * filter narrows the list (e.g. a link to create an exercise, in a picker).
+   * Leave it out where the screen's primary already creates one (FIX-27).
+   */
+  emptyAction?: EmptyStateAction;
   /** Level of the list's own heading, under the screen's or dialog's title. */
   headingLevel?: 2 | 3;
 };
@@ -155,6 +159,10 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
     content = <Unavailable onRetry={() => void catalog.refetch()} />;
   } else {
     const matches = filterExercises(catalog.data, effective).filter((exercise) => !(hideAdded && added.has(exercise.id)));
+    // One next step (FIX-27): a filter hidden in the panel is the likely cause, so clearing comes first; then the caller's step.
+    const clear: EmptyStateAction = { label: t("browser.clearFilters"), onClick: () => onFiltersChange({ ...NO_FILTERS, archived: filters.archived }) };
+    const narrowed = filters.category !== null || filters.equipment !== null;
+    const noMatchAction = narrowed ? clear : (emptyAction ?? (hasFilters(filters) ? clear : undefined));
     content = (
       <>
         <ResultCount count={matches.length} />
@@ -162,17 +170,8 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
           <EmptyState
             headingLevel={3}
             title={t("browser.noMatchTitle")}
-            description={hasNonLatinLetters(filters.query) ? tSearch("nonLatinNoMatch") : t("browser.noMatchBody")}
-            action={
-              <div className="ex-actions">
-                {hasFilters(filters) ? (
-                  <Button variant="secondary" onClick={() => onFiltersChange({ ...NO_FILTERS, archived: filters.archived })}>
-                    {t("browser.clearFilters")}
-                  </Button>
-                ) : null}
-                {emptyAction}
-              </div>
-            }
+            description={hasNonLatinLetters(filters.query) ? tSearch("nonLatinNoMatch") : undefined}
+            action={noMatchAction}
           />
         ) : (
           <List columns={2} aria-labelledby={listHeadingId}>
@@ -222,7 +221,7 @@ export type ExercisePickerProps = {
   /** Exercises already added (badged "Added", or left out with `hideAdded`). */
   addedIds?: readonly string[];
   hideAdded?: boolean;
-  emptyAction?: ReactNode;
+  emptyAction?: EmptyStateAction;
   headingLevel?: 2 | 3;
 };
 

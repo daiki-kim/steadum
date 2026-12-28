@@ -34,11 +34,31 @@ describe("Card", () => {
 });
 
 describe("EmptyState", () => {
-  it("says what is missing and offers the next action", () => {
-    renderWithIntl(<EmptyState title="記録はまだありません" description="最初の記録を追加しましょう" action={<Button>記録する</Button>} />);
-    expect(screen.getByRole("heading", { name: "記録はまだありません" })).toBeInTheDocument();
-    expect(screen.getByText("最初の記録を追加しましょう")).toBeVisible();
-    expect(screen.getByRole("button", { name: "記録する" })).toBeInTheDocument();
+  it("says what is missing and offers the next action", async () => {
+    // FIX-27: its one next action, drawn as an outlined button.
+    const onClick = vi.fn();
+    renderWithIntl(<EmptyState title="記録はまだありません" headingLevel={5} action={{ label: "絞り込みを解除", onClick }} />);
+    expect(screen.getByRole("heading", { level: 5, name: "記録はまだありません" })).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "絞り込みを解除" });
+    expect(button).toHaveClass("ui-button--secondary");
+    expect(button).not.toHaveClass("ui-button--primary");
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("draws a link action outlined too, never filled (FIX-27)", () => {
+    renderWithIntl(<EmptyState title="テンプレートはまだありません" action={{ label: "テンプレートを作成", href: "/workouts/templates/new" }} />);
+    const link = screen.getByRole("link", { name: "テンプレートを作成" });
+    expect(link).toHaveAttribute("href", "/workouts/templates/new");
+    expect(link).toHaveClass("ui-button", "ui-button--secondary");
+    expect(link).not.toHaveClass("ui-button--primary");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("is a heading alone without an action", () => {
+    const { container } = renderWithIntl(<EmptyState title="体組成の記録はまだありません" headingLevel={3} />);
+    expect(container.querySelector(".ui-empty")!.children).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 3 })).toHaveClass("ui-empty__title");
   });
 });
 

@@ -86,8 +86,11 @@ test.describe("food catalog list", () => {
     // Nothing matches: the empty state says what to do next.
     await search(page).fill("存在しない食品xyz");
     await expect(page.getByRole("heading", { name: "条件に合う食品はありません" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("link", { name: "食品を作成" }).last()).toBeVisible();
-    await page.getByRole("button", { name: "検索を解除" }).click();
+    // One next step (FIX-27): create the searched name, not a second 「食品を作成」 or a clear button.
+    const empty = page.locator("#main .ui-empty");
+    await expect(empty.getByRole("link", { name: "「存在しない食品xyz」を作成" })).toBeVisible();
+    await expect(empty.getByRole("button")).toHaveCount(0);
+    await search(page).fill("");
     await expect(search(page)).toHaveValue("");
     await expect(rows(page).first()).toBeVisible();
 

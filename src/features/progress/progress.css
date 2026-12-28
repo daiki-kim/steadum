@@ -302,12 +302,6 @@ a.pg-chart__dot:hover .pg-chart__mark {
   font-size: 0.9375rem;
 }
 
-.pg-empty {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-
 .pg-partial {
   display: block;
   color: var(--color-tertiary);

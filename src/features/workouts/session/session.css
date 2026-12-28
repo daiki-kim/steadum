@@ -143,17 +143,6 @@
   gap: 16px;
 }
 
-.wk-no-templates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.wk-no-templates .wk-muted {
-  margin: 0;
-}
-
 /* Mobile: the primary action floats above the bottom navigation (thumb reach);
    from 1024px it sits in the page right below the day navigation (UX-11). */
 @media (max-width: 1023.98px) {

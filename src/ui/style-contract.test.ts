@@ -409,6 +409,23 @@ function redefinedParts(
   return bad;
 }
 
+/** Every innermost rule of the sheets (those inside @media too), with its selector and declarations. */
+function rulesOf(list: { file: string; css: string }[]): Array<{ file: string; selector: string; body: string }> {
+  return list.flatMap(({ file, css }) =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({ file, selector: match[1]!.trim(), body: match[2]! })),
+  );
+}
+
+/** A box property: any border, fill, shadow, outline or inset (padding), vendor-prefixed or not. */
+const boxProperty = /(?:^|[;\s])((?:-[a-z]+-)?(?:border(?:-[a-z]+)*|background(?:-[a-z]+)*|box-shadow|outline(?:-[a-z]+)*|padding(?:-[a-z]+)*))\s*:/g;
+
+/** Declarations that would draw a box around an empty state or its parts (FIX-27: empty states are unboxed). */
+function boxedEmptyStates(list: { file: string; css: string }[]): string[] {
+  return rulesOf(list)
+    .filter((rule) => /\.ui-empty(?:__[\w-]+)?(?![\w-])/.test(rule.selector))
+    .flatMap((rule) => [...rule.body.matchAll(boxProperty)].map((match) => `${rule.file}: ${rule.selector} ${match[1]}`));
+}
+
 const accentNames = ["--color-primary", "--color-secondary", "--color-tertiary", "--color-error"];
 const surfaceNames = [...tokens.keys()].filter((name) => name === "--color-bg" || name.startsWith("--color-surface"));
 
@@ -790,6 +807,27 @@ describe("style contract", () => {
     for (const part of [".ui-page", ".ui-page__header", ".ui-page__body", ".ui-archive-section__body", ".ui-loading", ".ui-unavailable", ".ui-empty"]) {
       expect(componentsCss, part).toMatch(new RegExp(`\\${part}\\s*[{,]`));
     }
+  });
+
+  it("draws every empty state unboxed: no border, fill, shadow or inset on .ui-empty or its parts, in any sheet (FIX-27)", () => {
+    expect(boxedEmptyStates(sheets)).toEqual([]);
+    // The rule itself is in the shared sheet, so the sweep reads something.
+    expect(rulesOf(one(componentsCss)).some((rule) => /\.ui-empty(?![\w-])/.test(rule.selector))).toBe(true);
+  });
+
+  it("catches a box on an empty state: shared with another selector, nested, prefixed, or on its parts (FIX-27)", () => {
+    const cases = [
+      ".ui-empty,\n.ui-unavailable { padding: 28px 24px; border: 1px solid var(--color-line); background: var(--color-surface-low); }",
+      ".x .ui-empty { background-color: red; }",
+      "@media (min-width: 1024px) { .ui-empty { border-top: 1px solid red; } }",
+      ".ui-empty { -webkit-box-shadow: 0 0 0 1px red; }",
+      ".ui-empty { outline: 1px solid red; }",
+      ".ui-empty__action { padding-block: 12px; }",
+      ".ui-empty:hover{background:red}",
+    ];
+    for (const css of cases) expect(boxedEmptyStates(one(css)).length, css).toBeGreaterThan(0);
+    // Layout of the empty state, the unavailable box, and a class that only starts with the name are fine.
+    expect(boxedEmptyStates(one(".ui-empty { display: grid; gap: 8px; } .ui-empty__action { margin-top: 8px; } .ui-unavailable { padding: 28px; border: 1px solid red; } .ui-emptyish { border: 1px solid red; }"))).toEqual([]);
   });
 
   it("catches a feature page header, title row, body stack, read state or archive section: legacy, renamed or restyled (UI-4)", () => {

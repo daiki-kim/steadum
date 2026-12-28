@@ -127,7 +127,7 @@ for (const viewport of [
   }
 }
 
-test.describe("empty-state create buttons", () => {
+test.describe("empty states and the screen's primary create (FIX-27)", () => {
   const CREATE: Record<Locale, { exercise: string; food: string; template: string; menu: string }> = {
     ja: { exercise: "種目を作成", food: "食品を作成", template: "テンプレートを作成", menu: "メニューを作成" },
     en: { exercise: "Create exercise", food: "Create food", template: "Create template", menu: "Create menu" },
@@ -137,7 +137,7 @@ test.describe("empty-state create buttons", () => {
     { width: 1280, height: 800 },
   ]) {
     for (const locale of ["ja", "en"] as const) {
-      test(`are secondary under the screen's primary create (exercises, foods, templates, menus) at ${viewport.width}px ${locale}`, async ({ page, context }) => {
+      test(`never repeat the screen's primary create (exercises, foods, templates, menus) at ${viewport.width}px ${locale}`, async ({ page, context }) => {
         await page.setViewportSize(viewport);
         await signIn(context);
         await useLocale(page, locale);
@@ -152,10 +152,10 @@ test.describe("empty-state create buttons", () => {
           await page.goto(path);
           const empty = page.locator("#main .ui-empty");
           await expect(empty, path).toBeVisible();
-          const inEmpty = empty.getByRole("link", { name: create });
-          await expect(inEmpty, path).toBeVisible();
-          await expect(inEmpty).toHaveClass(/ui-button--secondary/);
-          await expect(inEmpty).not.toHaveClass(/ui-button--primary/);
+          await expect(empty.getByRole("heading"), path).toBeVisible();
+          // The create is the floating action only: the empty state is not a second copy of it.
+          await expect(empty.getByRole("link", { name: create, exact: true }), path).toHaveCount(0);
+          await expect(empty.locator(".ui-button--primary"), path).toHaveCount(0);
           // The one primary create is the floating action (the header's on a PC).
           const primary = page.locator("#main .ui-floating-action");
           await expect(primary, path).toBeVisible();
@@ -229,6 +229,10 @@ test.describe("one 「メニューから追加」 dialog", () => {
     test(`Today, the Meals day and the Menus list open the same dialog, as wide on each, at ${viewport.width}px`, async ({ page, context }) => {
       await page.setViewportSize(viewport);
       await signIn(context);
+      // A menu to add: without one the Menus list offers no 「メニューから追加」 (FIX-27).
+      const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };
+      const rice = foods.items.find((food) => food.name === "ごはん(精白米)")!;
+      await post(page, "/api/v1/custom-menus", { name: "朝の定番", items: [{ foodId: rice.id, quantity: 150 }] });
       const widths: number[] = [];
       for (const { path, open } of [
         { path: "/today", open: () => page.getByTestId("today-meals").getByRole("button", { name: "メニューから追加" }) },

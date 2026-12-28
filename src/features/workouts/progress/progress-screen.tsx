@@ -146,11 +146,7 @@ function ProgressBody({ progress, metric, range }: { progress: ShownProgress; me
         headingLevel={3}
         title={t("emptyTitle")}
         description={range === "all" ? undefined : t("emptyBodyRange")}
-        action={
-          <Link className="ui-button ui-button--primary" href="/workouts">
-            {t("emptyAction")}
-          </Link>
-        }
+        action={{ label: t("emptyAction"), href: "/workouts" }}
       />
     );
   }

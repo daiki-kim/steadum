@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -70,23 +69,19 @@ export function MenuListScreen() {
     <Page title={t("title")} primary={<FloatingAction href={NEW_MENU_HREF}>{t("create")}</FloatingAction>}>
       <Card>
         <div className="mn-toolbar">
-          <Button variant="secondary" onClick={() => setAdding({})}>
-            {t("adder.open")}
-          </Button>
+          {/* Only with a menu to add: without one it would open on "No menus yet" (FIX-27). */}
+          {menus.data?.some((menu) => !menu.archived) ? (
+            <Button variant="secondary" onClick={() => setAdding({})}>
+              {t("adder.open")}
+            </Button>
+          ) : null}
           <Checkbox id={archivedId} label={t("list.showArchived")} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
         </div>
         <ResourceView query={menus} headingLevel={3}>
           {(list) =>
             list.length === 0 ? (
-              <EmptyState
-                headingLevel={3}
-                title={t("list.emptyTitle")}
-                action={
-                  <Link className="ui-button ui-button--secondary" href={NEW_MENU_HREF}>
-                    {t("create")}
-                  </Link>
-                }
-              />
+              // No action: the create is the screen's primary, already on screen (FIX-27).
+              <EmptyState headingLevel={3} title={t("list.emptyTitle")} />
             ) : (
               <List columns={2} aria-label={t("list.label")}>
                 {list.map((menu) => (

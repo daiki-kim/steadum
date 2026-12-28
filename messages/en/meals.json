@@ -5,7 +5,6 @@
   },
   "future": {
     "title": "Future days cannot be logged",
-    "body": "Food you ate can be logged up to today.",
     "toToday": "Today's meals",
     "recordedTitle": "A future day after a time zone change",
     "recordedBody": "You can view, correct and delete records, but not add new ones."
@@ -110,7 +109,7 @@
     "summary": "{calories} kcal · P {proteinG} g · F {fatG} g · C {carbG} g",
     "historyTitle": "History",
     "historyLabel": "Nutrition target history",
-    "historyEmpty": "No targets set yet.",
+    "historyEmpty": "No targets set yet",
     "from": "From {date}",
     "current": "In force",
     "upcoming": "After today"

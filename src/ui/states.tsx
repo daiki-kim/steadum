@@ -6,21 +6,49 @@ import type { ReactNode } from "react";
 
 import { Button } from "./button";
 
+/** The one next step of an empty state: a link or a button, always drawn outlined (FIX-27). */
+export type EmptyStateAction = { label: ReactNode; href: string; onClick?: never } | { label: ReactNode; onClick: () => void; href?: never };
+
 export type EmptyStateProps = {
   title: ReactNode;
-  /** What to do next (spec 13: an empty state says what to do). */
+  /**
+   * A line only where it changes what to do (the not-found body, a search hint
+   * for one kind of query, a narrower period). Never a standing explanation.
+   */
   description?: ReactNode;
-  action?: ReactNode;
-  headingLevel?: 2 | 3 | 4;
+  /**
+   * At most one, outlined, and never a copy of the screen's primary action
+   * (that one is already on screen): the empty state is not a second way to
+   * the same place (FIX-27).
+   */
+  action?: EmptyStateAction;
+  headingLevel?: 2 | 3 | 4 | 5;
 };
 
+/**
+ * Nothing to show yet (spec 13). One pattern everywhere (FIX-27): an unboxed
+ * heading, at the level below where it sits, and at most one outlined action;
+ * inside a card it is part of the card's content, never a card in a card.
+ */
 export function EmptyState({ title, description, action, headingLevel = 2 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
   return (
     <div className="ui-empty">
       <Heading className="ui-empty__title">{title}</Heading>
       {description ? <p className="ui-empty__description">{description}</p> : null}
-      {action ? <div className="ui-empty__action">{action}</div> : null}
+      {action ? (
+        <div className="ui-empty__action">
+          {action.href !== undefined ? (
+            <Link className="ui-button ui-button--secondary" href={action.href}>
+              {action.label}
+            </Link>
+          ) : (
+            <Button variant="secondary" onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -42,16 +70,7 @@ export type NotFoundProps = {
 export function NotFound({ title, backHref, backLabel, headingLevel }: NotFoundProps) {
   const t = useTranslations("notFound");
   return (
-    <EmptyState
-      title={title}
-      description={t("resourceBody")}
-      headingLevel={headingLevel}
-      action={
-        <Link className="ui-button ui-button--secondary" href={backHref}>
-          {backLabel}
-        </Link>
-      }
-    />
+<EmptyState title={title} description={t("resourceBody")} headingLevel={headingLevel} action={{ label: backLabel, href: backHref }} />
   );
 }
 
