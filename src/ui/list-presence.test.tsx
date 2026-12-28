@@ -182,6 +182,32 @@ describe("useListPresence", () => {
     expect(order()).toEqual(["a"]);
   });
 
+  it("lets go of each mark MARK_HOLD_MS after it was made, even when another mark comes in the meantime", () => {
+    const view = render(<Rows items={[a, b]} />);
+    act(() => presence.markRemoved("b"));
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS / 2));
+    // A second mark halfway through must not push the first one's deadline back.
+    act(() => presence.markAdded("c"));
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS / 2 - 1));
+    act(() => vi.advanceTimersByTime(1));
+    // b's mark is gone at exactly MARK_HOLD_MS: a re-read that now drops b drops it at once, unmarked.
+    view.rerender(<Rows items={[a]} />);
+    expect(order()).toEqual(["a"]);
+    // c's mark still waits (made MARK_HOLD_MS / 2 ago): it enters when it shows.
+    view.rerender(<Rows items={[a, c]} />);
+    expect(marked("data-entered")).toEqual(["c"]);
+  });
+
+  it("holds a mark until exactly MARK_HOLD_MS, not before", () => {
+    const view = render(<Rows items={[a, b]} />);
+    act(() => presence.markRemoved("b"));
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS / 2));
+    act(() => presence.markAdded("c"));
+    act(() => vi.advanceTimersByTime(MARK_HOLD_MS / 2 - 1));
+    view.rerender(<Rows items={[a]} />);
+    expect(marked("data-leaving")).toEqual(["b"]);
+  });
+
   it("lets go of an added mark whose row never shows, so a later re-read does not enter it", () => {
     const view = render(<Rows items={[a]} />);
     act(() => presence.markAdded("b"));
