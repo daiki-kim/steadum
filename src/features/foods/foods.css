@@ -38,6 +38,9 @@
   font-family: var(--font-display-stack);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
+  /* A long ja name breaks at a phrase, not mid-word (FIX-26; checked with 「国産鶏むね肉の低温調理サラダ(ゆず胡椒
+     ドレッシング・大盛り)」 at 320 and 390px). */
+  word-break: auto-phrase;
 }
 
 .fd-meta {

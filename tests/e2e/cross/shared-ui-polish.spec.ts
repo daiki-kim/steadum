@@ -217,6 +217,20 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
     expect(layout.titleToMeta[0]).toBeCloseTo(layout.titleToMeta[1]!, 0);
   });
 
+  for (const width of [320, 390]) {
+    test(`ja ${width}px: the chosen food's long name breaks at a phrase`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signUp(context, { locale: "ja", introSkipped: true });
+      await ownFoods(page);
+      const dialog = await openAddSheet(page, "ja");
+      await dialog.getByRole("button", { name: L.ja.choose(LONG_NAME) }).click();
+      const name = dialog.locator(".fd-portion__name");
+      await expect(name).toHaveText(LONG_NAME);
+      const look = await name.evaluate((element) => ({ wordBreak: getComputedStyle(element).wordBreak, fits: element.scrollWidth <= element.clientWidth }));
+      expect(look).toEqual({ wordBreak: "auto-phrase", fits: true });
+    });
+  }
+
   test("ja 390px: a sheet row lights up on hover and steps once more on press", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signUp(context, { locale: "ja", introSkipped: true });
