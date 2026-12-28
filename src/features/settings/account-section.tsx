@@ -76,7 +76,7 @@ export function AccountSection() {
         )}
       </div>
       <div className="settings-field">
-        <Button variant="secondary" busy={status === "pending"} onClick={signOutOrAsk}>
+        <Button variant="secondary" className="settings-account__logout" busy={status === "pending"} onClick={signOutOrAsk}>
           {status === "pending" ? t("loggingOut") : t("logout")}
         </Button>
         <div role="status" aria-live="polite">

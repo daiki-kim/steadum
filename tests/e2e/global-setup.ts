@@ -137,6 +137,9 @@ export default async function globalSetup() {
       UI_FIXTURES: "1",
       STEADUM_CONTACT_EMAIL: E2E_CONTACT_EMAIL,
       STEADUM_POLICY_DATE: E2E_POLICY_DATE,
+      // The browsers' proxy, as Caddy is production's: a test may name its own client address in
+      // X-Forwarded-For, so its refused sign-ins have a budget of their own (support/client-address.ts, FIX-31).
+      STEADUM_TRUSTED_PROXY_IPS: "127.0.0.1",
     });
     stops.push(app.stop);
     const closedPort = await freePort();

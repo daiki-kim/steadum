@@ -8,19 +8,13 @@ import { apiFetch } from "@/client/api";
 import { ActivityFactorField, BirthDateField, BmrSexField, HeightField, PROFILE_QUERY, TimeZoneField } from "@/features/settings";
 import type { IntroOutcome } from "@/shared/onboarding";
 import type { Profile, TimeZoneChoice } from "@/shared/profile";
-import { Button, Icon, Loading, Logo, Unavailable, type IconName } from "@/ui";
+import { Button, Loading, Logo, Unavailable } from "@/ui";
 
 import "./onboarding.css";
 
 /** Welcome, the profile essentials, then the four areas in three steps (spec 4.5). */
 export const INTRO_STEPS = ["welcome", "profile", "today", "record", "progress"] as const;
 type Step = (typeof INTRO_STEPS)[number];
-
-const STEP_ICONS: Partial<Record<Step, readonly IconName[]>> = {
-  today: ["today"],
-  record: ["workouts", "meals"],
-  progress: ["progress"],
-};
 
 const noSubscription = () => () => undefined;
 
@@ -87,7 +81,6 @@ export function OnboardingFlow({ timeZones, today, onEnd }: { timeZones: readonl
     record: { title: t("record.title"), body: t("record.body") },
     progress: { title: t("progress.title"), body: t("progress.body") },
   };
-  const icons = STEP_ICONS[step];
 
   return (
     <div className="onb" data-step={step}>
@@ -100,13 +93,6 @@ export function OnboardingFlow({ timeZones, today, onEnd }: { timeZones: readonl
       <main id="main" className="onb-main" tabIndex={-1} aria-label={t("label")}>
         <div className="onb-step">
           <p className="onb-count">{t("stepCount", { step: index + 1, total: INTRO_STEPS.length })}</p>
-          {icons ? (
-            <p className="onb-icons" aria-hidden="true">
-              {icons.map((name) => (
-                <Icon key={name} name={name} />
-              ))}
-            </p>
-          ) : null}
           <h1 ref={heading} className="onb-title" tabIndex={-1}>
             {copy[step].title}
           </h1>

@@ -20,7 +20,7 @@ export type MenuAddPanelProps = {
   onAdded?: (expansion: MenuExpansion) => void;
 };
 
-/** "Add from a menu" with the day it logs to: the dialog's body, and the menu detail's "Add to meals" card (UI-3). */
+/** "Add from a menu" with the day it logs to: the body of `MenuAddDialog` (UI-3; the menu detail opens the dialog too, FIX-30). */
 export function MenuAddPanel({ date, initialMenuId, initialMeal, onAdded }: MenuAddPanelProps) {
   const t = useTranslations("menus");
   const dayText = useDayText();

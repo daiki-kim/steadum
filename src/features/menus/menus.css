@@ -12,45 +12,43 @@
   font-weight: var(--weight-strong);
 }
 
+/*
+ * The totals are one plain line of label and value pairs on the surface they sit on (FIX-30: no third
+ * surface level inside a row). The line breaks only between pairs, and a value never leaves its unit
+ * ("12,236 kcal"); "Known values only" may go under its value.
+ */
 .mn-totals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin: 0;
 }
 
-@media (min-width: 480px) {
-  .mn-totals {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 .mn-totals__item {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
   min-width: 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-high);
 }
 
 .mn-totals__item dt {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .mn-totals__item dd {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
+  gap: 0 6px;
   margin: 0;
 }
 
 .mn-totals__value {
   font-family: var(--font-display-stack);
   font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   /* Totals that follow the amounts as they are typed keep their width (FIX-26: the page sets no tabular figures). */
   font-variant-numeric: tabular-nums;
 }
@@ -119,6 +117,19 @@
   padding: 12px;
   border-radius: var(--radius-control);
   background: var(--color-surface);
+}
+
+/* The food the default amount below belongs to; Japanese names break between phrases. */
+.mn-item__name {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+}
+
+/* A menu's name in the list wraps between phrases (FIX-30). */
+.mn-menu-name {
+  word-break: auto-phrase;
 }
 
 .mn-item__badge {

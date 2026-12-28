@@ -422,3 +422,60 @@ for (const locale of ["ja", "en"] as const) {
     });
   }
 }
+
+test.describe("deleting a cardio record (FIX-31)", () => {
+  test("a deleted record leaves as soon as the server deletes it, before the session is read again: its row is inert, nothing more is sent for it, and a reload keeps it deleted", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session } = await runningSession(page, [
+      { durationSeconds: 1805, distanceM: 5000 },
+      { durationSeconds: 600, distanceM: 2000 },
+    ]);
+    const doomedId = session.exercises[0]!.sets[0]!.id;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const running = card(page, "Running");
+    await expect(running.locator(".wk-set")).toHaveCount(2);
+    const doomed = await page.getByRole("listitem", { name: "Running 記録1" }).elementHandle();
+    await doomed!.evaluate((el) => {
+      new MutationObserver(() => {
+        if (el.hasAttribute("data-leaving")) (window as unknown as { __faded?: boolean }).__faded = true;
+      }).observe(el, { attributes: true, attributeFilter: ["data-leaving"] });
+    });
+
+    // The re-read after the delete does not come back until the end (a slow network, or a busy machine).
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const sessionRead = `**${API}/${session.id}`;
+    await page.route(sessionRead, async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.fallback();
+    });
+    const sentForDoomed: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/sets/${doomedId}`)) sentForDoomed.push(request.method());
+    });
+
+    await page.getByRole("button", { name: "Running 記録1を削除" }).click();
+    const deleted = page.waitForResponse((response) => response.url().endsWith(`/sets/${doomedId}`) && response.request().method() === "DELETE");
+    await page.getByRole("dialog", { name: "Running 記録1を削除しますか", exact: true }).getByRole("button", { name: "削除する" }).click();
+    expect((await deleted).status()).toBe(204);
+
+    // While the re-read is still held: the deleted row cannot be typed into (inert while it fades, then gone), and the record left takes its place.
+    await expect.poll(() => doomed!.evaluate((el) => !el.isConnected || el.closest("[inert]") !== null)).toBe(true);
+    await expect(running.locator(".wk-set")).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { __faded?: boolean }).__faded)).toBe(true);
+    const distance = page.getByLabel("Running 記録1の距離(km)");
+    await expect(distance).toHaveValue("2");
+    await distance.fill("3");
+    await distance.blur();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets.map(({ distanceM }) => distanceM)).toEqual([3000]);
+    expect(sentForDoomed).toEqual(["DELETE"]);
+
+    release();
+    await page.unroute(sessionRead);
+    await page.reload();
+    await expect(running.locator(".wk-set")).toHaveCount(1);
+    await expect(page.getByLabel("Running 記録1の距離(km)")).toHaveValue("3");
+    expect((await readSession(page, session.id)).exercises[0]!.sets.map(({ id }) => id)).not.toContain(doomedId);
+  });
+});

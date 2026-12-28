@@ -1,14 +1,40 @@
+/* The title, one line and the way home (FIX-30). Here the line spaces itself from the title. */
 .not-found {
+  display: grid;
+  justify-items: start;
   width: 100%;
   max-width: 560px;
   min-width: 0;
 }
 
-/* Signed out (or any URL outside the app areas) there is no app frame. */
+.not-found > .ui-page-title {
+  margin: 0;
+}
+
+.not-found__body {
+  margin: 12px 0 20px;
+  color: var(--color-text-muted);
+}
+
+/* Signed out (or any URL outside the app areas) there is no app frame: the logo row on top and the screen under it, as on a policy page. */
 .not-found-page {
   display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
   min-height: 100dvh;
-  place-items: center;
   padding: 24px 16px;
   background: var(--color-bg);
+}
+
+.not-found-page__column {
+  width: 100%;
+  max-width: 560px;
+}
+
+.not-found-page__main {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  width: 100%;
+  max-width: 560px;
 }

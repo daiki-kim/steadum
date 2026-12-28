@@ -50,11 +50,10 @@
   font-size: 0.8125rem;
 }
 
-.onb-icons {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  color: var(--color-text-muted);
+/* Japanese lines end between phrases, and no line holds only the last word (FIX-30: 「す」 alone at 390px). */
+.onb-body {
+  word-break: auto-phrase;
+  text-wrap: pretty;
 }
 
 .onb-title {

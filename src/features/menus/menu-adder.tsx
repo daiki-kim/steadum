@@ -102,7 +102,7 @@ function MenuAmounts({
 }) {
   const t = useTranslations("menus");
   const tUnsent = useTranslations("menuAdder");
-  // The unsent notice names the meal as the meals screen's list does ("Dinner", not the picker's short label, QA-6).
+  // The meals are named as the Meals screen names them, in the slot choice, the add and the notices (QA-6, FIX-30).
   const tMeals = useTranslations("meals");
   const tAmounts = useTranslations("menuAmounts");
   const tFoods = useTranslations("foods");
@@ -129,6 +129,7 @@ function MenuAmounts({
   const future = compareDate(day, today) > 0;
   const adjusted = isAdjusted(menu, adjustments);
   const discardHintId = useId();
+  const amountsHintId = useId();
 
   // Pinning removes the add button (and the inputs) the user just pressed: move focus to the notice that says
   // what happened and offers discard, ahead of the retry (lessons: where focus goes after a button disappears). Only when focus was
@@ -156,7 +157,7 @@ function MenuAmounts({
     invalidates: expansionInvalidates(day),
     onSaved: (data) => {
       const expansion = data as MenuExpansion;
-      toast.show(t("adder.added", { name: latest.current.menu.name, meal: t(`meal.${expansion.meal}`), count: expansion.entries.length }));
+      toast.show(t("adder.added", { name: latest.current.menu.name, meal: tMeals(`meal.${expansion.meal}`), count: expansion.entries.length }));
       onAdded?.(expansion);
     },
   });
@@ -211,10 +212,13 @@ function MenuAmounts({
         </Notice>
       ) : null}
       <div hidden={pinned} className="mn-amounts__inputs">
-        <SegmentedControl label={t("adder.meal")} options={MEALS.map((value) => ({ value, label: t(`meal.${value}`) }))} value={meal} onChange={setMeal} />
-        <fieldset className="fd-fieldset">
+        <SegmentedControl label={t("adder.meal")} options={MEALS.map((value) => ({ value, label: tMeals(`meal.${value}`) }))} value={meal} onChange={setMeal} />
+        {/* "For this time only" describes the amounts, never a standing line (DESIGN.md Copy, FIX-30). */}
+        <fieldset className="fd-fieldset" aria-describedby={amountsHintId}>
           <legend className="ui-field__label">{t("adder.amounts")}</legend>
-          <p className="ui-field__hint">{t("adder.amountsHint")}</p>
+          <span id={amountsHintId} hidden>
+            {t("adder.amountsHint")}
+          </span>
           <ul className="mn-amount-list">
             {menu.items.map((item) => {
               const unit = tFoods(`unit.${item.unit}`);
@@ -259,7 +263,7 @@ function MenuAmounts({
       <div className="fd-actions">
         {pinned ? null : (
           <Button onClick={add} busy={action.state === "saving" || action.state === "retrying"} disabled={future}>
-            {t("adder.add", { meal: t(`meal.${meal}`) })}
+            {t("adder.add", { meal: tMeals(`meal.${meal}`) })}
           </Button>
         )}
         <SaveStatus state={action.state} label={t("adder.saveLabel", { name: menu.name })} reason={action.reason} onRetry={action.retry} onDiscard={action.discard} />

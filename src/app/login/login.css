@@ -159,3 +159,13 @@
   margin: 0;
   color: var(--color-error);
 }
+
+/* Japanese notices and notes break between phrases, never inside 「もう一度」 or 「でした」 (FIX-30). */
+.login-notice,
+.login-status,
+.login-error p,
+.login-privacy,
+.login-dev__hint {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
