@@ -322,6 +322,11 @@
   gap: 8px;
 }
 
+/* 「目標(前回の本番セット)」 breaks between phrases at 320px, not inside 「本番」 (FIX-32). */
+.wk-targets__head > .wk-subtitle {
+  word-break: auto-phrase;
+}
+
 .wk-targets__source {
   margin-left: 8px;
   font-weight: var(--weight-medium);

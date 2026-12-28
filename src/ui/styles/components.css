@@ -1628,7 +1628,7 @@ html:has(.ui-action-bar) {
   /* A bar narrower than 17rem (a form in a card at 320px) has no room for the phrase's longest part beside a
      button such as 「目標を始める」: the state takes its own line under the button, so no phrase is split
      (FIX-32 r1). From 17rem it stays beside the button, one or two lines. */
-  @container ui-submit-bar (max-width: 16.99rem) {
+  @container ui-submit-bar (width < 17rem) {
     .ui-submit-bar__state {
       flex-basis: 100%;
     }
@@ -1652,9 +1652,11 @@ html:has(.ui-action-bar) {
     color: var(--color-error);
   }
 
-  /* A control reached with Tab is scrolled clear of the bar and the bottom navigation. */
+  /* A control reached with Tab is scrolled clear of the bar and the bottom navigation: the bar's 8px offset and
+     its tallest form, the state on its own line under the button in a narrow bar (12 + 44 + 12 + two 18px
+     lines + 12 = 116px, FIX-32), with a little room. */
   html:has(.ui-submit-bar) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 132px);
   }
 
   /* The create action floats above the bottom navigation (thumb reach); from 1024px it sits in the page header. */

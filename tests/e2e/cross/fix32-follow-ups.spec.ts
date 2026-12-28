@@ -101,6 +101,27 @@ test.describe("goals", () => {
     });
   }
 
+  test("focus moved elsewhere while the start is in flight stays where the user put it", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signUp(context, { locale: "ja", introSkipped: true });
+    await page.goto("/progress/goals");
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/v1/body-goals", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.fallback();
+    });
+    const form = page.getByTestId("goal-new");
+    await form.getByLabel("目標体重").fill("65");
+    await form.locator('button[type="submit"]').click();
+    const back = page.getByRole("link", { name: "進捗へ戻る" });
+    await back.focus();
+    release();
+    await expect(page.getByTestId("goal-new")).toHaveCount(0);
+    await expect(page.getByTestId("goal-active").getByRole("heading", { level: 2 })).toHaveText("進行中の目標");
+    await expect(back).toBeFocused();
+  });
+
   test("the goal's figures keep value and unit together, and a negative difference is drawn with a minus sign as wide as a plus", async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.clock.setFixedTime(NOW);
@@ -260,6 +281,9 @@ test.describe("the live session", () => {
         expect(split, text).toEqual([]);
         expect(text).toMatch(new RegExp(`\\d${NBSP}kg`));
       }
+      // The targets' heading breaks between phrases (「目標(前回の本番セット)」 at 320 ja, FIX-32 r2).
+      const heading = page.getByRole("article", { name: "Barbell Bench Press" }).locator(".wk-targets__head > .wk-subtitle");
+      expect(await heading.evaluate((el) => getComputedStyle(el).wordBreak)).toBe("auto-phrase");
       // A weighted target that wraps breaks before the ×: "60 kg" / "× 8 reps" (FIX-32 r1).
       for (const value of await page.getByRole("article", { name: "Barbell Bench Press" }).locator(".wk-target__value").all()) {
         const lines = await lineTexts(value);
@@ -396,6 +420,50 @@ test.describe("the phone submit bar's phrase (FIX-32 r1)", () => {
         const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
         if (barWidth < 17 * rem) expect(state.y, path).toBeGreaterThanOrEqual(button.y + button.height);
         else expect(Math.abs(state.y + state.height / 2 - (button.y + button.height / 2)), path).toBeLessThan(2);
+      }
+    });
+  }
+});
+
+test.describe("the phone submit bar in English and its scroll room (FIX-32 r2)", () => {
+  const FORMS = ["/progress/goals", "/meals/targets", "/meals/foods/new", "/workouts/exercises/new", "/workouts/templates/new", "/meals/menus/new"];
+  test("en 320px: \"Check your input\" is drawn whole, never splitting a word, at most two lines", async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await signUp(context, { locale: "en", introSkipped: true });
+    for (const path of FORMS) {
+      await page.goto(path);
+      const bar = page.locator("#main .ui-submit-bar");
+      await bar.locator('button[type="submit"]').click();
+      const text = bar.locator(".ui-submit-bar__text");
+      await expect(text).toHaveText("Check your input");
+      await page.evaluate(() => document.fonts.ready);
+      const lines = await lineTexts(text);
+      expect(lines.length, path).toBeLessThanOrEqual(2);
+      for (const line of lines) expect(["Check your input", "Check your", "input", "Check", "your input"], path).toContain(line);
+      expect(await text.evaluate((el) => el.scrollHeight <= el.clientHeight + 0.5), path).toBe(true);
+    }
+  });
+
+  for (const locale of ["ja", "en"] as Locale[]) {
+    test(`${locale} 320px: with the state under the button, a field reached with Tab is not hidden by the bar`, async ({ page, context }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await signUp(context, { locale, introSkipped: true });
+      await page.goto("/progress/goals");
+      const bar = page.locator("#main .ui-submit-bar");
+      await bar.locator('button[type="submit"]').click();
+      const state = await box(bar.locator(".ui-submit-bar__state"));
+      const button = await box(bar.locator('button[type="submit"]'));
+      // The narrow bar: its state is on its own line.
+      expect(state.y).toBeGreaterThanOrEqual(button.y + button.height);
+      // From the top, Tab through the form's fields: each lands clear of the bar.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const fields = page.getByTestId("goal-new").locator("input");
+      await fields.first().focus();
+      for (let i = 0; i < (await fields.count()); i++) {
+        const field = await box(page.locator(":focus"));
+        const barTop = (await box(bar)).y;
+        expect(field.y + field.height, `field ${i}`).toBeLessThanOrEqual(barTop);
+        await page.keyboard.press("Tab");
       }
     });
   }

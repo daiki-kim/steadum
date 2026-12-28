@@ -349,7 +349,7 @@ test.describe("/progress trends", () => {
     await expect(page.getByTestId("nutrition-summary")).toContainText("2 days recorded. Latest: 1,000 kcal on");
     await expect(page.getByTestId("body-weight-change")).toHaveText("−1.5 kg");
     await expect(nutrition(page).getByRole("radio", { name: "Protein" })).toBeVisible();
-    await expect(nutrition(page).getByText(/a reference, not medical advice; it may be incomplete or unsuited/)).toBeVisible();
+    await expect(nutrition(page).getByText(/not diagnosis, treatment or advice.*incomplete or unsuited/)).toBeVisible();
   });
 });
 
