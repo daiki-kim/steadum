@@ -91,6 +91,20 @@
   justify-items: start;
 }
 
+/*
+ * While the empty start floats (the page's primary, no session in progress), the start row holds only the
+ * idle live region of the start's status: it takes no room and no gap of the card (FIX-29: a 52px blank
+ * under the card's title). The region stays mounted, so a start's failure is still announced.
+ */
+.wk-start > .ui-save-status[data-state="idle"] {
+  min-height: 0;
+}
+
+/* Out of the card's grid while empty: no track, so no gap either (a negative margin cannot undo a grid gap). */
+.wk-start:has(> .ui-save-status[data-state="idle"]:only-child) {
+  position: absolute;
+}
+
 .wk-active {
   display: grid;
   gap: 4px;
@@ -158,20 +172,27 @@
   gap: 24px;
 }
 
+/*
+ * The figures wrap as whole items: each is at least 96px and grows to hold its value on one line, so a
+ * figure never breaks from its unit (FIX-29: 「1,995,780 / kg」 at 390px) and never overflows its
+ * neighbour. Capped at 880px (a start and five figures in one row), so at 1280 the figures stay near the title instead of across the page.
+ */
 .wk-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 12px;
+  max-width: 880px;
   margin: 0;
 }
 
 .wk-summary div {
   display: grid;
+  flex: 1 0 96px;
   gap: 2px;
 }
 
 /*
- * The start (date and time, each kept whole) takes two columns, and a row of
+ * The start (date and time, each kept whole) takes about two figures' room, and a row of
  * its own while the summary is narrow, so the other figures stay side by side
  * under it (FIX-7: at 390px one column could not hold "Jun 15, 2026").
  */
@@ -179,18 +200,23 @@
   container-type: inline-size;
 }
 
-.wk-summary__start {
-  grid-column: span 2;
+.wk-summary .wk-summary__start {
+  flex: 2 0 204px;
 }
 
 @container (max-width: 599px) {
-  .wk-summary__start {
-    grid-column: 1 / -1;
+  .wk-summary .wk-summary__start {
+    flex-basis: 100%;
   }
 }
 
 .wk-summary__part {
   white-space: nowrap;
+}
+
+/* The start alone may break, between its date and its time. */
+.wk-summary .wk-summary__start dd {
+  white-space: normal;
 }
 
 /* One part of a meta line (MetaParts): the line breaks only between parts (WK-5). */
@@ -210,6 +236,7 @@
 
 .wk-summary dd {
   margin: 0;
+  white-space: nowrap;
   font-family: var(--font-display-stack);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
@@ -238,7 +265,9 @@
   gap: 16px;
 }
 
+/* Its tools end where the capped targets and sets end (FIX-29), not at the far edge of a wide card. */
 .wk-entry__head {
+  max-width: 640px;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -269,6 +298,8 @@
 .wk-results {
   display: grid;
   gap: 8px;
+  /* At 1280 a target or set row across the whole card left its tools far from its values (FIX-29). */
+  max-width: 640px;
 }
 
 /* What to enter for this exercise (spec 6.2): one muted line each, wrapping in its card. */

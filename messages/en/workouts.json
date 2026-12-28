@@ -58,7 +58,6 @@
     "summary": {
       "started": "Started",
       "duration": "Duration",
-      "minutes": "{minutes} min",
       "workingSets": "Recorded working sets",
       "cardioEntries": "Cardio entries",
       "volume": "Volume",
@@ -90,6 +89,7 @@
       "reps": "Reps",
       "repsUnit": "reps",
       "load": "Load",
+      "loadPrefix": "{exercise} set {number} ",
       "removeTarget": "deletion",
       "kinds": {
         "warmup": "Warm-up",

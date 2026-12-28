@@ -10,7 +10,7 @@ import { useMutationQueue } from "@/client/provider";
 import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
-import { clockText } from "@/features/workouts/history";
+import { clockText, useDurationText } from "@/features/workouts/history";
 import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
 import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
@@ -136,6 +136,7 @@ function Summary({ session }: { session: WorkoutSession }) {
   const timeZone = useUserTimeZone();
   const stats = sessionStats(session);
   const countRows = useCountRows();
+  const duration = useDurationText();
   const cardioOnly = isCardioOnly(session);
   const started = new Date(session.startedAt);
   const items: Array<[string, ReactNode]> = [
@@ -148,7 +149,7 @@ function Summary({ session }: { session: WorkoutSession }) {
         <span className="wk-summary__part">{format.dateTime(started, { timeStyle: "short" })}</span>
       </time>,
     ],
-    ...(session.durationSeconds !== null ? ([[t("summary.duration"), t("summary.minutes", { minutes: Math.floor(session.durationSeconds / 60) })]] as Array<[string, ReactNode]>) : []),
+    ...(session.durationSeconds !== null ? ([[t("summary.duration"), duration(session.durationSeconds)]] as Array<[string, ReactNode]>) : []),
     // Working sets and cardio entries apart: an entry is not a 本番セット in the copy (WK-5).
     ...countRows(session),
     // A session of cardio alone has no volume to show (not "0 kg").
