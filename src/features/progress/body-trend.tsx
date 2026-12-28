@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { formatBodyFat, withBodyUnit } from "@/features/body";
 import { fetchGoals, goalsKey } from "@/features/goals";
 import type { BodyTrend, TrendSummary } from "@/shared/body";
 import { formatDay } from "@/shared/time";
@@ -20,9 +21,9 @@ export const BODY_HREF = "/progress/body";
 type Series = "weight" | "bodyFat";
 
 function useBodyValue() {
-  const t = useTranslations("progressScreen.body");
   const { number, signed } = useProgressFormat();
-  const withUnit = (series: Series, value: string) => t(series === "weight" ? "kg" : "percent", { value });
+  // The one body fat form of every screen (FIX-28), and kg the same way.
+  const withUnit = (series: Series, value: string) => (series === "weight" ? withBodyUnit(value, "kg") : formatBodyFat(value));
   return {
     value: (series: Series, value: number) => withUnit(series, number(value)),
     change: (series: Series, value: number) => withUnit(series, signed(value)),

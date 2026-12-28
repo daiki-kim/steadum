@@ -875,19 +875,24 @@ test.describe("the refused start's question (QA-6)", () => {
     await expect(page.getByRole("region", { name: "セッションを開始" }).getByRole("button", { name: "空のセッションを開始" })).toBeFocused();
   });
 
-  test("on the Today screen too, Escape returns focus to the start button pressed", async ({ page, context }) => {
+  test("on the Today screen too: a session started elsewhere replaces the pressed start, and Escape returns focus to 「セッションを再開」", async ({ page, context }) => {
     await signIn(context);
-    await page.goto("/");
+    await page.goto("/today");
+    const actions = page.getByRole("group", { name: "今日の操作" });
+    const start = actions.getByRole("button", { name: "空のセッションを開始" });
+    await expect(start).toBeVisible();
     await post(page, API, { name: "朝の部" });
-    await page.reload();
-    const start = page.getByTestId("today-workout").getByRole("button", { name: "空のセッションを開始" });
     await start.click();
     const dialog = page.getByRole("dialog", { name: "進行中のセッションがあります" });
     await expect(dialog).toContainText("朝の部");
     await expect(unsent(page)).toHaveCount(0);
+    const resume = actions.getByRole("link", { name: "セッションを再開" });
+    await expect(resume).toHaveCount(1);
+    // While a session is in progress the workout card offers no start of its own (FIX-28).
+    await expect(page.getByTestId("today-workout").getByRole("button")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(start).toBeFocused();
+    await expect(resume).toBeFocused();
   });
 });
 

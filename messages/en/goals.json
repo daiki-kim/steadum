@@ -13,7 +13,6 @@
   "noDifference": "—",
   "recordedOn": "Recorded {date}",
   "asOf": "At start, {date}",
-  "zero": "±0 {unit}",
   "targetSummary": "Target {weight} kg",
   "targetSummaryWithFat": "Target {weight} kg · {bodyFat} %",
   "startedOn": "Started {date}",
@@ -53,7 +52,6 @@
     "startWithFat": "Weight {weight} kg · body fat {bodyFat} %",
     "noRecord": "No body record yet, so the goal starts without start values.",
     "recordLink": "Record body composition",
-    "endFirst": "End the goal in progress to start a new one.",
     "activeExists": "Not started: a goal is already in progress (end it first)."
   },
   "errors": {

@@ -136,7 +136,8 @@ export function GoalForm({ view }: { view: BodyGoalsView }) {
         </div>
       </div>
       <SaveStatus state={field.state} label={t("new.label")} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-      <FormSubmitBar state={field.state}>
+      {/* The state is shown once, by the live status above with its retry and discard (FIX-28: the bar repeated it). */}
+      <FormSubmitBar state="idle">
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {t("new.submit")}
         </Button>
