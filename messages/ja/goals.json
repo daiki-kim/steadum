@@ -13,7 +13,6 @@
   "noDifference": "—",
   "recordedOn": "{date} の記録",
   "asOf": "{date} 開始時点",
-  "zero": "±0 {unit}",
   "targetSummary": "目標 {weight} kg",
   "targetSummaryWithFat": "目標 {weight} kg・{bodyFat} %",
   "startedOn": "{date} 開始",
@@ -53,7 +52,6 @@
     "startWithFat": "体重 {weight} kg・体脂肪率 {bodyFat} %",
     "noRecord": "体組成の記録がないため、開始値なしで始まります。",
     "recordLink": "体組成を記録する",
-    "endFirst": "進行中の目標を終了すると、新しい目標を始められます。",
     "activeExists": "進行中の目標があるため始められませんでした(先に終了してください)。"
   },
   "errors": {

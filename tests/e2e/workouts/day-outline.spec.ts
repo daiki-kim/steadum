@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
+import { headers } from "../meals/support";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixContributions, NOW, seedOwner, type Locale } from "../visual/seed";
 
@@ -73,7 +74,11 @@ for (const width of [390, 1280]) {
       test("today: the failed template list sits one level under the workout card's h4 subtitle", async ({ page, context }) => {
         await page.clock.setFixedTime(NOW);
         await fixContributions(page);
-        await seedOwner(page, context, locale);
+        const { sessionId } = await seedOwner(page, context, locale);
+        // The card lists the templates only while no session is in progress (FIX-28): end the seeded one.
+        const session = (await (await page.request.get(`/api/v1/workout-sessions/${sessionId}`)).json()) as { version: number };
+        const ended = await page.request.patch(`/api/v1/workout-sessions/${sessionId}`, { headers: headers(), data: { version: session.version, status: "completed" } });
+        expect(ended.ok(), await ended.text()).toBe(true);
         await page.route("**/api/v1/workout-templates", fail);
         await page.goto("/today");
         const text = TEXT[locale];

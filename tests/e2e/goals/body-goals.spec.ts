@@ -100,9 +100,9 @@ test.describe("/progress/goals", () => {
     await expect(bodyFat.getByTestId("goal-to-target")).toHaveText("-5 %");
     await expect(active(page)).toContainText("期限なし");
 
-    // Spec 17.3: no second active goal until this one is ended.
-    await expect(newGoal(page).getByLabel("目標体重")).toHaveCount(0);
-    await expect(newGoal(page)).toContainText("進行中の目標を終了すると、新しい目標を始められます。");
+    // Spec 17.3: no second active goal until this one is ended; its card is not shown meanwhile (FIX-28).
+    await expect(page.getByLabel("目標体重")).toHaveCount(0);
+    await expect(newGoal(page)).toHaveCount(0);
 
     // A corrected body composition record moves Current and the differences (spec 17.3).
     expect((await putRecord(page, today, { weightKg: 70.5, bodyFatPercent: 19, version: 1 })).status()).toBe(200);

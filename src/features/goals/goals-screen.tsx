@@ -15,8 +15,8 @@ import "./goals.css";
 
 /**
  * `/progress/goals` (spec 9): the active goal with its figures and endings,
- * the form that starts a new goal (only while none is active, spec 17.3) and
- * the past goals.
+ * the form that starts a new goal (only while none is active, spec 17.3; FIX-28 hides its card
+ * meanwhile) and the past goals. Every card is the plain card, so stacked cards share one inner edge.
  */
 export function GoalsScreen() {
   const t = useTranslations("goals");
@@ -28,16 +28,19 @@ export function GoalsScreen() {
           <LogLayout
             side={
               <>
-                <Card title={t("active.title")} region feature data-testid="goal-active">
+                <Card title={t("active.title")} region data-testid="goal-active">
                   {view.active ? (
                     <ActiveGoal key={view.active.id} view={view} goal={view.active} />
                   ) : (
                     <EmptyState title={t("active.emptyTitle")} headingLevel={3} />
                   )}
                 </Card>
-                <Card title={t("new.title")} region data-testid="goal-new">
-                  {view.active ? <p className="goal-screen__end-first">{t("new.endFirst")}</p> : <GoalForm view={view} />}
-                </Card>
+                {/* Only while no goal is active (spec 17.3): an active goal ends first, by its own actions above. */}
+                {view.active ? null : (
+                  <Card title={t("new.title")} region data-testid="goal-new">
+                    <GoalForm view={view} />
+                  </Card>
+                )}
               </>
             }
           >

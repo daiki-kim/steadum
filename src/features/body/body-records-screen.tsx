@@ -44,7 +44,7 @@ export function BodyRecordsScreen() {
         {(first) => (
           <LogLayout
             side={
-              <Card title={t("entry.title")} region feature className="body-screen__entry">
+              <Card title={t("entry.title")} region className="body-screen__entry">
                 <BodyRecordForm today={first.today} />
               </Card>
             }

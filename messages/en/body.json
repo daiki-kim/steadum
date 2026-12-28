@@ -11,7 +11,7 @@
     "title": "Record body composition",
     "label": "body composition record",
     "submit": "Record",
-    "existing": "Already recorded: {summary} (you'll confirm before overwriting)",
+    "existing": "Already recorded (you'll confirm before overwriting)",
     "overwriteTitle": "Overwrite the record of {date}?",
     "overwriteBody": "Recorded {current} → new {next}",
     "overwriteConfirm": "Overwrite",

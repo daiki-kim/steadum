@@ -80,6 +80,8 @@
   display: grid;
   gap: 8px;
   min-width: 0;
+  /* The figures follow the series' own width, not the viewport's (FIX-28). */
+  container-type: inline-size;
 }
 
 .pg-series + .pg-series {
@@ -117,6 +119,8 @@
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
+  /* A value keeps its unit and a date its day (FIX-28: 「104.9 / kg」, 「12月29 / 日」 at 320px). */
+  white-space: nowrap;
 }
 
 .pg-figures dd.pg-figures__date {
@@ -124,6 +128,26 @@
   font-family: var(--font-body-stack);
   font-size: 0.75rem;
   font-weight: var(--weight-regular);
+}
+
+/* FIX-28: three tiles side by side need about 22rem (「102.35 kg」 on one line in each). Narrower, as on a
+   phone, the three figures are rows of one line each: the name, the value, then its date at the end. */
+@container (max-width: 351.98px) {
+  .pg-figures {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .pg-figures__item {
+    display: grid;
+    grid-template-columns: minmax(3.5rem, auto) auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  .pg-figures dd.pg-figures__date {
+    justify-self: end;
+  }
 }
 
 /* Chart: the same construction as the exercise chart (B-015). */
@@ -395,6 +419,27 @@ a.pg-chart__dot:hover .pg-chart__mark {
 
   .pg-controls .ui-segment__options {
     justify-self: start;
+  }
+
+  /* FIX-28: the period's label sits beside its options, and the control is centred on the group's title
+     line and takes no height of its own in the header row (negative block margins), so the 推移 title is
+     32px under the maps as every group title is. The cards keep 16px under the control. */
+  .pg-trends > .ui-section__head {
+    align-items: center;
+  }
+
+  .pg-trends > .ui-section__head > .ui-section__actions {
+    margin-block: -12px;
+  }
+
+  .pg-controls--range .ui-segment {
+    grid-auto-flow: column;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .pg-trends__cards {
+    margin-top: 12px;
   }
 
   .pg-controls .ui-segment__option {

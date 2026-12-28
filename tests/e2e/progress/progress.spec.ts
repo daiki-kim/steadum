@@ -113,7 +113,7 @@ test.describe("/progress trends", () => {
     await expect(row.locator('td[data-nutrient="proteinG"]')).toHaveText("80 g / 目標 90 g");
     await expect(nutrition(page).locator('tr[data-date="2026-03-12"] td[data-nutrient="proteinG"]')).toHaveText("40 g / 目標 120 g判明分のみ");
     await expect(row.getByRole("link")).toHaveAttribute("href", "/meals/2026-03-05");
-    await expect(nutrition(page).getByText(/医療診断・治療・専門家の助言の代わりではなく、完全性や適合も保証しません/)).toBeVisible();
+    await expect(nutrition(page).getByText(/診断・治療・助言に代わらず、完全性や適合も保証しません/)).toBeVisible();
 
     // Protein: the 03-12 dot is hollow (known values only) and the caption says how many days are partial.
     await nutrition(page).getByRole("radio", { name: "たんぱく質" }).click();

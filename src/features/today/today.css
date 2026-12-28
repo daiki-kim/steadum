@@ -106,15 +106,17 @@
   gap: 4px;
 }
 
+/* The start's live region stays mounted but takes no room while idle: with a session in progress it is the
+   card's last part (FIX-28), and an empty line would hang under the session. */
+.td-workout .ui-save-status--idle {
+  min-height: 0;
+}
+
 .td-active__name {
   margin: 0;
   font-family: var(--font-display-stack);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
-}
-
-.td-workout__empty {
-  margin-top: 12px;
 }
 
 /* UX-7 (PO): the blocks inside "Today's meals" are the card's own 16px apart (the

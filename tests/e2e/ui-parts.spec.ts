@@ -168,7 +168,7 @@ test.describe("empty-state create buttons", () => {
 });
 
 test.describe("the Goals submit bar matches the other forms", () => {
-  test("390px: inline button in the sticky bar, busy while sending, a one-line state", async ({ page, context }) => {
+  test("390px: inline button in the sticky bar, busy while sending, the state once in one line", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(context);
     await page.goto("/progress/goals");
@@ -181,13 +181,17 @@ test.describe("the Goals submit bar matches the other forms", () => {
     expect(buttonBox.width).toBeLessThan(barBox.width / 2);
     expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
 
-    // A local error: the bar says so in one line (the full message stays in the form).
+    // A local error: said once, in one line, by the form's live status right above the bar (FIX-28: the bar
+    // repeated it there); the bar carries no state of its own.
     await submit.click();
-    const state = bar.locator(".ui-submit-bar__state");
+    const state = form.locator(".ui-save-status__text");
     await expect(state).toBeVisible();
     await expect(state).toHaveText("入力内容を確認してください");
+    await expect(form.getByText("入力内容を確認してください", { exact: true })).toHaveCount(1);
+    await expect(bar.locator(".ui-submit-bar__state")).toHaveCount(0);
     const line = (await state.boundingBox())!;
     expect(line.height).toBeLessThan(24);
+    expect(line.y + line.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1);
 
     // Busy while the start is in flight.
     let release!: () => void;
