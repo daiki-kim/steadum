@@ -11,7 +11,7 @@
     "title": "体組成を記録",
     "label": "体組成の記録",
     "submit": "記録する",
-    "existing": "記録済み: {summary}(上書き前に確認します)",
+    "existing": "記録済み(上書き前に確認します)",
     "overwriteTitle": "{date} の記録を上書きしますか",
     "overwriteBody": "記録済み {current} → 新しい値 {next}",
     "overwriteConfirm": "上書きする",

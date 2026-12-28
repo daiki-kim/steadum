@@ -77,7 +77,7 @@ test.describe("day and navigation", () => {
     }
     await expect(summary(page)).toContainText("この日の栄養目標はありません");
     await expect(total(page, "calories")).toContainText("目標未設定");
-    await expect(page.getByRole("note").filter({ hasText: "医療診断・治療・専門家の助言の代わりではなく" })).toBeVisible();
+    await expect(page.getByRole("note").filter({ hasText: "診断・治療・助言に代わらず" })).toBeVisible();
     await expect(page.getByRole("note").filter({ hasText: "完全性" })).toBeVisible();
     await summary(page).getByRole("link", { name: "目標を設定する" }).click();
     await expect(page).toHaveURL(/\/meals\/targets$/);

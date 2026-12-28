@@ -9,7 +9,7 @@ import type { QueueSnapshot } from "@/client/mutation-queue";
 import { useMutationQueue } from "@/client/provider";
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
-import { BodyRecordForm, BodyRefusedChanges, bodyDayKey, bodyEntrySlot, fetchBodyDay } from "@/features/body";
+import { BodyRecordForm, BodyRefusedChanges, bodyDayKey, bodyEntrySlot, fetchBodyDay, formatBodyFat, withBodyUnit } from "@/features/body";
 import { BodyGoalPanel } from "@/features/goals";
 import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
@@ -41,7 +41,11 @@ function useUnsentOnScreen(day: string): boolean {
 
 type StartApi = ReturnType<typeof useStart>;
 
-/** The session in progress, or how to start one: from a template here, empty from the primary action. */
+/**
+ * The session in progress, or how to start one: from a template here, empty from the primary action.
+ * While a session is in progress the card only shows it (FIX-28): the header's 「セッションを再開」 is its action,
+ * and starting another one is not offered here.
+ */
 function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onStart: (templateId: string | null) => void; busy: boolean }) {
   const t = useTranslations("today");
   const ts = useTranslations("workouts.start");
@@ -79,14 +83,12 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
         <p className="td-muted td-workout__none">{t("workout.none")}</p>
       )}
       {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
-      <h4 className="td-subtitle">{ts("templatesTitle")}</h4>
-      <TemplateList onStart={(template) => onStart(template.id)} busy={busy} headingLevel={5} />
-      {session ? (
-        // Starting while one is in progress asks first (resume, or discard it and start).
-        <Button variant="secondary" className="td-workout__empty" busy={busy} data-start-trigger={startTrigger(null)} onClick={() => onStart(null)}>
-          {ts("empty")}
-        </Button>
-      ) : null}
+      {session || active.isPending ? null : (
+        <>
+          <h4 className="td-subtitle">{ts("templatesTitle")}</h4>
+          <TemplateList onStart={(template) => onStart(template.id)} busy={busy} headingLevel={5} />
+        </>
+      )}
     </Card>
   );
 }
@@ -174,11 +176,11 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
         <dl className="td-body__values">
           <div>
             <dt>{t("body.weight")}</dt>
-            <dd data-testid="today-weight">{`${number(record.data.weightKg)} kg`}</dd>
+            <dd data-testid="today-weight">{withBodyUnit(number(record.data.weightKg), "kg")}</dd>
           </div>
           <div>
             <dt>{t("body.bodyFat")}</dt>
-            <dd data-testid="today-body-fat">{record.data.bodyFatPercent === null ? t("body.notEntered") : `${number(record.data.bodyFatPercent)} %`}</dd>
+            <dd data-testid="today-body-fat">{record.data.bodyFatPercent === null ? t("body.notEntered") : formatBodyFat(number(record.data.bodyFatPercent))}</dd>
           </div>
         </dl>
       ) : (
@@ -282,7 +284,9 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
         {/* The current task's actions: below 1024px a bar above the bottom navigation (thumb reach, DESIGN.md Layout). */}
         <div className="td-actions" role="group" aria-label={t("actions.label")}>
           {session ? (
-            <Link className="ui-button ui-button--secondary td-actions__workout" href={sessionHref(session.id)}>
+            // A start refused because a session began elsewhere replaces the pressed start with this link: the
+            // conflict dialog returns focus here (it looks for a start trigger), as the start buttons are gone.
+            <Link className="ui-button ui-button--secondary td-actions__workout" href={sessionHref(session.id)} data-start-trigger={startTrigger(null)}>
               {tWorkoutDay("resumeActive")}
             </Link>
           ) : (

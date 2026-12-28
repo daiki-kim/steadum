@@ -103,6 +103,11 @@
   grid-row: 1;
 }
 
+/* A label cut by the scroller's left edge (only its end in view) is hidden until it scrolls in (FIX-28). */
+.hm__month[data-cut] {
+  visibility: hidden;
+}
+
 /* The month that begins in the last week columns: its label spans the last
    columns and ends at the last one, so it never runs past the map and the
    scroller holds the weeks only (FIX-10). */
@@ -175,6 +180,9 @@
 .hm__detail {
   margin: 0;
   font-variant-numeric: tabular-nums;
+  /* Japanese breaks only at the spaces between phrases (FIX-28: 「本番セッ/ト」 at 320px). */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .hm__detail-label {

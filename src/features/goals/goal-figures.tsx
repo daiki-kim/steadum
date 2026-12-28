@@ -10,7 +10,7 @@ import { useGoalFormat } from "./format";
 
 type SeriesProps = {
   name: string;
-  unit: string;
+  unit: "kg" | "%";
   series: GoalSeries;
   /** Local dates of the record behind the current value and of the goal's start (when the value exists). */
   currentDate: string | null;

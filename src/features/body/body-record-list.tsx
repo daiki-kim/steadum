@@ -164,7 +164,7 @@ function BodyRecordRow({ record, entered, leaving }: { record: BodyRecord; enter
       meta={
         <span className="body-values">
           <span>
-            <span className="body-value">{fmt.number(record.weightKg)}</span> kg
+            <span className="body-value">{fmt.number(record.weightKg)}</span>{"\u00a0"}kg
           </span>
           <span>
             {record.bodyFatPercent === null ? (
@@ -173,7 +173,7 @@ function BodyRecordRow({ record, entered, leaving }: { record: BodyRecord; enter
               </>
             ) : (
               <>
-                <span className="body-value">{fmt.number(record.bodyFatPercent)}</span> %
+                <span className="body-value">{fmt.number(record.bodyFatPercent)}</span>{"\u00a0"}%
               </>
             )}
           </span>

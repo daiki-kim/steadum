@@ -158,7 +158,8 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
           {dateError}
         </p>
       ) : null}
-      {existing ? <p className="body-form__existing">{t("entry.existing", { summary: fmt.summary(existing) })}</p> : null}
+      {/* A fixed phrase (FIX-28): the values are the card's own (Today) or the list's, and the overwrite dialog names them. */}
+      {existing ? <p className="body-form__existing">{t("entry.existing")}</p> : null}
       <BodyFields idPrefix={formId} draft={field.draft} onChange={field.setDraft} errors={errors} />
       <SaveStatus state={confirming ? "confirming" : field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
       {pending ? (

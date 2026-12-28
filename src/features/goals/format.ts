@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback } from "react";
 
+import { withBodyUnit } from "@/features/body";
 import type { BodyGoal } from "@/shared/goals";
 import { daysUntil } from "@/shared/goals";
 import { formatDay } from "@/shared/time";
@@ -13,13 +14,14 @@ export function useGoalFormat() {
   const t = useTranslations("goals");
 
   const number = useCallback((value: number) => format.number(value, { maximumFractionDigits: 2 }), [format]);
-  const value = useCallback((amount: number | null, unit: string) => (amount === null ? t("noValue") : `${number(amount)} ${unit}`), [number, t]);
+  // Value and unit as on every body screen (FIX-28: one body fat form), never parted at a line end.
+  const value = useCallback((amount: number | null, unit: "kg" | "%") => (amount === null ? t("noValue") : withBodyUnit(number(amount), unit)), [number, t]);
   /** A difference with its sign (+ / -), `±0` at zero and `—` when it cannot be computed. */
   const signed = useCallback(
-    (amount: number | null, unit: string) => {
+    (amount: number | null, unit: "kg" | "%") => {
       if (amount === null) return t("noDifference");
-      if (amount === 0) return t("zero", { unit });
-      return `${format.number(amount, { maximumFractionDigits: 2, signDisplay: "always" })} ${unit}`;
+      if (amount === 0) return withBodyUnit("±0", unit);
+      return withBodyUnit(format.number(amount, { maximumFractionDigits: 2, signDisplay: "always" }), unit);
     },
     [format, t],
   );

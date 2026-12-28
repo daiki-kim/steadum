@@ -73,6 +73,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
   }
   const activeIndex = activeFor === today ? Math.min(active, last) : last;
   const scroller = useRef<HTMLDivElement>(null);
+  const monthRow = useRef<HTMLDivElement>(null);
   const cells = useRef(new Map<number, HTMLAnchorElement>());
 
   // Start at the latest week: it is the one people check (DESIGN.md Layout).
@@ -80,6 +81,30 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
     const element = scroller.current;
     if (element) element.scrollLeft = element.scrollWidth;
   }, [today]);
+
+  // FIX-28: a month label that begins left of the scroller's visible edge would show only its end
+  // (「月」 of 「10月」, "t" of "Oct") on a phone; it is hidden until it scrolls fully into view.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const row = monthRow.current;
+    if (!element || !row) return;
+    const update = () => {
+      const edge = element.getBoundingClientRect().left;
+      for (const label of row.children) {
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        label.toggleAttribute("data-cut", text.getBoundingClientRect().left < edge - 0.5);
+      }
+    };
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => {
+      element.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [today, locale]);
 
   // A cell has no text of its own: its name reads the day in words (UX-6); the detail line shows 2026/11/29 (Sun).
   const describe = (date: string, spoken = false) => {
@@ -121,7 +146,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
           ))}
         </div>
         <div className="hm__scroller" ref={scroller} data-testid={`heatmap-${kind}-scroller`}>
-          <div className="hm__months" aria-hidden="true">
+          <div className="hm__months" aria-hidden="true" ref={monthRow}>
             {model.months.map(({ week, month, end }) => (
               <span
                 key={month}

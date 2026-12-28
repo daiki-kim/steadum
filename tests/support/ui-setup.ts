@@ -26,4 +26,18 @@ if (typeof document !== "undefined") {
       setTimeout(() => this.dispatchEvent(new Event("close")), 0);
     };
   }
+
+  // jsdom does no layout: a Range has no getBoundingClientRect and there is no ResizeObserver. Model them as
+  // in a browser with nothing laid out (an empty rect, an observer that never reports), as the heatmap's
+  // month labels measure their text (FIX-28).
+  if (typeof Range.prototype.getBoundingClientRect !== "function") {
+    Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+  }
+  if (typeof globalThis.ResizeObserver !== "function") {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
 }

@@ -7,6 +7,20 @@ import { formatDayWithWeekday } from "@/shared/time";
 
 import { parseDecimal, type BodyDraft } from "./draft";
 
+/**
+ * A body figure with its unit: one form on every screen and in both locales (FIX-28: Progress wrote
+ * "24.9%" in English, Today, Body and Goals "24.9 %"). The space is a no-break space, so the value and
+ * its unit never part at a line end.
+ */
+export function withBodyUnit(value: string, unit: "kg" | "%"): string {
+  return `${value}\u00a0${unit}`;
+}
+
+/** A body fat percentage as every screen shows it ("24.9 %"). */
+export function formatBodyFat(value: string): string {
+  return withBodyUnit(value, "%");
+}
+
 /** Display helpers shared by the body screens: dates of local days, kg and %, and a one-line summary. */
 export function useBodyFormat() {
   const format = useFormatter();
