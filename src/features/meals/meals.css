@@ -265,6 +265,22 @@
  * A logged food's name takes the room the kcal leaves on the first line (FIX-30: a long name no longer
  * pushes the kcal to a line of its own) and Japanese names break between phrases.
  */
+/* Rows with their actions beside the lines (ListRow inlineActions, FIX-32 r1): the details line takes its text
+   height, and its 44px tap target reaches into the gap above and the padding below instead of leaving an empty
+   band under 「栄養値の詳細」. */
+@container ui-list-row (min-width: 28rem) {
+  .ml-nutrients > summary {
+    position: relative;
+    min-height: 0;
+  }
+
+  .ml-nutrients > summary::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0;
+  }
+}
+
 .ml-entry .ui-list-row__title {
   flex: 1 1 0;
 }

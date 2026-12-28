@@ -978,6 +978,6 @@ test.describe("English", () => {
     await expect(page.getByRole("region", { name: "Breakfast", exact: true })).toContainText("Ready-to-eat chicken breast, plain");
     await expect(page.getByRole("region", { name: "Daily total" }).locator('[data-nutrient="sugarG"] .ml-total')).toHaveText("No data");
     await expect(page.getByRole("button", { name: "Add to Lunch", exact: true })).toBeVisible();
-    await expect(page.getByRole("note").filter({ hasText: "not diagnosis, treatment or advice" })).toBeVisible();
+    await expect(page.getByRole("note").filter({ hasText: "not medical advice" })).toBeVisible();
   });
 });

@@ -1585,8 +1585,11 @@ html:has(.ui-action-bar) {
     position: sticky;
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
     z-index: 5;
-    flex-wrap: nowrap;
+    /* The state's flex basis is 0, so it wraps under the button only when the narrow-bar rule below says so. */
+    flex-wrap: wrap;
     margin: 0 -12px;
+    /* Its state goes under the button when the bar is too narrow for 「確認してください」 beside a long button. */
+    container: ui-submit-bar / inline-size;
     padding: 12px;
     border-radius: var(--radius-card);
     /* DESIGN.md Layers: a bar over the scrolling form. */
@@ -1609,13 +1612,26 @@ html:has(.ui-action-bar) {
     line-height: 1.35;
   }
 
+  /* A second line starts at a phrase and the two lines are balanced, so 「入力内容を確認してください」 never
+     leaves a lone 「い」 or 「さい」 under the rest (FIX-32 r1). */
   .ui-submit-bar__text {
     display: -webkit-box;
     min-width: 0;
     overflow: hidden;
+    word-break: auto-phrase;
+    text-wrap: balance;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  /* A bar narrower than 17rem (a form in a card at 320px) has no room for the phrase's longest part beside a
+     button such as 「目標を始める」: the state takes its own line under the button, so no phrase is split
+     (FIX-32 r1). From 17rem it stays beside the button, one or two lines. */
+  @container ui-submit-bar (max-width: 16.99rem) {
+    .ui-submit-bar__state {
+      flex-basis: 100%;
+    }
   }
 
   /* The form's status line keeps the reason and the retry or discard; its phrase is the bar's, so it is

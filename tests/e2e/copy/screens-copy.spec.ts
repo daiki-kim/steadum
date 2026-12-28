@@ -30,8 +30,8 @@ const COPY = {
   },
   en: {
     activeHint: "Your input is saved",
-    nutritionNote: "A reference, not diagnosis, treatment or advice; not guaranteed complete or fit.",
-    goalNote: "Body goals are a reference, not diagnosis, treatment or advice.",
+    nutritionNote: "Nutrition is a reference, not medical advice; it may be incomplete or unsuited.",
+    goalNote: "Body goals are a reference, not medical advice.",
     recordBody: "Record body composition",
     targets: "Nutrition targets",
     allExercises: "All exercises",

@@ -38,6 +38,28 @@ async function readSession(page: Page, id: string) {
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
+/** The text of each drawn line of an element (characters grouped by their line box). */
+function lineTexts(locator: Locator): Promise<string[]> {
+  return locator.evaluate((el) => {
+    const lines = new Map<number, string>();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (let i = 0; i < text.length; i++) {
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const rect = range.getClientRects()[0];
+        if (!rect) continue;
+        const top = Math.round(rect.top + rect.height / 2);
+        const key = [...lines.keys()].find((existing) => Math.abs(existing - top) < 4) ?? top;
+        lines.set(key, (lines.get(key) ?? "") + text[i]);
+      }
+    }
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, text]) => text.trim());
+  });
+}
+
 test.describe("goals", () => {
   test("the achieved confirm is the primary, not danger red; the cancel confirm stays danger", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -134,6 +156,18 @@ test.describe("record rows at 1280 put their actions at the end of their lines (
             expect(actions.x).toBeGreaterThanOrEqual(main.x + main.width);
             expect(whole.x + whole.width - (actions.x + actions.width)).toBeLessThanOrEqual(17);
             if (path === "/progress/body") expect(whole.height).toBeLessThan(90);
+            if (path === "/meals/2026-06-15") {
+              // Name, meta and the details line, with no empty band under 「栄養値の詳細」 (was 129px, FIX-32 r1).
+              expect(whole.height).toBeLessThan(110);
+              const details = await box(row.locator(".ml-nutrients > summary"));
+              expect(whole.y + whole.height - (details.y + details.height)).toBeLessThanOrEqual(15);
+              // Its tap target is still 44px tall.
+              const target = await row.locator(".ml-nutrients > summary").evaluate((el) => {
+                const before = getComputedStyle(el, "::before");
+                return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom);
+              });
+              expect(target).toBeGreaterThanOrEqual(44);
+            }
           } else {
             expect(actions.y).toBeGreaterThanOrEqual(main.y + main.height);
           }
@@ -226,6 +260,12 @@ test.describe("the live session", () => {
         expect(split, text).toEqual([]);
         expect(text).toMatch(new RegExp(`\\d${NBSP}kg`));
       }
+      // A weighted target that wraps breaks before the ×: "60 kg" / "× 8 reps" (FIX-32 r1).
+      for (const value of await page.getByRole("article", { name: "Barbell Bench Press" }).locator(".wk-target__value").all()) {
+        const lines = await lineTexts(value);
+        for (const line of lines) expect(line.endsWith("×"), lines.join(" / ")).toBe(false);
+        if (lines.length > 1) expect(lines[1]!.startsWith("×"), lines.join(" / ")).toBe(true);
+      }
       // The three load modes fill the switch's track, as the exercise form's record modes do (fill).
       const group = page.getByRole("radiogroup", { name: locale === "en" ? "Pull-Up set 1 Load" : "Pull-Up セット1の負荷", exact: true });
       await expect(group).toBeVisible();
@@ -317,7 +357,9 @@ test.describe("the live session", () => {
 });
 
 test.describe("meals (audit C)", () => {
-  test("ja 390px: the correction dialog's chosen food name breaks between phrases", async ({ page, context }) => {
+  // Already met on the base (FIX-26 set word-break: auto-phrase on .fd-portion__name); kept as a regression pin
+  // for audit C's item, not as proof of a FIX-32 change.
+  test("ja 390px (regression pin, met since FIX-26): the correction dialog's chosen food name breaks between phrases", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.setFixedTime(NOW);
     await seedOwner(page, context, "ja");
@@ -329,4 +371,32 @@ test.describe("meals (audit C)", () => {
     expect(await name.evaluate((el) => getComputedStyle(el).wordBreak)).toBe("auto-phrase");
     expect(await name.evaluate((el) => el.closest("[lang]")?.getAttribute("lang"))).toBe("ja");
   });
+});
+
+test.describe("the phone submit bar's phrase (FIX-32 r1)", () => {
+  const FORMS = ["/progress/goals", "/meals/targets", "/meals/foods/new", "/workouts/exercises/new", "/workouts/templates/new", "/meals/menus/new"];
+  for (const width of [320, 360, 390]) {
+    test(`ja ${width}px: 「入力内容を確認してください」 breaks only between its phrases, never leaving a lone kana`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signUp(context, { locale: "ja", introSkipped: true });
+      for (const path of FORMS) {
+        await page.goto(path);
+        const bar = page.locator("#main .ui-submit-bar");
+        await bar.locator('button[type="submit"]').click();
+        const text = bar.locator(".ui-submit-bar__text");
+        await expect(text).toHaveText("入力内容を確認してください");
+        await page.evaluate(() => document.fonts.ready);
+        const lines = await lineTexts(text);
+        expect(lines.length, path).toBeLessThanOrEqual(2);
+        if (lines.length === 2) expect(lines, path).toEqual(["入力内容を", "確認してください"]);
+        // Beside the button from a 17rem bar (360px and up); under it in a narrower bar (a card's form at 320px).
+        const button = await box(bar.locator('button[type="submit"]'));
+        const state = await box(bar.locator(".ui-submit-bar__state"));
+        const barWidth = await bar.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight));
+        const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+        if (barWidth < 17 * rem) expect(state.y, path).toBeGreaterThanOrEqual(button.y + button.height);
+        else expect(Math.abs(state.y + state.height / 2 - (button.y + button.height / 2)), path).toBeLessThan(2);
+      }
+    });
+  }
 });

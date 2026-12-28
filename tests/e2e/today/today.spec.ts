@@ -32,9 +32,9 @@ const unsent = (page: Page) => page.getByRole("region", { name: /未送信の変
 const nutritionDisclaimer = (page: Page) => page.locator(".td-nutrition .td-disclaimer");
 const MEALS_DISCLAIMER_JA = "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。";
 const MEALS_DISCLAIMER_EN =
-  "A reference, not diagnosis, treatment or advice; not guaranteed complete or fit.";
+  "Nutrition is a reference, not medical advice; it may be incomplete or unsuited.";
 const GOAL_DISCLAIMER_JA = "身体目標は参考情報です(診断・治療・助言に代わりません)。";
-const GOAL_DISCLAIMER_EN = "Body goals are a reference, not diagnosis, treatment or advice.";
+const GOAL_DISCLAIMER_EN = "Body goals are a reference, not medical advice.";
 
 async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
   const response = await page.request.post(path, { headers: headers(), data });

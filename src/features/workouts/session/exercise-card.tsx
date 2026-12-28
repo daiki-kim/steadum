@@ -29,7 +29,8 @@ function useTargetText() {
   return (target: TargetSet, recordMode: RecordMode) => {
     if (recordMode === "cardio") return cardioText(target);
     const reps = target.reps === null ? "—" : withUnit(target.reps, t("set.repsUnit"));
-    if (recordMode === "weighted") return `${target.weightKg === null ? "—" : withUnit(target.weightKg, "kg")} × ${reps}`;
+    // The × goes with the reps, so a narrow row breaks as "60 kg" / "× 8 reps", never leaving "60 kg ×" alone.
+    if (recordMode === "weighted") return `${target.weightKg === null ? "—" : withUnit(target.weightKg, "kg")} ×\u00a0${reps}`;
     if (target.addedWeightKg !== null) return `${reps} · ${t("set.loadModes.added")} ${withUnit(target.addedWeightKg, "kg")}`;
     if (target.assistanceWeightKg !== null) return `${reps} · ${t("set.loadModes.assistance")} ${withUnit(target.assistanceWeightKg, "kg")}`;
     return reps;
