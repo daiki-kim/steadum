@@ -22,6 +22,8 @@
     "pretest:int": "npm run i18n:generate",
     "test:int": "vitest run --project integration",
     "e2e": "playwright test",
+    "pree2e:dev": "npm run i18n:generate",
+    "e2e:dev": "playwright test -c tests/e2e/support/dev-build/playwright.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check && tsx db/check/check-migrations.ts",
     "db:migrate": "tsx src/server/db/migrate-cli.ts",

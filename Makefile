@@ -6,7 +6,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose -f $(CURDIR)/compose.yaml
 
-.PHONY: deps up down db env migrate seed typecheck lint db-check test test-int e2e build infra-check verify prod-local
+.PHONY: deps up down db env migrate seed typecheck lint db-check test test-int e2e e2e-dev build infra-check verify prod-local
 
 # Shared local Postgres (fixed compose project `steadum`, 127.0.0.1:5432).
 # Several worktrees may call this at once; retry once if the create races.
@@ -65,6 +65,15 @@ e2e: db build
 	node tests/e2e/ensure-browser.mjs
 	npm run e2e
 
+# The development-build suite (tests/e2e/support/dev-build, *.dev-spec.ts):
+# `next dev` with React StrictMode on its own port and database, for defects
+# the production build cannot show (QA-1). Part of `verify` since HARNESS-8,
+# right after `e2e`; .NOTPARALLEL keeps the two browser runs from overlapping.
+# It refuses to start while a `next dev` (`make up`) runs in this checkout.
+e2e-dev: db
+	node tests/e2e/ensure-browser.mjs
+	npm run e2e:dev
+
 # Terraform fmt/validate plus the port, lifecycle and user-data contract
 # (deploy/terraform/check.sh). Needs the terraform CLI, and registry access for
 # `init -backend=false` until the shared provider cache holds the pinned
@@ -76,7 +85,7 @@ infra-check:
 	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	deploy/terraform/check.sh
 
-verify: typecheck lint db-check test test-int e2e build infra-check
+verify: typecheck lint db-check test test-int e2e e2e-dev build infra-check
 	@echo "verify: all gates passed"
 
 # Production-equivalent stack on this machine (native arch image, caddy + app
