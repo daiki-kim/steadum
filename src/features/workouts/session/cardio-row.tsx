@@ -12,7 +12,7 @@ import { useGateField } from "./gate";
 import { sessionSlots } from "./jobs";
 import { distanceText, durationDraftOf, durationProblems, paceOf, parseDistance, parseDuration, sameDuration, setRowState, type DurationDraft, type WorkoutSet } from "./model";
 import { SESSION_INVALIDATES, setPath } from "./queries";
-import { FieldConflict, FieldStatus, SET_AUTOSAVE_MS, usePutSet, useProblemText, type SetRowProps } from "./set-row";
+import { FieldConflict, FieldStatus, SET_AUTOSAVE_MS, useDropSet, usePutSet, useProblemText, type SetRowProps } from "./set-row";
 
 /** A number and its "km", never broken apart (a no-break space, U+00A0). */
 export const kmText = (km: string) => `${km}\u{a0}km`;
@@ -109,6 +109,7 @@ export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, m
   const base = slots.set(entry.id, set.id);
   const path = setPath(session.id, entry.id, set.id);
   const putSet = usePutSet(session.id);
+  const dropSet = useDropSet(session.id);
   const problemText = useProblemText();
   const number = index + 1;
   const label = (what: string) => t("cardio.fieldLabel", { exercise: entryLabel, number, field: what });
@@ -156,6 +157,7 @@ export function CardioSetRow({ session, entry, entryLabel, set, index, onMove, m
     request: () => ({ method: "DELETE", path, body: { version: latest.current.version } }),
     confirm: true,
     invalidates: SESSION_INVALIDATES,
+    onSaved: () => dropSet(entry.id, set.id),
   });
 
   useGateField(`${base}durationSeconds`, duration.state, duration.submit);
