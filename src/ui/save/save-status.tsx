@@ -36,14 +36,14 @@ export type SaveStatusProps = {
   className?: string;
 };
 
-// Each state also has a glyph, so meaning never rests on color (spec 14).
+// Each state also has a glyph, so meaning never rests on color (spec 14): the symbols DESIGN.md names (✓, !).
 const GLYPHS: Record<SaveState, string> = {
   idle: "",
   editing: "•",
   saving: "…",
   saved: "✓",
   validationError: "!",
-  networkError: "⚠",
+  networkError: "!",
   retrying: "↻",
   conflict: "⇄",
   confirming: "?",
@@ -71,13 +71,18 @@ export function SaveStatus({ state, label, reason, onRetry, onDiscard, message, 
       {state === "idle" ? null : (
         // Keyed by state: each state's glyph and text are new elements, so their fade runs again.
         <Fragment key={state}>
-          <span className="ui-save-status__glyph" aria-hidden="true">
-            {GLYPHS[state]}
+          {/* The mark and its phrase stay on one line together; only the reason and the action wrap (FIX-26). */}
+          <span className="ui-save-status__line">
+            <span className="ui-save-status__glyph" aria-hidden="true">
+              {GLYPHS[state]}
+            </span>
+            <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
           </span>
-          <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
+          {/* A save waiting for the connection: its fixed phrase (no connection, input kept) and Retry say it all (FIX-26);
+              an action in its own words still says why it failed. */}
           {detail !== undefined ? (
             <span className="ui-save-status__reason">{detail}</span>
-          ) : state === "networkError" && reason ? (
+          ) : state === "networkError" && reason && !(reason === "network" && message === undefined) ? (
             <span className="ui-save-status__reason">{t(`reason.${reason}`)}</span>
           ) : null}
           {state === "networkError" && !refused && onRetry ? (

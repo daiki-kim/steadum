@@ -20,6 +20,8 @@
   --color-on-secondary: #0b1a28;
   --color-tertiary: #e3bd5b;
   --color-error: #ff7351;
+  /* FIX-26: the danger button's line, a tint of the error (shadow lines take a colour token). */
+  --color-error-line: color-mix(in srgb, var(--color-error) 35%, transparent);
   /*
    * UX-8 (PO): each area has its accent — workouts the primary green, meals the secondary sky blue.
    * The shared parts that mark an area (the filled button, selection, the current navigation item,
@@ -71,8 +73,10 @@
   /* Status chips and dots only. */
   --radius-pill: 999px;
 
-  /* Depth: the one faint dark drop under a floating surface (the floating action, the phone's add bars); no glow. */
+  /* Depth (DESIGN.md Tokens): faint dark drops, never a glow. Under a floating surface (the floating action, the
+     phone's add bars, toasts); and the deeper one under a dialog or sheet, which sits over the scrim. */
   --shadow-float: 0 4px 16px rgb(0 0 0 / 40%);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 50%);
 
   /*
    * Motion (DESIGN.md Motion, DESIGN-2): short, small, never bouncing; every transition names one of

@@ -12,7 +12,23 @@
   font-weight: var(--weight-strong);
 }
 
+/* The mark and the phrase never part: the phrase wraps beside its mark (FIX-26). */
+.ui-save-status__line {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* No min-width: 0 here: the phrase keeps its longest word's width, so a status inside a clipped live region
+   (.sr-only) still has a box (FIX-29's submit bar). */
+.ui-save-status__text {
+  padding-top: 0.0625rem;
+}
+
 .ui-save-status__glyph {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 1.25rem;
@@ -138,7 +154,7 @@
   margin: 0 0 24px;
   padding: 16px 20px;
   border-radius: var(--radius-card);
-  background: rgb(255 115 81 / 10%);
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--color-error);
 }
 
@@ -170,9 +186,23 @@
   box-shadow: inset 3px 0 0 var(--color-error);
 }
 
+/* On a phone the 8px between the header and the pinned notice is filled with the page colour, so the screen
+   scrolling under them never shows through the gap (FIX-26). */
+.ui-unsent::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 auto;
+  height: 8px;
+  background: var(--color-bg);
+}
+
 @media (min-width: 1024px) {
   .ui-unsent {
     top: 16px;
+  }
+
+  .ui-unsent::before {
+    content: none;
   }
 }
 

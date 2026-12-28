@@ -261,7 +261,7 @@ describe("SessionScreen: completion gates (spec 6.6)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("未送信の変更が 1 件あります");
     expect(sent.filter((entry) => entry.job.slot.endsWith(":complete"))).toHaveLength(0);
-    await userEvent.click(within(alert).getByRole("button", { name: "未送信の変更を再送" }));
+    await userEvent.click(within(alert).getByRole("button", { name: "未送信の変更を再試行" }));
     await waitFor(() => expect(sent.filter((entry) => entry.job.slot.endsWith(":note"))).toHaveLength(2));
   });
 

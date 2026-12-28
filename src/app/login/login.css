@@ -152,7 +152,7 @@
   justify-items: center;
   padding: 16px;
   border-radius: var(--radius-control);
-  background: rgb(255 115 81 / 10%);
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
 }
 
 .login-error p {

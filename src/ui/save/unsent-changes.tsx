@@ -55,7 +55,7 @@ export function UnsentChanges({ items, onRetryAll }: UnsentChangesProps) {
     <section className="ui-unsent" aria-labelledby={titleId}>
       <div className="ui-unsent__head">
         <span className="ui-unsent__glyph" aria-hidden="true">
-          ⚠
+          !
         </span>
         <h2 className="ui-unsent__title" id={titleId}>
           {t("unsent.title", { count: items.length })}

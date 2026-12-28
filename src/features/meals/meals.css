@@ -155,6 +155,8 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
+  /* Totals line up as figures (FIX-26: the page no longer sets tabular figures everywhere). */
+  font-variant-numeric: tabular-nums;
 }
 
 /* "Known values only": words plus a mark, not color alone; a text mark in the state gold beside the

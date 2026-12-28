@@ -374,7 +374,7 @@ test.describe("recording (spec 6.4)", () => {
     await actionBar(page).getByRole("button", { name: "完了する" }).click();
     const blocked = page.getByRole("alert").filter({ hasText: "未送信の変更が 2 件あります" });
     await expect(blocked).toBeVisible();
-    await expect(blocked.getByRole("button", { name: "未送信の変更を再送" })).toBeVisible();
+    await expect(blocked.getByRole("button", { name: "未送信の変更を再試行" })).toBeVisible();
     await expect(actionBar(page)).toContainText("未送信 2 件");
     expect((await readSession(page, session.id)).status).toBe("active");
 

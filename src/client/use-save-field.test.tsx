@@ -440,8 +440,8 @@ describe("review fixes", () => {
     expect(calls).toHaveLength(1);
     // Re-render so the field reads the clock again.
     await userEvent.type(screen.getByLabelText("メニュー名"), "{backspace}!");
-    expect(screen.getByRole("status")).toHaveTextContent("時間が経っているため、保存済みでないか確認してから再送してください");
-    await userEvent.click(screen.getByRole("button", { name: "保存済みでないか確認してメニュー名を再送" }));
+    expect(screen.getByRole("status")).toHaveTextContent("時間が経っているため、保存済みでないか確認してから再試行してください");
+    await userEvent.click(screen.getByRole("button", { name: "メニュー名を確認して再試行" }));
     expect(calls).toHaveLength(2);
     expect(calls[1]!.job.idempotencyKey).toBe(calls[0]!.job.idempotencyKey);
   });
@@ -460,8 +460,8 @@ describe("review fixes", () => {
     expect(calls).toHaveLength(1);
     expect(queue.jobs()).toEqual([expect.objectContaining({ status: "failed", draft: "朝食!?" })]);
     const region = screen.getByRole("region", { name: "未送信の変更が 1 件あります" });
-    expect(region).toHaveTextContent("時間が経っているため自動では再送しません");
-    expect(region).not.toHaveTextContent("通信が回復すると自動で再送します");
+    expect(region).toHaveTextContent("時間が経っているため自動では再試行しません");
+    expect(region).not.toHaveTextContent("通信が戻ると自動で再試行します");
   });
 
   it("lists a refused change as refused, not as waiting for the network", async () => {
@@ -473,7 +473,7 @@ describe("review fixes", () => {
     await act(async () => calls[0]!.reject(new ApiError({ kind: "not_found", status: 404, code: "not_found", retryable: false })));
     const region = screen.getByRole("region", { name: "未送信の変更が 1 件あります" });
     expect(region).toHaveTextContent("保存できませんでした(画面で内容を確認してください)");
-    expect(region).not.toHaveTextContent("通信が回復すると自動で再送します");
+    expect(region).not.toHaveTextContent("通信が戻ると自動で再試行します");
     expect(region.querySelector("a")).toHaveAttribute("href", "/");
   });
 
