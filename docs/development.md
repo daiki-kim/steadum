@@ -94,10 +94,11 @@ Other accounts join through an invite link. The admin (`STEADUM_ADMIN_EMAIL`; th
 | `make test` | Unit tests (Vitest, `tests/unit` and `src/**/*.test.ts(x)`) |
 | `make test-int` | Integration tests (Vitest against a real Postgres, `tests/integration`) |
 | `make e2e` | Production build, then Playwright against the standalone server (installs Chromium if it cannot start) |
+| `make e2e-dev` | The development-build suite (`*.dev-spec.ts`): Playwright against `next dev` with React StrictMode, on its own port and database. Stops if `make up` is running in the same checkout |
 | `make build` | `next build` |
 | `make infra-check` | Terraform `fmt -check`, `init -backend=false` and `validate`, plus static checks of the public ports, lifecycle rules and user-data. Never plans |
 | `make shellcheck` | Static analysis of the shell scripts under `deploy/` |
-| `make verify` | All of the above checks, in order. Non-zero if any fails |
+| `make verify` | All of the above checks, in order (`e2e-dev` right after `e2e`, never at the same time). Non-zero if any fails |
 | `make prod-local` | The production image on this machine behind Caddy (see below) |
 | `make release-dry-run` | Build the linux/amd64 production image and print its digest. Pushes nothing |
 | `make release-rehearsal` | The release, rollback and restore scripts against a fake production host on this machine |
@@ -110,7 +111,7 @@ Run `make verify` before you open a pull request. It is the only gate; there is 
 - Inside one run, all integration test files share that database and run in parallel. Connect with `getTestDb()` from `tests/support/db.ts`, create owners and addresses with `uniqueTestId()` / `uniqueTestEmail()`, and scope every assertion to your own owner. Treat the seed data as read-only.
 - E2E picks a free port and starts the production server itself (`tests/e2e/global-setup.ts`). Timeouts: 10 s per expectation, 60 s per test, no retries. Override the worker count with `E2E_WORKERS=3` or `E2E_WORKERS=50%`, and Vitest's with `VITEST_WORKERS=4`.
 - Visual snapshots (`tests/e2e/visual`) are compared on macOS. After a visual change, update them with `npx playwright test tests/e2e/visual --update-snapshots` and review the new images.
-- `make verify` tests the production build, so it cannot catch problems that only occur under React StrictMode in development. `npx playwright test -c tests/e2e/support/dev-build/playwright.config.ts` runs a small suite against `next dev`; stop `make up` in the same checkout first.
+- The production E2E cannot catch problems that only occur under React StrictMode in development, so `make verify` also runs `make e2e-dev`: a small suite (`tests/e2e/support/dev-build/*.dev-spec.ts`) against `next dev`, one worker, after the production E2E has finished, so the two browser runs never overlap. It takes about 40 s alone and about 36 s inside `make verify`. It clears `.next/dev` first and refuses to start while `make up` runs in the same checkout, so stop `make up` before `make verify`. Run it alone with `make e2e-dev`.
 - Running Vitest directly (`npx vitest run ...`) skips the npm `pre*` scripts; run `npm run i18n:generate` first.
 
 ## Production-like checks
