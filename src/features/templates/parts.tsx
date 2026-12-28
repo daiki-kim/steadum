@@ -43,9 +43,9 @@ export function ExerciseItems({
   if (presence.rows.length === 0) return <Notice plain>{t("exercises.empty")}</Notice>;
   return (
     <ol className="tp-items" aria-label={t("exercises.label")}>
-      {presence.rows.map(({ key, item: exercise, entered, leaving }) => {
+      {presence.rows.map(({ key, item: exercise, index: place, entered, leaving }) => {
         const name = exercise.name;
-        // A removed one still leaving is no longer in the list: its buttons do nothing.
+        // A removed one still leaving is no longer in the list: its buttons do nothing, and its number is the place it had (`place`).
         const index = exercises.indexOf(exercise);
         const move = (delta: -1 | 1) => {
           const next = moveExercise(exercises, index, delta);
@@ -54,7 +54,7 @@ export function ExerciseItems({
         return (
           <ListItem key={key} className="tp-item" entered={entered} leaving={leaving}>
             <span className="tp-item__index" aria-hidden="true">
-              {index + 1}
+              {place + 1}
             </span>
             <div className="tp-item__body">
               <span className="tp-item__name">{name}</span>

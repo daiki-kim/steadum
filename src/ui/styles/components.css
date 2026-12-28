@@ -344,6 +344,11 @@ textarea {
   :where(html:has(.ui-bottom-nav)) {
     scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
   }
+
+  /* The same at the top: a control reached going up (Shift+Tab) stops clear of the sticky header (FIX-24). */
+  :where(html:has(.ui-mobile-header)) {
+    scroll-padding-top: calc(var(--mobile-header-height) + 16px);
+  }
 }
 
 /* Chrome fallbacks (DESIGN.md Layers): solid, with no filter, where blur is missing or unwanted. */
@@ -1545,6 +1550,12 @@ html:has(.ui-action-bar) {
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
     z-index: 25;
     box-shadow: var(--shadow-float);
+  }
+
+  /* A control reached with Tab stops clear of the floating button as well as the navigation (FIX-24). Zero
+     specificity and after the navigation's rule, so it replaces that one; a screen bar's own padding still wins. */
+  :where(html:has(.ui-floating-action)) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--tap-target) + 32px);
   }
 
   /* Room for the floating button (its height and gap) below the last row. */
