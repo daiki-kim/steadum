@@ -30,7 +30,7 @@ const unsent = (page: Page) => page.getByRole("region", { name: /未送信の変
 
 /** The notice under today's nutrition totals (spec 15), worded as the meals screen's. */
 const nutritionDisclaimer = (page: Page) => page.locator(".td-nutrition .td-disclaimer");
-const MEALS_DISCLAIMER_JA = "栄養値は参考情報です(医療診断・治療・専門家の助言の代わりではなく、完全性や適合も保証しません)。";
+const MEALS_DISCLAIMER_JA = "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。";
 const MEALS_DISCLAIMER_EN =
   "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you).";
 const GOAL_DISCLAIMER_JA = "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。";
@@ -200,16 +200,18 @@ test.describe("spec 5.1 contents", () => {
     await expect(page).toHaveURL(new RegExp(`${sessionUrl}$`));
   });
 
-  test("starts from a template; with a session in progress the start asks to resume or discard", async ({ page, context }) => {
+  test("starts from a template; a session started elsewhere meanwhile makes the start ask to resume or discard", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/today");
     const catalog = (await (await page.request.get("/api/v1/exercises?category=chest")).json()) as { items: { id: string }[] };
     await post(page, "/api/v1/workout-templates", { name: "胸の日", exerciseIds: [catalog.items[0]!.id] });
-    const running = await post<{ id: string }>(page, "/api/v1/workout-sessions", {});
     await page.reload();
-
+    const start = workout(page).getByRole("button", { name: "テンプレート「胸の日」で開始" });
+    await expect(start).toBeVisible();
+    // FIX-28: with a session in progress the card offers no start, so the conflict comes from one begun elsewhere.
+    const running = await post<{ id: string }>(page, "/api/v1/workout-sessions", {});
+    await start.click();
     await expect(actions(page).getByRole("link", { name: "セッションを再開" })).toHaveAttribute("href", `/workouts/sessions/${running.id}`);
-    await workout(page).getByRole("button", { name: "テンプレート「胸の日」で開始" }).click();
     const dialog = page.getByRole("dialog", { name: "進行中のセッションがあります" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "破棄して新しく開始" }).click();

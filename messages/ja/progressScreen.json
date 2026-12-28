@@ -53,8 +53,6 @@
     "start": "開始",
     "latest": "最新",
     "change": "変化",
-    "kg": "{value} kg",
-    "percent": "{value} %",
     "legendValue": "記録した値",
     "legendTarget": "進行中の身体目標",
     "noGoal": "進行中の身体目標はありません",

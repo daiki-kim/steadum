@@ -20,7 +20,7 @@ const LOCALES: Locale[] = ["ja", "en"];
 const COPY = {
   ja: {
     activeHint: "入力は保存済みです",
-    nutritionNote: "栄養値は参考情報です(医療診断・治療・専門家の助言の代わりではなく、完全性や適合も保証しません)。",
+    nutritionNote: "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。",
     goalNote: "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。",
     recordBody: "体組成を記録する",
     targets: "栄養目標",

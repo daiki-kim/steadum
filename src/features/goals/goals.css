@@ -1,9 +1,4 @@
 /* Body goal screens (B-031). Tokens only: src/ui/styles/tokens.css. */
-.goal-screen__end-first {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .goal-disclaimer {
   margin: 0;
   color: var(--color-text-muted);
@@ -74,8 +69,6 @@
   color: var(--color-text-muted);
   font-size: 0.8125rem;
   font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .goal-series__figures {
@@ -212,6 +205,15 @@ div.goal-form__start > p {
   font-family: var(--font-body-stack);
   font-size: 0.75rem;
   font-weight: var(--weight-regular);
+}
+
+/* FIX-28: Japanese lines break only at the spaces between phrases, never inside one (「の記/録」, 「開始/時点」,
+   「記録/なし」); a part too long for its line may still wrap rather than overflow. */
+.goal-figure__date,
+.goal-figures__meta,
+.goal-past__meta {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* The Today screen's compact panel (B-042): one series per row, whatever the width. */

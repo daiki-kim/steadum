@@ -95,7 +95,7 @@ test.describe("/progress/body", () => {
     await expect(formStatus(page)).toContainText("保存しました");
     await expect(row(page, today)).toContainText("70.5");
     await expect(form(page).getByLabel("体重")).toHaveValue("");
-    await expect(form(page)).toContainText("記録済み: ");
+    await expect(form(page)).toContainText("記録済み(上書き前に確認します)");
 
     // Re-entry: a confirmation first; cancelling sends nothing.
     await form(page).getByLabel("体重").fill("69.8");
