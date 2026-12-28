@@ -34,19 +34,15 @@ export type ListPresence<T> = {
 };
 
 /** A removed row as it was shown when the user removed it: what stays on screen while it leaves. */
-type Removed<T> = { item: T; index: number };
+type Removed<T> = { item: T; index: number; at: number };
 
 /** How long an `entered` mark stays after its row has shown: well past --motion-base, so a later move of the row does not replay it. */
 const ENTERED_HOLD_MS = 1000;
 /** How long a mark waits for its row to show (an add) or to leave the list (a removal) before it is let go of: a re-read that fails or never comes. */
 export const MARK_HOLD_MS = 10_000;
 
-const without = (set: ReadonlySet<string>, key: string): ReadonlySet<string> => {
-  if (!set.has(key)) return set;
-  const next = new Set(set);
-  next.delete(key);
-  return next;
-};
+/** How long from now until `time` (0 once it has passed). */
+const msUntil = (time: number) => Math.max(0, time - Date.now());
 
 const withoutKey = <T,>(map: ReadonlyMap<string, T>, key: string): ReadonlyMap<string, T> => {
   if (!map.has(key)) return map;
@@ -56,7 +52,8 @@ const withoutKey = <T,>(map: ReadonlyMap<string, T>, key: string): ReadonlyMap<s
 };
 
 export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => string): ListPresence<T> {
-  const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
+  // Each mark keeps the time it was made, so it is let go of exactly MARK_HOLD_MS later whatever other marks do meanwhile.
+  const [added, setAdded] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [removed, setRemoved] = useState<ReadonlyMap<string, Removed<T>>>(() => new Map());
   // The items last shown, for markRemoved to keep the row as the user saw it.
   const shown = useRef(items);
@@ -67,15 +64,15 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
   });
 
   const markAdded = useCallback((key: string) => {
-    setAdded((current) => (current.has(key) ? current : new Set(current).add(key)));
+    setAdded((current) => new Map(current).set(key, Date.now()));
     setRemoved((current) => withoutKey(current, key));
   }, []);
   const markRemoved = useCallback((key: string) => {
     const index = shown.current.findIndex((item) => keyOfRef.current(item) === key);
     if (index === -1) return;
     const item = shown.current[index]!;
-    setRemoved((current) => new Map(current).set(key, { item, index }));
-    setAdded((current) => without(current, key));
+    setRemoved((current) => new Map(current).set(key, { item, index, at: Date.now() }));
+    setAdded((current) => withoutKey(current, key));
   }, []);
 
   const keys = items.map(keyOf);
@@ -112,15 +109,27 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
     };
   }, []);
 
-  // A mark whose row has not shown (an add) or not left the list (a removal) by MARK_HOLD_MS is let go of.
-  const waitingMarks = [...keys.filter((key) => removed.has(key)), ...[...added].filter((key) => !present.has(key))].join(" ");
+  // A mark whose row has not shown (an add) or not left the list (a removal) is let go of MARK_HOLD_MS after it was made.
+  const waitingMarks = JSON.stringify([
+    ...keys.flatMap((key) => {
+      const mark = removed.get(key);
+      return mark ? [[key, mark.at] as const] : [];
+    }),
+    ...[...added].filter(([key]) => !present.has(key)),
+  ]);
   useEffect(() => {
-    if (waitingMarks === "") return;
-    const waitingKeys = waitingMarks.split(" ");
-    const timer = setTimeout(() => {
-      setAdded((current) => waitingKeys.reduce(without, current));
-      setRemoved((current) => waitingKeys.reduce(withoutKey, current));
-    }, MARK_HOLD_MS);
+    const waiting = JSON.parse(waitingMarks) as [string, number][];
+    if (waiting.length === 0) return;
+    const next = Math.min(...waiting.map(([, at]) => at)) + MARK_HOLD_MS;
+    const timer = setTimeout(
+      () => {
+        const now = Date.now();
+        const expired = waiting.filter(([, at]) => at + MARK_HOLD_MS <= now).map(([key]) => key);
+        setAdded((current) => expired.reduce(withoutKey, current));
+        setRemoved((current) => expired.reduce(withoutKey, current));
+      },
+      msUntil(next),
+    );
     return () => clearTimeout(timer);
   }, [waitingMarks]);
 
@@ -129,7 +138,7 @@ export function useListPresence<T>(items: readonly T[], keyOf: (item: T) => stri
   useEffect(() => {
     if (enteredShown === "") return;
     const shownKeys = enteredShown.split(" ");
-    const timer = setTimeout(() => setAdded((current) => shownKeys.reduce(without, current)), ENTERED_HOLD_MS);
+    const timer = setTimeout(() => setAdded((current) => shownKeys.reduce(withoutKey, current)), ENTERED_HOLD_MS);
     return () => clearTimeout(timer);
   }, [enteredShown]);
 
