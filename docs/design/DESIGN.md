@@ -52,6 +52,7 @@ Translucency shows that content continues under a layer that stays put; it is ne
 | Scrim | `.ui-dialog::backdrop` | `--layer-scrim` | `--blur-scrim` 4px |
 
 - Page title rows are not sticky: titles and their actions stay in the flow, and the mobile top bar is the chrome layer.
+- On a phone the pinned unsent notice sits 8px under the top bar; that gap is filled with the page colour (`.ui-unsent::before`), so content scrolling beneath never shows between the two layers (FIX-26).
 - Nothing else is translucent: not cards, rows, panels, dialogs, sheets, toasts, buttons, chips, the floating action, Today's and Meals' floating actions, inputs or the desktop sidebar (it is a grid column, so no content passes beneath it; translucency there would be decoration). Their own fill is opaque.
 - `backdrop-filter` takes `blur()` only — no `saturate()`, `brightness()` or tint — and is never animated. Blur is at most 16px. No light "glass edge" (a white top line or inner highlight); a layer keeps its usual 1px `--color-line` border.
 - Contrast: every text color drawn on a layer (body, muted, the area accents, gold, error) reads at least 4.5:1 against the layer composited over `#f9f9fd` (the brightest content that can pass beneath), computed without credit for the blur. Chrome at 85%: body 12.36, muted 5.66, green 5.40, sky 5.78, gold 7.23, error 4.84. Bar at 90%: body 11.60, muted 5.31, green 5.06, sky 5.43, gold 6.79, error 4.54. A lower alpha needs a new calculation (bar at 88% fails for error, 4.25).

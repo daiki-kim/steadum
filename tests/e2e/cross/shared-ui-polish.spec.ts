@@ -224,17 +224,29 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
     const row = dialog.locator(".ui-list-row").nth(1);
     await expect(row).toBeVisible();
     const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+    // The tokens' colours as the browser resolves them, as the test above reads the high surface.
+    const [high, highest] = await dialog.evaluate((element) =>
+      ["--color-surface-high", "--color-surface-highest"].map((name) => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(${name})`;
+        element.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      }),
+    );
     const rest = await background(row);
     // The sheet slides in: hover once it has settled, then wait for the colour's transition.
     await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const box = (await row.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + 20);
-    await expect.poll(async () => background(row)).toBe("rgb(35, 38, 42)");
-    expect(rest).toBe("rgb(29, 32, 36)");
+    await expect.poll(async () => background(row)).toBe(highest!);
+    expect(rest).toBe(high);
+    expect(highest).not.toBe(high);
     await page.mouse.down();
-    await expect.poll(async () => background(row)).not.toBe("rgb(35, 38, 42)");
+    await expect.poll(async () => background(row)).not.toBe(highest!);
     const pressed = await background(row);
-    expect([rest, "rgb(35, 38, 42)"]).not.toContain(pressed);
+    expect([rest, highest!]).not.toContain(pressed);
     await page.mouse.up();
   });
 
@@ -439,8 +451,9 @@ test.describe("a save waiting for the connection (FIX-26)", () => {
       const gap = await notice.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const before = getComputedStyle(element, "::before");
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top - 4);
-        return { background: before.backgroundColor, page: getComputedStyle(document.body).backgroundColor, hit: hit === element || hit?.closest("header") !== null };
+        // Across the whole gap, left edge to right edge: the notice's strip, never the screen under it.
+        const hits = [box.left + 2, box.left + box.width / 2, box.right - 2].flatMap((x) => [box.top - 7, box.top - 4, box.top - 1].map((y) => document.elementFromPoint(x, y)));
+        return { background: before.backgroundColor, page: getComputedStyle(document.body).backgroundColor, hit: hits.every((hit) => hit === element) };
       });
       expect(gap.background).toBe(gap.page);
       expect(gap.hit).toBe(true);
