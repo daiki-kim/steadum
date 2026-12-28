@@ -52,7 +52,7 @@ describe("MenuAdder", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "「朝定食」を選ぶ" }));
     expect(screen.getByText("未来の日付には追加できません。")).toBeTruthy();
-    const add = screen.getByRole("button", { name: /に追加する$/ });
+    const add = screen.getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(add);
     expect(posts()).toEqual([]);
@@ -66,7 +66,7 @@ describe("MenuAdder", () => {
         </ToastProvider>
       </AppDataProvider>,
     );
-    expect(await screen.findByRole("button", { name: "朝に追加する" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "朝食に追加" })).toBeTruthy();
     expect(screen.queryByText("未来の日付には追加できません。")).toBeNull();
     unmount();
     renderWithIntl(
@@ -76,7 +76,7 @@ describe("MenuAdder", () => {
         </ToastProvider>
       </AppDataProvider>,
     );
-    expect(await screen.findByRole("button", { name: "間食に追加する" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "間食に追加" })).toBeTruthy();
   });
 
   it("while an add of the menu is unsent, it names that day and slot and offers only its retry and discard: nothing else is sent under its key", async () => {
@@ -88,18 +88,18 @@ describe("MenuAdder", () => {
         </ToastProvider>
       </AppDataProvider>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "間食に追加する" }));
+    await userEvent.click(await screen.findByRole("button", { name: "間食に追加" }));
     expect(await screen.findByText(/2026\/06\/10\(水\)・間食への「朝定食」の追加が未送信です。/)).toBeTruthy();
     // No way to send a different slot, day or amount under the same key.
-    expect(screen.queryByRole("radio", { name: "夕" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /に追加する$/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "夕食" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ })).toBeNull();
     expect(posts()).toHaveLength(1);
 
     // Discarding brings back the choices (as they were), and the next add is a new request with a new key.
     await userEvent.click(screen.getByRole("button", { name: "未送信の追加を破棄" }));
     expect(screen.queryByText(/への「朝定食」の追加が未送信です。/)).toBeNull();
-    await userEvent.click(screen.getByRole("radio", { name: "夕" }));
-    await userEvent.click(screen.getByRole("button", { name: "夕に追加する" }));
+    await userEvent.click(screen.getByRole("radio", { name: "夕食" }));
+    await userEvent.click(screen.getByRole("button", { name: "夕食に追加" }));
     await vi.waitFor(() => expect(posts()).toHaveLength(2));
     const [first, second] = posts().map(([, init]) => ({ key: new Headers(init!.headers).get("Idempotency-Key"), body: JSON.parse(String(init!.body)) as { meal: string } }));
     expect(first!.body.meal).toBe("snack");

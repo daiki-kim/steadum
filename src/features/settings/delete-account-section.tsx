@@ -332,7 +332,8 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
           ) : null}
         </div>
         <div className="settings-delete__actions">
-          <Button variant="ghost" onClick={cancel}>
+          {/* Outlined, so it lines up with the sign-in button above it (FIX-30). */}
+          <Button variant="secondary" onClick={cancel}>
             {t("cancel")}
           </Button>
         </div>

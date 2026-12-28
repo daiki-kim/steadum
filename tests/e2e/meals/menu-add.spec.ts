@@ -72,9 +72,9 @@ test.describe("adding a menu from the meals screen", () => {
     await page.getByRole("button", { name: "メニューから追加", exact: true }).click();
     const dialog = menuDialog(page);
     await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
-    await dialog.getByRole("radio", { name: "夕" }).click();
-    await dialog.getByRole("button", { name: "夕に追加する" }).click();
-    await expect(page.getByText("「朝定食」の 2 品を夕に追加しました")).toBeVisible();
+    await dialog.getByRole("radio", { name: "夕食" }).click();
+    await dialog.getByRole("button", { name: "夕食に追加" }).click();
+    await expect(page.getByText("「朝定食」の 2 品を夕食に追加しました")).toBeVisible();
     await expect(dialog).toBeHidden();
     expect(await operations()).toEqual({ clicks: 4, keys: 0 });
 
@@ -100,7 +100,7 @@ test.describe("adding a menu from the meals screen", () => {
     const dialog = menuDialog(page);
     await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
     await expect(dialog.getByRole("radio", { name: "間食" })).toHaveAttribute("aria-checked", "true");
-    await dialog.getByRole("button", { name: "間食に追加する" }).click();
+    await dialog.getByRole("button", { name: "間食に追加" }).click();
     await expect(dialog).toBeHidden();
     expect(await operations()).toEqual({ clicks: 3, keys: 0 });
     await expect(meal(page, "間食").getByRole("listitem").filter({ hasText: RICE })).toHaveCount(1);
@@ -118,7 +118,7 @@ test.describe("adding a menu from the meals screen", () => {
     const dialog = menuDialog(page);
     await expect(dialog).toContainText(`記録先: ${shown}`);
     await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
-    await dialog.getByRole("button", { name: "朝に追加する" }).click();
+    await dialog.getByRole("button", { name: "朝食に追加" }).click();
     await expect(dialog).toBeHidden();
     await expect(meal(page, "朝食").getByRole("listitem").filter({ hasText: EGG })).toHaveCount(1);
     expect(await namesIn(page, yesterday, "breakfast")).toEqual([RICE, EGG]);
@@ -140,7 +140,7 @@ test.describe("a refused expansion", () => {
       await meal(page, "昼食").getByRole("button", { name: "昼食にメニューから追加" }).click();
       const dialog = menuDialog(page);
       await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
-      await dialog.getByRole("button", { name: "昼に追加する" }).click();
+      await dialog.getByRole("button", { name: "昼食に追加" }).click();
       await expect(dialog.getByRole("status").last()).not.toHaveAttribute("data-state", /idle|saving/);
       await dialog.getByRole("button", { name: "閉じる" }).click();
 
@@ -183,11 +183,11 @@ test.describe("an expansion across midnight on /meals", () => {
 
     // The add goes to the day the dialog says; its answer is lost. The adder names the same day, in the screen's format,
     // and offers only its retry and discard (another slot would go out under the same key).
-    await dialog.getByRole("button", { name: "夕に追加する" }).click();
+    await dialog.getByRole("button", { name: "夕食に追加" }).click();
     await expect(dialog.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
     await expect(dialog.getByRole("note")).toContainText(`${shown}・夕食への「朝定食」の追加が未送信です。`);
     await expect(dialog.getByRole("radio", { name: "間食" })).toBeHidden();
-    await expect(dialog.getByRole("button", { name: /に追加する$/ })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ })).toHaveCount(0);
     // The pressed add button is gone: focus is on the notice inside the dialog, not lost to the page (lessons).
     await expect(dialog.getByRole("note")).toBeFocused();
 
@@ -229,8 +229,8 @@ test.describe("an expansion across midnight on /meals", () => {
       await page.getByRole("button", { name: "メニューから追加", exact: true }).click();
       const dialog = menuDialog(page);
       await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
-      await dialog.getByRole("radio", { name: "昼" }).click();
-      await dialog.getByRole("button", { name: "昼に追加する" }).click();
+      await dialog.getByRole("radio", { name: "昼食" }).click();
+      await dialog.getByRole("button", { name: "昼食に追加" }).click();
       await expect(dialog.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
       const firstText = (await dayNav(page).locator("time").textContent())!;
       await dialog.getByRole("button", { name: "閉じる" }).click();
@@ -250,8 +250,8 @@ test.describe("an expansion across midnight on /meals", () => {
       await dialog.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
       const notice = dialog.getByRole("note");
       await expect(notice).toContainText(`${firstText}・昼食への「朝定食」の追加が未送信です。`);
-      await expect(dialog.getByRole("radio", { name: "夕" })).toBeHidden();
-      await expect(dialog.getByRole("button", { name: /に追加する$/ })).toHaveCount(0);
+      await expect(dialog.getByRole("radio", { name: "夕食" })).toBeHidden();
+      await expect(dialog.getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ })).toHaveCount(0);
 
       if (way === "retry") {
         await dialog.getByRole("button", { name: /再試行/ }).click();
@@ -263,9 +263,9 @@ test.describe("an expansion across midnight on /meals", () => {
         await notice.getByRole("button", { name: "未送信の追加を破棄" }).click();
         await expect(other).toHaveCount(0);
         // The choices come back with the slot of the meal it was opened from; changing it is sent as chosen.
-        await expect(dialog.getByRole("radio", { name: "夕" })).toHaveAttribute("aria-checked", "true");
+        await expect(dialog.getByRole("radio", { name: "夕食" })).toHaveAttribute("aria-checked", "true");
         await dialog.getByRole("radio", { name: "間食" }).click();
-        await dialog.getByRole("button", { name: "間食に追加する" }).click();
+        await dialog.getByRole("button", { name: "間食に追加" }).click();
         await expect(dialog).toBeHidden();
         await expect(meal(page, "間食").getByRole("listitem").filter({ hasText: RICE })).toHaveCount(1);
         expect(await namesIn(page, next, "snack")).toEqual([RICE, EGG]);
