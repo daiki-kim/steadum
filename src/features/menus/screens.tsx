@@ -35,7 +35,8 @@ function MenuRow({ menu, onAdd }: { menu: Menu; onAdd: (menu: Menu) => void }) {
   const tFoods = useTranslations("foods");
   return (
     <ListRow
-      title={menu.name}
+      // A long menu name wraps between phrases (FIX-30).
+      title={<span className="mn-menu-name">{menu.name}</span>}
       meta={t("foodCount", { count: menu.items.length })}
       badges={menu.archived ? <Badge tone="archived">{tFoods("badge.archived")}</Badge> : undefined}
       href={menuHref(menu.id)}

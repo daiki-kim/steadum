@@ -65,6 +65,7 @@
   overflow-wrap: anywhere;
   /* Japanese lines end between phrases (FIX-30: 「ます。」 alone on a line). */
   word-break: auto-phrase;
+  text-wrap: pretty;
 }
 
 /* The contact address (BETA-1): an in-text link (DESIGN.md Links), body text with the grey underline. */

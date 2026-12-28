@@ -200,6 +200,15 @@ async function fieldRhythm(fields: Locator): Promise<{ trailing: string[]; gaps:
   });
 }
 
+/** The time-zone search and the zone select are as far apart as the fields around them (FIX-30 review). */
+async function expectZonePairInRhythm(page: Page, scope: string, gaps: number[]) {
+  const pair = await fieldRhythm(page.locator(`${scope} .settings-tz-search, ${scope} .settings-tz-zone`));
+  expect(pair.trailing).toEqual([]);
+  expect(pair.gaps).toHaveLength(1);
+  expect(pair.gaps[0]!, `${pair.gaps[0]} vs ${gaps.join(",")}`).toBeGreaterThanOrEqual(Math.min(...gaps) - 4);
+  expect(pair.gaps[0]!, `${pair.gaps[0]} vs ${gaps.join(",")}`).toBeLessThanOrEqual(Math.max(...gaps) + 4);
+}
+
 for (const locale of LOCALES) {
   const copy = COPY[locale];
   for (const width of WIDTHS) {
@@ -322,6 +331,7 @@ for (const locale of LOCALES) {
         expect(trailing).toEqual([]);
         expect(gaps.length).toBeGreaterThan(2);
         expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(",")).toBeLessThanOrEqual(4);
+        await expectZonePairInRhythm(page, ".settings-layout", gaps);
 
         // Sign out is as wide as its label, as every other button of Settings.
         const logout = page.getByRole("button", { name: copy.logout, exact: true });
@@ -337,6 +347,7 @@ for (const locale of LOCALES) {
         const { trailing, gaps } = await fieldRhythm(page.locator(".onb-profile > .settings-field"));
         expect(trailing).toEqual([]);
         expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(",")).toBeLessThanOrEqual(4);
+        await expectZonePairInRhythm(page, ".onb-profile", gaps);
         // No decorative icons over the area steps.
         await page.getByRole("button", { name: copy.next, exact: true }).click();
         await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
@@ -353,7 +364,11 @@ for (const locale of LOCALES) {
         const brand = page.locator(".legal-brand");
         await expect(brand).toBeVisible();
         await expect(brand).toContainText("Steadum");
-        expect((await brand.boundingBox())!.y + (await brand.boundingBox())!.height).toBeLessThanOrEqual((await h1.boundingBox())!.y);
+        const brandBottom = (await brand.boundingBox())!.y + (await brand.boundingBox())!.height;
+        const h1Top = (await h1.boundingBox())!.y;
+        expect(brandBottom).toBeLessThanOrEqual(h1Top);
+        // The content starts under the logo row, as a policy page does, not in the middle of the screen.
+        expect(h1Top - brandBottom).toBeLessThanOrEqual(64);
 
         for (const path of ["/privacy", "/terms"]) {
           await page.goto(path);
@@ -382,6 +397,21 @@ test.describe("Japanese lines end on a phrase (390px)", () => {
     expect(short).toEqual([]);
   });
 
+  test("policy points wrap evenly, and menu names in the list break by phrase", async ({ page, context }) => {
+    await page.goto("/privacy");
+    const item = page.locator(".legal-section li").first();
+    await expect(item).toBeVisible();
+    expect(await item.evaluate((el) => [getComputedStyle(el).wordBreak, getComputedStyle(el).textWrapStyle])).toEqual(["auto-phrase", "pretty"]);
+
+    await signIn(context);
+    await setLocale(page, "ja");
+    await seedMenu(page);
+    await page.goto("/meals/menus");
+    const name = page.locator(".ui-list-row__title").filter({ hasText: MENU });
+    await expect(name).toBeVisible();
+    expect(await name.evaluate((el) => getComputedStyle(el.querySelector(":scope > *") ?? el).wordBreak)).toBe("auto-phrase");
+  });
+
   test("the intro's step texts and the login notice end on a phrase", async ({ page, context }) => {
     await page.goto("/login?reason=expired");
     const notice = page.locator(".login-notice");
@@ -394,6 +424,8 @@ test.describe("Japanese lines end on a phrase (390px)", () => {
     for (let step = 0; step < 5; step++) {
       await expect(body).toBeVisible();
       expect((await lastLine(body)).length, await body.textContent() ?? "").toBeGreaterThan(2);
+      // A figure and its counter word stay together (「1 画面」).
+      if ((await body.textContent())!.includes("画面")) expect(await linesOf(body, "1\u00a0画面")).toBe(1);
       const next = page.getByRole("button", { name: step === 0 ? "はじめる" : "次へ", exact: true });
       if (step < 4) await next.click();
     }

@@ -125,6 +125,11 @@
   word-break: auto-phrase;
 }
 
+/* A menu's name in the list wraps between phrases (FIX-30). */
+.mn-menu-name {
+  word-break: auto-phrase;
+}
+
 .mn-item__badge {
   margin-left: 8px;
 }

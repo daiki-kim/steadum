@@ -243,12 +243,12 @@ export function TimeZoneField({
   const labelOf = (value: string) => choices.find((choice) => choice.value === value)?.label ?? value;
   return (
     <div className="settings-field">
-      {/* How to search is the box's description, not a standing line (DESIGN.md Copy, FIX-30). */}
+      {/* How to search is the box's description, never a standing line (DESIGN.md Copy, FIX-30): its hint is not drawn (settings.css). */}
       <TextField
         type="search"
         className="settings-tz-search"
         label={t("timeZoneSearch")}
-        hint={<span className="sr-only">{t("timeZoneSearchHint")}</span>}
+        hint={t("timeZoneSearchHint")}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -258,6 +258,7 @@ export function TimeZoneField({
       </p>
       <SelectField
         id="settings-time-zone"
+        className="settings-tz-zone"
         label={label}
         hint={<span data-testid="time-zone-today">{t("timeZoneToday", { date: todayLabel })}</span>}
         value={field.draft}
