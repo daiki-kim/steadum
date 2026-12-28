@@ -9,12 +9,6 @@
   "totalsOf": "Totals of “{name}”",
   "addToMeals": "Add to meals",
   "addToMealsLabel": "Add “{name}” to meals",
-  "meal": {
-    "breakfast": "Breakfast",
-    "lunch": "Lunch",
-    "dinner": "Dinner",
-    "snack": "Snack"
-  },
   "list": {
     "label": "Menus",
     "showArchived": "Show archived",
@@ -23,7 +17,6 @@
   "detail": {
     "title": "Menu details",
     "editTitle": "Edit menu",
-    "addTitle": "Add to meals",
     "notFoundTitle": "Menu not found"
   },
   "form": {
@@ -33,7 +26,6 @@
     "note": "Note (optional)",
     "items": "Foods",
     "noItems": "No foods yet",
-    "quantityHint": "Default amount ({unit})",
     "addFood": "Add food",
     "pickTitle": "Add a food to the menu",
     "pickConfirm": "Put in menu",

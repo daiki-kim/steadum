@@ -243,13 +243,22 @@ export function TimeZoneField({
   const labelOf = (value: string) => choices.find((choice) => choice.value === value)?.label ?? value;
   return (
     <div className="settings-field">
-      <TextField type="search" label={t("timeZoneSearch")} hint={t("timeZoneSearchHint")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      {/* How to search is the box's description, never a standing line (DESIGN.md Copy, FIX-30): its hint is not drawn (settings.css). */}
+      <TextField
+        type="search"
+        className="settings-tz-search"
+        label={t("timeZoneSearch")}
+        hint={t("timeZoneSearchHint")}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       {/* Always mounted, so "no match" is announced when it appears. */}
       <p className="ui-field__hint" role="status" aria-live="polite" data-testid="time-zone-search-result">
         {noMatch ? t("timeZoneNoMatch") : null}
       </p>
       <SelectField
         id="settings-time-zone"
+        className="settings-tz-zone"
         label={label}
         hint={<span data-testid="time-zone-today">{t("timeZoneToday", { date: todayLabel })}</span>}
         value={field.draft}

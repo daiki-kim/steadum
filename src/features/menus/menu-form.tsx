@@ -124,22 +124,25 @@ export function MenuForm(props: MenuFormProps) {
                 };
                 return (
                   <ListItem key={key} className="mn-item" entered={entered} leaving={leaving}>
+                    {/* The food, then its default amount labelled above the input (FIX-30); the unit sits beside the input. */}
+                    <p className="mn-item__name" aria-hidden="true">
+                      {name}
+                      {item.archived ? (
+                        <Badge tone="archived" className="mn-item__badge">
+                          {tFoods("badge.archived")}
+                        </Badge>
+                      ) : null}
+                    </p>
                     <NumberField
                       label={
                         <>
-                          {name}
-                          {/* Named apart from the adder's input on the detail screen (QA-3). */}
-                          <span className="sr-only"> {tAmounts("formFieldName")}</span>
-                          {item.archived ? (
-                            <Badge tone="archived" className="mn-item__badge">
-                              {tFoods("badge.archived")}
-                            </Badge>
-                          ) : null}
+                          {/* Named by the food and apart from the adder's input on the detail screen (QA-3). */}
+                          <span className="sr-only">{name} </span>
+                          {tAmounts("formFieldLabel")}
+                          {item.archived ? <span className="sr-only"> {tFoods("badge.archived")}</span> : null}
                         </>
                       }
                       unit={unit}
-                      // Already in the name; shown, not read a second time (the unit next to the input is the description).
-                      hint={<span aria-hidden="true">{t("form.quantityHint", { unit })}</span>}
                       value={item.quantity}
                       error={error ? tFoods(`form.errors.amount.${error}`, { max: ENTRY_QUANTITY_MAX, places: ENTRY_QUANTITY_DECIMALS }) : undefined}
                       onChange={(event) => set({ items: draft.items.map((other) => (other.foodId === item.foodId ? { ...other, quantity: event.target.value } : other)) })}

@@ -72,9 +72,9 @@ export async function readDay(page: Page, date: string) {
   return (await response.json()) as { meals: { meal: string; entries: Entry[] }[] };
 }
 
-/** The text shown for nutrient `name` in a nutrient list (the picker's preview, an entry's details). */
+/** The text shown for nutrient `name` in a nutrient list (the picker's preview, an entry's details, FIX-30). */
 export const nutrient = (scope: Locator, name: string) =>
-  scope.locator(".fd-nutrients__item").filter({ has: scope.page().getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }) }).getByRole("definition");
+  scope.locator(".fd-nutrients__item, .ml-nutrient-list__item").filter({ has: scope.page().getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }) }).getByRole("definition");
 
 export const summary = (page: Page) => page.getByRole("region", { name: "1日の合計" });
 /** A total in the day's summary, by nutrient key (calories, proteinG… sugarG, fiberG, saltG). */

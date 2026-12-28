@@ -259,6 +259,49 @@
   cursor: pointer;
 }
 
+/*
+ * A logged food's name takes the room the kcal leaves on the first line (FIX-30: a long name no longer
+ * pushes the kcal to a line of its own) and Japanese names break between phrases.
+ */
+.ml-entry .ui-list-row__title {
+  flex: 1 1 0;
+}
+
+.ml-food-name {
+  word-break: auto-phrase;
+}
+
+/* The seven nutrients on demand: label and value lines on the row's own surface (FIX-30), two pairs a line where they fit. */
+.ml-nutrient-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 4px 24px;
+  margin: 0;
+}
+
+.ml-nutrient-list__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ml-nutrient-list__item dt {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-nutrient-list__item dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* The correction's description is for screen readers only: its empty line takes no room. */
+.ml-edit-dialog .ui-dialog__description {
+  margin: 0;
+}
+
 .ml-pending-edit {
   margin: 0;
   color: var(--color-tertiary);

@@ -9,12 +9,6 @@
   "totalsOf": "「{name}」の合計",
   "addToMeals": "食事に追加",
   "addToMealsLabel": "「{name}」を食事に追加",
-  "meal": {
-    "breakfast": "朝",
-    "lunch": "昼",
-    "dinner": "夕",
-    "snack": "間食"
-  },
   "list": {
     "label": "メニュー一覧",
     "showArchived": "アーカイブ済みも表示",
@@ -23,7 +17,6 @@
   "detail": {
     "title": "メニューの詳細",
     "editTitle": "メニューの編集",
-    "addTitle": "食事に追加",
     "notFoundTitle": "メニューが見つかりません"
   },
   "form": {
@@ -33,7 +26,6 @@
     "note": "メモ(任意)",
     "items": "構成食品",
     "noItems": "食品はまだありません",
-    "quantityHint": "既定量({unit})",
     "addFood": "食品を追加",
     "pickTitle": "メニューに食品を追加",
     "pickConfirm": "メニューに入れる",
@@ -74,7 +66,7 @@
     "defaultAmount": "既定量 {quantity} {unit}",
     "totals": "合計",
     "totalsAdjusted": "調整後の合計",
-    "add": "{meal}に追加する",
+    "add": "{meal}に追加",
     "saveLabel": "メニュー「{name}」の追加",
     "added": "「{name}」の {count} 品を{meal}に追加しました",
     "future": "未来の日付には追加できません。",

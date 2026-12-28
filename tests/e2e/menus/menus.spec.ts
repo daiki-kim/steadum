@@ -66,9 +66,9 @@ const defaultField = (food: string) => `${food} 既定量`;
 const thisTimeField = (food: string) => `${food} 今回の量`;
 
 const SLOTS = [
-  { meal: "breakfast", label: "朝" },
-  { meal: "lunch", label: "昼" },
-  { meal: "dinner", label: "夕" },
+  { meal: "breakfast", label: "朝食" },
+  { meal: "lunch", label: "昼食" },
+  { meal: "dinner", label: "夕食" },
   { meal: "snack", label: "間食" },
 ] as const;
 
@@ -172,9 +172,9 @@ test.describe("adding a menu to the meals", () => {
 
     const operations = await countOperations(page);
     await adder.getByRole("button", { name: "「朝定食」を選ぶ" }).click();
-    await adder.getByRole("radio", { name: "夕" }).click();
-    await adder.getByRole("button", { name: "夕に追加する" }).click();
-    await expect(page.getByText("「朝定食」の 2 品を夕に追加しました")).toBeVisible();
+    await adder.getByRole("radio", { name: "夕食" }).click();
+    await adder.getByRole("button", { name: "夕食に追加" }).click();
+    await expect(page.getByText("「朝定食」の 2 品を夕食に追加しました")).toBeVisible();
     await expect(adder).toBeHidden();
     expect(await operations()).toEqual({ clicks: 3, keys: 0 });
 
@@ -226,8 +226,8 @@ test.describe("adding a menu to the meals", () => {
     await adder.getByLabel(thisTimeField(RICE), { exact: true }).fill("300");
     await expect(total(adder, "カロリー")).toHaveText("539 kcal");
     await expect(adder.getByText("調整後の合計", { exact: true })).toBeVisible();
-    await adder.getByRole("radio", { name: "昼" }).click();
-    await adder.getByRole("button", { name: "昼に追加する" }).click();
+    await adder.getByRole("radio", { name: "昼食" }).click();
+    await adder.getByRole("button", { name: "昼食に追加" }).click();
     await expect(adder).toBeHidden();
 
     expect((await entriesOf(page, "lunch")).map((entry) => [entry.name, entry.quantity])).toEqual([
@@ -245,7 +245,7 @@ test.describe("adding a menu to the meals", () => {
     await page.getByRole("button", { name: "「朝定食」を食事に追加" }).click();
     const adder = dialog(page);
     await adder.getByLabel(thisTimeField(EGG), { exact: true }).fill("0");
-    await adder.getByRole("button", { name: /に追加する$/ }).click();
+    await adder.getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ }).click();
     await expect(adder.getByText("0 より大きい値を入力してください。")).toBeVisible();
     await expect(adder).toBeVisible();
     expect((await day(page)).meals.flatMap((slot) => slot.entries)).toEqual([]);
@@ -267,7 +267,7 @@ test.describe("adding a menu to the meals", () => {
       await route.fetch();
       await route.abort("internetdisconnected");
     });
-    await adder.getByRole("button", { name: "間食に追加する" }).click();
+    await adder.getByRole("button", { name: "間食に追加" }).click();
     await expect(adder.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
     await adder.getByRole("button", { name: "再試行" }).click();
     await expect(adder).toBeHidden();
@@ -292,7 +292,7 @@ test.describe("adding a menu to the meals", () => {
       await route.fetch();
       await route.abort("internetdisconnected");
     });
-    await adder.getByRole("button", { name: "間食に追加する" }).click();
+    await adder.getByRole("button", { name: "間食に追加" }).click();
     await expect(adder.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
     // The add button is gone once the add is pinned to its day: focus moves to the notice that says what to do (lessons),
     // whose discard says the add may already be saved.
@@ -305,7 +305,7 @@ test.describe("adding a menu to the meals", () => {
     // Past midnight: the adder stays on 11-20 and snack with its retry, and says so; nothing else can be sent under its key (B-025).
     await page.clock.fastForward("02:00");
     await expect(adder.getByRole("note")).toContainText("2026/11/20(金)・間食への「朝定食」の追加が未送信です。");
-    await expect(adder.getByRole("button", { name: /に追加する$/ })).toHaveCount(0);
+    await expect(adder.getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ })).toHaveCount(0);
     await adder.getByRole("button", { name: /再試行/ }).click();
     await expect(adder).toBeHidden();
 
@@ -333,7 +333,7 @@ test.describe("adding a menu to the meals", () => {
       data: { version: 1, items: [{ foodId: menu.items[0]!.foodId, quantity: 150 }, { foodId: await foodId(page, ONIGIRI), quantity: 110 }] },
     });
     expect(edited.status()).toBe(200);
-    await adder.getByRole("button", { name: `${slot.label}に追加する` }).click();
+    await adder.getByRole("button", { name: `${slot.label}に追加` }).click();
     await expect(adder.getByRole("alert")).toContainText("メニューが変更されたため追加できませんでした(量を確かめて追加し直してください)。");
     await expect(adder.getByLabel(thisTimeField(ONIGIRI), { exact: true })).toBeVisible();
     await expect(adder.getByLabel(thisTimeField(EGG), { exact: true })).toHaveCount(0);
@@ -342,7 +342,7 @@ test.describe("adding a menu to the meals", () => {
     await expect(adder.getByLabel(thisTimeField(RICE), { exact: true })).toHaveValue("200");
     expect((await day(page)).meals.flatMap((entries) => entries.entries)).toEqual([]);
 
-    await adder.getByRole("button", { name: `${slot.label}に追加する` }).click();
+    await adder.getByRole("button", { name: `${slot.label}に追加` }).click();
     await expect(adder).toBeHidden();
     expect((await entriesOf(page, slot.meal)).map((entry) => [entry.name, entry.quantity])).toEqual([
       [RICE, 200],
@@ -357,10 +357,11 @@ test.describe("menu detail", () => {
     await page.goto("/meals/menus");
     const menu = await createMenu(page);
     await page.goto(`/meals/menus/${menu.id}`);
-    const addCard = page.getByRole("region", { name: "食事に追加" });
-    await addCard.getByRole("radio", { name: "朝" }).click();
-    await addCard.getByRole("button", { name: "朝に追加する" }).click();
-    await expect(page.getByText("「朝定食」の 2 品を朝に追加しました")).toBeVisible();
+    // Adding opens the one "Add from a menu" dialog from the title row's secondary button (FIX-30).
+    await page.getByRole("button", { name: "食事に追加", exact: true }).click();
+    await dialog(page).getByRole("radio", { name: "朝食" }).click();
+    await dialog(page).getByRole("button", { name: "朝食に追加" }).click();
+    await expect(page.getByText("「朝定食」の 2 品を朝食に追加しました")).toBeVisible();
 
     const form = page.getByRole("form", { name: "メニュー「朝定食」" });
     await form.getByLabel(defaultField(RICE), { exact: true }).fill("200");
@@ -375,16 +376,11 @@ test.describe("menu detail", () => {
     ]);
   });
 
-  test("saving the menu's name in the same screen keeps the slot and amounts being prepared in 「食事に追加」, and the add still succeeds", async ({ page, context }) => {
+  test("after saving the menu's name on its page, 「食事に追加」 adds it under the new name with the slot and amounts chosen", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/meals/menus");
     const menu = await createMenu(page);
     await page.goto(`/meals/menus/${menu.id}`);
-    const addCard = page.getByRole("region", { name: "食事に追加" });
-    const slot = await otherSlot(addCard);
-    await addCard.getByRole("radio", { name: slot.label }).click();
-    await addCard.getByLabel(thisTimeField(EGG), { exact: true }).fill("100");
-
     const form = page.getByRole("form", { name: "メニュー「朝定食」" });
     await form.getByLabel("名称").fill("朝ごはん");
     await form.getByRole("button", { name: "変更を保存" }).click();
@@ -394,9 +390,12 @@ test.describe("menu detail", () => {
     // A name-only save does not send the foods, so their item ids stay.
     expect(saved.items.map((item) => item.id)).toEqual(menu.items.map((item) => item.id));
 
-    await expect(addCard.getByRole("radio", { name: slot.label })).toHaveAttribute("aria-checked", "true");
-    await expect(addCard.getByLabel(thisTimeField(EGG), { exact: true })).toHaveValue("100");
-    await addCard.getByRole("button", { name: `${slot.label}に追加する` }).click();
+    await page.getByRole("button", { name: "食事に追加", exact: true }).click();
+    const adder = dialog(page);
+    const slot = await otherSlot(adder);
+    await adder.getByRole("radio", { name: slot.label }).click();
+    await adder.getByLabel(thisTimeField(EGG), { exact: true }).fill("100");
+    await adder.getByRole("button", { name: `${slot.label}に追加`, exact: true }).click();
     await expect(page.getByText(`「朝ごはん」の 2 品を${slot.label}に追加しました`)).toBeVisible();
     expect((await entriesOf(page, slot.meal)).map((entry) => [entry.name, entry.quantity])).toEqual([
       [RICE, 150],
@@ -435,7 +434,7 @@ test.describe("menu detail", () => {
     await page.getByRole("button", { name: "アーカイブ", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "アーカイブする" }).click();
     await expect(page.getByText("「朝定食」をアーカイブしました")).toBeVisible();
-    await expect(page.getByRole("region", { name: "食事に追加" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "食事に追加", exact: true })).toHaveCount(0);
 
     await page.goto("/meals/menus");
     await expect(page.getByText("メニューはまだありません")).toBeVisible();
@@ -447,7 +446,7 @@ test.describe("menu detail", () => {
     await row.getByRole("link").click();
     await page.getByRole("button", { name: "アーカイブを解除" }).click();
     await expect(page.getByText("「朝定食」のアーカイブを解除しました")).toBeVisible();
-    await expect(page.getByRole("region", { name: "食事に追加" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "食事に追加", exact: true })).toBeVisible();
   });
 
   test("answers another user's menu like an unknown one", async ({ page, context, browser }) => {
@@ -484,7 +483,7 @@ test.describe("mobile (390px)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await page.getByRole("button", { name: "「朝定食」を食事に追加" }).click();
-    const addButton = dialog(page).getByRole("button", { name: /に追加する$/ });
+    const addButton = dialog(page).getByRole("button", { name: /^(朝食|昼食|夕食|間食)に追加$/ });
     await expect(dialog(page).getByLabel(thisTimeField(RICE), { exact: true })).toHaveValue("150");
     await addButton.scrollIntoViewIfNeeded();
     expect((await settledBox(addButton)).height).toBeGreaterThanOrEqual(44);
@@ -523,7 +522,8 @@ test.describe("wording and accessible names (QA-3)", () => {
     await dialog(page).getByRole("button", { name: "閉じる" }).click();
 
     await page.goto(`/meals/menus/${menu.id}`);
-    const hint = page.getByRole("region", { name: "食事に追加" }).getByText(`記録先: ${fullDay(date)}`);
+    await page.getByRole("button", { name: "食事に追加", exact: true }).click();
+    const hint = dialog(page).getByText(`記録先: ${fullDay(date)}`);
     await expect(hint).toBeVisible();
     await expect(page.getByText(date)).toHaveCount(0);
   });
@@ -534,9 +534,11 @@ test.describe("wording and accessible names (QA-3)", () => {
     const menu = await createMenu(page);
     await page.goto(`/meals/menus/${menu.id}`);
 
-    // The adder and the form name the same food's input apart.
-    const addCard = page.getByRole("region", { name: "食事に追加" });
+    // The adder (in the dialog the detail opens, FIX-30) and the form name the same food's input apart.
     const form = page.getByRole("form", { name: "メニュー「朝定食」" });
+    await expect(form.getByRole("textbox", { name: defaultField(RICE), exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "食事に追加", exact: true }).click();
+    const addCard = dialog(page);
     await expect(page.getByRole("textbox", { name: thisTimeField(RICE), exact: true })).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: defaultField(RICE), exact: true })).toHaveCount(1);
     await expect(addCard.getByRole("textbox", { name: thisTimeField(RICE), exact: true })).toBeVisible();
@@ -547,6 +549,8 @@ test.describe("wording and accessible names (QA-3)", () => {
     await expect(addCard.getByRole("textbox", { name: thisTimeField(RICE), exact: true })).toHaveAccessibleDescription("既定量 150 g");
     await expect(addCard.getByText("既定量 150 g", { exact: true })).toBeVisible();
     await expect(form.getByRole("textbox", { name: defaultField(RICE), exact: true })).toHaveAccessibleDescription("g");
+    await addCard.getByRole("button", { name: "閉じる" }).click();
+    await expect(addCard).toHaveCount(0);
 
     // The picker that puts a food into the menu asks for its default amount.
     await form.getByRole("button", { name: "食品を追加" }).click();

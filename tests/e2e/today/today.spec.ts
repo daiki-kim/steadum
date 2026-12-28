@@ -262,8 +262,8 @@ test.describe("spec 5.1 contents", () => {
     const dialog = page.getByRole("dialog", { name: "メニューから追加" });
     await expect(dialog).toContainText("記録先:");
     await dialog.getByRole("button", { name: "「朝の定番」を選ぶ" }).click();
-    await dialog.getByRole("radio", { name: "夕" }).click();
-    await dialog.getByRole("button", { name: "夕に追加する" }).click();
+    await dialog.getByRole("radio", { name: "夕食" }).click();
+    await dialog.getByRole("button", { name: "夕食に追加" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(mealStatus(page, "dinner")).toContainText("記録済み 1 品");
   });
@@ -347,8 +347,8 @@ test.describe("unsent menu adds on Today", () => {
     await meals(page).getByRole("button", { name: "メニューから追加" }).click();
     const dialog = page.getByRole("dialog", { name: "メニューから追加" });
     await dialog.getByRole("button", { name: "「昼の定番」を選ぶ" }).click();
-    await dialog.getByRole("radio", { name: "昼" }).click();
-    await dialog.getByRole("button", { name: "昼に追加する" }).click();
+    await dialog.getByRole("radio", { name: "昼食" }).click();
+    await dialog.getByRole("button", { name: "昼食に追加" }).click();
     await expect(dialog.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
     await dialog.getByRole("button", { name: "閉じる" }).click();
 
@@ -866,8 +866,8 @@ for (const width of [390, 1280]) {
       await meals(page).getByRole("button", { name: "メニューから追加" }).click();
       const dialog = page.getByRole("dialog", { name: "メニューから追加" });
       await dialog.getByRole("button", { name: "「昼の定番」を選ぶ" }).click();
-      await dialog.getByRole("radio", { name: "昼" }).click();
-      await dialog.getByRole("button", { name: "昼に追加する" }).click();
+      await dialog.getByRole("radio", { name: "昼食" }).click();
+      await dialog.getByRole("button", { name: "昼食に追加" }).click();
       await expect(dialog.getByRole("status").filter({ hasText: "通信できず保存できませんでした" })).toBeVisible();
       await dialog.getByRole("button", { name: "閉じる" }).click();
       const pending = meals(page).getByRole("region", { name: "未保存のメニュー追加" });

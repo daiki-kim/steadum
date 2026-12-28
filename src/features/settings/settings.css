@@ -17,9 +17,39 @@
   gap: 20px;
 }
 
+/*
+ * The parts of a field are 8px apart as margins, so a part with nothing to say (an idle save state, an
+ * empty live region) takes no room and no gap: every field ends at its last visible part and the fields
+ * of a card keep one rhythm (FIX-30). The regions stay mounted, so a new state is still announced.
+ */
 .settings-field {
   display: grid;
-  gap: 8px;
+}
+
+.settings-field > * + * {
+  margin-top: 8px;
+}
+
+.settings-field > .ui-save-status[data-state="idle"],
+.settings-field > [role="status"]:empty {
+  min-height: 0;
+  margin-top: 0;
+}
+
+/* The search's how-to is its description only: the input still points at the line, which is not drawn
+   (a hidden node named by aria-describedby is read, as the menu adder's amounts note). */
+.settings-tz-search > .ui-field__hint {
+  display: none;
+}
+
+/* The search and the zone it narrows are two fields: as far apart as the fields of the card (20px). */
+.settings-field > .settings-tz-zone {
+  margin-top: 20px;
+}
+
+/* Sign out is as wide as its label, as every other action of Settings. */
+.settings-account__logout {
+  justify-self: start;
 }
 
 .settings-grid {

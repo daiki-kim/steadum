@@ -2,6 +2,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { BackLink } from "@/ui";
 
+import { BrandRow } from "./brand-row";
 import { PolicyLinks, type PolicyDocumentKind } from "./policy-links";
 
 import "./legal.css";
@@ -22,7 +23,7 @@ export type PolicyDocumentProps = {
 };
 
 /**
- * One policy page (INV-4): the back link, the title, then each section as an
+ * One policy page (INV-4): the logo row (FIX-30), the back link, the title, then each section as an
  * h2 region with its one-sentence points (copy rule 2: no runs of sentences in
  * one block) as a list, or as a paragraph when there is only one, and the
  * links to both pages. The
@@ -47,6 +48,7 @@ export function PolicyDocument({ doc, back, contactEmail, effectiveDate }: Polic
   return (
     <main className="legal-page">
       <article className="legal" aria-labelledby="legal-title">
+        <BrandRow />
         {back === "settings" ? <BackLink href="/settings">{t("backToSettings")}</BackLink> : <BackLink href="/login">{t("backToLogin")}</BackLink>}
         <h1 id="legal-title" className="ui-page-title">
           {t(`${doc}.title`)}
