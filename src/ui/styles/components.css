@@ -1291,6 +1291,11 @@ textarea {
   color: var(--color-text-muted);
 }
 
+/* No larger than the heading above it. */
+.ui-empty__description {
+  font-size: 0.875rem;
+}
+
 .ui-empty__action,
 .ui-unavailable__action {
   margin-top: 8px;

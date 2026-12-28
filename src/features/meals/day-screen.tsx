@@ -242,9 +242,7 @@ export function MealDayScreen({
   let body;
   // Only once the day was read and has no records: still loading → Loading, a first read failed → Unavailable with its retry (below).
   if (nav.isFuture && day.data !== undefined && !futureEntries) {
-    body = (
-<EmptyState title={t("future.title")} action={{ label: t("future.toToday"), href: mealsHref() }} />
-    );
+    body = <EmptyState title={t("future.title")} action={{ label: t("future.toToday"), href: mealsHref() }} />;
   } else if (day.isPending) {
     body = <Loading />;
   } else if (day.isError && !day.data) {

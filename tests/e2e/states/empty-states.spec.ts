@@ -247,6 +247,38 @@ test.describe("empty screens say it once and offer only possible actions", () =>
     await expect(page.locator("#main").getByRole("button", { name: "メニューから追加" })).toHaveCount(0);
   });
 
+  test("toggling 「アーカイブ済みも表示」 keeps 「メニューから追加」 and the checkbox in place while the list reloads", async ({ page, context }) => {
+    await signIn(context);
+    const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
+    const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };
+    const rice = foods.items.find((food) => food.name === "ごはん(精白米)")!;
+    expect((await page.request.post("/api/v1/custom-menus", { headers: headers(), data: { name: "朝の定番", items: [{ foodId: rice.id, quantity: 150 }] } })).status()).toBe(201);
+    // The list with archived menus answers late, so the screen is caught while it loads.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/v1/custom-menus?includeArchived=true", async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    await page.goto("/meals/menus");
+    const add = page.locator("#main").getByRole("button", { name: "メニューから追加", exact: true });
+    const archived = page.getByLabel("アーカイブ済みも表示");
+    await expect(add).toBeVisible();
+    const before = (await archived.boundingBox())!;
+    await archived.check();
+    await expect(page.locator("#main").getByRole("status").filter({ hasText: "読み込み中" })).toBeVisible();
+    await expect(add).toBeVisible();
+    const during = (await archived.boundingBox())!;
+    expect({ x: during.x, y: during.y }).toEqual({ x: before.x, y: before.y });
+    release();
+    await expect(page.getByRole("list", { name: "メニュー一覧" }).getByText("朝の定番")).toBeVisible();
+    await expect(add).toBeVisible();
+    await archived.uncheck();
+    await expect(add).toBeVisible();
+    expect((await archived.boundingBox())!.y).toBe(before.y);
+  });
+
   test("Menus offers no 「メニューから追加」 with archived menus only, shown or not; a live menu brings it back", async ({ page, context }) => {
     await signIn(context);
     const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });

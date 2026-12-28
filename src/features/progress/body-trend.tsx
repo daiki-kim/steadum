@@ -173,9 +173,7 @@ export function BodyTrendCard({ period, range }: BodyTrendCardProps) {
   if (query.isPending) body = <Loading label={t("loading")} />;
   else if (!trend) body = <Unavailable headingLevel={4} onRetry={() => void query.refetch()} />;
   else if (trend.points.length === 0) {
-    body = (
-<EmptyState headingLevel={4} title={t("body.emptyTitle")} action={{ label: tPage("bodyLink"), href: BODY_HREF }} />
-    );
+    body = <EmptyState headingLevel={4} title={t("body.emptyTitle")} action={{ label: tPage("bodyLink"), href: BODY_HREF }} />;
   } else {
     const span = { from: range === "all" ? trend.points[0]!.date : trend.from, to: trend.to };
     const weights = trend.points.map((p) => ({ date: p.date, value: p.weightKg }));

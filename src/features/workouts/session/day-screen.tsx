@@ -113,7 +113,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
       <LogLayout
         side={
           isToday ? (
-            <Card title={ts("title")} region feature className="wk-day__start">
+            <Card title={ts("title")} region className="wk-day__start">
               {activeSession ? (
                 <div className="wk-active">
                   <p className="wk-active__label">{t("activeLabel")}</p>

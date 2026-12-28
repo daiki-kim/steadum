@@ -64,13 +64,15 @@ export function MenuListScreen() {
   const addPresence = useDialogPresence(adding);
   const archivedId = useId();
   const menus = useMenus(showArchived);
+  // Whether there is a menu to add, from the live list alone: it does not change (or reload) when "show archived" toggles.
+  const live = useMenus(false);
 
   return (
     <Page title={t("title")} primary={<FloatingAction href={NEW_MENU_HREF}>{t("create")}</FloatingAction>}>
       <Card>
         <div className="mn-toolbar">
           {/* Only with a menu to add: without one it would open on "No menus yet" (FIX-27). */}
-          {menus.data?.some((menu) => !menu.archived) ? (
+          {live.data?.some((menu) => !menu.archived) ? (
             <Button variant="secondary" onClick={() => setAdding({})}>
               {t("adder.open")}
             </Button>

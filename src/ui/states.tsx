@@ -69,9 +69,7 @@ export type NotFoundProps = {
  */
 export function NotFound({ title, backHref, backLabel, headingLevel }: NotFoundProps) {
   const t = useTranslations("notFound");
-  return (
-<EmptyState title={title} description={t("resourceBody")} headingLevel={headingLevel} action={{ label: backLabel, href: backHref }} />
-  );
+  return <EmptyState title={title} description={t("resourceBody")} headingLevel={headingLevel} action={{ label: backLabel, href: backHref }} />;
 }
 
 /** A polite busy status with visible text, not a spinner alone. */

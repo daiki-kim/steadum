@@ -316,7 +316,7 @@ export function MenuAdder({ date, initialMenuId, initialMeal, onAdded, headingLe
     }
     content =
       items.length === 0 ? (
-<EmptyState headingLevel={headingLevel} title={t("adder.emptyTitle")} action={{ label: t("create"), href: NEW_MENU_HREF }} />
+        <EmptyState headingLevel={headingLevel} title={t("adder.emptyTitle")} action={{ label: t("create"), href: NEW_MENU_HREF }} />
       ) : (
         <>
           {chosenId !== null ? <Notice>{t("adder.chosenGone")}</Notice> : null}
