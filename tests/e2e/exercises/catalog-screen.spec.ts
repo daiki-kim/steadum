@@ -661,18 +661,21 @@ test.describe("cardio in the catalog (WK-4, spec 6.1)", () => {
         for (const option of await group.getByRole("radio").all()) {
           expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
-        // One line; when narrow the options scroll sideways like the category filter, and each stays reachable.
+        // One line where the three fit (Japanese from 320px, English from 390px); narrower, they wrap (FIX-29:
+        // the sideways scroll hid "Cardio" at 320px en with no cue), and every option stays whole in view.
         const tops = await Promise.all((await group.getByRole("radio").all()).map(async (option) => (await option.boundingBox())!.y));
-        expect(new Set(tops).size).toBe(1);
+        expect(new Set(tops).size).toBe(locale === "ja" || width >= 390 ? 1 : 2);
         await group.getByRole("radio").last().click();
         await expect(group.getByRole("radio").last()).toHaveAttribute("aria-checked", "true");
-        // The checked option is scrolled fully into view, also when it was picked through the category.
+        // Every option, the checked one included, lies fully inside the track, also when the category picked it.
         const fullyInside = () =>
-          group.getByRole("radio", { checked: true }).evaluate((el) => {
-            const box = el.getBoundingClientRect();
-            const track = el.parentElement!.getBoundingClientRect();
-            return box.left >= track.left - 0.5 && box.right <= track.right + 0.5;
-          });
+          group.getByRole("radio").evaluateAll((options) =>
+            options.every((el) => {
+              const box = el.getBoundingClientRect();
+              const track = el.parentElement!.getBoundingClientRect();
+              return box.left >= track.left - 0.5 && box.right <= track.right + 0.5;
+            }),
+          );
         await expect.poll(fullyInside).toBe(true);
         await group.getByRole("radio").first().click();
         await expect.poll(fullyInside).toBe(true);

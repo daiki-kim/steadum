@@ -8,7 +8,7 @@ import type { HistoryExercise, HistorySession } from "@/shared/workouts/progress
 import { roundKg } from "@/shared/workouts/progress";
 import { Button, EmptyState, List, ListRow, Loading, Unavailable } from "@/ui";
 
-import { clockText, useWorkoutFormat } from "./format";
+import { clockText, useDurationText, useWorkoutFormat } from "./format";
 import { useWorkoutHistory } from "./queries";
 import { workoutDayHref } from "./routes";
 
@@ -60,8 +60,7 @@ function ExerciseLine({ exercise }: { exercise: HistoryExercise }) {
 function SessionItem({ session, headingLevel }: { session: HistorySession; headingLevel: 2 | 3 }) {
   const t = useTranslations("workoutHistory");
   const { day, number } = useWorkoutFormat();
-  const hours = Math.floor(session.durationSeconds / 3600);
-  const minutes = Math.floor((session.durationSeconds % 3600) / 60);
+  const duration = useDurationText();
   const volume = roundKg(session.exercises.reduce((sum, e) => sum + (e.totalVolumeKg ?? 0), 0));
   const hasWeighted = session.exercises.some((e) => e.recordMode === "weighted" && e.workingSets > 0);
   return (
@@ -73,7 +72,7 @@ function SessionItem({ session, headingLevel }: { session: HistorySession; headi
           {day(session.date)}
         </Link>
       }
-      aside={t("duration", { hours, minutes })}
+      aside={duration(session.durationSeconds)}
       meta={[session.name || t("untitled"), hasWeighted ? t("sessionVolume", { value: number(volume) }) : null]}
       nested={
         <ul className="wh-exercises">

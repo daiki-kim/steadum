@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
 import { useSaveAction, useSaveField, type SaveField } from "@/client/use-save-field";
@@ -93,6 +93,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
   const path = setPath(session.id, entry.id, set.id);
   const putSet = usePutSet(session.id);
   const problemText = useProblemText();
+  const format = useFormatter();
   const number = index + 1;
   const label = (what: string) => t("set.fieldLabel", { exercise: entryLabel, number, field: what });
   const bodyweight = entry.recordMode === "bodyweight";
@@ -200,7 +201,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
         <span className="wk-set__number" aria-hidden="true">
           {number}
         </span>
-        <Chip compact tone="state" pressed={warmup} aria-label={t("set.warmupToggle", { exercise: entryLabel, number })} onClick={() => kind.setDraft(warmup ? "working" : "warmup")}>
+        <Chip compact tone="state" pressed={warmup} offMark="+" aria-label={t("set.warmupToggle", { exercise: entryLabel, number })} onClick={() => kind.setDraft(warmup ? "working" : "warmup")}>
           {t("set.kinds.warmup")}
         </Chip>
         <div className="wk-set__tools">
@@ -248,13 +249,19 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
           onBlur={reps.submit}
           className="wk-set__field"
         />
-        {volume !== null ? <p className="wk-set__volume">{t("set.volume", { volume })}</p> : null}
+        {volume !== null ? <p className="wk-set__volume">{t("set.volume", { volume: format.number(volume, { maximumFractionDigits: 3 }) })}</p> : null}
       </div>
 
       {bodyweight ? (
         <div className="wk-set__load">
           <SegmentedControl
-            label={label(t("set.load"))}
+            // Visibly 負荷 / Load (FIX-29); the set it belongs to only in the accessible name.
+            label={
+              <>
+                <span className="sr-only">{t("set.loadPrefix", { exercise: entryLabel, number })}</span>
+                {t("set.load")}
+              </>
+            }
             options={loadModes}
             value={load.draft.mode}
             // The value is not carried over: 10 kg added is not 10 kg of assistance (QA-4).

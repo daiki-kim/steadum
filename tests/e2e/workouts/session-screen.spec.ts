@@ -272,7 +272,7 @@ test.describe("recording (spec 6.4)", () => {
     await page.goto("/workouts");
     const { session } = await sessionWith(page, "Pull-Up", [{ reps: 8 }]);
     await page.goto(`/workouts/sessions/${session.id}`);
-    const load = page.getByRole("radiogroup", { name: "Pull-Up セット1の負荷" });
+    const load = page.getByRole("radiogroup", { name: "Pull-Up セット1の 負荷" });
     await expect(page.getByLabel("Pull-Up セット1の重量")).toHaveCount(0);
     await expect(load.getByRole("radio", { name: "なし" })).toHaveAttribute("aria-checked", "true");
 
@@ -479,7 +479,7 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
-    await expect(link).toContainText("60 分");
+    await expect(link).toContainText("1 時間 0 分");
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/workouts/sessions/${session.id}$`));
     await expect(page.getByRole("link", { name: "この日のセッション一覧" })).toHaveAttribute("href", "/workouts/2026-01-05");
