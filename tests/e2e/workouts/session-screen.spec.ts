@@ -225,10 +225,10 @@ test.describe("recording (spec 6.4)", () => {
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets.map((set) => set.weightKg)).toEqual([40, 60]);
     await expect(page.getByLabel("Barbell Bench Press セット1の重量")).toHaveValue("40");
 
-    // Delete shows the values first. The screen re-reads the session after the server has dropped the set; under load
-    // that re-read lands well after the API already answers [60] (FIX-31), so it is slowed here on purpose, and the
-    // test goes on only once the screen has settled: the deleted row has left, its fade-out included. Until then it
-    // still answers to 「セット1」 (as a row, then as the inert row fading out) beside the set that took its place.
+    // Delete shows the values first. The deleted row fades out (inert) for a moment after the server answers, and under
+    // load the API can show [60] before the screen has even had that answer (FIX-31). The session re-read is slowed
+    // here on purpose, and the test goes on only once the screen has settled: the deleted row has left, its fade-out
+    // included. Until then it still answers to 「セット1」 beside the set that took its place.
     const sessionRead = `**${API}/${id}`;
     await page.route(sessionRead, async (route) => {
       if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -276,6 +276,62 @@ test.describe("recording (spec 6.4)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "胸の日" })).toBeVisible();
     await expect(page.getByLabel("Barbell Bench Press セット1の重量")).toHaveValue("60");
     await expect(page.getByLabel("Barbell Bench Press セット1の回数")).toHaveValue("10");
+  });
+
+  test("a deleted set leaves as soon as the server deletes it, before the session is read again: its row is inert, nothing more is sent for it, and a reload keeps it deleted", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/workouts");
+    const { session } = await sessionWith(page, "Barbell Bench Press", [
+      { weightKg: 60, reps: 8 },
+      { weightKg: 40, reps: 5 },
+    ]);
+    const doomedId = session.exercises[0]!.sets[0]!.id;
+    await page.goto(`/workouts/sessions/${session.id}`);
+    const bench = exerciseCard(page, "Barbell Bench Press");
+    await expect(bench.locator(".wk-set")).toHaveCount(2);
+    const doomed = await page.getByRole("listitem", { name: "Barbell Bench Press セット1" }).elementHandle();
+
+    // The re-read after the delete does not come back until the end (a slow network, or a busy machine: FIX-31).
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const sessionRead = `**${API}/${session.id}`;
+    await page.route(sessionRead, async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.fallback();
+    });
+    // It fades out (DESIGN.md Motion) rather than vanishing: the list still marks it as the user's removal.
+    await doomed!.evaluate((el) => {
+      new MutationObserver(() => {
+        if (el.hasAttribute("data-leaving")) (window as unknown as { __faded?: boolean }).__faded = true;
+      }).observe(el, { attributes: true, attributeFilter: ["data-leaving"] });
+    });
+    const sentForDoomed: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/sets/${doomedId}`)) sentForDoomed.push(request.method());
+    });
+
+    await page.getByRole("button", { name: "Barbell Bench Press セット1を削除" }).click();
+    const deleted = page.waitForResponse((response) => response.url().endsWith(`/sets/${doomedId}`) && response.request().method() === "DELETE");
+    await page.getByRole("dialog", { name: "Barbell Bench Press セット1を削除しますか", exact: true }).getByRole("button", { name: "削除する" }).click();
+    expect((await deleted).status()).toBe(204);
+
+    // While the re-read is still held: the deleted row cannot be typed into (inert while it fades, then gone), and the set left takes its place.
+    await expect.poll(() => doomed!.evaluate((el) => !el.isConnected || el.closest("[inert]") !== null)).toBe(true);
+    await expect(bench.locator(".wk-set")).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { __faded?: boolean }).__faded)).toBe(true);
+    const weight1 = page.getByLabel("Barbell Bench Press セット1の重量");
+    await expect(weight1).toHaveValue("40");
+    await weight1.fill("42.5");
+    await weight1.blur();
+    await expect.poll(async () => (await readSession(page, session.id)).exercises[0]!.sets.map(({ weightKg }) => weightKg)).toEqual([42.5]);
+    expect(sentForDoomed).toEqual(["DELETE"]);
+
+    release();
+    await page.unroute(sessionRead);
+    await page.reload();
+    await expect(bench.locator(".wk-set")).toHaveCount(1);
+    await expect(page.getByLabel("Barbell Bench Press セット1の重量")).toHaveValue("42.5");
+    expect((await readSession(page, session.id)).exercises[0]!.sets.map(({ id }) => id)).not.toContain(doomedId);
   });
 
   test("bodyweight: added and assisted weight cannot be entered together; switching saves one and clears the other", async ({ page, context }) => {
