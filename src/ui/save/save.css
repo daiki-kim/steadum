@@ -21,8 +21,9 @@
   min-width: 0;
 }
 
+/* No min-width: 0 here: the phrase keeps its longest word's width, so a status inside a clipped live region
+   (.sr-only) still has a box (FIX-29's submit bar). */
 .ui-save-status__text {
-  min-width: 0;
   padding-top: 0.0625rem;
 }
 
