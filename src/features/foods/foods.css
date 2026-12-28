@@ -207,6 +207,38 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* variant="lines" (a meal entry's details, FIX-30/FIX-32): label and value lines on the row's own surface, two pairs
+   a line where they fit; a value never leaves its unit. */
+.fd-nutrients.fd-nutrients--lines {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 4px 24px;
+}
+
+.fd-nutrients--lines .fd-nutrients__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.fd-nutrients--lines .fd-nutrients__item dt {
+  font-size: 0.8125rem;
+  font-weight: inherit;
+  letter-spacing: normal;
+}
+
+.fd-nutrients--lines .fd-nutrients__item dd {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-variant-numeric: normal;
+  white-space: nowrap;
+}
+
 .fd-value__unit {
   color: var(--color-text-muted);
   font-size: 0.8125rem;
@@ -246,11 +278,6 @@
 }
 
 .fd-preview {
-  display: grid;
-  gap: 8px;
-}
-
-.fd-form__feedback {
   display: grid;
   gap: 8px;
 }

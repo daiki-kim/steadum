@@ -257,6 +257,17 @@ describe("ConfirmDialog", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "削除する" }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });
+
+  it("confirms in danger red by default and in the primary look when its tone says so (FIX-32)", () => {
+    const { unmount } = renderWithIntl(<ConfirmDialog open title="削除しますか" confirmLabel="削除する" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "削除する" })).toHaveClass("ui-button--danger");
+    unmount();
+    renderWithIntl(<ConfirmDialog open title="達成しますか" confirmLabel="達成として終了" tone="primary" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    const confirm = screen.getByRole("button", { name: "達成として終了" });
+    expect(confirm).toHaveClass("ui-button--primary");
+    expect(confirm).not.toHaveClass("ui-button--danger");
+    expect(screen.getByRole("button", { name: "キャンセル" })).toHaveClass("ui-button--secondary");
+  });
 });
 
 describe("save styles", () => {

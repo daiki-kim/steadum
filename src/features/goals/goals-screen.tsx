@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 
 import { Card, EmptyState, LogLayout, Page, ResourceView } from "@/ui";
 
@@ -21,6 +22,19 @@ import "./goals.css";
 export function GoalsScreen() {
   const t = useTranslations("goals");
   const goals = useQuery({ queryKey: goalsKey, queryFn: fetchGoals });
+  // A start takes the form away with its button once the new goal is read: focus moves to the active goal's
+  // heading then, not to the page's start (FIX-32).
+  const [focusActive, setFocusActive] = useState(false);
+  const activeCard = useRef<HTMLElement>(null);
+  const activeId = goals.data?.active?.id ?? null;
+  useEffect(() => {
+    if (!focusActive || activeId === null) return;
+    const heading = activeCard.current?.querySelector<HTMLElement>(".ui-card__title");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+    setFocusActive(false);
+  }, [focusActive, activeId]);
   return (
     <Page back={{ href: "/progress", label: t("backToProgress") }} title={t("title")} notices={<GoalNotices />}>
       <ResourceView query={goals}>
@@ -28,7 +42,7 @@ export function GoalsScreen() {
           <LogLayout
             side={
               <>
-                <Card title={t("active.title")} region data-testid="goal-active">
+                <Card ref={activeCard} title={t("active.title")} region data-testid="goal-active">
                   {view.active ? (
                     <ActiveGoal key={view.active.id} view={view} goal={view.active} />
                   ) : (
@@ -38,7 +52,7 @@ export function GoalsScreen() {
                 {/* Only while no goal is active (spec 17.3): an active goal ends first, by its own actions above. */}
                 {view.active ? null : (
                   <Card title={t("new.title")} region data-testid="goal-new">
-                    <GoalForm view={view} />
+                    <GoalForm view={view} onStarted={() => setFocusActive(true)} />
                   </Card>
                 )}
               </>

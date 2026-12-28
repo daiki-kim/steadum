@@ -204,7 +204,8 @@ test.describe("15-1 / 15-5 policy text", () => {
     // One short note (UX-3, copy guidelines 7): not medical advice, and neither complete nor fitted to the person.
     const SENTENCE = {
       ja: "完全性や適合も保証しません)。",
-      en: "not guaranteed complete or suited to you).",
+      // FIX-32: the English note within copy guidelines' 80 characters.
+      en: "not guaranteed complete or fit.",
     };
     for (const locale of ["ja", "en"] as const) {
       await setLocale(userId, locale);

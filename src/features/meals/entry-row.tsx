@@ -4,13 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
-import { NUTRIENT_KEYS, type Nutrients } from "@/shared/foods";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { compareDate, formatDay, isValidLocalDate } from "@/shared/time";
 import { Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
-import { FoodPicker, foodName, formatNutrient, NutrientValue, useFood, type Food } from "../foods";
+import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
 import { entryDeleteSlot, entryEditSlot } from "./entry-slots";
 import { useDayHold } from "./day-hold";
 import { correctionBody, correctionOf, entryAsFood, type Correction } from "./model";
@@ -76,26 +75,6 @@ function EditBody({ entry, draft, today, busy, error, onSave, onUnchanged, live 
       <FoodPicker initial={{ food, quantity: draft.quantity }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
       {error ? <p className="ui-field__error">{error}</p> : null}
     </div>
-  );
-}
-
-/**
- * The seven nutrients of an entry as plain label and value lines on the row's own surface (FIX-30: no
- * third surface level); missing ones as "No data". A value never leaves its unit.
- */
-function EntryNutrients({ values, label }: { values: Nutrients; label: string }) {
-  const tFoods = useTranslations("foods");
-  return (
-    <dl className="ml-nutrient-list" aria-label={label}>
-      {NUTRIENT_KEYS.map((key) => (
-        <div key={key} className="ml-nutrient-list__item" data-nutrient={key}>
-          <dt>{tFoods(`nutrient.${key}`)}</dt>
-          <dd>
-            <NutrientValue value={values[key]} nutrient={key} />
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -188,6 +167,7 @@ export function EntryRow({
     <ListRow
       data-entry={entry.id}
       className="ml-entry"
+      inlineActions
       entered={entered}
       leaving={leaving}
       // The kcal stays beside the name's first line, and a long name wraps between phrases (FIX-30).
@@ -211,7 +191,8 @@ export function EntryRow({
       body={
         <details className="ml-nutrients">
           <summary>{t("entry.details")}</summary>
-          <EntryNutrients values={entry} label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+          {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
+          <NutrientList values={entry} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
         </details>
       }
       actions={
@@ -273,7 +254,8 @@ export function EntryRow({
         open={editing}
         onClose={() => setEditing(false)}
         title={t("edit.title")}
-        description={<span className="sr-only">{t("edit.description")}</span>}
+        description={t("edit.description")}
+        describedOnly
         className="ml-edit-dialog"
       >
         {editing ? (

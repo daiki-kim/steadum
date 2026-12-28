@@ -34,11 +34,13 @@ export function NutrientValue({ value, nutrient, exact = false }: { value: numbe
 /**
  * The seven nutrients as a definition list (spec 7.2), missing ones as
  * "No data". `exact` shows stored per-100 values to their precision.
+ * `variant`: `tiles` (a food's page and the picker's preview) or `lines`, plain label and value lines on the
+ * surface the list sits on (a meal entry's details: no third surface level, FIX-30; one list, FIX-32).
  */
-export function NutrientList({ values, exact = false, label }: { values: Nutrients; exact?: boolean; label?: string }) {
+export function NutrientList({ values, exact = false, label, variant = "tiles" }: { values: Nutrients; exact?: boolean; label?: string; variant?: "tiles" | "lines" }) {
   const t = useTranslations("foods");
   return (
-    <dl className="fd-nutrients" aria-label={label}>
+    <dl className={variant === "lines" ? "fd-nutrients fd-nutrients--lines" : "fd-nutrients"} aria-label={label}>
       {NUTRIENT_KEYS.map((key) => (
         <div key={key} className="fd-nutrients__item" data-nutrient={key}>
           <dt>{t(`nutrient.${key}`)}</dt>
@@ -57,12 +59,16 @@ export function usePer100() {
   return (unit: FoodBaseUnit) => t("per100", { unit: t(`unit.${unit}`) });
 }
 
-/** Badges in words, so kind and state never rest on color (spec 14). */
+/**
+ * Badges in words, so kind and state never rest on color (spec 14). Only what sets a food apart is marked: an
+ * own food, not the common catalog's, which is the default (audit C, FIX-32).
+ */
 export function FoodBadges({ food }: { food: Food }) {
   const t = useTranslations("foods");
+  if (food.common && !food.kind && !food.archived) return null;
   return (
     <span className="ui-badges">
-      <Badge tone={food.common ? undefined : "own"}>{food.common ? t("badge.common") : t("badge.own")}</Badge>
+      {food.common ? null : <Badge tone="own">{t("badge.own")}</Badge>}
       {food.kind ? <Badge>{t(`badge.${food.kind}`)}</Badge> : null}
       {food.archived ? <Badge tone="archived">{t("badge.archived")}</Badge> : null}
     </span>

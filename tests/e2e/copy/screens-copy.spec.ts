@@ -21,7 +21,7 @@ const COPY = {
   ja: {
     activeHint: "入力は保存済みです",
     nutritionNote: "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。",
-    goalNote: "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。",
+    goalNote: "身体目標は参考情報です(診断・治療・助言に代わりません)。",
     recordBody: "体組成を記録する",
     targets: "栄養目標",
     allExercises: "すべての種目",
@@ -30,8 +30,8 @@ const COPY = {
   },
   en: {
     activeHint: "Your input is saved",
-    nutritionNote: "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you).",
-    goalNote: "Body goal figures are for reference only (not medical diagnosis, treatment or advice).",
+    nutritionNote: "A reference, not diagnosis, treatment or advice; not guaranteed complete or fit.",
+    goalNote: "Body goals are a reference, not diagnosis, treatment or advice.",
     recordBody: "Record body composition",
     targets: "Nutrition targets",
     allExercises: "All exercises",

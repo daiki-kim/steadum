@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, memo, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { DescribedOnly } from "./field";
 import { Icon } from "./icons";
 import { afterExit } from "./motion";
 
@@ -12,6 +13,8 @@ export type DialogProps = {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
+  /** The description is the dialog's accessible description only: read, not drawn (`DescribedOnly`, FIX-32). */
+  describedOnly?: boolean;
   children?: ReactNode;
   className?: string;
   /** Where focus goes on close; defaults to the element focused when the dialog opened. */
@@ -40,7 +43,7 @@ export type DialogProps = {
  * caller that clears its body on close does not collapse the surface mid-exit; then it calls `onExited`.
  * Opening it again meanwhile shows the same element again, with a fresh body.
  */
-export function Dialog({ open, onClose, title, description, children, className, returnFocusTo, onExited }: DialogProps) {
+export function Dialog({ open, onClose, title, description, describedOnly = false, children, className, returnFocusTo, onExited }: DialogProps) {
   const t = useTranslations("ui");
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -154,7 +157,9 @@ export function Dialog({ open, onClose, title, description, children, className,
         </button>
       </div>
       <Held open={open}>
-        {description ? (
+        {description && describedOnly ? (
+          <DescribedOnly id={descriptionId}>{description}</DescribedOnly>
+        ) : description ? (
           <p className="ui-dialog__description" id={descriptionId}>
             {description}
           </p>

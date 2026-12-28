@@ -36,9 +36,10 @@ export function useBodyFormat() {
 
   const summary = useCallback(
     (values: { weightKg: number; bodyFatPercent: number | null }) =>
+      // Each figure joins its unit with a no-break space, so 「17 %」 never parts at a line end (FIX-32).
       values.bodyFatPercent === null
-        ? t("summaryWeightOnly", { weight: number(values.weightKg) })
-        : t("summaryWithFat", { weight: number(values.weightKg), bodyFat: number(values.bodyFatPercent) }),
+        ? t("summaryWeightOnly", { weight: withBodyUnit(number(values.weightKg), "kg") })
+        : t("summaryWithFat", { weight: withBodyUnit(number(values.weightKg), "kg"), bodyFat: formatBodyFat(number(values.bodyFatPercent)) }),
     [number, t],
   );
 
@@ -47,7 +48,7 @@ export function useBodyFormat() {
     (draft: BodyDraft) => {
       const weight = parseDecimal(draft.weight);
       const bodyFat = parseDecimal(draft.bodyFat);
-      if (typeof weight !== "number" || bodyFat === "invalid") return `${draft.weight} kg / ${draft.bodyFat} %`;
+      if (typeof weight !== "number" || bodyFat === "invalid") return `${withBodyUnit(draft.weight, "kg")} / ${formatBodyFat(draft.bodyFat)}`;
       return summary({ weightKg: weight, bodyFatPercent: bodyFat });
     },
     [summary],

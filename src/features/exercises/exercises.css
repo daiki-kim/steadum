@@ -46,22 +46,6 @@
   flex: 1 1 200px;
 }
 
-/*
- * The category filter and the form's record mode show every option (FIX-29: sideways scrolling hid 体幹 at
- * 390px ja and "Cardio" at 320px en with no cue). One row where it fits; narrower, the options wrap and
- * each row's options share the track's width, so no row ends ragged and no label is cut.
- */
-.ex-categories .ui-segment__options,
-.ex-record-modes .ui-segment__options {
-  max-width: 100%;
-}
-
-.ex-categories .ui-segment__option,
-.ex-record-modes .ui-segment__option {
-  flex: 1 0 auto;
-  padding: 0 14px;
-}
-
 .ex-count {
   margin: 0;
   color: var(--color-text-muted);
@@ -118,17 +102,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.ex-form__feedback {
-  display: grid;
-  gap: 8px;
-}
-
-/* The validation state beside the submit button takes the bar's remaining room (FIX-29). */
-.ex-form__bar-status {
-  flex: 1 1 0;
-  min-width: 0;
 }
 
 .ex-details {

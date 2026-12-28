@@ -20,15 +20,18 @@ import { entryPath, EXERCISES_INVALIDATES, SESSION_INVALIDATES, sessionKey, sets
 import { SetRow, usePutSet } from "./set-row";
 import { useUserTimeZone } from "./time";
 
-/** "60 kg × 8 reps", "10 reps · added 5 kg", "30:00 · 5 km": a target set in words. */
+/** A figure and its unit, joined by a no-break space so they never part at a line end (FIX-32). */
+const withUnit = (value: number, unit: string) => `${value}\u00a0${unit}`;
+
+/** "60 kg × 8 reps", "10 reps · added 5 kg", "30:00 · 5 km": a target set in words; it breaks only between figures. */
 function useTargetText() {
   const t = useTranslations("workouts.session");
   return (target: TargetSet, recordMode: RecordMode) => {
     if (recordMode === "cardio") return cardioText(target);
-    const reps = target.reps === null ? "—" : `${target.reps} ${t("set.repsUnit")}`;
-    if (recordMode === "weighted") return `${target.weightKg === null ? "—" : `${target.weightKg} kg`} × ${reps}`;
-    if (target.addedWeightKg !== null) return `${reps} · ${t("set.loadModes.added")} ${target.addedWeightKg} kg`;
-    if (target.assistanceWeightKg !== null) return `${reps} · ${t("set.loadModes.assistance")} ${target.assistanceWeightKg} kg`;
+    const reps = target.reps === null ? "—" : withUnit(target.reps, t("set.repsUnit"));
+    if (recordMode === "weighted") return `${target.weightKg === null ? "—" : withUnit(target.weightKg, "kg")} × ${reps}`;
+    if (target.addedWeightKg !== null) return `${reps} · ${t("set.loadModes.added")} ${withUnit(target.addedWeightKg, "kg")}`;
+    if (target.assistanceWeightKg !== null) return `${reps} · ${t("set.loadModes.assistance")} ${withUnit(target.assistanceWeightKg, "kg")}`;
     return reps;
   };
 }
@@ -214,6 +217,13 @@ export function ExerciseCard({ session, entry, index, showTargets, target, targe
     request: () => ({ method: "DELETE", path: entryPath(session.id, entry.id), body: { version: latest.current.version } }),
     confirm: true,
     invalidates: EXERCISES_INVALIDATES,
+    // Dropped from the cached session as soon as the server has deleted it, without waiting for the re-read: until
+    // then its card would stay a normal one whose sets could still be edited, for an exercise that no longer
+    // exists (FIX-32, as useDropSet for a set, FIX-31). The list keeps it on screen, inert, for its exit.
+    onSaved: () =>
+      queryClient.setQueryData<WorkoutSession | null>(sessionKey(session.id), (current) =>
+        current ? { ...current, exercises: current.exercises.filter((candidate) => candidate.id !== entry.id) } : current,
+      ),
   });
 
   // A set the user adds or copies enters; one they delete fades out, then leaves (DESIGN.md Motion, M6).

@@ -5,8 +5,8 @@
   "bodyFat": "体脂肪率",
   "date": "日付",
   "bodyFatOptional": "体脂肪率(任意)",
-  "summaryWithFat": "体重 {weight} kg・体脂肪率 {bodyFat} %",
-  "summaryWeightOnly": "体重 {weight} kg・体脂肪率 未入力",
+  "summaryWithFat": "体重 {weight}・体脂肪率 {bodyFat}",
+  "summaryWeightOnly": "体重 {weight}・体脂肪率 未入力",
   "entry": {
     "title": "体組成を記録",
     "label": "体組成の記録",

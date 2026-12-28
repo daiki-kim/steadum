@@ -1,4 +1,4 @@
-import { useId, type HTMLAttributes, type ReactNode } from "react";
+import { useId, type HTMLAttributes, type ReactNode, type Ref } from "react";
 
 export type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   title?: ReactNode;
@@ -9,7 +9,8 @@ export type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
    */
   region?: boolean;
   headingLevel?: 2 | 3 | 4;
-  /** The 24px-radius feature panel of DESIGN.md instead of a 12px card. */
+  ref?: Ref<HTMLElement>;
+  /** A panel of DESIGN.md (10px radius, 24px padding: `--radius-panel`) instead of a card (8px radius, `--radius-card`). */
   feature?: boolean;
 };
 

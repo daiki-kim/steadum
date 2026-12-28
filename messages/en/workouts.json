@@ -89,7 +89,6 @@
       "reps": "Reps",
       "repsUnit": "reps",
       "load": "Load",
-      "loadPrefix": "{exercise} set {number} ",
       "removeTarget": "deletion",
       "kinds": {
         "warmup": "Warm-up",

@@ -8,6 +8,7 @@ import type { SaveState } from "@/client/save-state";
 
 import { Button, type ButtonProps } from "./button";
 import { useChangedSinceMount } from "./motion";
+import { SAVE_GLYPHS, SaveStatus, type SaveStatusProps } from "./save/save-status";
 
 /*
  * UI-3: small parts every list, detail and edit screen shares. Each renders
@@ -131,30 +132,42 @@ export function ActionBarState({ state, className, ...rest }: ActionBarStateProp
 }
 
 export type FormSubmitBarProps = HTMLAttributes<HTMLDivElement> & {
-  /** The form's save state; anything but idle adds a one-line state next to the button on a phone. */
-  state: SaveState;
+  /** The form's save (its `SaveStatus` props): drawn once, by the rule below. */
+  status: Omit<SaveStatusProps, "className">;
   /** The submit button (inline, with `busy` while saving). */
   children: ReactNode;
 };
 
 /**
- * The submit row of a form: inline on a PC, sticky above the bottom
- * navigation on a phone with only the button and a one-line state (the
- * announced state with its reason, retry and discard stays in the form), and
- * the page scrolls focused controls clear of it (WCAG 2.4.11).
+ * The submit row of a form with its save state, which is drawn once (FIX-32):
+ *
+ * - From 1024px the bar is inline and the form's status line right above it
+ *   draws the state with its mark, reason, retry and discard.
+ * - Below 1024px the bar is sticky above the bottom navigation with only the
+ *   button and the state's mark and phrase; the status line above keeps the
+ *   reason and the retry or discard, its phrase announced but not drawn again.
+ *
+ * Either way the status line is the one live region (the bar's copy is hidden
+ * from assistive tech), and the page scrolls focused controls clear of the bar
+ * (WCAG 2.4.11).
  */
-export function FormSubmitBar({ state, className, children, ...rest }: FormSubmitBarProps) {
+export function FormSubmitBar({ status, className, children, ...rest }: FormSubmitBarProps) {
   const t = useTranslations("save");
+  const { state, message } = status;
   // Saving and saved fade in once the state changed after the form opened (DESIGN.md Motion, M6).
   const changed = useChangedSinceMount(state);
   return (
-    <div {...rest} className={["ui-submit-bar", className].filter(Boolean).join(" ")}>
-      {children}
-      {state === "idle" ? null : (
-        <span key={state} className="ui-submit-bar__state" aria-hidden="true" data-state={state} data-changed={changed ? "" : undefined}>
-          {t(`state.${state}`)}
-        </span>
-      )}
-    </div>
+    <>
+      <SaveStatus {...status} className="ui-submit-status" />
+      <div {...rest} className={["ui-submit-bar", className].filter(Boolean).join(" ")}>
+        {children}
+        {state === "idle" ? null : (
+          <span key={state} className="ui-submit-bar__state" aria-hidden="true" data-state={state} data-changed={changed ? "" : undefined}>
+            <span className="ui-save-status__glyph">{SAVE_GLYPHS[state]}</span>
+            <span className="ui-submit-bar__text">{message ?? t(`state.${state}`)}</span>
+          </span>
+        )}
+      </div>
+    </>
   );
 }

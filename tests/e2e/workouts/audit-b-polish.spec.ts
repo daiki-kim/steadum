@@ -130,7 +130,9 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width: 390, height: 844 });
       const sessionId = await heavySession(page, context, locale);
       await page.goto(`/workouts/sessions/${sessionId}`);
-      const group = page.getByRole("radiogroup", { name: locale === "en" ? "Pull-Up set 1 Load" : "Pull-Up セット1の 負荷" });
+      // The whole name given at once (FIX-32): no space added between the set and 負荷.
+      const group = page.getByRole("radiogroup", { name: locale === "en" ? "Pull-Up set 1 Load" : "Pull-Up セット1の負荷", exact: true });
+      await expect(group).toHaveAccessibleName(locale === "en" ? "Pull-Up set 1 Load" : "Pull-Up セット1の負荷");
       await expect(group).toBeVisible();
       const label = page.locator(".wk-set__load .ui-field__label");
       await expect(label).toBeVisible();
@@ -175,7 +177,8 @@ for (const locale of LOCALES) {
       });
 
       for (const form of ["exercise", "template"] as const) {
-        test(`${width}px: the ${form} form shows its form-level validation once, in the submit bar with "!"`, async ({ page, context }) => {
+        // FIX-32's shared rule: drawn once with "!", by the sticky bar on a phone and by the status line above the inline bar from 1024px.
+        test(`${width}px: the ${form} form shows its form-level validation once, with "!" (in the submit bar on a phone)`, async ({ page, context }) => {
           await page.setViewportSize({ width, height: 844 });
           await signIn(context);
           await asLocale(page, locale);
@@ -187,11 +190,23 @@ for (const locale of LOCALES) {
           await expect(shown.first()).toBeVisible();
           // Drawn once (the announced live region is screen-reader-only meanwhile).
           const drawn = [];
-          for (const item of await shown.all()) if (await item.evaluate((el) => !el.closest(".sr-only"))) drawn.push(item);
+          for (const item of await shown.all()) {
+            // Out of sight: not rendered (the bar's copy from 1024px), screen-reader-only, or clipped away (the status
+            // line's phrase while the bar draws it).
+            const seen = await item.evaluate((el) => {
+              if (!el.checkVisibility()) return false;
+              for (let node: Element | null = el; node; node = node.parentElement) {
+                if (node.classList.contains("sr-only") || getComputedStyle(node).clip === "rect(0px, 0px, 0px, 0px)") return false;
+              }
+              return true;
+            });
+            if (seen) drawn.push(item);
+          }
           expect(drawn).toHaveLength(1);
-          await expect(bar.getByText(message, { exact: true })).toBeVisible();
-          await expect(bar.locator(".ui-save-status__glyph")).toHaveText("!");
-          await expect(bar.locator(".ui-save-status__glyph")).toBeVisible();
+          const holder = width < 1024 ? bar : page.locator("#main .ui-submit-status");
+          await expect(holder.getByText(message, { exact: true })).toBeVisible();
+          await expect(holder.locator(".ui-save-status__glyph")).toHaveText("!");
+          await expect(holder.locator(".ui-save-status__glyph")).toBeVisible();
           // Announced once: one live region of the form holds it.
           await expect(page.getByRole("form").getByRole("status").filter({ hasText: message })).toHaveCount(1);
         });

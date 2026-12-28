@@ -11,6 +11,16 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /**
+   * The group's accessible name when it must say more than the visible label (the set a load switch belongs
+   * to): given whole, so no space is added between the two parts (FIX-32). It contains the visible label.
+   */
+  "aria-label"?: string;
+  /**
+   * Show every option (FIX-29, FIX-32): one row where it fits; narrower, the options wrap and each row's
+   * options share the track's width, so no row ends ragged and no label is cut.
+   */
+  fill?: boolean;
 };
 
 /**
@@ -18,7 +28,7 @@ export type SegmentedControlProps<T extends string> = {
  * arrow keys move and select, Home/End jump. The selected option is filled and
  * bold, so the state is not carried by color alone (spec 14).
  */
-export function SegmentedControl<T extends string>({ label, options, value, onChange, className }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ label, options, value, onChange, className, "aria-label": ariaLabel, fill = false }: SegmentedControlProps<T>) {
   const labelId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const selectedIndex = Math.max(
@@ -50,11 +60,11 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
   }
 
   return (
-    <div className={["ui-segment", className].filter(Boolean).join(" ")}>
+    <div className={["ui-segment", fill && "ui-segment--fill", className].filter(Boolean).join(" ")}>
       <span className="ui-field__label" id={labelId}>
         {label}
       </span>
-      <div role="radiogroup" aria-labelledby={labelId} className="ui-segment__options">
+      <div role="radiogroup" aria-labelledby={ariaLabel === undefined ? labelId : undefined} aria-label={ariaLabel} className="ui-segment__options">
         {options.map((option, index) => {
           const selected = index === selectedIndex;
           return (

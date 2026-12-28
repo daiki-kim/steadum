@@ -71,6 +71,11 @@ export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
   nested?: ReactNode;
   /** The row's secondary actions: outlined buttons, in one row at the end, under the content. */
   actions?: ReactNode;
+  /**
+   * A record row (a body record, a meal entry): once the row is 28rem wide, its actions sit at the end of its
+   * name and meta lines instead of a row of their own under them, so the row is about half as tall (FIX-32).
+   */
+  inlineActions?: boolean;
   /** Live regions and state lines of the row's saves (mounted before any text goes in). */
   status?: ReactNode;
   /** An inline form an action opened, under the action that opened it. */
@@ -110,6 +115,7 @@ export function ListRow({
   body,
   nested,
   actions,
+  inlineActions = false,
   status,
   editor,
   tone,
@@ -161,7 +167,7 @@ export function ListRow({
   return (
     <li
       {...rest}
-      className={["ui-list-row", tone && `ui-list-row--${tone}`, className].filter(Boolean).join(" ")}
+      className={["ui-list-row", tone && `ui-list-row--${tone}`, inlineActions && actions && "ui-list-row--inline-actions", className].filter(Boolean).join(" ")}
       data-entered={entered ? "" : undefined}
       data-leaving={leaving ? "" : undefined}
       inert={leaving || undefined}

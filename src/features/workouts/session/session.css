@@ -96,7 +96,7 @@
  * idle live region of the start's status: it takes no room and no gap of the card (FIX-29: a 52px blank
  * under the card's title). The region stays mounted, so a start's failure is still announced.
  */
-.wk-start > .ui-save-status[data-state="idle"] {
+.wk-start > .ui-save-status[data-state="idle"]:only-child {
   min-height: 0;
 }
 

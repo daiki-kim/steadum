@@ -161,7 +161,7 @@ test.describe("weights are in kg (spec 3.2)", () => {
       // The set volume: 60 × 8.
       await expect(benchCard.locator(".wk-set__volume")).toHaveText("480 kg");
       // The target from last time.
-      await expect(benchCard.locator(".wk-target__value")).toHaveText(/^62\.5 kg × 6 /);
+      await expect(benchCard.locator(".wk-target__value")).toHaveText(/^62\.5\skg × 6\s/);
       // The bodyweight load is kg too.
       await expect(page.getByLabel(names.added)).toHaveValue("5");
       await expect(card(page, names.pullUp).locator(".wk-set__load .ui-field__unit")).toHaveText("kg");

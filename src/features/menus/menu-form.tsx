@@ -11,7 +11,7 @@ import { foodName } from "@/features/foods/model";
 import { MENU_ITEMS_MAX, MENU_NAME_MAX, MENU_NOTE_MAX } from "@/shared/menus";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX } from "@/shared/nutrition";
 import { Badge, Button, Dialog, FormSubmitBar, ListItem, NumberField, TextField, useListPresence, useToast } from "@/ui";
-import { ConflictNotice, SaveStatus } from "@/ui/save";
+import { ConflictNotice } from "@/ui/save";
 
 import { addItem, draftFromMenu, draftItemFromFood, draftTotals, EMPTY_DRAFT, itemsChanged, menuPath, MENUS_API, moveItem, toCreateBody, toUpdateBody, validateDraft, type DraftErrors, type Menu, type MenuDraft } from "./model";
 import { MenuTotals } from "./parts";
@@ -201,12 +201,9 @@ export function MenuForm(props: MenuFormProps) {
           />
         ) : null}
 
-        <div className="fd-form__feedback">
-          <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-          {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
-        </div>
-        {/* Sticky on a phone: only the button and a one-line state (the announced one is above). */}
-        <FormSubmitBar state={field.state}>
+        {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
+        {/* The state is drawn once by the shared rule (FIX-32): the status line above the bar, or on a phone the sticky bar. */}
+        <FormSubmitBar status={{ state: field.state, label, reason: field.reason, onRetry: field.retry, onDiscard: field.discard }}>
           <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
             {menu ? t("form.save") : t("form.create")}
           </Button>
