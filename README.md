@@ -39,7 +39,7 @@ Stop with Ctrl+C, and `make down` to stop Postgres (the data is kept).
 make verify
 ```
 
-`make verify` is the single quality gate: type check, lint, migration check, unit tests, integration tests, E2E tests, the production build, the Terraform checks and shellcheck. It exits non-zero if any step fails.
+`make verify` is the single quality gate: type check, lint, migration check, unit tests, integration tests, E2E tests (production build, then the `next dev` StrictMode suite), the production build, the Terraform checks and shellcheck. It exits non-zero if any step fails.
 
 ## Documentation
 
