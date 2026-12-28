@@ -138,7 +138,7 @@
   margin: 0 0 24px;
   padding: 16px 20px;
   border-radius: var(--radius-card);
-  background: rgb(255 115 81 / 10%);
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--color-error);
 }
 

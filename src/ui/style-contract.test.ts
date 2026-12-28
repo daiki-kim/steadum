@@ -438,8 +438,15 @@ describe("style contract", () => {
     expect(heavyWeights(one(".x { font: inherit; font-weight: 600; }"))).toEqual([]);
   });
 
-  it("sets tabular figures on the whole page", () => {
-    expect(componentsCss).toMatch(/html\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+  /*
+   * FIX-26: Inter's tabular figures widen the hyphen too ("invite-only", "Ready-to-eat", addresses), so the
+   * page sets none; the parts that hold figures do (tables, number inputs, a row's trailing figure).
+   */
+  it("sets tabular figures on the figures, not on the whole page (FIX-26)", () => {
+    const rule = (selector: string) => new RegExp(`(?:^|[},])\\s*${selector}\\s*\\{[^}]*font-variant-numeric:\\s*tabular-nums`);
+    expect(componentsCss).not.toMatch(rule("html"));
+    expect(componentsCss).not.toMatch(rule("body"));
+    for (const selector of ["table", "\\.ui-field__input--number", "\\.ui-list-row__aside"]) expect(componentsCss, selector).toMatch(rule(selector));
   });
 
   it("has no glow, glass or decorative gradient", () => {
@@ -1808,5 +1815,42 @@ describe("feature screens use only the v2 primitives (DESIGN-4)", () => {
         one(".x { box-shadow: inset 0 0 0 1px var(--color-line); } .y { box-shadow: inset 3px 0 0 var(--color-tertiary), inset 0 -2px 0 currentColor; } .z { box-shadow: var(--shadow-float); }"),
       ),
     ).toEqual([]);
+  });
+});
+
+/*
+ * FIX-26: the shared sheets (src/ui) and the app's own (src/app) follow the rule DESIGN-4 set for feature
+ * sheets: a tint is a color-mix() of a token, and an outer shadow is a named --shadow-* token. Only tokens.css
+ * writes colour and shadow values.
+ */
+const sharedSheets = sheets.filter(({ file }) => (file.startsWith("src/ui/") || file.startsWith("src/app/")) && file !== "src/ui/styles/tokens.css");
+
+describe("shared and app sheets take every colour and shadow from a token (FIX-26)", () => {
+  it("reads the shared sheets and every sheet under src/app", () => {
+    const names = sharedSheets.map(({ file }) => file);
+    expect(names).toEqual(expect.arrayContaining(["src/ui/styles/components.css", "src/ui/save/save.css", "src/app/login/login.css"]));
+    expect(names).not.toContain("src/ui/styles/tokens.css");
+    expect(names.filter((file) => file.startsWith("src/app/"))).toEqual(files.filter((file) => file.startsWith("src/app/")));
+  });
+
+  it("writes no colour literal and no shadow of its own in src/ui or src/app", () => {
+    expect(localColours(sharedSheets)).toEqual([]);
+    expect(localShadows(sharedSheets)).toEqual([]);
+  });
+
+  it("catches the copied error tint and line, and the dialog's and toast's own drops", () => {
+    expect(localColours(one(".login-error { background: rgb(255 115 81 / 10%); }"))).toHaveLength(1);
+    expect(localShadows(one(".ui-button--danger { box-shadow: inset 0 0 0 1px rgb(255 115 81 / 35%); }"))).toHaveLength(1);
+    expect(localShadows(one(".ui-dialog { box-shadow: 0 16px 48px rgb(0 0 0 / 50%); }"))).toHaveLength(1);
+    expect(localShadows(one(".ui-toast { box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }"))).toHaveLength(1);
+    expect(localColours(one(".x { background: color-mix(in srgb, var(--color-error) 10%, transparent); }"))).toEqual([]);
+    expect(localShadows(one(".x { box-shadow: inset 0 0 0 1px var(--color-error-line); } .y { box-shadow: var(--shadow-dialog); }"))).toEqual([]);
+  });
+
+  it("documents every shadow token in DESIGN.md with its value, each a faint dark drop", () => {
+    const design = readFileSync(new URL("../../docs/design/DESIGN.md", import.meta.url), "utf8");
+    const shadows = [...tokens].filter(([name]) => name.startsWith("--shadow-"));
+    expect(shadows.map(([name]) => name)).toEqual(expect.arrayContaining(["--shadow-float", "--shadow-dialog"]));
+    for (const [name, value] of shadows) expect(design, name).toContain(`\`${name}: ${value}\``);
   });
 });

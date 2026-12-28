@@ -259,7 +259,7 @@ test.describe("invite links", () => {
     await dialog.getByRole("button", { name: "発行する" }).click();
     const status = dialog.locator(".ui-save-status");
     await expect(status).toHaveAttribute("data-state", "networkError");
-    await expect(status).toHaveText("⚠発行できませんでした通信が回復したら再試行してください。");
+    await expect(status).toHaveText("!発行できませんでした通信が回復したら再試行してください。");
     await expect(status).toBeVisible();
     await expect(dialog.getByLabel("メールアドレス(任意)")).toHaveValue(email);
     // One way to try again: the submit button, which says so.
@@ -273,8 +273,8 @@ test.describe("invite links", () => {
   });
 
   for (const [answer, state, text, button] of [
-    [{ status: 409, json: { error: { code: "conflict", message: "x" } } }, "networkError", "⚠発行できませんでしたほかの操作と重なりました(再試行してください)", "再試行"],
-    [{ status: 429, json: { error: { code: "rate_limited", message: "x" } } }, "networkError", "⚠発行できませんでした操作が多すぎます(少し待ってから再試行してください)", "再試行"],
+    [{ status: 409, json: { error: { code: "conflict", message: "x" } } }, "networkError", "!発行できませんでしたほかの操作と重なりました(再試行してください)", "再試行"],
+    [{ status: 429, json: { error: { code: "rate_limited", message: "x" } } }, "networkError", "!発行できませんでした操作が多すぎます(少し待ってから再試行してください)", "再試行"],
     // A refusal of something other than the address: nothing on screen to fix, and no retry that could pass.
     [{ status: 422, json: { error: { code: "validation_failed", message: "x", fields: { note: "x" } } } }, "validationError", "!発行できませんでしたこの内容では発行できません(再読み込みしてやり直してください)", "発行する"],
   ] as const) {
@@ -332,10 +332,10 @@ test.describe("invite links", () => {
     const link = shown.getByLabel("招待リンク", { exact: true });
     await expect(link).toHaveValue(INVITE_LINK);
     await shown.getByRole("button", { name: "コピー" }).click();
-    // The shared failure mark (⚠), as every outcome the admin has to act on.
+    // The shared failure mark (!), as every outcome the admin has to act on.
     const status = shown.getByRole("status");
-    await expect(status).toHaveText("⚠コピーできませんでしたリンクを選択してコピーしてください");
-    await expect(status.locator(".ui-save-status__glyph")).toHaveText("⚠");
+    await expect(status).toHaveText("!コピーできませんでしたリンクを選択してコピーしてください");
+    await expect(status.locator(".ui-save-status__glyph")).toHaveText("!");
     await expect(status).toBeVisible();
     await expect(link).toBeFocused();
     const selected = await link.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0));
@@ -422,7 +422,7 @@ test.describe("invite links", () => {
     const status = row.locator(".ui-save-status");
     await expect(status).toHaveAttribute("data-state", "networkError");
     // A revoke keeps no input: the line says what failed, not the save's "input is kept".
-    await expect(status).toHaveText("⚠取り消せませんでした通信が回復したら再試行してください。再試行");
+    await expect(status).toHaveText("!取り消せませんでした通信が回復したら再試行してください。再試行");
     await expect(status).toBeVisible();
     await expect(row.locator(".ui-badge")).toHaveText("有効");
     // The one action is the retry in the state line, and it has the focus.
@@ -557,7 +557,7 @@ test.describe("English", () => {
     await row.getByRole("button", { name: `Revoke the invite link for ${email}` }).click();
     await page.getByRole("dialog", { name: "Revoke this invite link?" }).getByRole("button", { name: "Revoke" }).click();
     const status = row.locator(".ui-save-status");
-    await expect(status).toHaveText("⚠Couldn't revokeRetry once you are back online.Retry");
+    await expect(status).toHaveText("!Couldn't revokeRetry once you are back online.Retry");
     await expect(status).toBeVisible();
 
     await page.route("**/api/v1/admin/invites", (route) =>
@@ -566,7 +566,7 @@ test.describe("English", () => {
     await page.getByRole("button", { name: "Create invite link" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Create invite link" });
     await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(dialog.locator(".ui-save-status")).toHaveText("⚠Couldn't create the linkToo many requests (wait a moment, then retry)");
+    await expect(dialog.locator(".ui-save-status")).toHaveText("!Couldn't create the linkToo many requests (wait a moment, then retry)");
     await expect(dialog.locator(".ui-save-status")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
   });

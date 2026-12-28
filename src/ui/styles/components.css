@@ -10,7 +10,6 @@ html {
   color: var(--color-text);
   font-family: var(--font-body-stack);
   font-feature-settings: var(--font-features);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
@@ -34,9 +33,11 @@ h3 {
   line-height: 1.25;
 }
 
-/* Tables of figures slash the zero (linear.app). */
+/* Tables of figures slash the zero (linear.app). Figures are tabular where they line up (tables, number inputs,
+   a row's trailing figure), not on the whole page: Inter's tabular figures widen the hyphen as well (FIX-26). */
 table {
   font-feature-settings: var(--font-features-table);
+  font-variant-numeric: tabular-nums;
 }
 
 button,
@@ -531,7 +532,7 @@ textarea {
 
 .ui-button--primary:active:not(:disabled) {
   filter: none;
-  background: color-mix(in srgb, var(--color-accent) 88%, black);
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-bg));
 }
 
 .ui-button--secondary {
@@ -562,11 +563,11 @@ textarea {
 .ui-button--danger {
   background: transparent;
   color: var(--color-error);
-  box-shadow: inset 0 0 0 1px rgb(255 115 81 / 35%);
+  box-shadow: inset 0 0 0 1px var(--color-error-line);
 }
 
 .ui-button--danger:hover:not(:disabled) {
-  background: rgb(255 115 81 / 8%);
+  background: color-mix(in srgb, var(--color-error) 8%, transparent);
 }
 
 .ui-button--block {
@@ -1001,10 +1002,12 @@ textarea {
   opacity: 0.6;
 }
 
-@media (min-width: 1024px) {
-  .ui-list--columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Two columns where the list itself has room for two rows of at least 18.75rem side by side (FIX-26): the
+   catalogs on a page from 768px, one column in a dialog or sheet (at most 560px wide) and on a phone. Decided
+   by the list's own width, not the viewport's, so a list in a narrow place never squeezes two rows. auto-fill
+   keeps the second track when a list has one row, so that row is as wide as in a full list. */
+.ui-list--columns {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(18.75rem, calc(50% - 4px))), 1fr));
 }
 
 .ui-list-row {
@@ -1059,6 +1062,21 @@ textarea {
 
 .ui-list-row__target:not(.ui-list-row__target--alone):hover {
   background: var(--color-surface-high);
+}
+
+/* In a dialog or sheet (itself on the surface) a row steps up once more, so it still reads as a row (FIX-26);
+   hover and press take the highest surface. */
+.ui-dialog .ui-list-row {
+  background: var(--color-surface-high);
+}
+
+.ui-dialog .ui-list-row--pending {
+  background: var(--color-surface);
+}
+
+.ui-dialog .ui-list-row:has(> .ui-list-row__target--alone:hover),
+.ui-dialog .ui-list-row__target:not(.ui-list-row__target--alone):hover {
+  background: var(--color-surface-highest);
 }
 
 /* Press: no transform (a row is wide); the lit surface steps once more. */
@@ -1142,6 +1160,7 @@ textarea {
   font-family: var(--font-display-stack);
   font-size: 0.9375rem;
   font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -1315,6 +1334,9 @@ textarea {
 .ui-badges {
   display: flex;
   flex-wrap: wrap;
+  /* A row stretched by its neighbour in the next column never stretches its chips (FIX-26). */
+  align-self: start;
+  align-items: flex-start;
   gap: 6px;
 }
 
@@ -1744,7 +1766,7 @@ html:has(.ui-action-bar) {
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
+  box-shadow: var(--shadow-dialog);
   overflow: auto;
   /* DESIGN.md Motion: the sheet slides from and to its edge; the closed dialog stays in the top layer for its exit. */
   transform: translateY(100%);
@@ -1832,6 +1854,26 @@ html:has(.ui-action-bar) {
 
 .ui-dialog__body {
   padding: 16px 24px calc(24px + env(safe-area-inset-bottom));
+  /* The narrow-sheet rules below read the body's own width (FIX-26). */
+  container: ui-dialog / inline-size;
+}
+
+/*
+ * A narrow sheet (FIX-26, as FIX-22 did for the progress switches): a segmented control's options keep one row by
+ * taking less side padding. The longest set, the meals in English ("Breakfast Lunch Dinner Snack"), is 201px of
+ * labels (the selected weight on the longest) plus the track's 10px: 339px at 16px of padding, 291px at 10px,
+ * 259px at 6px. A 390px phone leaves the sheet 340px, 375px 327px, 344px 296px and 320px 272px.
+ */
+@container ui-dialog (max-width: 21.99rem) {
+  .ui-segment__option {
+    padding: 0 10px;
+  }
+}
+
+@container ui-dialog (max-width: 18.49rem) {
+  .ui-segment__option {
+    padding: 0 6px;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -1879,10 +1921,15 @@ html:has(.ui-action-bar) {
   }
 }
 
-/* Toasts sit above the bottom navigation on mobile. */
+/*
+ * Toasts sit above the bottom navigation on mobile, and above whatever floats over it there (FIX-26): the
+ * floating action (44px, 16px up), the action and submit bars (68px, 8px up) and Today's and Meals' action
+ * containers (60px, 8px up). Their tallest top is 76px over the navigation; the toasts keep 8px over that, on
+ * every screen, so a toast never lands on the action the user is about to press.
+ */
 .ui-toasts {
   position: fixed;
-  inset: auto 16px calc(var(--bottom-nav-height) + 16px + env(safe-area-inset-bottom));
+  inset: auto 16px calc(var(--bottom-nav-height) + var(--tap-target) + 40px + env(safe-area-inset-bottom));
   z-index: 40;
   display: grid;
   gap: 8px;
@@ -1899,7 +1946,7 @@ html:has(.ui-action-bar) {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface-high);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  box-shadow: var(--shadow-float);
   pointer-events: auto;
   transition:
     opacity var(--motion-base) var(--ease-out),
