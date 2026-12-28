@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
+import { ownClientAddress } from "../support/client-address";
 import { signIn } from "../support/login";
 import { fixContributions, NOW, seedOwner } from "../visual/seed";
 
@@ -58,6 +59,11 @@ async function slowGoogle(page: Page, delay: Promise<void>) {
 }
 
 test.describe("Authentication", () => {
+  // The server's refusal itself, not the 429 of a budget the suite's other refused sign-ins share (FIX-31).
+  test.beforeEach(async ({ page }) => {
+    await ownClientAddress(page);
+  });
+
   test("loading: Google's button is announced as loading, then signing in is announced while the server answers", async ({ page }) => {
     let release!: () => void;
     await slowGoogle(page, new Promise<void>((resolve) => (release = resolve)));

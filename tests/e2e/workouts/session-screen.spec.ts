@@ -225,12 +225,23 @@ test.describe("recording (spec 6.4)", () => {
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets.map((set) => set.weightKg)).toEqual([40, 60]);
     await expect(page.getByLabel("Barbell Bench Press セット1の重量")).toHaveValue("40");
 
-    // Delete shows the values first.
+    // Delete shows the values first. The screen re-reads the session after the server has dropped the set; under load
+    // that re-read lands well after the API already answers [60] (FIX-31), so it is slowed here on purpose, and the
+    // test goes on only once the screen has settled: the deleted row has left, its fade-out included. Until then it
+    // still answers to 「セット1」 (as a row, then as the inert row fading out) beside the set that took its place.
+    const sessionRead = `**${API}/${id}`;
+    await page.route(sessionRead, async (route) => {
+      if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.fallback();
+    });
     await page.getByRole("button", { name: "Barbell Bench Press セット1を削除" }).click();
     const confirm = page.getByRole("dialog", { name: "Barbell Bench Press セット1を削除しますか", exact: true });
     await expect(confirm).toContainText("ウォームアップ · 40 kg × —");
     await confirm.getByRole("button", { name: "削除する" }).click();
     await expect.poll(async () => (await readSession(page, id)).exercises[0]!.sets.map((set) => set.weightKg)).toEqual([60]);
+    await expect(bench.locator(".wk-set")).toHaveCount(1);
+    await expect(page.getByLabel("Barbell Bench Press セット1の重量")).toHaveValue("60");
+    await page.unroute(sessionRead);
 
     await page.getByLabel("名称").fill("胸の日");
     await page.getByLabel("メモ").fill("肩に違和感なし");
