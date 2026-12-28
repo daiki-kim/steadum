@@ -36,6 +36,23 @@ export function usePutSet(sessionId: string) {
     });
 }
 
+/**
+ * Drops one set from the cached session once the server has deleted it, without waiting for the re-read:
+ * until then the row would stay a normal, editable row whose changes could only go to a set that no
+ * longer exists (FIX-31). The list keeps it on screen, inert, for its exit (useListPresence).
+ */
+export function useDropSet(sessionId: string) {
+  const queryClient = useQueryClient();
+  return (entryId: string, setId: string) =>
+    queryClient.setQueryData<WorkoutSession | null>(sessionKey(sessionId), (session) => {
+      if (!session) return session;
+      return {
+        ...session,
+        exercises: session.exercises.map((entry) => (entry.id === entryId ? { ...entry, sets: entry.sets.filter((candidate) => candidate.id !== setId) } : entry)),
+      };
+    });
+}
+
 export function useProblemText() {
   const t = useTranslations("workouts.session.errors");
   return (problem: ParseProblem) => t(problem);
@@ -92,6 +109,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
   const base = slots.set(entry.id, set.id);
   const path = setPath(session.id, entry.id, set.id);
   const putSet = usePutSet(session.id);
+  const dropSet = useDropSet(session.id);
   const problemText = useProblemText();
   const format = useFormatter();
   const number = index + 1;
@@ -171,6 +189,7 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
     request: () => ({ method: "DELETE", path, body: { version: latest.current.version } }),
     confirm: true,
     invalidates: SESSION_INVALIDATES,
+    onSaved: () => dropSet(entry.id, set.id),
   });
 
   // The completion gate sees typing not yet saved and field errors (spec 6.6).
