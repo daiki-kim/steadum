@@ -511,12 +511,14 @@ test.describe("dialog exit on the real screens", () => {
 
 
 /** What the open dialog's height did from its close until it left the page, sampled on every frame. */
-type ExitHeights = { restingAtClose: boolean; before: number; heights: number[]; bodyChangedMidExit: boolean; left: boolean };
+type ExitHeights = { restingAtClose: boolean; before: number; heights: number[]; bodyChangedMidExit: boolean; samplesAfterChange: number; left: boolean };
 
 /**
  * Presses the open dialog's close button and samples its height on every frame of its exit (while it is still
  * drawn), until it leaves the page; `release` runs right after the press (the delayed list then lands mid-exit). `bodyChangedMidExit` says the
- * body's own content changed while the closed dialog was still drawn, so a constant height is not vacuous.
+ * body's own content changed while the closed dialog was still drawn (not yet display: none), and `samplesAfterChange` how many
+ * frames were measured after that change, so a constant height is not vacuous. Heights are layout heights (offsetHeight),
+ * which the exit's translate does not change.
  */
 async function closeAndSampleHeights(page: Page): Promise<ExitHeights> {
   return page.evaluate(
@@ -524,23 +526,26 @@ async function closeAndSampleHeights(page: Page): Promise<ExitHeights> {
       new Promise<ExitHeights>((resolve) => {
         const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
         const body = dialog.querySelector(".ui-dialog__body")!;
-        const before = dialog.getBoundingClientRect().height;
+        const before = dialog.offsetHeight;
         const restingAtClose = !document.getAnimations().some((animation) => (animation.effect as KeyframeEffect | null)?.target === dialog && animation.playState === "running");
         const heights: number[] = [];
-        let bodyChangedMidExit = false;
+        const drawn = () => getComputedStyle(dialog).display !== "none";
+        // The number of heights sampled when the body first changed mid-exit; null until it does.
+        let changedAt: number | null = null;
         const observer = new MutationObserver(() => {
-          if (dialog.isConnected && !dialog.open) bodyChangedMidExit = true;
+          // Once the exit has run the dialog is display: none: a change then is not mid-exit.
+          if (changedAt === null && dialog.isConnected && !dialog.open && drawn()) changedAt = heights.length;
         });
         observer.observe(body, { subtree: true, childList: true, characterData: true });
         const started = performance.now();
         const sample = () => {
           if (!dialog.isConnected || performance.now() - started > 3000) {
             observer.disconnect();
-            resolve({ restingAtClose, before, heights, bodyChangedMidExit, left: !dialog.isConnected });
+            resolve({ restingAtClose, before, heights, bodyChangedMidExit: changedAt !== null, samplesAfterChange: changedAt === null ? 0 : heights.length - changedAt, left: !dialog.isConnected });
             return;
           }
           // Once its exit has run, the closed dialog is display: none (a 0 box) until it is removed: not part of the exit.
-          if (getComputedStyle(dialog).display !== "none") heights.push(dialog.getBoundingClientRect().height);
+          if (drawn()) heights.push(dialog.offsetHeight);
           requestAnimationFrame(sample);
         };
         dialog.querySelector<HTMLButtonElement>(".ui-dialog__header .ui-icon-button")!.click();
@@ -579,6 +584,7 @@ test.describe("dialog exit while its body is still loading (FIX-40)", () => {
         expect(sample.restingAtClose, "the dialog was at rest when it was closed").toBe(true);
         expect(sample.left, "the dialog left the page after its exit").toBe(true);
         expect(sample.bodyChangedMidExit, "the list landed while the closed dialog was still drawn").toBe(true);
+        expect(sample.samplesAfterChange, "the height was measured on a frame after the list landed").toBeGreaterThanOrEqual(1);
         expect(sample.heights.length).toBeGreaterThan(1);
         const tallest = Math.max(...sample.heights);
         const shortest = Math.min(...sample.heights);

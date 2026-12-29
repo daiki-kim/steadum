@@ -14,7 +14,8 @@ import type { Browser, BrowserContext } from "@playwright/test";
  *
  * tests/e2e/fixtures.ts guards the test's `context` and every
  * `browser.newContext()` of the test, and fails the test at teardown when
- * anything was recorded.
+ * anything was recorded, after `settleNetworkChecks` has waited for every
+ * server-address check still in flight (FIX-41).
  */
 
 export const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
@@ -62,6 +63,23 @@ export function isLocalUrl(url: string): boolean {
 
 const guarded = new WeakSet<BrowserContext>();
 
+/** The server-address checks still running, per violations list they record into. */
+const inFlight = new WeakMap<string[], Set<Promise<void>>>();
+
+function track(violations: string[], check: Promise<void>): void {
+  let checks = inFlight.get(violations);
+  if (!checks) inFlight.set(violations, (checks = new Set()));
+  checks.add(check);
+  void check.finally(() => checks.delete(check));
+}
+
+/** Resolves once every response check recording into `violations` has settled, including ones started meanwhile. */
+export async function settleNetworkChecks(violations: string[]): Promise<void> {
+  for (let checks = inFlight.get(violations); checks && checks.size > 0; checks = inFlight.get(violations)) {
+    await Promise.allSettled([...checks]);
+  }
+}
+
 /** Routes `context`'s outside requests as described above; recording into `violations`. Idempotent per context. */
 export async function guardContext(context: BrowserContext, violations: string[]): Promise<void> {
   if (guarded.has(context)) return;
@@ -86,11 +104,14 @@ export async function guardContext(context: BrowserContext, violations: string[]
     },
   );
   context.on("response", (response) => {
-    void response.serverAddr().then(
-      (address) => {
-        if (address && !isLoopbackAddress(address.ipAddress)) violations.push(`${response.request().method()} ${response.url()} answered by ${address.ipAddress}`);
-      },
-      () => undefined,
+    track(
+      violations,
+      response.serverAddr().then(
+        (address) => {
+          if (address && !isLoopbackAddress(address.ipAddress)) violations.push(`${response.request().method()} ${response.url()} answered by ${address.ipAddress}`);
+        },
+        () => undefined,
+      ),
     );
   });
 }
@@ -111,11 +132,22 @@ export function guardNewContexts(browser: Browser, violations: string[]): () => 
   };
 }
 
+/** The text between the parenthesis at `open` and its match, or null when it is never closed. */
+function argumentsAt(source: string, open: number): string | null {
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "(") depth += 1;
+    else if (source[i] === ")" && --depth === 0) return source.slice(open + 1, i);
+  }
+  return null;
+}
+
 /**
- * Ways a spec could get a browser page past the guarded fixtures, found in
- * its source: Playwright's own `test` (unguarded `page`/`context`),
- * `browser.newPage()` (a context the fixture never sees), or launching a
- * browser of its own.
+ * Ways a spec or helper could get a browser page or a request past the
+ * guarded fixtures, found in its source: Playwright's own `test` (unguarded
+ * `page`/`context`), `browser.newPage()` (a context the fixture never sees),
+ * launching a browser of its own, or a `playwright.request.newContext()`
+ * (an API context no route reaches) given a URL off this machine (FIX-41).
  */
 export function unguardedBrowserUse(source: string): string[] {
   const findings: string[] = [];
@@ -131,5 +163,18 @@ export function unguardedBrowserUse(source: string): string[] {
   }
   if (/\bbrowser\s*\.\s*newPage\s*\(/.test(source)) findings.push("browser.newPage()");
   if (/\.launch(PersistentContext|Server)?\s*\(/.test(source)) findings.push("launches a browser");
+  const requestContexts = [...source.matchAll(/\brequest\s*\.\s*newContext\s*\(/g)];
+  // Every mention is a call whose arguments can be read; one passed around by reference could get any URL.
+  if (requestContexts.length !== (source.match(/\brequest\s*\.\s*newContext\b/g) ?? []).length) findings.push("unparsed request.newContext");
+  for (const call of requestContexts) {
+    const args = argumentsAt(source, call.index + call[0].length - 1);
+    if (args === null) {
+      findings.push("unparsed request.newContext");
+      continue;
+    }
+    for (const [, url] of args.matchAll(/["'`]([a-z][a-z0-9+.-]*:\/\/[^"'`]*)["'`]/gi)) {
+      if (!isLocalUrl(url!)) findings.push(`request.newContext() to ${url}`);
+    }
+  }
   return findings;
 }

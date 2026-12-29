@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import postgres from "postgres";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { adminUrl, createTestDatabase } from "../../support/test-database";
 import { dedicatedDatabase, releaseDatabase } from "./dedicated-database";
@@ -15,6 +15,9 @@ import { dedicatedDatabase, releaseDatabase } from "./dedicated-database";
  *
  * FIX-39: the helper hands back DATABASE_URL only, so every file using it that
  * stubs any other variable undoes its own stubs in an afterAll.
+ *
+ * FIX-41: the helper leaves no stub of DATABASE_URL behind, whichever of its
+ * teardown and a file's own vi.unstubAllEnvs() runs first.
  */
 
 async function exists(name: string): Promise<boolean> {
@@ -104,6 +107,7 @@ describe("dedicatedDatabase in a describe block", () => {
   beforeAll(() => {
     vi.stubEnv("DATABASE_URL", OUTER);
   });
+  afterAll(() => vi.unstubAllEnvs());
 
   describe("inside", () => {
     const testDb = dedicatedDatabase();
@@ -116,5 +120,36 @@ describe("dedicatedDatabase in a describe block", () => {
 
   it("hands DATABASE_URL back to the file's value afterwards", () => {
     expect(process.env.DATABASE_URL).toBe(OUTER);
+  });
+});
+
+describe("dedicatedDatabase and a file's own vi.unstubAllEnvs()", () => {
+  const LATER = "postgres://later.invalid/set-after-the-block";
+  let dedicatedUrl: string | undefined;
+
+  describe("unstub registered after the helper (so it runs first)", () => {
+    const testDb = dedicatedDatabase();
+    afterAll(() => vi.unstubAllEnvs());
+
+    it("keeps its own database through an unstub inside the block (an afterEach unstub, say)", () => {
+      dedicatedUrl = testDb.url();
+      vi.unstubAllEnvs();
+      expect(process.env.DATABASE_URL).toBe(dedicatedUrl);
+    });
+  });
+
+  it("leaves no stub behind: a later vi.unstubAllEnvs() does not put an old DATABASE_URL back", () => {
+    const current = process.env.DATABASE_URL;
+    expect(dedicatedUrl, "the block ran").toBeDefined();
+    expect(current, "DATABASE_URL was handed back").not.toBe(dedicatedUrl);
+    // Written directly, as a stub-free value: only a stub left by the helper would make unstubAllEnvs() change it.
+    process.env.DATABASE_URL = LATER;
+    try {
+      vi.unstubAllEnvs();
+      expect(process.env.DATABASE_URL).toBe(LATER);
+    } finally {
+      if (current === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = current;
+    }
   });
 });

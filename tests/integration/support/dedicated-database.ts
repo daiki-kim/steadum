@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, vi } from "vitest";
+import { afterAll, beforeAll } from "vitest";
 
 import { closeAllDbClients, createDbClient, type Database, type DbClient } from "@/server/db/client";
 
@@ -21,6 +21,15 @@ import { createTestDatabase, type TestDatabase } from "../../support/test-databa
  * top level of a file or of a describe block (then only that block's tests
  * use it; the file's other tests keep the run's shared database).
  *
+ * DATABASE_URL is set and handed back directly, not through vi.stubEnv, so
+ * the helper leaves no stub behind in whatever order the afterAll hooks run
+ * (Vitest runs them last-registered first): a file's own
+ * vi.unstubAllEnvs(), before or after this teardown, neither undoes the
+ * dedicated URL early nor puts it back later (FIX-41). A variable that was
+ * unset is deleted again, never set to the string "undefined". (A file that
+ * stubs DATABASE_URL itself and unstubs inside the block still puts its own
+ * original back: vi.unstubAllEnvs() restores every variable it recorded.)
+ *
  * It restores DATABASE_URL only. A file that stubs any other variable undoes
  * those stubs itself, with its own afterAll(() => vi.unstubAllEnvs())
  * (dedicated-database.test.ts checks every file using it).
@@ -34,11 +43,12 @@ export function dedicatedDatabase(): { db: () => Database; url: () => string } {
     previousUrl = process.env.DATABASE_URL;
     database = await createTestDatabase();
     client = createDbClient(database.url, { max: 4 });
-    vi.stubEnv("DATABASE_URL", database.url);
+    process.env.DATABASE_URL = database.url;
   });
 
   afterAll(async () => {
-    vi.stubEnv("DATABASE_URL", previousUrl);
+    if (previousUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousUrl;
     const own = client;
     await releaseDatabase(database, [async () => own?.sql.end({ timeout: 5 }), closeAllDbClients]);
   });
