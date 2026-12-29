@@ -101,17 +101,7 @@ export function WorkoutHistoryList({ headingLevel = 2 }: WorkoutHistoryListProps
 
   const sessions = query.data!.pages.flatMap((page) => page.items);
   if (sessions.length === 0) {
-    return (
-      <EmptyState
-        title={t("emptyTitle")}
-        headingLevel={headingLevel}
-        action={
-          <Link className="ui-button ui-button--primary" href="/workouts">
-            {t("emptyAction")}
-          </Link>
-        }
-      />
-    );
+    return <EmptyState title={t("emptyTitle")} headingLevel={headingLevel} action={{ label: t("emptyAction"), href: "/workouts" }} />;
   }
   return (
     <div className="wh-list">

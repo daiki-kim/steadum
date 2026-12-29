@@ -563,12 +563,12 @@ test.describe("preset names in English only (UX-2)", () => {
     const empty = page.getByRole("heading", { name: "条件に合う種目はありません" });
     await expect(empty).toBeVisible();
     await expect(page.getByText("共通の種目は英語名で探せます", { exact: true })).toBeVisible();
-    await expect(page.getByText("検索語や絞り込みを変えてください")).toHaveCount(0);
-    // A Latin query with no match keeps the usual next step.
+    // A Latin query with no match has no line under the heading, only the next step (FIX-27).
     await search.fill("zzzz");
     await expect(empty).toBeVisible();
-    await expect(page.getByText("検索語や絞り込みを変えてください")).toBeVisible();
     await expect(page.getByText("共通の種目は英語名で探せます", { exact: true })).toHaveCount(0);
+    await expect(page.locator("#main .ui-empty__description")).toHaveCount(0);
+    await expect(page.locator("#main .ui-empty").getByRole("button", { name: "絞り込みを解除" })).toBeVisible();
 
     await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
     await page.goto("/workouts/exercises?q=bench%20press");

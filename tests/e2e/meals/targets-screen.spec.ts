@@ -26,7 +26,7 @@ test.describe("nutrition targets", () => {
     await page.getByRole("navigation", { name: "食事のセクション" }).getByRole("link", { name: "目標" }).click();
     await expect(page).toHaveURL(/\/meals\/targets$/);
     await expect(page.getByRole("heading", { level: 1, name: "栄養目標" })).toBeVisible();
-    await expect(page.getByText("まだ目標を設定していません。")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "設定した目標はまだありません" })).toBeVisible();
     await expect(form(page).getByTestId("current-target")).toHaveText("現在の目標: 未設定");
     const today = await ownerToday(page);
     await expect(form(page)).toContainText("今日(");

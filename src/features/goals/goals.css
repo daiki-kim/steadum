@@ -117,10 +117,13 @@
   font-size: 0.875rem;
 }
 
+/* Without a body record: a muted line and its button in the card itself, not a box in the card (AI-9). */
 div.goal-form__start {
   display: grid;
   justify-items: start;
   gap: 8px;
+  padding: 0;
+  background: none;
   /* The button inside keeps its own size and colour; only the sentence is the small muted note. */
   color: inherit;
   font-size: inherit;
@@ -174,15 +177,14 @@ div.goal-form__start > p {
   font-size: 0.8125rem;
 }
 
-.goal-past__empty,
-.goal-panel__empty {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .goal-panel {
   display: grid;
   gap: 16px;
+}
+
+/* Without a goal, the grid gap is the title's spacing, as in the sibling cards (16px, not 16px + the title's margin). */
+.goal-panel:has(> .ui-empty) > .ui-card__title {
+  margin: 0;
 }
 
 .goal-panel .goal-disclaimer {

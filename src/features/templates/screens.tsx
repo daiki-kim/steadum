@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -46,15 +45,8 @@ export function TemplateListScreen() {
         <ResourceView query={templates} headingLevel={3}>
           {(list) =>
             list.length === 0 ? (
-              <EmptyState
-                headingLevel={3}
-                title={t("list.emptyTitle")}
-                action={
-                  <Link className="ui-button ui-button--secondary" href={NEW_TEMPLATE_HREF}>
-                    {t("create")}
-                  </Link>
-                }
-              />
+              // No action: the create is the screen's primary, already on screen (FIX-27).
+              <EmptyState headingLevel={3} title={t("list.emptyTitle")} />
             ) : (
               <List columns={2} aria-label={t("list.label")}>
                 {list.map((template) => (

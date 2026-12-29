@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 
-import { Card, Loading, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, Unavailable } from "@/ui";
 
 import { useGoalFormat } from "./format";
 import { GoalFigures } from "./goal-figures";
@@ -51,12 +51,7 @@ export function BodyGoalPanel({ headingLevel = 2, className, variant = "full" }:
           </Link>
         </>
       ) : (
-        <>
-          <p className="goal-panel__empty">{t("panel.empty")}</p>
-          <Link className="ui-button ui-button--secondary" href="/progress/goals">
-            {t("panel.set")}
-          </Link>
-        </>
+        <EmptyState headingLevel={headingLevel === 2 ? 3 : 4} title={t("panel.empty")} action={{ label: t("panel.set"), href: "/progress/goals" }} />
       )}
       {/* A failed refetch keeps the last figures but says they may be out of date. */}
       {view && goals.isError ? <Unavailable headingLevel={headingLevel === 2 ? 3 : 4} onRetry={() => void goals.refetch()} /> : null}

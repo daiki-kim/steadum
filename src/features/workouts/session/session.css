@@ -85,6 +85,17 @@
   gap: 16px;
 }
 
+/* The grid gap is the title's spacing (16px, as in other cards), and the templates subtitle reads as Today's. */
+.wk-day__start > .ui-card__title {
+  margin: 0;
+}
+
+.wk-day__start > .wk-subtitle {
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+}
+
 .wk-start {
   display: grid;
   gap: 8px;
@@ -141,17 +152,6 @@
 
 .wk-entry-list {
   gap: 16px;
-}
-
-.wk-no-templates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.wk-no-templates .wk-muted {
-  margin: 0;
 }
 
 /* Mobile: the primary action floats above the bottom navigation (thumb reach);

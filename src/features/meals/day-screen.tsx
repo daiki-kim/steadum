@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -243,17 +242,7 @@ export function MealDayScreen({
   let body;
   // Only once the day was read and has no records: still loading → Loading, a first read failed → Unavailable with its retry (below).
   if (nav.isFuture && day.data !== undefined && !futureEntries) {
-    body = (
-      <EmptyState
-        title={t("future.title")}
-        description={t("future.body")}
-        action={
-          <Link className="ui-button ui-button--primary" href={mealsHref()}>
-            {t("future.toToday")}
-          </Link>
-        }
-      />
-    );
+    body = <EmptyState title={t("future.title")} action={{ label: t("future.toToday"), href: mealsHref() }} />;
   } else if (day.isPending) {
     body = <Loading />;
   } else if (day.isError && !day.data) {

@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
-import { Button, Checkbox, Chip, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable } from "@/ui";
+import { Button, Checkbox, Chip, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable, type EmptyStateAction } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
 import { FoodBadges, NutrientList, usePer100 } from "./parts";
@@ -23,10 +23,11 @@ export type FoodBrowserProps = {
   /** Offer the "show archived" switch (the catalog screen; a picker only offers live foods). */
   allowArchived?: boolean;
   /**
-   * The next step offered when nothing matches (e.g. a link to create a
-   * food). A function gets the search text, so the step can carry it (UX-3).
+   * The one next step offered when nothing matches (e.g. a link to create a
+   * food), instead of clearing the search (FIX-27). A function gets the search
+   * text, so the step can carry it (UX-3).
    */
-  emptyAction?: ReactNode | ((query: string) => ReactNode);
+  emptyAction?: EmptyStateAction | ((query: string) => EmptyStateAction);
   /** Level of the list's own heading, under the screen's or dialog's title. */
   headingLevel?: 2 | 3;
 };
@@ -72,6 +73,10 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
     content = <Unavailable onRetry={() => void search.refetch()} />;
   } else {
     const { items, hasMore } = search.data!;
+    const noMatchAction: EmptyStateAction | undefined =
+      typeof emptyAction === "function"
+        ? emptyAction(filters.query)
+        : (emptyAction ?? (filters.query.trim() !== "" ? { label: t("browser.clearFilters"), onClick: () => onFiltersChange({ ...NO_FILTERS, archived: filters.archived }) } : undefined));
     content = (
       <>
         {search.isError ? <Unavailable onRetry={() => void search.refetch()} /> : null}
@@ -80,20 +85,7 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
         </p>
         {hasMore ? <Notice>{t("browser.hasMore", { count: Math.min(items.length, FOOD_LIST_LIMIT_MAX) })}</Notice> : null}
         {items.length === 0 ? (
-          <EmptyState
-            headingLevel={3}
-            title={t("browser.noMatchTitle")}
-            action={
-              <div className="fd-actions">
-                {filters.query.trim() !== "" ? (
-                  <Button variant="secondary" onClick={() => onFiltersChange({ ...NO_FILTERS, archived: filters.archived })}>
-                    {t("browser.clearFilters")}
-                  </Button>
-                ) : null}
-                {typeof emptyAction === "function" ? emptyAction(filters.query) : emptyAction}
-              </div>
-            }
-          />
+          <EmptyState headingLevel={3} title={t("browser.noMatchTitle")} action={noMatchAction} />
         ) : (
           <List columns={2} aria-labelledby={listHeadingId} aria-busy={search.isPlaceholderData || undefined}>
             {items.map((food) => (

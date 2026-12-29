@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { CATALOG_HREF, exerciseProgressHref } from "@/features/exercises";
 import { useWorkoutHistory } from "@/features/workouts/history";
 import type { HistorySession } from "@/shared/workouts/progress";
-import { Card, Loading, Notice, Unavailable } from "@/ui";
+import { Card, EmptyState, Loading, Unavailable } from "@/ui";
 
 /** At most this many recent exercises are listed; the catalog link reaches the rest. */
 export const RECENT_EXERCISES_MAX = 8;
@@ -46,12 +46,7 @@ export function ExerciseProgressLinks() {
       ) : history.isError && !history.data ? (
         <Unavailable headingLevel={4} onRetry={() => void history.refetch()} />
       ) : recent.length === 0 ? (
-        <div className="pg-empty">
-          <Notice plain>{t("empty")}</Notice>
-          <Link className="ui-button ui-button--secondary" href="/workouts">
-            {t("emptyAction")}
-          </Link>
-        </div>
+        <EmptyState headingLevel={4} title={t("empty")} action={{ label: t("emptyAction"), href: "/workouts" }} />
       ) : (
         <ul className="pg-exercises">
           {recent.map((exercise) => {

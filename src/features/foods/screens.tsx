@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -54,12 +53,8 @@ export function FoodCatalogScreen({ initialFilters }: { initialFilters: FoodFilt
     const query = filtersToSearchParams(next).toString();
     window.history.replaceState(window.history.state, "", query ? `${FOODS_HREF}?${query}` : FOODS_HREF);
   };
-  // The empty list's create carries the search text (UX-3); it is secondary under the screen's primary create (UI-3).
-  const emptyCreate = (query: string) => (
-    <Link className="ui-button ui-button--secondary" href={newFoodHref({ name: query })}>
-      {t("create")}
-    </Link>
-  );
+  // The empty list's create carries the search text (UX-3) and says so, so it is not a copy of the screen's primary (FIX-27).
+  const emptyCreate = (query: string) => ({ label: query.trim() === "" ? t("create") : t("browser.createNamed", { name: query.trim() }), href: newFoodHref({ name: query }) });
   // On a phone the create action floats above the bottom navigation (thumb reach); from 1024px it sits in the header.
   return (
     <Page title={t("title")} primary={<FloatingAction href={newFoodHref({ name: "" })}>{t("create")}</FloatingAction>}>

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { BodyGoal } from "@/shared/goals";
-import { Badge } from "@/ui";
+import { Badge, EmptyState } from "@/ui";
 
 import { useGoalFormat } from "./format";
 
@@ -11,7 +11,7 @@ import { useGoalFormat } from "./format";
 export function PastGoals({ goals }: { goals: BodyGoal[] }) {
   const t = useTranslations("goals");
   const fmt = useGoalFormat();
-  if (goals.length === 0) return <p className="goal-past__empty">{t("past.empty")}</p>;
+  if (goals.length === 0) return <EmptyState headingLevel={3} title={t("past.empty")} />;
   return (
     <ul className="goal-past">
       {goals.map((goal) => (

@@ -127,7 +127,6 @@
       "count": "{count, plural, one {# exercise} other {# exercises}}",
       "listLabel": "Exercises",
       "noMatchTitle": "No exercises match",
-      "noMatchBody": "Change the search or filters",
       "clearFilters": "Clear filters",
       "filtersLabel": "Search and filter exercises",
       "filtersToggle": "Filters",

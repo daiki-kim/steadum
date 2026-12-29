@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useLocale, useNow, useTimeZone, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -315,15 +314,7 @@ export function MenuAdder({ date, initialMenuId, initialMeal, onAdded, headingLe
     }
     content =
       items.length === 0 ? (
-        <EmptyState
-          headingLevel={headingLevel}
-          title={t("adder.emptyTitle")}
-          action={
-            <Link className="ui-button ui-button--primary" href={NEW_MENU_HREF}>
-              {t("create")}
-            </Link>
-          }
-        />
+        <EmptyState headingLevel={headingLevel} title={t("adder.emptyTitle")} action={{ label: t("create"), href: NEW_MENU_HREF }} />
       ) : (
         <>
           {chosenId !== null ? <Notice>{t("adder.chosenGone")}</Notice> : null}

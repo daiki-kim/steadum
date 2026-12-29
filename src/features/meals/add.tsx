@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -143,11 +142,7 @@ export function AddDialog({
       initialFood={initialFood}
       onPick={({ food, quantity }) => add({ foodId: food.id, name: food.name, nameEn: food.nameEn, unit: food.baseUnit, quantity, meal, localDate: date })}
       // Nothing found: create it, with the search text as its name, then come back to this day and meal (UX-3).
-      emptyAction={(query) => (
-        <Link className="ui-button ui-button--secondary" href={newFoodHref({ name: query, returnTo: { date, meal } })}>
-          {t("add.createFood")}
-        </Link>
-      )}
+      emptyAction={(query) => ({ label: t("add.createFood"), href: newFoodHref({ name: query, returnTo: { date, meal } }) })}
     />
   );
   return (

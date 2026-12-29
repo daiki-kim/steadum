@@ -5,7 +5,6 @@
   },
   "future": {
     "title": "未来の日付には記録できません",
-    "body": "摂取した記録は今日までの日付に付けられます。",
     "toToday": "今日の食事へ",
     "recordedTitle": "タイムゾーンの変更で未来になった日です",
     "recordedBody": "表示・訂正・削除はできますが、追加はできません。"
@@ -110,7 +109,7 @@
     "summary": "{calories} kcal・P {proteinG} g・F {fatG} g・C {carbG} g",
     "historyTitle": "履歴",
     "historyLabel": "栄養目標の履歴",
-    "historyEmpty": "まだ目標を設定していません。",
+    "historyEmpty": "設定した目標はまだありません",
     "from": "{date} から",
     "current": "現在有効",
     "upcoming": "今日より後"

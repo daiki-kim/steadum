@@ -302,12 +302,6 @@ a.pg-chart__dot:hover .pg-chart__mark {
   font-size: 0.9375rem;
 }
 
-.pg-empty {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-
 .pg-partial {
   display: block;
   color: var(--color-tertiary);
@@ -370,8 +364,11 @@ a.pg-chart__dot:hover .pg-chart__mark {
   background: var(--color-surface);
 }
 
+/* The card's standing link sits in a footer row of its own, apart from the content's next step (FIX-27). */
 .pg-links {
-  margin: 0;
+  margin: 4px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
 }
 
 .pg-exercises {

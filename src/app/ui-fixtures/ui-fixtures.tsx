@@ -149,7 +149,7 @@ export function UiFixtures() {
             { href: "/ui-fixtures/other", label: "エリアの項目" },
           ]}
         />
-        <EmptyState title="記録はまだありません" action={<Button>記録する</Button>} />
+        <EmptyState title="記録はまだありません" action={{ label: "記録する", onClick: () => {} }} />
         <Loading />
         <Unavailable onRetry={() => {}} />
       </main>

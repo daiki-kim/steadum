@@ -510,14 +510,16 @@ test.describe("read states", () => {
     await expect(invitesCard(page).getByRole("list")).toBeVisible();
   });
 
-  test("empty lists show a heading, and the invites one the way to create a link", async ({ page, context }) => {
+  test("empty lists show a heading; the way to create a link is the screen's primary, not a copy in the empty state", async ({ page, context }) => {
     await signIn(context);
     await page.route("**/api/v1/admin/invites", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { invites: [] } }) : route.fallback()));
     await page.route("**/api/v1/admin/allowlist", (route) => route.fulfill({ json: { accounts: [] } }));
     await page.goto("/admin");
     await expect(invitesCard(page).getByRole("heading", { name: "招待リンクはまだありません" })).toBeVisible();
     await expect(page.getByRole("region", { name: "許可リスト" }).getByRole("heading", { name: "登録済みのアカウントはありません" })).toBeVisible();
-    await invitesCard(page).getByRole("button", { name: "招待リンクを発行" }).click();
+    // FIX-27: the empty state does not repeat the floating 「招待リンクを発行」.
+    await expect(invitesCard(page).getByRole("button", { name: "招待リンクを発行" })).toHaveCount(0);
+    await page.locator("#main .ui-floating-action").getByText("招待リンクを発行").click();
     await expect(page.getByRole("dialog", { name: "招待リンクを発行" })).toBeVisible();
   });
 });

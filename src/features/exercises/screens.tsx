@@ -50,13 +50,8 @@ export function ExerciseCatalogScreen({ initialFilters }: { initialFilters: Exer
           filters={filters}
           onFiltersChange={onFiltersChange}
           action={{ kind: "link", href: (exercise) => exerciseHref(exercise.id) }}
+          // No create when nothing matches: the screen's primary creates one, already on screen (FIX-27).
           allowArchived
-          emptyAction={
-            // The primary create is already on screen (the floating action): this one is secondary (UI-3).
-            <Link className="ui-button ui-button--secondary" href={NEW_EXERCISE_HREF}>
-              {t("create")}
-            </Link>
-          }
         />
       </Card>
     </Page>

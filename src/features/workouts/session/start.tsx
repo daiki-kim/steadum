@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
@@ -9,7 +8,7 @@ import { useSaveAction } from "@/client/use-save-field";
 import { NEW_TEMPLATE_HREF } from "@/features/templates";
 import { useTemplateExercisesSummary } from "@/features/workouts/area";
 import { formatDay, toLocalDate } from "@/shared/time";
-import { Button, Dialog, List, ListRow, Loading, Unavailable } from "@/ui";
+import { Button, Dialog, EmptyState, List, ListRow, Loading, Unavailable } from "@/ui";
 import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { DISCARD_ACTIVE_SLOT, START_SLOT, useJobs } from "./jobs";
@@ -208,14 +207,7 @@ export function TemplateList({ onStart, busy, headingLevel }: { onStart: (templa
   if (templates.isError) return <Unavailable headingLevel={headingLevel} onRetry={() => void templates.refetch()} />;
   const live = templates.data.filter((template) => !template.archived);
   if (live.length === 0) {
-    return (
-      <div className="wk-no-templates">
-        <p className="wk-muted">{t("noTemplates")}</p>
-        <Link className="ui-button ui-button--secondary" href={NEW_TEMPLATE_HREF}>
-          {t("createTemplate")}
-        </Link>
-      </div>
-    );
+    return <EmptyState headingLevel={headingLevel} title={t("noTemplates")} action={{ label: t("createTemplate"), href: NEW_TEMPLATE_HREF }} />;
   }
   return (
     <List aria-label={t("templatesTitle")}>
