@@ -45,13 +45,36 @@ async function reduceTransparency(page: Page) {
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
 }
 
+/** The motion left on a dialog and its scrim: computed values and how many of their transitions still run. */
+const dialogMotion = (dialog: Locator) =>
+  dialog.evaluate((el) => ({
+    transform: getComputedStyle(el).transform,
+    opacity: getComputedStyle(el).opacity,
+    scrim: getComputedStyle(el, "::backdrop").opacity,
+    running: document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.target === el && animation.playState === "running").length,
+  }));
+const AT_REST = { transform: "none", opacity: "1", scrim: "1", running: 0 };
+
+/**
+ * Waits until an open dialog has come to rest: its body's data drawn (`content` shown, no loading status
+ * left) and its entrance over, on the surface and the scrim. The 390px sheet slides in on transform with
+ * its opacity at 1 all along, so an opacity check alone passes mid-slide; closed before its entrance has
+ * moved, the sheet has nothing to leave from and starts no exit transition (FIX-36). A list that lands
+ * after the close would also change the sheet's height mid-exit.
+ */
+async function untilAtRest(dialog: Locator, content?: Locator) {
+  if (content) await expect(content).toBeVisible();
+  await expect(dialog.locator(".ui-loading")).toHaveCount(0);
+  await expect.poll(() => dialogMotion(dialog)).toEqual(AT_REST);
+}
+
 /** What a dialog looked like when its exit transition started, after its own close button was pressed. */
-type ExitSample = { property: string; open: boolean; connected: boolean; running: boolean; before: number; during: number; body: number } | null;
+type ExitSample = { restingAtClose: boolean; exit: { property: string; open: boolean; connected: boolean; running: boolean; before: number; during: number; body: number } | null };
 
 /**
  * Presses the open dialog's close button and reads the dialog when its own exit transition starts:
  * whether it is still in the page, closed, with a transition running, and as tall as before with its
- * body still there. Event-driven, so a slow machine cannot miss the exit; null when no exit started.
+ * body still there. Event-driven, so a slow machine cannot miss the exit; `exit` is null when none started.
  */
 async function closeAndCatchExit(page: Page): Promise<ExitSample> {
   return page.evaluate(
@@ -59,9 +82,13 @@ async function closeAndCatchExit(page: Page): Promise<ExitSample> {
       new Promise<ExitSample>((resolve) => {
         const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
         const before = dialog.getBoundingClientRect().height;
+        // At rest when the close is pressed (`untilAtRest`): no transition of its own or its scrim still running.
+        const restingAtClose = !document.getAnimations().some((animation) => (animation.effect as KeyframeEffect | null)?.target === dialog && animation.playState === "running");
         dialog.addEventListener("transitionstart", (event) => {
           if (event.target !== dialog || !["transform", "opacity"].includes(event.propertyName)) return;
           resolve({
+            restingAtClose,
+            exit: {
             property: event.propertyName,
             open: dialog.open,
             connected: dialog.isConnected,
@@ -69,22 +96,25 @@ async function closeAndCatchExit(page: Page): Promise<ExitSample> {
             before,
             during: dialog.getBoundingClientRect().height,
             body: dialog.querySelector(".ui-dialog__body")!.textContent!.trim().length,
+            },
           });
         });
-        setTimeout(() => resolve(null), 3000);
+        setTimeout(() => resolve({ restingAtClose, exit: null }), 3000);
         dialog.querySelector<HTMLButtonElement>(".ui-dialog__header .ui-icon-button")!.click();
       }),
   );
 }
 
-function expectExitRan(sample: ExitSample) {
-  expect(sample, "an exit transition started").not.toBeNull();
-  expect(sample!.connected).toBe(true);
-  expect(sample!.open).toBe(false);
-  expect(sample!.running).toBe(true);
+function expectExitRan({ restingAtClose, exit }: ExitSample) {
+  // Checked first: a dialog closed mid-entrance may start no exit at all, which is the test's fault, not the dialog's.
+  expect(restingAtClose, "the dialog was at rest when it was closed").toBe(true);
+  expect(exit, "an exit transition started").not.toBeNull();
+  expect(exit!.connected).toBe(true);
+  expect(exit!.open).toBe(false);
+  expect(exit!.running).toBe(true);
   // The surface keeps its content and size while it leaves (no collapse mid-exit).
-  expect(sample!.body).toBeGreaterThan(0);
-  expect(Math.abs(sample!.during - sample!.before)).toBeLessThan(1);
+  expect(exit!.body).toBeGreaterThan(0);
+  expect(Math.abs(exit!.during - exit!.before)).toBeLessThan(1);
 }
 
 test.describe("layers", () => {
@@ -257,6 +287,7 @@ test.describe("dialog and sheet", () => {
     await page.getByRole("button", { name: "ダイアログを開く" }).click();
     const dialog = page.locator("dialog");
     await expect(dialog).toBeVisible();
+    await untilAtRest(dialog);
     // The closed state transitions display and overlay discretely so the exit can be seen.
     expect(await style(dialog, "transition-behavior")).toContain("allow-discrete");
     expectExitRan(await closeAndCatchExit(page));
@@ -455,7 +486,7 @@ test.describe("dialog exit on the real screens", () => {
       await page.getByRole("button", { name: "朝食に追加", exact: true }).first().click();
       const dialog = page.getByRole("dialog", { name: "食品を追加" });
       await expect(dialog).toBeVisible();
-      await expect.poll(() => style(dialog, "opacity")).toBe("1");
+      await untilAtRest(dialog, dialog.getByRole("button", { name: "ごはん(精白米)を選ぶ" }));
       expectExitRan(await closeAndCatchExit(page));
       await expect(page.locator("dialog")).toHaveCount(0);
     });
@@ -472,8 +503,7 @@ test.describe("dialog exit on the real screens", () => {
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "ごはん(精白米)を訂正" }).click();
     const dialog = page.getByRole("dialog", { name: "記録を訂正" });
-    await expect(dialog.getByLabel("摂取量")).toBeVisible();
-    await expect.poll(() => style(dialog, "transform")).toBe("none");
+    await untilAtRest(dialog, dialog.getByLabel("摂取量"));
     expectExitRan(await closeAndCatchExit(page));
     await expect(page.locator("dialog")).toHaveCount(0);
   });
