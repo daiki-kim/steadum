@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { inArray, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminRoutes } from "@/server/admin";
 import { ENDED_INVITE_RETENTION_DAYS, purgeEndedInvites } from "@/server/auth/access";
@@ -9,12 +9,13 @@ import { verifyGoogleIdToken } from "@/server/auth/google";
 import { issueLoginNonce } from "@/server/auth/login-nonce";
 import { createRateLimiter } from "@/server/auth/rate-limit";
 import { loginRoute } from "@/server/auth/routes";
-import { closeAllDbClients } from "@/server/db/client";
+import type { Database } from "@/server/db/client";
 import { invites, users } from "@/server/db/schema";
 
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
 import { callAuth } from "../auth/support";
-import { closeTestDb, getTestDb, testDatabaseUrl, uniqueTestEmail } from "../../support/db";
+import { uniqueTestEmail } from "../../support/db";
+import { dedicatedDatabase } from "../support/dedicated-database";
 import { userWithSession } from "../admin/support";
 
 /**
@@ -24,17 +25,25 @@ import { userWithSession } from "../admin/support";
  * every successful sign-in, like the expired-session sweep, so it keeps
  * running after the admin's last invite. Used invites stay with the account
  * they registered (deleted with it on withdrawal, INV-2).
+ *
+ * The purge deletes every owner's ended invites, and every sign-in of every
+ * integration file runs it. In the run's shared database another file's
+ * sign-in deleted these fixtures before the call under test (FIX-35), and a
+ * test could not tell its own call's purge from another file's. So this file
+ * has a database of its own: only its own calls purge.
  */
+
+const testDb = dedicatedDatabase();
 
 const days = (n: number) => sql`now() - make_interval(days => ${n})`;
 const ahead = sql`now() + make_interval(days => 3)`;
 
 type Shape = { expiresAt: ReturnType<typeof sql>; revokedAt?: ReturnType<typeof sql>; used?: boolean };
 
-type Tx = Parameters<Parameters<ReturnType<typeof getTestDb>["transaction"]>[0]>[0];
-type Db = ReturnType<typeof getTestDb> | Tx;
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Db = Database | Tx;
 
-async function invite(shape: Shape, db: Db = getTestDb()): Promise<string> {
+async function invite(db: Db, shape: Shape): Promise<string> {
   let usedBy: string | null = null;
   if (shape.used) {
     const [user] = await db.insert(users).values({ googleSub: `sub-${randomUUID()}` }).returning();
@@ -54,61 +63,40 @@ async function invite(shape: Shape, db: Db = getTestDb()): Promise<string> {
   return row!.id;
 }
 
-async function remaining(ids: string[], db: Db = getTestDb()): Promise<string[]> {
+async function remaining(ids: string[], db: Db = testDb.db()): Promise<string[]> {
   const rows = await db.select({ id: invites.id }).from(invites).where(inArray(invites.id, ids));
   return rows.map((row) => row.id);
 }
 
-/**
- * One invite of each kind; `gone` are the ones the purge must delete.
- *
- * Other files sign in at the same time, and each sign-in purges too (oldest
- * first, a bounded batch). So the "gone" rows of the route-level tests ended
- * thousands of days ago, at a distance of their own (`farPast`), which puts
- * them at the head of any batch, and each test checks they exist right before
- * its own call. The boundary case (exactly N days) is checked in the direct
- * test, whose rows are inserted in the same transaction as the purge and so
- * are invisible to every other one.
- */
-async function fixtures(options: { boundary?: boolean; db?: Db } = {}) {
-  const db = options.db ?? getTestDb();
+/** One invite of each kind, boundaries included; `gone` are the ones the purge must delete. */
+async function fixtures(db: Db = testDb.db()) {
   const N = ENDED_INVITE_RETENTION_DAYS;
-  const farPast = N + 5000 + Math.floor(Math.random() * 1000);
   const gone = {
-    expiredLongAgo: await invite({ expiresAt: days(options.boundary ? N + 1 : farPast) }, db),
-    ...(options.boundary ? { expiredExactlyAtLimit: await invite({ expiresAt: days(N) }, db) } : {}),
-    revokedLongAgo: await invite({ expiresAt: days(options.boundary ? N - 5 : farPast + 1), revokedAt: days(options.boundary ? N + 1 : farPast + 2) }, db),
+    expiredLongAgo: await invite(db, { expiresAt: days(N + 1) }),
+    expiredExactlyAtLimit: await invite(db, { expiresAt: days(N) }),
+    // Expired N - 5 days ago, but revoked before that: it ended when it was revoked.
+    revokedLongAgo: await invite(db, { expiresAt: days(N - 5), revokedAt: days(N + 1) }),
   };
   const kept = {
-    expiredRecently: await invite({ expiresAt: days(N - 1) }, db),
-    revokedRecently: await invite({ expiresAt: ahead, revokedAt: days(N - 1) }, db),
-    active: await invite({ expiresAt: ahead }, db),
+    expiredRecently: await invite(db, { expiresAt: days(N - 1) }),
+    revokedRecently: await invite(db, { expiresAt: ahead, revokedAt: days(N - 1) }),
+    active: await invite(db, { expiresAt: ahead }),
     // Used long ago and expired long ago: it registered an account, so it stays with it.
-    usedLongAgo: await invite({ expiresAt: days(N + 30), used: true }, db),
+    usedLongAgo: await invite(db, { expiresAt: days(N + 30), used: true }),
   };
   return { gone: Object.values(gone), kept: Object.values(kept) };
 }
 
 const admin = adminRoutes();
 
-beforeAll(() => {
-  vi.stubEnv("DATABASE_URL", testDatabaseUrl());
-});
-
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
-afterAll(async () => {
-  vi.unstubAllEnvs();
-  await closeAllDbClients();
-  await closeTestDb();
-});
-
-describe("unused invites are deleted ${ENDED_INVITE_RETENTION_DAYS} days after they ended (INV-4)", () => {
+describe(`unused invites are deleted ${ENDED_INVITE_RETENTION_DAYS} days after they ended (INV-4)`, () => {
   it("purgeEndedInvites deletes only unused invites that expired or were revoked at least that long ago", async () => {
-    await getTestDb().transaction(async (tx) => {
-      const { gone, kept } = await fixtures({ boundary: true, db: tx });
+    await testDb.db().transaction(async (tx) => {
+      const { gone, kept } = await fixtures(tx);
       await purgeEndedInvites(tx);
       expect(await remaining(gone, tx)).toEqual([]);
       expect((await remaining(kept, tx)).sort()).toEqual([...kept].sort());
@@ -116,11 +104,13 @@ describe("unused invites are deleted ${ENDED_INVITE_RETENTION_DAYS} days after t
   });
 
   it("creating an invite purges them", async () => {
-    const { gone, kept } = await fixtures();
-    expect(await remaining(gone), "the fixtures exist before the call").toHaveLength(gone.length);
+    // The admin signs in first: that sign-in purges too, so with the fixtures
+    // already there this test would pass with no purge in createInvite.
     const adminEmail = uniqueTestEmail("admin");
     vi.stubEnv("STEADUM_ADMIN_EMAIL", adminEmail);
-    const { token } = await userWithSession(adminEmail);
+    const { token } = await userWithSession(adminEmail, { db: testDb.db() });
+    const { gone, kept } = await fixtures();
+    expect(await remaining(gone), "the fixtures exist before the call").toHaveLength(gone.length);
     const response = await callAuth(admin.createInvite, "/api/v1/admin/invites", { session: token, body: {} });
     expect(response.status).toBe(201);
     expect(await remaining(gone)).toEqual([]);
