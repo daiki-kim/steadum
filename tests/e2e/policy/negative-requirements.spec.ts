@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
@@ -14,6 +14,9 @@ import { signIn } from "../support/login";
  * - 9.2-7  no AI prediction or automatic roadmap on Body goal, Progress and Today: no
  *          prediction/recommendation wording, no future date other than the
  *          goal's own deadline, no recommended intake or pace on the goal screens.
+ *          No automatic workout or meal plan on the workout and meal screens (GAP-13):
+ *          no recommend/plan wording, even for a moment, and no template, session,
+ *          menu or food entry the user did not make.
  * - 15-1   the settings privacy note, word for word (ja, en).
  * - 15-5   the meals disclaimer's "no guarantee of completeness or fit" sentence, word for word (ja, en).
  */
@@ -183,6 +186,218 @@ test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗�
         expect(goalText, `${locale} ${path}`).not.toMatch(RATE);
         expect(goalText, `${locale} ${path}`).not.toMatch(WORDS[locale]);
       }
+    }
+  });
+});
+
+test.describe("9.2-7 no plan generation on the workout and meal screens", () => {
+  /** Recommendation or plan wording; プラン is not followed by ク (プランク is the plank). */
+  const PLAN_WORDS = {
+    ja: /おすすめ|オススメ|お勧め|推奨|提案|プラン(?!ク)|計画|自動生成|(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ/,
+    en: /recommend|suggest|\bplan(s|ned)?\b|plan for|auto-?generated|(?<![A-Za-z])AI(?![A-Za-z])/i,
+  } as const;
+
+  /** Owned rows of everything a plan generator would make. */
+  const TABLES = [
+    "workout_templates",
+    "workout_template_exercises",
+    "workout_sessions",
+    "workout_session_exercises",
+    "workout_sets",
+    "custom_menus",
+    "custom_menu_items",
+    "food_entries",
+    "foods",
+    "exercises",
+  ] as const;
+
+  async function counts(ownerId: string): Promise<Record<string, number>> {
+    const out: Record<string, number> = {};
+    for (const table of TABLES) {
+      const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)} WHERE owner_id = ${ownerId}`;
+      out[table] = row!.n;
+    }
+    return out;
+  }
+
+  /**
+   * Records every piece of text that is ever put into the document (text nodes, element text and the
+   * aria-label, title, placeholder and alt attributes), so a card that is rendered and removed again
+   * before the screen settles is still seen. Script and style contents are not text on the screen.
+   */
+  function recordSeenText() {
+    const seen: string[] = [];
+    (window as unknown as { __seenText: string[] }).__seenText = seen;
+    const NOT_TEXT = "script,style,noscript,template";
+    const ATTRS = ["aria-label", "title", "placeholder", "alt"];
+    const inNonText = (node: Node | null) => !!(node instanceof Element ? node : node?.parentElement)?.closest(NOT_TEXT);
+    const textOf = (el: Element) => {
+      const copy = el.cloneNode(true) as Element;
+      copy.querySelectorAll(NOT_TEXT).forEach((n) => n.remove());
+      const attrs = [copy, ...copy.querySelectorAll("*")].flatMap((n) => ATTRS.map((a) => n.getAttribute(a) ?? ""));
+      return [copy.textContent ?? "", ...attrs].join(" ");
+    };
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (inNonText(record.target)) continue;
+        if (record.type === "characterData") seen.push((record.target as CharacterData).data);
+        if (record.type === "attributes") seen.push((record.target as Element).getAttribute(record.attributeName!) ?? "");
+        for (const node of record.addedNodes) {
+          if (node.nodeType === Node.TEXT_NODE) seen.push((node as Text).data);
+          else if (node instanceof Element && !node.matches(NOT_TEXT)) seen.push(textOf(node));
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+
+  type Audit = { words: string[]; requests: string[]; rows: Record<string, [number, number]> };
+
+  /**
+   * Loads `path`, waits until `ready` is visible and the data has loaded, and reports what a plan
+   * generator would leave: recommend/plan wording in any text the page ever showed, requests that
+   * write, and owned rows whose count changed while the page was open.
+   */
+  async function audit(page: Page, ownerId: string, locale: "ja" | "en", path: string, ready?: string, settled?: () => Promise<unknown>): Promise<Audit> {
+    const before = await counts(ownerId);
+    const requests: string[] = [];
+    const inFlight = new Set<Request>();
+    const onRequest = (request: Request) => {
+      inFlight.add(request);
+      if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    };
+    const onDone = (request: Request) => inFlight.delete(request);
+    page.on("request", onRequest);
+    page.on("requestfinished", onDone);
+    page.on("requestfailed", onDone);
+    await page.goto(path);
+    if (ready) await expect(page.locator("main").getByText(ready, { exact: true }).first(), `${locale} ${path}`).toBeVisible();
+    const text = await mainText(page);
+    await settled?.();
+    // Whatever the screen sent while loading has come back (a write would have reached the database).
+    await expect.poll(() => [...inFlight].map((r) => `${r.method()} ${r.url()}`), `${locale} ${path}`).toEqual([]);
+    page.off("request", onRequest);
+    page.off("requestfinished", onDone);
+    page.off("requestfailed", onDone);
+    const seen = await page.evaluate(() => (window as unknown as { __seenText: string[] }).__seenText);
+    // The recorder sees this screen's text at all: the record the screen waited for is among it.
+    if (ready) expect(seen.join(" "), `${locale} ${path}`).toContain(ready);
+    const words = [...seen, text].flatMap((t) => t.match(new RegExp(PLAN_WORDS[locale].source, PLAN_WORDS[locale].flags + "g")) ?? []);
+    const after = await counts(ownerId);
+    const rows = Object.fromEntries(TABLES.filter((t) => before[t] !== after[t]).map((t) => [t, [before[t]!, after[t]!] as [number, number]]));
+    return { words: [...new Set(words)], requests, rows };
+  }
+
+  test("with history and records, the workout and meal screens add nothing the user did not make and never recommend or plan (ja and en)", async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await context.addInitScript(recordSeenText);
+    const { userId } = await signIn(context);
+    const view = await page.request.get("/api/v1/body-goals");
+    const { today } = (await view.json()) as { today: string };
+    const day = (offset: number) => {
+      const d = new Date(`${today}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
+
+    // Six weeks of the same two sessions and meals: the history a plan generator would build on.
+    const catalog = await sql<{ id: string; name: string }[]>`
+      SELECT id, name FROM exercises WHERE owner_id IS NULL AND record_mode = 'weighted' ORDER BY catalog_slug LIMIT 2`;
+    expect(catalog).toHaveLength(2);
+    const TEMPLATES = ["胸の日 GAP13", "脚の日 GAP13"];
+    for (const name of TEMPLATES) {
+      const [template] = await sql<{ id: string }[]>`INSERT INTO workout_templates (owner_id, name) VALUES (${userId}, ${name}) RETURNING id`;
+      for (const [position, exercise] of catalog.entries()) {
+        await sql`INSERT INTO workout_template_exercises (owner_id, template_id, exercise_id, position) VALUES (${userId}, ${template!.id}, ${exercise.id}, ${position})`;
+      }
+    }
+    const [food] = await sql<{ id: string }[]>`
+      INSERT INTO foods (owner_id, name, base_unit, calories, protein_g, fat_g, carb_g)
+      VALUES (${userId}, '自作グラノーラ GAP13', 'g', 420, 9, 14, 64) RETURNING id`;
+    const sessionDays: string[] = [];
+    for (let week = 6; week >= 1; week--) {
+      for (const [i, name] of TEMPLATES.entries()) {
+        const date = day(-7 * week + 2 * i);
+        sessionDays.push(date);
+        const [session] = await sql<{ id: string }[]>`
+          INSERT INTO workout_sessions (owner_id, name, status, started_at, ended_at)
+          VALUES (${userId}, ${name}, 'completed', ${`${date}T03:00:00Z`}, ${`${date}T04:00:00Z`}) RETURNING id`;
+        for (const [position, exercise] of catalog.entries()) {
+          const [entry] = await sql<{ id: string }[]>`
+            INSERT INTO workout_session_exercises (owner_id, session_id, exercise_id, position, name_snapshot, record_mode_snapshot, side_multiplier_snapshot)
+            VALUES (${userId}, ${session!.id}, ${exercise.id}, ${position}, ${exercise.name}, 'weighted', 1) RETURNING id`;
+          await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${userId}, ${entry!.id}, 0, ${60 + 2.5 * (6 - week)}, 8)`;
+        }
+        await sql`
+          INSERT INTO food_entries (owner_id, local_date, meal, food_id, name_snapshot, unit_snapshot, quantity, calories, protein_g, fat_g, carb_g)
+          VALUES (${userId}, ${date}, 'breakfast', ${food!.id}, '自作グラノーラ GAP13', 'g', 50, 210, 4.5, 7, 32)`;
+      }
+    }
+    const [menu] = await sql<{ id: string }[]>`INSERT INTO custom_menus (owner_id, name) VALUES (${userId}, '朝ごはん GAP13') RETURNING id`;
+    await sql`INSERT INTO custom_menu_items (owner_id, menu_id, food_id, quantity, position) VALUES (${userId}, ${menu!.id}, ${food!.id}, 50, 0)`;
+    await sql`INSERT INTO nutrition_targets (owner_id, effective_from, calories, protein_g, fat_g, carb_g) VALUES (${userId}, ${day(-60)}, 2000, 120, 55, 240)`;
+    const lastDay = sessionDays.at(-1)!;
+
+    const SCREENS: [path: string, ready?: string][] = [
+      ["/workouts"],
+      [`/workouts/${lastDay}`, TEMPLATES[1]],
+      [`/workouts/${today}`],
+      ["/workouts/templates", TEMPLATES[0]],
+      [`/meals/${lastDay}`, "自作グラノーラ GAP13"],
+      [`/meals/${today}`],
+      ["/meals/menus", "朝ごはん GAP13"],
+    ];
+    for (const locale of ["ja", "en"] as const) {
+      await setLocale(userId, locale);
+      for (const [path, ready] of SCREENS) {
+        const found = await audit(page, userId, locale, path, ready);
+        expect(found, `${locale} ${path}`).toEqual({ words: [], requests: [], rows: {} });
+      }
+      // Only what the user made is listed: the two templates and the one menu, nothing added.
+      await page.goto("/workouts/templates");
+      const templates = page.getByRole("list", { name: locale === "ja" ? "テンプレート一覧" : "Templates", exact: true }).getByRole("listitem");
+      await expect(templates.first()).toBeVisible();
+      await expect(templates).toHaveCount(TEMPLATES.length);
+      await page.goto("/meals/menus");
+      const menus = page.getByRole("list", { name: locale === "ja" ? "メニュー一覧" : "Menus", exact: true }).getByRole("listitem");
+      await expect(menus.first()).toBeVisible();
+      await expect(menus).toHaveCount(1);
+    }
+
+    // The check is not blind: a recommended-menu card shown for a moment on the meals day, and a menu
+    // created behind the user's back, are both caught (same audit, a page of its own).
+    const PLANTED = { ja: "おすすめメニュー", en: "Recommended menu" };
+    const planted = page;
+    await planted.addInitScript(
+      ({ foodId, titles }) => {
+        window.addEventListener("load", () => {
+          const title = document.documentElement.lang.startsWith("ja") ? titles.ja : titles.en;
+          const main = document.querySelector("main")!;
+          const card = document.createElement("section");
+          card.innerHTML = `<h2>${title}</h2><p>自作グラノーラ GAP13</p><button type="button">追加</button>`;
+          main.prepend(card);
+          setTimeout(() => card.remove(), 100);
+          void fetch("/api/v1/custom-menus", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+            body: JSON.stringify({ name: title, items: [{ foodId, quantity: 50 }] }),
+          }).then(async (response) => {
+            await response.text();
+            (window as unknown as { __planted: number }).__planted = response.status;
+          });
+        });
+      },
+      { foodId: food!.id, titles: PLANTED },
+    );
+    for (const locale of ["ja", "en"] as const) {
+      await setLocale(userId, locale);
+      const found = await audit(planted, userId, locale, `/meals/${lastDay}`, "自作グラノーラ GAP13", async () => {
+        await planted.waitForFunction(() => (window as unknown as { __planted?: number }).__planted !== undefined);
+        await expect(planted.locator("main").getByText(PLANTED[locale])).toHaveCount(0);
+      });
+      expect(await planted.evaluate(() => (window as unknown as { __planted: number }).__planted), locale).toBe(201);
+      expect(found.words, locale).toEqual([locale === "ja" ? "おすすめ" : "Recommend"]);
+      expect(found.requests, locale).toEqual(["POST /api/v1/custom-menus"]);
+      expect(found.rows, locale).toMatchObject({ custom_menus: [locale === "ja" ? 1 : 2, locale === "ja" ? 2 : 3] });
     }
   });
 });
