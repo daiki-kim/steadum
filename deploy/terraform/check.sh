@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `make infra-check`: static checks for deploy/terraform. Never contacts AWS and
-# never plans: only `terraform fmt`, `terraform init -backend=false` (fetches
+# never plans: only `terraform fmt`, `terraform init -backend=false` (links
 # the pinned provider into deploy/terraform/.terraform, git-ignored),
 # `terraform validate` and `terraform console` on locals that do not depend on
 # any resource.
@@ -18,7 +18,10 @@
 # ~/.terraform.d/plugin-cache) so every worktree links the ~790MB provider from
 # one copy. Terraform does not lock the cache, so init runs under a mkdir lock
 # in the cache directory: with an empty cache, parallel worktrees would
-# otherwise all download into it at once.
+# otherwise all download into it at once. Once the cache holds the locked
+# provider, init reads it with -plugin-dir and needs no network
+# (scripts/terraform-init.sh, FIX-38), so the check gives the same result
+# offline.
 #
 # Besides fmt/validate it pins the parts of the configuration that the
 # production compose stack (deploy/production/compose.yaml) relies on:
@@ -43,11 +46,12 @@
 #   - lifecycle guards: the instance keeps ignore_changes = [user_data] (so a
 #     user-data edit never replaces the host) and prevent_destroy, as do the
 #     static IP, the backup bucket and the steadum.com zone
-# A missing terraform binary or an unreachable registry fails the check; it is
-# never skipped (see B-073).
+# A missing terraform binary, or an unreachable registry while the cache lacks
+# the locked provider, fails the check; it is never skipped (see B-073).
 set -euo pipefail
 
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$dir/../.." && pwd)"
 production="$(cd "$dir/../production" && pwd)"
 failures=0
 
@@ -60,6 +64,9 @@ command -v terraform >/dev/null 2>&1 || {
   echo 'infra-check: terraform is required (https://developer.hashicorp.com/terraform/install)' >&2
   exit 1
 }
+
+# No update check against checkpoint-api.hashicorp.com (offline runs, FIX-38).
+export CHECKPOINT_DISABLE=1
 
 tf() { terraform -chdir="$dir" "$@"; }
 # Runs terraform in the stateless copy (see "State" above).
@@ -132,9 +139,8 @@ console() {
 echo 'infra-check: terraform fmt -check'
 tf fmt -check -recursive -diff || fail 'terraform fmt -check reported unformatted files'
 
-echo 'infra-check: terraform init -backend=false'
 acquire_cache_lock
-tfcopy init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
+TF_DATA_DIR="$dir/.terraform" "$repo/scripts/terraform-init.sh" "$work/terraform"
 release_cache_lock
 
 echo 'infra-check: terraform validate'
