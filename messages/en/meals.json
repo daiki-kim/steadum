@@ -107,7 +107,7 @@
       "decimalsNone": "Enter a whole number.",
       "server": "Some values can't be saved (check your input)."
     },
-    "summary": "{calories} kcal · P {proteinG} g · F {fatG} g · C {carbG} g",
+    "summary": "{calories} kcal · P {proteinG} g · F {fatG} g · C {carbG} g",
     "historyTitle": "History",
     "historyLabel": "Nutrition target history",
     "historyEmpty": "No targets set yet.",
@@ -119,5 +119,5 @@
     "title": "Unsaved adds for other days",
     "where": "{date} · {meal}"
   },
-  "disclaimerNote": "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you)."
+  "disclaimerNote": "Nutrition values are a reference, not diagnosis, treatment or advice, and may be incomplete or unsuited."
 }

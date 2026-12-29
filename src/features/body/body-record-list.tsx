@@ -13,7 +13,7 @@ import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
 import { checkDraft, toBody, toDraft, type BodyDraft } from "./draft";
-import { useBodyFormat } from "./format";
+import { formatBodyFat, useBodyFormat, withBodyUnit } from "./format";
 import { BODY_API, BODY_QUERY_KEY, bodyDeleteSlot, storeSavedRecord } from "./queries";
 
 import "./body.css";
@@ -72,6 +72,21 @@ function CorrectionForm({ initial, label, busy, serverFields, onSave }: Correcti
         {t("list.save")}
       </Button>
     </form>
+  );
+}
+
+/**
+ * A figure of the row and its unit as every body screen joins them (withBodyUnit / formatBodyFat: a no-break
+ * space), the figure drawn larger; the pair never parts at a line end (FIX-32).
+ */
+function Figure({ text }: { text: string }) {
+  const [value, unit] = text.split("\u00a0");
+  return (
+    <span className="body-figure">
+      <span className="body-value">{value}</span>
+      {"\u00a0"}
+      {unit}
+    </span>
   );
 }
 
@@ -161,22 +176,17 @@ function BodyRecordRow({ record, entered, leaving }: { record: BodyRecord; enter
       leaving={leaving}
       titleAs="h3"
       title={day}
+      inlineActions
       meta={
         <span className="body-values">
-          <span>
-            <span className="body-value">{fmt.number(record.weightKg)}</span>{"\u00a0"}kg
-          </span>
-          <span>
-            {record.bodyFatPercent === null ? (
-              <>
-                {t("bodyFat")} {t("list.noBodyFat")}
-              </>
-            ) : (
-              <>
-                <span className="body-value">{fmt.number(record.bodyFatPercent)}</span>{"\u00a0"}%
-              </>
-            )}
-          </span>
+          <Figure text={withBodyUnit(fmt.number(record.weightKg), "kg")} />
+          {record.bodyFatPercent === null ? (
+            <span>
+              {t("bodyFat")} {t("list.noBodyFat")}
+            </span>
+          ) : (
+            <Figure text={formatBodyFat(fmt.number(record.bodyFatPercent))} />
+          )}
         </span>
       }
       actions={

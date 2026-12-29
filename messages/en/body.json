@@ -5,8 +5,8 @@
   "bodyFat": "Body fat",
   "date": "Date",
   "bodyFatOptional": "Body fat (optional)",
-  "summaryWithFat": "Weight {weight} kg · body fat {bodyFat} %",
-  "summaryWeightOnly": "Weight {weight} kg · body fat not entered",
+  "summaryWithFat": "Weight {weight} · body fat {bodyFat}",
+  "summaryWeightOnly": "Weight {weight} · body fat not entered",
   "entry": {
     "title": "Record body composition",
     "label": "body composition record",

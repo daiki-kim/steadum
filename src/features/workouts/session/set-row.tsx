@@ -274,13 +274,12 @@ function StrengthSetRow({ session, entry, entryLabel, set, index, onMove, moving
       {bodyweight ? (
         <div className="wk-set__load">
           <SegmentedControl
-            // Visibly 負荷 / Load (FIX-29); the set it belongs to only in the accessible name.
-            label={
-              <>
-                <span className="sr-only">{t("set.loadPrefix", { exercise: entryLabel, number })}</span>
-                {t("set.load")}
-              </>
-            }
+            // Visibly 負荷 / Load (FIX-29); the set it belongs to only in the accessible name, given whole as the other
+            // fields of the set are named (「Pull-Up セット1の負荷」, FIX-32).
+            label={t("set.load")}
+            aria-label={label(t("set.load"))}
+            // The three modes share the row as the exercise form's record modes do (FIX-32).
+            fill
             options={loadModes}
             value={load.draft.mode}
             // The value is not carried over: 10 kg added is not 10 kg of assistance (QA-4).

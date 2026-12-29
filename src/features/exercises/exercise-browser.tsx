@@ -196,6 +196,8 @@ export function ExerciseBrowser({ filters, onFiltersChange, action, allowArchive
         <div className="ex-filters__panel" id={panelId} data-open={open}>
           <SegmentedControl
             className="ex-categories"
+            // Every category shown (FIX-29: sideways scrolling hid 体幹 at 390px ja with no cue).
+            fill
             label={t("browser.category")}
             options={categoryOptions}
             value={filters.category ?? ALL}

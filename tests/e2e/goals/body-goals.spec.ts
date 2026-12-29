@@ -76,7 +76,7 @@ test.describe("/progress/goals", () => {
     await expect(page.getByRole("heading", { level: 1, name: "身体目標" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "メインナビゲーション" }).first().getByRole("link", { name: "進捗" })).toHaveAttribute("aria-current", "page");
     // Spec 15: reference information, not medical advice.
-    await expect(page.getByText(/医療診断・治療・専門家の助言の代わりではありません/).first()).toBeVisible();
+    await expect(page.getByText(/診断・治療・助言に代わりません/).first()).toBeVisible();
     await expect(past(page)).toContainText("終了した目標はまだありません");
 
     // Target weight is required.
@@ -94,10 +94,10 @@ test.describe("/progress/goals", () => {
     await expect(weight.getByTestId("goal-start")).toHaveText("72 kg");
     await expect(weight.getByTestId("goal-current")).toHaveText("72 kg");
     await expect(weight.getByTestId("goal-target")).toHaveText("68 kg");
-    await expect(weight.getByTestId("goal-to-target")).toHaveText("-4 kg");
+    await expect(weight.getByTestId("goal-to-target")).toHaveText("−4 kg");
     await expect(weight.getByTestId("goal-since-start")).toHaveText("±0 kg");
     const bodyFat = active(page).getByTestId("goal-series-body-fat");
-    await expect(bodyFat.getByTestId("goal-to-target")).toHaveText("-5 %");
+    await expect(bodyFat.getByTestId("goal-to-target")).toHaveText("−5 %");
     await expect(active(page)).toContainText("期限なし");
 
     // Spec 17.3: no second active goal until this one is ended; its card is not shown meanwhile (FIX-28).
@@ -107,10 +107,10 @@ test.describe("/progress/goals", () => {
     // A corrected body composition record moves Current and the differences (spec 17.3).
     expect((await putRecord(page, today, { weightKg: 70.5, bodyFatPercent: 19, version: 1 })).status()).toBe(200);
     await page.goto("/progress");
-    await expect(panel(page).getByTestId("goal-series-weight").getByTestId("goal-to-target")).toHaveText("-2.5 kg");
+    await expect(panel(page).getByTestId("goal-series-weight").getByTestId("goal-to-target")).toHaveText("−2.5 kg");
     await panel(page).getByRole("link", { name: "目標を見る" }).click();
     await expect(weight.getByTestId("goal-current")).toHaveText("70.5 kg");
-    await expect(weight.getByTestId("goal-since-start")).toHaveText("-1.5 kg");
+    await expect(weight.getByTestId("goal-since-start")).toHaveText("−1.5 kg");
 
     // End as Achieved (after confirming); the form comes back and the goal is history.
     await active(page).getByRole("button", { name: "達成として終了" }).click();

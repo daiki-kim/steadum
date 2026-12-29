@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { addDays, headers, logFood, ownerToday } from "../meals/support";
+import { spec15Note } from "../support/disclaimers";
 import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { scrollToBottom, waitForTodayLoaded } from "../support/layout";
 import { signIn } from "../support/login";
@@ -30,11 +31,11 @@ const unsent = (page: Page) => page.getByRole("region", { name: /未送信の変
 
 /** The notice under today's nutrition totals (spec 15), worded as the meals screen's. */
 const nutritionDisclaimer = (page: Page) => page.locator(".td-nutrition .td-disclaimer");
-const MEALS_DISCLAIMER_JA = "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。";
-const MEALS_DISCLAIMER_EN =
-  "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you).";
-const GOAL_DISCLAIMER_JA = "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。";
-const GOAL_DISCLAIMER_EN = "Body goal figures are for reference only (not medical diagnosis, treatment or advice).";
+// The spec 15 terms, not one phrasing (FIX-32).
+const MEALS_DISCLAIMER_JA = spec15Note("ja", "nutrition");
+const MEALS_DISCLAIMER_EN = spec15Note("en", "nutrition");
+const GOAL_DISCLAIMER_JA = spec15Note("ja", "goal");
+const GOAL_DISCLAIMER_EN = spec15Note("en", "goal");
 
 async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
   const response = await page.request.post(path, { headers: headers(), data });
@@ -233,7 +234,7 @@ test.describe("spec 5.1 contents", () => {
     const weight = goal(page).getByTestId("goal-series-weight");
     await expect(weight.getByTestId("goal-current")).toHaveText("72 kg");
     await expect(weight.getByTestId("goal-current-date")).toContainText("の記録");
-    await expect(weight.getByTestId("goal-to-target")).toHaveText("-4 kg");
+    await expect(weight.getByTestId("goal-to-target")).toHaveText("−4 kg");
     await expect(weight.getByTestId("goal-start")).toHaveCount(0);
     await expect(goal(page).getByTestId("goal-deadline")).toContainText("期限なし");
 
@@ -243,7 +244,7 @@ test.describe("spec 5.1 contents", () => {
     await expect(body(page).getByTestId("today-weight")).toHaveText("70.5 kg");
     await expect(body(page).getByTestId("today-body-fat")).toHaveText("未入力");
     await expect(weight.getByTestId("goal-current")).toHaveText("70.5 kg");
-    await expect(weight.getByTestId("goal-to-target")).toHaveText("-2.5 kg");
+    await expect(weight.getByTestId("goal-to-target")).toHaveText("−2.5 kg");
     // The body fat Current is still the older record's: its own date tells them apart.
     const fat = goal(page).getByTestId("goal-series-body-fat");
     await expect(fat.getByTestId("goal-current")).toHaveText("20 %");

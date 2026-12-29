@@ -73,17 +73,6 @@
   }
 }
 
-.tp-feedback {
-  display: grid;
-  gap: 8px;
-}
-
-/* The validation state beside the submit button takes the bar's remaining room (FIX-29). */
-.tp-bar-status {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
 .tp-dialog {
   width: min(640px, calc(100vw - 32px));
 }

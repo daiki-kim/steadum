@@ -309,14 +309,14 @@ describe("save state fade (M6)", () => {
 
   it("the submit bar's one-line state fades only after a change", () => {
     const { rerender } = renderWithIntl(
-      <FormSubmitBar state="saving">
+      <FormSubmitBar status={{ state: "saving", label: "食品" }}>
         <Button>保存</Button>
       </FormSubmitBar>,
     );
     const state = () => document.querySelector(".ui-submit-bar__state")!;
     expect(state()).not.toHaveAttribute("data-changed");
     rerender(
-      <FormSubmitBar state="saved">
+      <FormSubmitBar status={{ state: "saved", label: "食品" }}>
         <Button>保存</Button>
       </FormSubmitBar>,
     );

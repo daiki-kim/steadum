@@ -15,6 +15,6 @@
   "missing_weightKg": "Record your body composition (weight)",
   "implausible": "These values can't give a result (check your height, weight and date of birth).",
   "notApplied": "Not applied to your nutrition targets",
-  "disclaimer": "BMR and TDEE are for reference only (not medical diagnosis, treatment or advice).",
+  "disclaimer": "BMR and TDEE are a reference, not diagnosis, treatment or advice.",
   "weightUnavailable": "Could not load your latest weight."
 }

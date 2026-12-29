@@ -8,7 +8,7 @@ import { useRefusedChanges, useSaveField } from "@/client/use-save-field";
 import type { DayTarget } from "@/shared/nutrition";
 import { compareDate, formatDay } from "@/shared/time";
 import { Badge, Button, Card, EmptyState, FormSubmitBar, LogLayout, NumberField, Page, ResourceView, useToast } from "@/ui";
-import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { ConflictNotice, PageError } from "@/ui/save";
 
 import { formatNutrient } from "../foods";
 import {
@@ -145,10 +145,8 @@ function TargetForm({ history }: { history: TargetHistory }) {
           onKeepMine={field.conflict.keepMine}
         />
       ) : null}
-      <div className="ml-form__feedback">
-        <SaveStatus state={field.state} label={t("targets.formLabel")} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-      </div>
-      <FormSubmitBar state={field.state}>
+      {/* The state is drawn once by the shared rule (FIX-32): the status line above the bar, or on a phone the sticky bar. */}
+      <FormSubmitBar status={{ state: field.state, label: t("targets.formLabel"), reason: field.reason, onRetry: field.retry, onDiscard: field.discard }}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {t("targets.save")}
         </Button>

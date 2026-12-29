@@ -60,6 +60,8 @@ export function ActiveGoal({ view, goal }: { view: BodyGoalsView; goal: BodyGoal
         title={t("active.achieveTitle")}
         description={t("active.achieveBody", { summary })}
         confirmLabel={t("active.achieve")}
+        // Achieving is the outcome worked for, not a loss: the confirm is the primary, not danger red (FIX-32).
+        tone="primary"
         onConfirm={achieve.confirm}
         onCancel={achieve.cancel}
       />

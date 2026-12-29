@@ -46,7 +46,7 @@ test("without the required inputs nothing is calculated; each missing item leads
   await expect(section(page).getByTestId("metabolism-tdee")).toHaveCount(0);
   await expect(missing(page).getByRole("link")).toHaveText(["身長を入力する", "生年月日を入力する", "BMR 計算用の性別を選ぶ", "活動係数を入力する", "体組成(体重)を記録する"]);
   await expect(section(page)).toContainText("栄養目標には自動で反映しません");
-  await expect(section(page)).toContainText("医療診断・治療・専門家の助言の代わりではありません");
+  await expect(section(page)).toContainText("診断・治療・助言に代わりません");
 
   // Each link puts focus on the input it names.
   await missing(page).getByRole("link", { name: "身長を入力する" }).click();

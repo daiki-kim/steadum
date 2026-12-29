@@ -178,3 +178,22 @@ describe("a leaving row (DESIGN-4)", () => {
     expect(screen.getByRole("button", { name: "訂正" }).closest("[inert]")).toBeNull();
   });
 });
+
+describe("ListRow inlineActions (FIX-32)", () => {
+  it("marks a row whose actions sit at the end of its lines once it has room, only when it has actions", () => {
+    renderWithIntl(
+      <List aria-label="記録">
+        <ListRow title="2026/06/15" meta="71.2 kg" inlineActions actions={<Button variant="secondary">訂正</Button>} />
+        <ListRow title="2026/06/08" meta="71.6 kg" inlineActions />
+        <ListRow title="2026/06/01" meta="72.1 kg" actions={<Button variant="secondary">訂正</Button>} />
+      </List>,
+    );
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveClass("ui-list-row--inline-actions");
+    expect(rows[1]).not.toHaveClass("ui-list-row--inline-actions");
+    expect(rows[2]).not.toHaveClass("ui-list-row--inline-actions");
+    // The order of the parts stays the row's own (name line, meta, then actions) for assistive tech.
+    const parts = Array.from(rows[0]!.children, (child) => child.className);
+    expect(parts).toEqual(["ui-list-row__main", "ui-list-row__actions"]);
+  });
+});

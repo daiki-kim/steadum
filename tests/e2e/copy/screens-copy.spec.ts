@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { multiSentenceLines } from "../support/copy";
+import { spec15Note } from "../support/disclaimers";
 import { signIn } from "../support/login";
 import { fixContributions, NOW, seedOwner, type Locale } from "../visual/seed";
 
@@ -20,8 +21,9 @@ const LOCALES: Locale[] = ["ja", "en"];
 const COPY = {
   ja: {
     activeHint: "入力は保存済みです",
-    nutritionNote: "栄養値は参考情報です(診断・治療・助言に代わらず、完全性や適合も保証しません)。",
-    goalNote: "身体目標は参考情報です(医療診断・治療・専門家の助言の代わりではありません)。",
+    // The spec 15 terms, not one phrasing (FIX-32).
+    nutritionNote: spec15Note("ja", "nutrition"),
+    goalNote: spec15Note("ja", "goal"),
     recordBody: "体組成を記録する",
     targets: "栄養目標",
     allExercises: "すべての種目",
@@ -30,8 +32,8 @@ const COPY = {
   },
   en: {
     activeHint: "Your input is saved",
-    nutritionNote: "Nutrition values are for reference only (not medical diagnosis, treatment or advice, and not guaranteed complete or suited to you).",
-    goalNote: "Body goal figures are for reference only (not medical diagnosis, treatment or advice).",
+    nutritionNote: spec15Note("en", "nutrition"),
+    goalNote: spec15Note("en", "goal"),
     recordBody: "Record body composition",
     targets: "Nutrition targets",
     allExercises: "All exercises",
@@ -87,13 +89,13 @@ for (const locale of LOCALES) {
       const note = page.getByRole("note").filter({ hasText: copy.nutritionNote });
       await expect(note).toBeVisible();
       await expect(note).toHaveText(copy.nutritionNote);
-      await expect(page.locator("main").getByText(copy.goalNote, { exact: true })).toBeVisible();
+      await expect(page.locator("main").getByText(copy.goalNote)).toBeVisible();
 
       await expectShortLines(page, "/progress");
       await expectButtonLink(page, copy.recordBody);
       await expectButtonLink(page, copy.targets);
       await expectButtonLink(page, copy.allExercises);
-      await expect(page.getByTestId("nutrition-trend").getByText(copy.nutritionNote, { exact: true })).toBeVisible();
+      await expect(page.getByTestId("nutrition-trend").getByText(copy.nutritionNote)).toBeVisible();
 
       await expectShortLines(page, "/settings");
       await expectButtonLink(page, copy.exportFirst);

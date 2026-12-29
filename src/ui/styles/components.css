@@ -826,6 +826,17 @@ textarea {
   transition-duration: var(--motion-press);
 }
 
+/* `fill`: every option shown (FIX-29, FIX-32). One row where it fits; narrower, the options wrap and each row's
+   options share the track's width, so no row ends ragged and no label is cut. */
+.ui-segment--fill .ui-segment__options {
+  max-width: 100%;
+}
+
+.ui-segment--fill .ui-segment__option {
+  flex: 1 0 auto;
+  padding: 0 14px;
+}
+
 /* Not by color alone (spec 14): fill, weight and a primary underline mark it. */
 .ui-segment__option.is-selected {
   background: var(--color-surface-high);
@@ -1221,6 +1232,32 @@ textarea {
   gap: 8px;
 }
 
+/* A record row (`inlineActions`: body records, meal entries) with 28rem of room puts its actions at the end of its
+   name and meta lines, beside them rather than under them (FIX-32); narrower, every part keeps its own line. */
+.ui-list-row--inline-actions {
+  container: ui-list-row / inline-size;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+
+.ui-list-row--inline-actions > * {
+  grid-column: 1 / -1;
+}
+
+@container ui-list-row (min-width: 28rem) {
+  .ui-list-row--inline-actions > .ui-list-row__main {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .ui-list-row--inline-actions > .ui-list-row__actions {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    margin-top: 0;
+  }
+}
+
 /* The live regions stay mounted (so each state is announced) but idle ones take no room. */
 .ui-list-row__status {
   display: grid;
@@ -1482,15 +1519,21 @@ textarea {
   backdrop-filter: blur(var(--blur-bar));
 }
 
+/* The state between the buttons wraps to a second line inside the buttons' height rather than being cut ("1 uns…"
+   at 320px en, FIX-32); past two lines it ends in an ellipsis. */
 .ui-action-bar__state {
+  display: -webkit-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
   font-weight: var(--weight-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .ui-action-bar__state[data-state="networkError"],
@@ -1522,6 +1565,7 @@ html:has(.ui-action-bar) {
   gap: 12px;
 }
 
+/* The state in the bar is drawn on a phone only; from 1024px the status line above the bar draws it (FIX-32). */
 .ui-submit-bar__state {
   display: none;
   transition: opacity var(--motion-fast) var(--ease-standard);
@@ -1541,8 +1585,11 @@ html:has(.ui-action-bar) {
     position: sticky;
     bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
     z-index: 5;
-    flex-wrap: nowrap;
+    /* The state's flex basis is 0, so it wraps under the button only when the narrow-bar rule below says so. */
+    flex-wrap: wrap;
     margin: 0 -12px;
+    /* Its state goes under the button when the bar is too narrow for 「確認してください」 beside a long button. */
+    container: ui-submit-bar / inline-size;
     padding: 12px;
     border-radius: var(--radius-card);
     /* DESIGN.md Layers: a bar over the scrolling form. */
@@ -1551,15 +1598,51 @@ html:has(.ui-action-bar) {
     backdrop-filter: blur(var(--blur-bar));
   }
 
+  /* The state's mark and phrase beside the button, as one item (FIX-26); a long phrase wraps to a second line
+     inside the button's height rather than being cut, since the status line above no longer draws it (FIX-32). */
   .ui-submit-bar__state {
-    display: block;
+    display: flex;
     flex: 1;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 0.8125rem;
     font-weight: var(--weight-strong);
-    text-overflow: ellipsis;
+    line-height: 1.35;
+  }
+
+  /* A second line starts at a phrase and the two lines are balanced, so 「入力内容を確認してください」 never
+     leaves a lone 「い」 or 「さい」 under the rest (FIX-32 r1). */
+  .ui-submit-bar__text {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    word-break: auto-phrase;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* A bar narrower than 17rem (a form in a card at 320px) has no room for the phrase's longest part beside a
+     button such as 「目標を始める」: the state takes its own line under the button, so no phrase is split
+     (FIX-32 r1). From 17rem it stays beside the button, one or two lines. */
+  @container ui-submit-bar (width < 17rem) {
+    .ui-submit-bar__state {
+      flex-basis: 100%;
+    }
+  }
+
+  /* The form's status line keeps the reason and the retry or discard; its phrase is the bar's, so it is
+     announced here but drawn there, once (FIX-32). */
+  .ui-submit-status .ui-save-status__line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
 
@@ -1569,9 +1652,11 @@ html:has(.ui-action-bar) {
     color: var(--color-error);
   }
 
-  /* A control reached with Tab is scrolled clear of the bar and the bottom navigation. */
+  /* A control reached with Tab is scrolled clear of the bar and the bottom navigation: the bar's 8px offset and
+     its tallest form, the state on its own line under the button in a narrow bar (12 + 44 + 12 + two 18px
+     lines + 12 = 116px, FIX-32), with a little room. */
   html:has(.ui-submit-bar) {
-    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 132px);
   }
 
   /* The create action floats above the bottom navigation (thumb reach); from 1024px it sits in the page header. */

@@ -202,9 +202,10 @@ test.describe("15-1 / 15-5 policy text", () => {
   test("the meals day and target screens state that nutrition values are not guaranteed complete or fit (ja, en)", async ({ page, context }) => {
     const { userId } = await signIn(context);
     // One short note (UX-3, copy guidelines 7): not medical advice, and neither complete nor fitted to the person.
-    const SENTENCE = {
-      ja: "完全性や適合も保証しません)。",
-      en: "not guaranteed complete or suited to you).",
+    // The ideas, not one phrasing (FIX-32 shortened the English to 80 characters): neither complete nor fitted.
+    const TERMS = {
+      ja: [/完全性/, /適合/, /保証しません/],
+      en: [/incomplete/, /unsuited/],
     };
     for (const locale of ["ja", "en"] as const) {
       await setLocale(userId, locale);
@@ -212,9 +213,8 @@ test.describe("15-1 / 15-5 policy text", () => {
         await page.goto(path);
         const note = page.locator(".ml-disclaimer");
         await expect(note, `${locale} ${path}`).toBeVisible();
-        // The guarantee clause, whole: the note ends with it.
         const text = (await note.innerText()).trim();
-        expect(text.endsWith(SENTENCE[locale]), `${locale} ${path}: ${text}`).toBe(true);
+        for (const term of TERMS[locale]) expect(text, `${locale} ${path}`).toMatch(term);
       }
     }
   });

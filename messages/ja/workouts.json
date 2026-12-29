@@ -89,7 +89,6 @@
       "reps": "回数",
       "repsUnit": "回",
       "load": "負荷",
-      "loadPrefix": "{exercise} セット{number}の",
       "removeTarget": "削除",
       "kinds": {
         "warmup": "ウォームアップ",

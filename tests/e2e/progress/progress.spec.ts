@@ -141,9 +141,9 @@ test.describe("/progress trends", () => {
 
     await expect(page.getByTestId("body-weight-start")).toHaveText("72 kg");
     await expect(page.getByTestId("body-weight-latest")).toHaveText("70.5 kg");
-    await expect(page.getByTestId("body-weight-change")).toHaveText("-1.5 kg");
+    await expect(page.getByTestId("body-weight-change")).toHaveText("−1.5 kg");
     await expect(page.getByTestId("body-bodyFat-start")).toHaveText("20 %");
-    await expect(page.getByTestId("body-bodyFat-change")).toHaveText("-1 %");
+    await expect(page.getByTestId("body-bodyFat-change")).toHaveText("−1 %");
 
     // Weight: three days; the band holds 65 (the goal) … 72, so the target sits below every dot and above the bottom.
     const plot = page.getByTestId("body-weight-chart-plot");
@@ -165,7 +165,7 @@ test.describe("/progress trends", () => {
     // Body fat: the day without it is left out, not drawn at 0.
     await expect(page.getByTestId("body-bodyFat-chart-dot")).toHaveCount(2);
     await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveAttribute("data-value", "15");
-    await expect(page.getByTestId("body-weight-summary")).toContainText("3 日分の記録。開始 2026/03/01(日) の 72 kg、最新 2026/03/14(土) の 70.5 kg、変化 -1.5 kg。目標は 65 kg(");
+    await expect(page.getByTestId("body-weight-summary")).toContainText("3 日分の記録。開始 2026/03/01(日) の 72 kg、最新 2026/03/14(土) の 70.5 kg、変化 −1.5 kg。目標は 65 kg(");
     // The line also covers days before the goal started, so the caption names its start day.
     await expect(page.getByTestId("body-weight-summary")).toContainText(/に始めた進行中の目標。線は期間全体に引いています/);
     await body(page).getByText("数値で見る(3 日)").click();
@@ -347,9 +347,9 @@ test.describe("/progress trends", () => {
     await seed(page, userId);
     await page.goto("/progress");
     await expect(page.getByTestId("nutrition-summary")).toContainText("2 days recorded. Latest: 1,000 kcal on");
-    await expect(page.getByTestId("body-weight-change")).toHaveText("-1.5 kg");
+    await expect(page.getByTestId("body-weight-change")).toHaveText("−1.5 kg");
     await expect(nutrition(page).getByRole("radio", { name: "Protein" })).toBeVisible();
-    await expect(nutrition(page).getByText(/not medical diagnosis, treatment or advice, and not guaranteed complete/)).toBeVisible();
+    await expect(nutrition(page).getByText(/not diagnosis, treatment or advice.*incomplete or unsuited/)).toBeVisible();
   });
 });
 

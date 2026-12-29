@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
 import { Button, FormSubmitBar, Notice, PageNotices, TextField, useListPresence, useToast } from "@/ui";
-import { ConflictNotice, PageError, SaveStatus } from "@/ui/save";
+import { ConflictNotice, PageError } from "@/ui/save";
 
 import {
   addExercise,
@@ -100,7 +100,6 @@ export function TemplateForm(props: TemplateFormProps) {
   const exercisesError = serverKeys.has("exerciseIds") ? t("form.errors.server") : undefined;
   const generalError = field.fieldErrors !== undefined && [...serverKeys].some((key) => !["name", "note", "exerciseIds"].includes(key));
   const full = draft.exercises.length >= TEMPLATE_EXERCISES_MAX;
-  const validating = field.state === "validationError";
 
   // A refused submit moves focus to the first input with an error (after it renders).
   const formRef = useRef<HTMLFormElement>(null);
@@ -158,20 +157,12 @@ export function TemplateForm(props: TemplateFormProps) {
           />
         ) : null}
 
-        {/* The form-level validation state is drawn once, in the submit bar with its "!" (FIX-29); this live
-            region still announces it, out of sight meanwhile. Every other state keeps its full line here. */}
-        <div className="tp-feedback">
-          <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} className={validating ? "sr-only" : undefined} />
-          {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
-        </div>
-        {/* Sticky on a phone: only the button and a one-line state (the announced one is above). */}
-        <FormSubmitBar state={validating ? "idle" : field.state}>
+        {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
+        {/* The state is drawn once by the shared rule (FIX-32): the status line above the bar, or on a phone the sticky bar. */}
+        <FormSubmitBar status={{ state: field.state, label, reason: field.reason, onRetry: field.retry, onDiscard: field.discard }}>
           <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
             {template ? t("form.save") : t("form.create")}
           </Button>
-          <div className="tp-bar-status" aria-hidden="true">
-            {validating ? <SaveStatus state="validationError" label={label} /> : null}
-          </div>
         </FormSubmitBar>
       </form>
 
