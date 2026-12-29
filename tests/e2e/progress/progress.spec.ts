@@ -409,19 +409,22 @@ test.describe("/progress target line of an ended body goal (spec 8.2-4)", () => 
         await page.goBack();
         await expect(page).toHaveURL(/\/progress$/);
 
+        // The line follows the goals query, not the trend the dots come from: wait for both.
         await bodyChartsDrawn(page);
+        await expect(body(page).getByText(words.noGoal)).toBeVisible();
         await expect(page.getByTestId("body-weight-chart-target")).toHaveCount(0);
         await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveCount(0);
         await expect(body(page).locator(".pg-legend__item--target")).toHaveCount(0);
         await expect(page.getByTestId("body-weight-summary")).not.toContainText(words.summaryTarget);
-        await expect(body(page).getByText(words.noGoal)).toBeVisible();
 
         // The same after a reload (not only the cache the ending updated).
         await page.reload();
         await bodyChartsDrawn(page);
+        await expect(body(page).getByText(words.noGoal)).toBeVisible();
         await expect(page.getByTestId("body-weight-chart-target")).toHaveCount(0);
         await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveCount(0);
-        await expect(body(page).getByText(words.noGoal)).toBeVisible();
+        await expect(body(page).locator(".pg-legend__item--target")).toHaveCount(0);
+        await expect(page.getByTestId("body-weight-summary")).not.toContainText(words.summaryTarget);
       });
     }
 
