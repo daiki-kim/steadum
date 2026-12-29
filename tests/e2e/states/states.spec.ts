@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
+import { refusedCredential } from "../support/google-credential";
 import { signIn } from "../support/login";
 import { fixContributions, NOW, seedOwner } from "../visual/seed";
 
@@ -30,12 +31,11 @@ test.afterAll(async () => {
   await sql.end();
 });
 
-/** A token whose payload names an account (Google never signed it, so the server refuses it). */
+/**
+ * A token whose payload names an account. Google never signed it, and the server refuses it without asking Google for its keys (support/google-credential.ts, FIX-34).
+ */
 const ACCOUNT = "someone.private@example.com";
-const credential = () => {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  return `${part({ alg: "RS256", kid: "x" })}.${part({ email: ACCOUNT, name: "Someone Private", sub: "123" })}.signature`;
-};
+const credential = () => refusedCredential({ email: ACCOUNT, name: "Someone Private", sub: "123" });
 
 /** Google's script, served after `delay` resolves; its button hands back {@link credential}. */
 async function slowGoogle(page: Page, delay: Promise<void>) {
