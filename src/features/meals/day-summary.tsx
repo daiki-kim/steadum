@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
 import { NUTRIENT_KEYS, type NutrientKey } from "@/shared/foods";
 import type { FoodDay, NutrientTotal } from "@/shared/nutrition";
 import { formatDay } from "@/shared/time";
-import { Card } from "@/ui";
+import { Card, EmptyState } from "@/ui";
 
 import { formatNutrient } from "../foods";
 import { TARGET_KEYS, TARGETS_HREF, progressOf } from "./model";
@@ -59,10 +58,7 @@ export function DaySummary({ day, title, headingLevel = 2, feature = true }: { d
         <p className="ml-summary__from">{t("summary.targetFrom", { date: formatDay(target.effectiveFrom) })}</p>
       ) : (
         <div className="ml-notarget" role="note">
-          <p className="ml-notarget__title">{t("summary.noTargetTitle")}</p>
-          <Link className="ui-button ui-button--secondary" href={TARGETS_HREF}>
-            {t("summary.setTarget")}
-          </Link>
+          <EmptyState headingLevel={headingLevel === 3 ? 4 : 3} title={t("summary.noTargetTitle")} action={{ label: t("summary.setTarget"), href: TARGETS_HREF }} />
         </div>
       )}
       <ul className="ml-macros" aria-label={title}>

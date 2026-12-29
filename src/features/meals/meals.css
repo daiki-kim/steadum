@@ -26,22 +26,9 @@
   font-size: 0.875rem;
 }
 
+/* The day without a target: an unboxed empty state above the totals (FIX-27). */
 .ml-notarget {
-  display: grid;
-  gap: 8px;
   margin-bottom: 16px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-high);
-}
-
-.ml-notarget__title {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-
-.ml-notarget .ui-button {
-  justify-self: start;
 }
 
 .ml-macros {

@@ -80,17 +80,7 @@ function NutritionBody({ trend, nutrient, range }: { trend: NutritionTrend; nutr
   const valueOf = useNutrientValue();
 
   if (trend.days.length === 0) {
-    return (
-      <EmptyState
-        headingLevel={4}
-        title={t("nutrition.emptyTitle")}
-        action={
-          <Link className="ui-button ui-button--primary" href="/meals">
-            {t("nutrition.emptyAction")}
-          </Link>
-        }
-      />
-    );
+    return <EmptyState headingLevel={4} title={t("nutrition.emptyTitle")} action={{ label: t("nutrition.emptyAction"), href: "/meals" }} />;
   }
 
   // `all` starts at the first recorded day; a fixed period keeps its whole span.

@@ -56,6 +56,7 @@
     "hasMore": "先頭 {count} 件のみ表示(検索語で絞り込めます)",
     "noMatchTitle": "条件に合う食品はありません",
     "clearFilters": "検索を解除",
+    "createNamed": "「{name}」を作成",
     "select": "{name}を選ぶ",
     "summary": "{per} {calories} kcal"
   },

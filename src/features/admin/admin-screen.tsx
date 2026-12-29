@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Button, Card, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
+import { Card, EmptyState, FloatingAction, List, ListRow, Page, ResourceView } from "@/ui";
 
 import { CreateInviteDialog } from "./create-invite-dialog";
 import { useAdminDate } from "./format";
@@ -59,15 +59,8 @@ export function AdminScreen() {
           <ResourceView query={invites} headingLevel={3}>
             {(list) =>
               list.length === 0 ? (
-                <EmptyState
-                  headingLevel={3}
-                  title={t("invites.emptyTitle")}
-                  action={
-                    <Button variant="secondary" onClick={openCreate}>
-                      {t("invites.create")}
-                    </Button>
-                  }
-                />
+                // No action: the create is the screen's primary, already on screen (FIX-27).
+                <EmptyState headingLevel={3} title={t("invites.emptyTitle")} />
               ) : (
                 <InviteList invites={list} enteredId={enteredId} />
               )

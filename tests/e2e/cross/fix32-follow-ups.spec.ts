@@ -244,7 +244,8 @@ test.describe("Today", () => {
 
     await signUp(context, { locale: "ja", introSkipped: true });
     await page.goto("/");
-    await expect(card.locator(".td-workout__none")).toBeVisible();
+    // With no session the card opens with the empty state's heading (FIX-27: it was a .td-workout__none line).
+    await expect(card.locator(".ui-empty").getByRole("heading", { name: "進行中のセッションはありません", level: 4 })).toBeVisible();
     const empty = card.locator(".ui-save-status");
     expect(await empty.evaluate((el) => parseFloat(getComputedStyle(el).minHeight))).toBeGreaterThan(0);
   });

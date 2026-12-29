@@ -77,6 +77,11 @@ test.describe("dialogs in the development build (StrictMode)", () => {
 
   test("「メニューから追加」 on /meals/menus stays open", async ({ page, context }) => {
     await signIn(context);
+    // A menu to add: without one the list offers no 「メニューから追加」 (FIX-27).
+    const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };
+    const rice = foods.items.find((food) => food.name === "ごはん(精白米)")!;
+    const created = await page.request.post("/api/v1/custom-menus", { headers: headers(), data: { name: "朝の定番", items: [{ foodId: rice.id, quantity: 150 }] } });
+    expect(created.status()).toBe(201);
     await page.goto("/meals/menus");
     await page.getByRole("button", { name: "メニューから追加", exact: true }).click();
     await expectStaysOpen(page, "メニューから追加");

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -504,11 +503,7 @@ function SessionBody({ session }: { session: WorkoutSession }) {
         <ExercisePicker
           onSelect={onPick}
           addedIds={session.exercises.map((entry) => entry.exerciseId).filter((id): id is string => id !== null)}
-          emptyAction={
-            <Link className="ui-button ui-button--secondary" href={NEW_EXERCISE_HREF}>
-              {t("exercise.createLink")}
-            </Link>
-          }
+          emptyAction={{ label: t("exercise.createLink"), href: NEW_EXERCISE_HREF }}
         />
       </Dialog>
       <ConfirmDialog

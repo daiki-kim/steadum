@@ -80,7 +80,7 @@ function WorkoutCard({ start, onStart, busy }: { start: StartApi["start"]; onSta
           <p className="td-muted">{t("workout.activeHint")}</p>
         </div>
       ) : (
-        <p className="td-muted td-workout__none">{t("workout.none")}</p>
+        <EmptyState title={t("workout.none")} headingLevel={4} />
       )}
       {start.pageError === null ? <SaveStatus state={start.state} label={ts("label")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} /> : null}
       {session || active.isPending ? null : (
@@ -109,18 +109,22 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
   else {
     const statuses = mealStatuses(day.data!);
     const logged = statuses.some((status) => status.count > 0);
-    // One block: the empty state, the four meals and a refetch failure, td-meals__body keeps them apart (UX-7).
+    // One block: the empty state or the four meals, and a refetch failure; td-meals__body keeps them apart (UX-7).
+    // Nothing logged says so once: the heading, without four "not logged" tiles under it (FIX-27).
     body = (
       <div className="td-meals__body">
-        {logged ? null : <EmptyState title={t("meals.emptyTitle")} headingLevel={4} />}
-        <ul className="td-meal-status" aria-label={t("meals.statusLabel")}>
-          {statuses.map((status) => (
-            <li key={status.meal} className="td-meal-status__item" data-meal={status.meal} data-logged={status.count > 0}>
-              <span className="td-meal-status__name">{tMeals(`meal.${status.meal}`)}</span>
-              <span className="td-meal-status__value">{status.count > 0 ? t("meals.logged", { count: status.count }) : t("meals.notLogged")}</span>
-            </li>
-          ))}
-        </ul>
+        {logged ? (
+          <ul className="td-meal-status" aria-label={t("meals.statusLabel")}>
+            {statuses.map((status) => (
+              <li key={status.meal} className="td-meal-status__item" data-meal={status.meal} data-logged={status.count > 0}>
+                <span className="td-meal-status__name">{tMeals(`meal.${status.meal}`)}</span>
+                <span className="td-meal-status__value">{status.count > 0 ? t("meals.logged", { count: status.count }) : t("meals.notLogged")}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title={t("meals.emptyTitle")} headingLevel={4} />
+        )}
         {day.isError ? <Unavailable headingLevel={4} onRetry={() => void day.refetch()} /> : null}
       </div>
     );
