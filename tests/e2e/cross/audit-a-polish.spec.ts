@@ -277,8 +277,16 @@ test.describe("Goals screen", () => {
       await form.getByLabel(locale === "ja" ? "目標体重" : "Target weight").fill("abc");
       await form.getByRole("button", { name: locale === "ja" ? "目標を始める" : "Start goal" }).click();
       const check = locale === "ja" ? "入力内容を確認してください" : "Check your input";
-      await expect(form.getByText(check, { exact: true })).toHaveCount(1);
-      await expect(form.getByText(check, { exact: true })).toBeVisible();
+      // Drawn once (FIX-32's shared rule: the status line's copy is announced, not drawn, while the phone bar draws it).
+      await expect(form.getByText(check, { exact: true }).first()).toBeVisible();
+      const drawn = await form.getByText(check, { exact: true }).evaluateAll((items) =>
+        items.filter((el) => {
+          if (!el.checkVisibility()) return false;
+          for (let node: Element | null = el; node; node = node.parentElement) if (getComputedStyle(node).clip === "rect(0px, 0px, 0px, 0px)") return false;
+          return true;
+        }).length,
+      );
+      expect(drawn).toBe(1);
 
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 900 });

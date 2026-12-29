@@ -106,9 +106,10 @@
   gap: 4px;
 }
 
-/* The start's live region stays mounted but takes no room while idle: with a session in progress it is the
-   card's last part (FIX-28), and an empty line would hang under the session. */
-.td-workout .ui-save-status--idle {
+/* The start's live region stays mounted but takes no room while idle with a session in progress: it is then the
+   card's last part (FIX-28), and an empty line would hang under the session. Anywhere else (no session, the
+   templates after it) it keeps its reserved line, so a start's saving or failure line does not move them (FIX-32). */
+.td-workout > .td-active + .ui-save-status--idle:last-child {
   min-height: 0;
 }
 
@@ -208,8 +209,10 @@
 
   /* A label too long for half the bar wraps centred, balanced, and in Japanese only between phrases
      (checked against 空のセッションを開始 / セッションを再開 / 食事を記録 and the en labels at 320 and 390px). */
+  /* Each action takes its label's width and the bar's rest is shared, so the longer label (「セッションを再開」 at
+     320px) keeps one line instead of wrapping inside an equal half (FIX-32); one too long still wraps by phrase. */
   .td-actions > * {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     text-align: center;
     text-wrap: balance;

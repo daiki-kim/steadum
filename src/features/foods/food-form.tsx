@@ -20,7 +20,7 @@ import {
   type ServingKind,
 } from "@/shared/foods";
 import { Button, FormSubmitBar, NumberField, SegmentedControl, SelectField, TextField, useToast } from "@/ui";
-import { ConflictNotice, SaveStatus } from "@/ui/save";
+import { ConflictNotice } from "@/ui/save";
 
 import {
   draftFromFood,
@@ -295,14 +295,9 @@ export function FoodForm(props: FoodFormProps) {
         />
       ) : null}
 
-      {/* The full state (reason, retry, discard) and form-wide errors stay in the form's flow. */}
-      <div className="fd-form__feedback">
-        <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-        {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
-      </div>
-      {/* Sticky on a phone: only the button and a one-line state (the announced one is above),
-          so the bar stays short and never hides the control that has focus (WCAG 2.4.11). */}
-      <FormSubmitBar state={field.state}>
+      {generalError ? <p className="ui-field__error">{t("form.errors.server")}</p> : null}
+      {/* The state is drawn once by the shared rule (FIX-32): the status line above the bar, or on a phone the sticky bar. */}
+      <FormSubmitBar status={{ state: field.state, label, reason: field.reason, onRetry: field.retry, onDiscard: field.discard }}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {food ? t("form.save") : t("form.create")}
         </Button>

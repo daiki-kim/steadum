@@ -106,7 +106,7 @@
       "decimalsNone": "整数で入力してください。",
       "server": "保存できない値があります(入力を見直してください)。"
     },
-    "summary": "{calories} kcal・P {proteinG} g・F {fatG} g・C {carbG} g",
+    "summary": "{calories} kcal・P {proteinG} g・F {fatG} g・C {carbG} g",
     "historyTitle": "履歴",
     "historyLabel": "栄養目標の履歴",
     "historyEmpty": "設定した目標はまだありません",

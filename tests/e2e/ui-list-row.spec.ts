@@ -57,6 +57,8 @@ type ListCase = {
   link: boolean;
   /** The row carries secondary actions. */
   actions: boolean;
+  /** Record rows (FIX-32): once the row has room, the actions sit at the end of its name and meta lines. */
+  inlineActions?: boolean;
   /** The card is the start panel of the Workouts day (the feature panel, its own 10px radius) rather than a plain card. */
   featureCard?: boolean;
 };
@@ -68,8 +70,8 @@ const LISTS: ListCase[] = [
   { name: "menus", path: "/meals/menus", list: (p) => p.locator(".ui-list").first(), link: false, actions: true },
   { name: "history", path: "/workouts/history", list: (p) => p.locator(".ui-list").first(), link: false, actions: false },
   { name: "workout day", path: "/workouts", list: (p) => p.locator(".wk-day__list .ui-list"), link: true, actions: false },
-  { name: "meal entries", path: "/meals", list: (p) => p.locator('[data-meal="breakfast"] .ui-list'), link: false, actions: true },
-  { name: "body records", path: "/progress/body", list: (p) => p.locator(".body-screen__list .ui-list"), link: false, actions: true },
+  { name: "meal entries", path: "/meals", list: (p) => p.locator('[data-meal="breakfast"] .ui-list'), link: false, actions: true, inlineActions: true },
+  { name: "body records", path: "/progress/body", list: (p) => p.locator(".body-screen__list .ui-list"), link: false, actions: true, inlineActions: true },
   // UI-9: the templates to start from, beside the workout day's sessions and on Today; the start is the row's action.
   { name: "start from a template (workouts day)", path: "/workouts", list: (p) => p.locator(".wk-day__start .ui-list"), link: false, actions: true },
   { name: "start from a template (today)", path: "/today", list: (p) => p.getByTestId("today-workout").locator(".ui-list"), link: false, actions: true },
@@ -160,10 +162,22 @@ for (const viewport of [
             expect(m.actions, `${list.name} actions`).not.toBeNull();
             expect(m.actions!.inMain, list.name).toBe(false);
             expect(m.actions!.buttons, list.name).toBeGreaterThan(0);
-            expect(m.actions!.box!.y, `${list.name} actions under the main part`).toBeGreaterThanOrEqual(m.main!.box!.bottom);
+            const beside = list.inlineActions && viewport.width >= 1024;
+            if (beside) {
+              // Record rows at 1280: at the end of the name and meta lines, centred on them (FIX-32).
+              expect(m.actions!.box!.y, `${list.name} actions beside the main part`).toBeLessThan(m.main!.box!.bottom);
+              expect(m.actions!.box!.x, `${list.name} actions after the main part`).toBeGreaterThanOrEqual(m.main!.box!.right);
+            } else {
+              expect(m.actions!.box!.y, `${list.name} actions under the main part`).toBeGreaterThanOrEqual(m.main!.box!.bottom);
+            }
             expect(m.row!.right - m.actions!.box!.right, `${list.name} actions end at the padding`).toBeCloseTo(16, 0);
             // Idle save states under the actions take no room: the row's padding is the only space below them.
-            expect(m.row!.bottom - m.actions!.box!.bottom, `${list.name} space under the actions`).toBeCloseTo(14, 0);
+            // Beside the lines, the lowest part is the row's last one (the main part, or a body under both such as a
+            // meal entry's nutrient details).
+            const lowest = beside
+              ? await rows.first().evaluate((row) => Math.max(...Array.from(row.children, (part) => part.getBoundingClientRect().bottom)))
+              : m.actions!.box!.bottom;
+            expect(m.row!.bottom - lowest, `${list.name} space under the actions`).toBeCloseTo(14, 0);
             const last = rows.first().locator(":scope > .ui-list-row__actions button").last();
             const lastBox = (await last.boundingBox())!;
             expect(m.row!.right - (lastBox.x + lastBox.width), `${list.name} last action at the end`).toBeCloseTo(16, 0);

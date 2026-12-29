@@ -13,7 +13,7 @@ import { foodName } from "@/features/foods/model";
 import type { MenuExpansion } from "@/shared/menus";
 import { defaultMealFor, ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, MEALS, type Meal } from "@/shared/nutrition";
 import { compareDate } from "@/shared/time";
-import { Button, EmptyState, List, ListRow, Loading, Notice, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
+import { Button, DescribedOnly, EmptyState, List, ListRow, Loading, Notice, NumberField, SegmentedControl, Unavailable, useToast } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { adjustedItems, expandPath, isAdjusted, menuExpandSlot, type Adjustments, type Menu } from "./model";
@@ -215,9 +215,7 @@ function MenuAmounts({
         {/* "For this time only" describes the amounts, never a standing line (DESIGN.md Copy, FIX-30). */}
         <fieldset className="fd-fieldset" aria-describedby={amountsHintId}>
           <legend className="ui-field__label">{t("adder.amounts")}</legend>
-          <span id={amountsHintId} hidden>
-            {t("adder.amountsHint")}
-          </span>
+          <DescribedOnly id={amountsHintId}>{t("adder.amountsHint")}</DescribedOnly>
           <ul className="mn-amount-list">
             {menu.items.map((item) => {
               const unit = tFoods(`unit.${item.unit}`);

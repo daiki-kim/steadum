@@ -4,7 +4,7 @@ export { Card, type CardProps } from "./card";
 export { Chip, ChipCheckbox, type ChipCheckboxProps, type ChipProps } from "./chip";
 export { DayNav, type DayNavProps } from "./day-nav";
 export { Dialog, type DialogProps } from "./dialog";
-export { NumberField, SelectField, TextField, type NumberFieldProps, type SelectFieldProps, type TextFieldProps } from "./field";
+export { DescribedOnly, NumberField, SelectField, TextField, type NumberFieldProps, type SelectFieldProps, type TextFieldProps } from "./field";
 export { Icon, type IconName } from "./icons";
 export { Logo, type LogoProps } from "./logo/logo";
 export {

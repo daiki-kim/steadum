@@ -365,10 +365,11 @@ test.describe("correcting and deleting", () => {
     await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
     await page.reload();
     const row = entryRow(page, "昼食", "ごはん(精白米)");
-    // Idle save states take no room under the buttons.
+    // Idle save states take no room under the buttons (or under the lines they sit beside, FIX-32).
     const actions = (await row.locator(".ui-list-row__actions").boundingBox())!;
+    const lowest = await row.evaluate((el) => Math.max(...Array.from(el.children, (part) => part.getBoundingClientRect().bottom)));
     const rowBox = (await row.boundingBox())!;
-    expect(rowBox.y + rowBox.height - (actions.y + actions.height)).toBeLessThanOrEqual(24);
+    expect(rowBox.y + rowBox.height - Math.max(actions.y + actions.height, lowest)).toBeLessThanOrEqual(24);
     await row.getByRole("button", { name: "ごはん(精白米)を削除" }).click();
     const confirm = page.getByRole("dialog", { name: "「ごはん(精白米)」を削除しますか" });
     await expect(confirm).toContainText("昼食・150 g");
@@ -977,6 +978,6 @@ test.describe("English", () => {
     await expect(page.getByRole("region", { name: "Breakfast", exact: true })).toContainText("Ready-to-eat chicken breast, plain");
     await expect(page.getByRole("region", { name: "Daily total" }).locator('[data-nutrient="sugarG"] .ml-total')).toHaveText("No data");
     await expect(page.getByRole("button", { name: "Add to Lunch", exact: true })).toBeVisible();
-    await expect(page.getByRole("note").filter({ hasText: "not medical diagnosis, treatment or advice" })).toBeVisible();
+    await expect(page.getByRole("note").filter({ hasText: /not diagnosis, treatment or advice.*incomplete or unsuited/ })).toBeVisible();
   });
 });

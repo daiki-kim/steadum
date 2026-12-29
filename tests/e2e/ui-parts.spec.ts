@@ -167,33 +167,89 @@ test.describe("empty states and the screen's primary create (FIX-27)", () => {
   }
 });
 
-test.describe("the Goals submit bar matches the other forms", () => {
-  test("390px: inline button in the sticky bar, busy while sending, the state once in one line", async ({ page, context }) => {
+/** Where a form's phrase is drawn: every element showing it that a sighted user sees (screen-reader-only text left out). */
+async function drawnPhrases(scope: Locator, phrase: string) {
+  return scope.evaluate((root, text) => {
+    const out: { inBar: boolean; top: number; bottom: number; glyph: string | null }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.includes(text)) continue;
+      const element = node.parentElement!;
+      const rect = element.getBoundingClientRect();
+      const clipped = element.closest(".sr-only") !== null || getComputedStyle(element).clip === "rect(0px, 0px, 0px, 0px)" || [...ancestors(element)].some((el) => getComputedStyle(el).clip === "rect(0px, 0px, 0px, 0px)");
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || clipped || rect.width < 2 || rect.height < 2) continue;
+      const holder = element.closest(".ui-submit-bar__state, .ui-save-status");
+      out.push({ inBar: element.closest(".ui-submit-bar") !== null, top: rect.top, bottom: rect.bottom, glyph: holder?.querySelector(".ui-save-status__glyph")?.textContent ?? null });
+    }
+    return out;
+    function* ancestors(el: Element) {
+      for (let parent = el.parentElement; parent && parent !== root; parent = parent.parentElement) yield parent;
+    }
+  }, phrase);
+}
+
+/** Every form with a submit bar (FIX-32): one rule for where its state is drawn. */
+const SUBMIT_FORMS = [
+  { name: "goals", path: "/progress/goals" },
+  { name: "exercises", path: "/workouts/exercises/new" },
+  { name: "templates", path: "/workouts/templates/new" },
+  { name: "foods", path: "/meals/foods/new" },
+  { name: "menus", path: "/meals/menus/new" },
+  { name: "meal targets", path: "/meals/targets" },
+] as const;
+const CHECK_INPUT: Record<Locale, string> = { ja: "入力内容を確認してください", en: "Check your input" };
+
+test.describe("one rule for a form's state in its submit bar (FIX-32)", () => {
+  for (const locale of ["ja", "en"] as const) {
+    for (const form of SUBMIT_FORMS) {
+      test(`${locale} ${form.name}: "${CHECK_INPUT[locale]}" is drawn once, in the sticky bar with its "!" on a phone and in the status line above the inline bar from 1024px, and announced once`, async ({ page, context }) => {
+        await signIn(context);
+        await useLocale(page, locale);
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(form.path);
+          const bar = page.locator(".ui-submit-bar");
+          await expect(bar).toHaveCount(1);
+          const submit = bar.locator('button[type="submit"]');
+          await expect(submit).toBeVisible();
+          await submit.click();
+          const owner = page.locator("form").filter({ has: bar });
+          // Announced once: the form's live status holds the phrase (the bar's copy is hidden from assistive tech).
+          const live = owner.getByRole("status").filter({ hasText: CHECK_INPUT[locale] });
+          await expect(live).toHaveCount(1);
+          // The bar's copy is hidden from assistive tech, and drawn on a phone only.
+          const copy = bar.locator(".ui-submit-bar__state");
+          await expect(copy).toHaveAttribute("aria-hidden", "true");
+          if (width < 1024) await expect(copy).toBeVisible();
+          else await expect(copy).toBeHidden();
+          await expect.poll(async () => (await drawnPhrases(owner, CHECK_INPUT[locale])).length).toBe(1);
+          const [drawn] = await drawnPhrases(owner, CHECK_INPUT[locale]);
+          expect(drawn!.glyph).toBe("!");
+          // One line from 1024px; in the phone bar beside a long button (「目標を始める」) the phrase may take a second
+          // line within the button's height, never cut.
+          expect(drawn!.bottom - drawn!.top).toBeLessThan(width < 1024 ? 40 : 24);
+          if (width < 1024) expect(await bar.locator(".ui-submit-bar__text").evaluate((el) => el.scrollHeight <= el.clientHeight + 0.5 && el.scrollWidth <= el.clientWidth + 0.5)).toBe(true);
+          const barBox = (await bar.boundingBox())!;
+          if (width < 1024) {
+            expect(drawn!.inBar).toBe(true);
+            expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+          } else {
+            expect(drawn!.inBar).toBe(false);
+            expect(drawn!.bottom).toBeLessThanOrEqual(barBox.y + 1);
+            expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+          }
+          expect((await submit.boundingBox())!.width).toBeLessThan(barBox.width / 2);
+        }
+      });
+    }
+  }
+
+  test("Goals: busy while the start is in flight, and the saving state drawn by the bar on a phone", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(context);
     await page.goto("/progress/goals");
     const form = page.getByTestId("goal-new");
     const submit = form.getByRole("button", { name: "目標を始める" });
-    await expect(submit).toBeVisible();
-    const bar = submit.locator("xpath=..");
-    await expect(bar).toHaveClass(/ui-submit-bar/);
-    const [buttonBox, barBox] = [(await submit.boundingBox())!, (await bar.boundingBox())!];
-    expect(buttonBox.width).toBeLessThan(barBox.width / 2);
-    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
-
-    // A local error: said once, in one line, by the form's live status right above the bar (FIX-28: the bar
-    // repeated it there); the bar carries no state of its own.
-    await submit.click();
-    const state = form.locator(".ui-save-status__text");
-    await expect(state).toBeVisible();
-    await expect(state).toHaveText("入力内容を確認してください");
-    await expect(form.getByText("入力内容を確認してください", { exact: true })).toHaveCount(1);
-    await expect(bar.locator(".ui-submit-bar__state")).toHaveCount(0);
-    const line = (await state.boundingBox())!;
-    expect(line.height).toBeLessThan(24);
-    expect(line.y + line.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1);
-
-    // Busy while the start is in flight.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route("**/api/v1/body-goals", async (route) => {
@@ -204,20 +260,10 @@ test.describe("the Goals submit bar matches the other forms", () => {
     await form.getByLabel("目標体重").fill("65");
     await submit.click();
     await expect(submit).toHaveAttribute("aria-busy", "true");
-    await expect(state).toHaveText("保存中…");
+    await expect(form.locator(".ui-submit-bar__state")).toHaveText(/保存中…/);
+    await expect(form.getByRole("status").filter({ hasText: "保存中…" })).toHaveCount(1);
     release();
     await expect(form.getByRole("button", { name: "目標を始める" })).toHaveCount(0);
-  });
-
-  test("1280px: the bar is inline, not full width", async ({ page, context }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await signIn(context);
-    await page.goto("/progress/goals");
-    const submit = page.getByTestId("goal-new").getByRole("button", { name: "目標を始める" });
-    const bar = submit.locator("xpath=..");
-    await expect(bar).toHaveClass(/ui-submit-bar/);
-    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("static");
-    expect((await submit.boundingBox())!.width).toBeLessThan((await bar.boundingBox())!.width / 2);
   });
 });
 

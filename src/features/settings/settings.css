@@ -36,12 +36,6 @@
   margin-top: 0;
 }
 
-/* The search's how-to is its description only: the input still points at the line, which is not drawn
-   (a hidden node named by aria-describedby is read, as the menu adder's amounts note). */
-.settings-tz-search > .ui-field__hint {
-  display: none;
-}
-
 /* The search and the zone it narrows are two fields: as far apart as the fields of the card (20px). */
 .settings-field > .settings-tz-zone {
   margin-top: 20px;

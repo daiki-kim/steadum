@@ -2,7 +2,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
 import { ActionBar, ActionBarState, BackLink, Badge, Button, Checkbox, Chip, ChipCheckbox, FloatingAction, FormSubmitBar, Notice } from "./index";
@@ -122,32 +122,56 @@ describe("FloatingAction as a button", () => {
 });
 
 describe("FormSubmitBar", () => {
-  it("holds the submit button and no state line while idle", () => {
+  it("holds the submit button and no state while idle; the form's live status sits right before the bar", () => {
     renderWithIntl(
-      <FormSubmitBar state="idle">
+      <FormSubmitBar status={{ state: "idle", label: "食品" }}>
         <Button type="submit">保存</Button>
       </FormSubmitBar>,
     );
     const button = screen.getByRole("button", { name: "保存" });
-    expect(button.parentElement).toHaveClass("ui-submit-bar");
-    expect(button.parentElement!.querySelector(".ui-submit-bar__state")).toBeNull();
+    const bar = button.parentElement!;
+    expect(bar).toHaveClass("ui-submit-bar");
+    expect(bar.querySelector(".ui-submit-bar__state")).toBeNull();
+    const status = screen.getByRole("status");
+    expect(status).toHaveClass("ui-submit-status");
+    expect(status.nextElementSibling).toBe(bar);
+    expect(status).toBeEmptyDOMElement();
   });
 
-  it("adds the one-line state in the save words, hidden from assistive tech (the announced one is in the form)", () => {
+  it("announces the state once, in the live status with its reason and retry; the bar's mark and phrase are hidden from assistive tech (FIX-32)", () => {
+    const onRetry = vi.fn();
     renderWithIntl(
-      <FormSubmitBar state="networkError">
+      <FormSubmitBar status={{ state: "networkError", label: "食品", reason: "server", onRetry }}>
         <Button type="submit">保存</Button>
       </FormSubmitBar>,
     );
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("保存できませんでした");
+    expect(status.querySelector(".ui-save-status__reason")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /食品/ })).toBeInTheDocument();
     const line = document.querySelector(".ui-submit-bar__state")!;
-    expect(line).toHaveTextContent("通信できず保存できませんでした(入力は保持しています)");
     expect(line).toHaveAttribute("aria-hidden", "true");
     expect(line).toHaveAttribute("data-state", "networkError");
+    expect(line.querySelector(".ui-save-status__glyph")).toHaveTextContent("!");
+    expect(line.querySelector(".ui-submit-bar__text")!.textContent).toBe(status.querySelector(".ui-save-status__text")!.textContent);
+    // The bar never holds a live region or an action of its own.
+    expect(line.closest(".ui-submit-bar")!.querySelectorAll('[role="status"], .ui-save-status__action')).toHaveLength(0);
+  });
+
+  it("draws the caller's own words in both places when given", () => {
+    renderWithIntl(
+      <FormSubmitBar status={{ state: "validationError", label: "Food", message: "Fix the name" }}>
+        <Button type="submit">Save</Button>
+      </FormSubmitBar>,
+      { locale: "en" },
+    );
+    expect(document.querySelector(".ui-submit-bar__text")).toHaveTextContent("Fix the name");
+    expect(screen.getByRole("status")).toHaveTextContent("Fix the name");
   });
 
   it("reads the state in English too", () => {
     renderWithIntl(
-      <FormSubmitBar state="saving">
+      <FormSubmitBar status={{ state: "saving", label: "Food" }}>
         <Button type="submit">Save</Button>
       </FormSubmitBar>,
       { locale: "en" },

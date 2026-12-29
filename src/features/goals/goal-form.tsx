@@ -8,7 +8,6 @@ import { useOwnerToday } from "@/client/use-owner-today";
 import { useSaveField } from "@/client/use-save-field";
 import type { BodyGoalsView } from "@/shared/goals";
 import { Button, FormSubmitBar, NumberField } from "@/ui";
-import { SaveStatus } from "@/ui/save";
 
 import { checkGoalDraft, EMPTY_GOAL_DRAFT, toStartBody, type GoalDraft, type GoalProblems } from "./draft";
 import { useGoalFormat } from "./format";
@@ -27,7 +26,7 @@ type Errors = { weight?: string; bodyFat?: string; deadline?: string };
  * optional. Shows which body composition record becomes the start values. Rendered only while
  * no goal is active; the server refuses a start that races another one.
  */
-export function GoalForm({ view }: { view: BodyGoalsView }) {
+export function GoalForm({ view, onStarted }: { view: BodyGoalsView; /** The start was saved: this form leaves once the goal is read. */ onStarted?: () => void }) {
   const t = useTranslations("goals");
   const fmt = useGoalFormat();
   const formId = useId();
@@ -57,7 +56,10 @@ export function GoalForm({ view }: { view: BodyGoalsView }) {
     toRequest: (draft) => ({ method: "POST", path: GOALS_API, body: toStartBody(draft) }),
     fieldError: () => t("errors.server"),
     invalidates: [[...goalsKey]],
-    onSaved: () => setChecked(false),
+    onSaved: () => {
+      setChecked(false);
+      onStarted?.();
+    },
   });
 
   const errors: Errors = {};
@@ -135,9 +137,7 @@ export function GoalForm({ view }: { view: BodyGoalsView }) {
           ) : null}
         </div>
       </div>
-      <SaveStatus state={field.state} label={t("new.label")} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
-      {/* The state is shown once, by the live status above with its retry and discard (FIX-28: the bar repeated it). */}
-      <FormSubmitBar state="idle">
+      <FormSubmitBar status={{ state: field.state, label: t("new.label"), reason: field.reason, onRetry: field.retry, onDiscard: field.discard }}>
         <Button type="submit" busy={field.state === "saving" || field.state === "retrying"}>
           {t("new.submit")}
         </Button>

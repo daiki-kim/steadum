@@ -76,7 +76,9 @@ test.describe("food catalog list", () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText("ごはん(精白米)");
     await expect(rows(page).first()).toContainText("100g あたり 156 kcal");
-    await expect(rows(page).first()).toContainText("共通");
+    // Only what sets a food apart is marked (FIX-32): a common food carries no 「共通」 badge.
+    await expect(rows(page).first().locator(".ui-badge").first()).toBeVisible();
+    await expect(rows(page).first().locator(".ui-badge").filter({ hasText: "共通" })).toHaveCount(0);
     await expect(page).toHaveURL(/\?q=WHITE\+RICE$/);
 
     await page.reload();

@@ -65,6 +65,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.body-figure {
+  white-space: nowrap;
+}
+
 .body-value {
   color: var(--color-text);
   font-family: var(--font-display-stack);

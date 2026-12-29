@@ -18,10 +18,15 @@ export type ConfirmDialogProps = {
   /** Cancel button, close button and Escape. */
   onCancel: () => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /**
+   * The confirm button's look: `danger` (the default) for an action that removes or overwrites, `primary`
+   * for a one-way step that is the outcome the user worked for (a goal achieved, FIX-32).
+   */
+  tone?: "danger" | "primary";
 };
 
-/** The destructive-confirmation state: nothing is sent until the user confirms. */
-export function ConfirmDialog({ open, title, description, confirmLabel, onConfirm, onCancel, returnFocusTo }: ConfirmDialogProps) {
+/** The confirmation state of a one-way action: nothing is sent until the user confirms. */
+export function ConfirmDialog({ open, title, description, confirmLabel, onConfirm, onCancel, returnFocusTo, tone = "danger" }: ConfirmDialogProps) {
   const t = useTranslations("save.confirm");
   return (
     <Dialog open={open} onClose={onCancel} title={title} description={description} returnFocusTo={returnFocusTo}>
@@ -29,7 +34,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onConfir
         <Button variant="secondary" onClick={onCancel}>
           {t("cancel")}
         </Button>
-        <Button variant="danger" onClick={onConfirm}>
+        <Button variant={tone} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>

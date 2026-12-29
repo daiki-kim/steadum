@@ -333,7 +333,7 @@ test.describe("recording (spec 6.4)", () => {
     await page.goto("/workouts");
     const { session } = await sessionWith(page, "Pull-Up", [{ reps: 8 }]);
     await page.goto(`/workouts/sessions/${session.id}`);
-    const load = page.getByRole("radiogroup", { name: "Pull-Up セット1の 負荷" });
+    const load = page.getByRole("radiogroup", { name: "Pull-Up セット1の負荷", exact: true });
     await expect(page.getByLabel("Pull-Up セット1の重量")).toHaveCount(0);
     await expect(load.getByRole("radio", { name: "なし" })).toHaveAttribute("aria-checked", "true");
 

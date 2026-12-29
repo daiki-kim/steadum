@@ -37,7 +37,7 @@ export type SaveStatusProps = {
 };
 
 // Each state also has a glyph, so meaning never rests on color (spec 14): the symbols DESIGN.md names (✓, !).
-const GLYPHS: Record<SaveState, string> = {
+export const SAVE_GLYPHS: Record<SaveState, string> = {
   idle: "",
   editing: "•",
   saving: "…",
@@ -74,7 +74,7 @@ export function SaveStatus({ state, label, reason, onRetry, onDiscard, message, 
           {/* The mark and its phrase stay on one line together; only the reason and the action wrap (FIX-26). */}
           <span className="ui-save-status__line">
             <span className="ui-save-status__glyph" aria-hidden="true">
-              {GLYPHS[state]}
+              {SAVE_GLYPHS[state]}
             </span>
             <span className="ui-save-status__text">{message ?? t(`state.${state}`)}</span>
           </span>

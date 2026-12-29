@@ -77,15 +77,15 @@ test("spec 9.2-6: the goal panel shows each series' 目標値, 現在値 and 目
   }
   await expect(weight.getByTestId("goal-target")).toHaveText("65 kg");
   await expect(weight.getByTestId("goal-current")).toHaveText("70.4 kg");
-  await expect(weight.getByTestId("goal-to-target")).toHaveText("-5.4 kg");
+  await expect(weight.getByTestId("goal-to-target")).toHaveText("−5.4 kg");
   await expect(weight.getByTestId("goal-start")).toHaveText("72 kg");
-  await expect(weight.getByTestId("goal-since-start")).toHaveText("-1.6 kg");
+  await expect(weight.getByTestId("goal-since-start")).toHaveText("−1.6 kg");
   const fat = panel(page).getByTestId("goal-series-body-fat");
   await expect(fat.getByTestId("goal-target")).toHaveText("15 %");
   await expect(fat.getByTestId("goal-current")).toHaveText("18.5 %");
-  await expect(fat.getByTestId("goal-to-target")).toHaveText("-3.5 %");
+  await expect(fat.getByTestId("goal-to-target")).toHaveText("−3.5 %");
   await expect(fat.getByTestId("goal-start")).toHaveText("20 %");
-  await expect(fat.getByTestId("goal-since-start")).toHaveText("-1.5 %");
+  await expect(fat.getByTestId("goal-since-start")).toHaveText("−1.5 %");
   // 30 days from the day the goal was made; if the server's day turned before the panel was drawn, 29.
   const daysLeft = (Date.parse(`${deadline}T00:00:00Z`) - Date.parse(`${await serverToday(page)}T00:00:00Z`)) / 86_400_000;
   await expect(panel(page).getByTestId("goal-deadline")).toBeVisible();
@@ -123,9 +123,9 @@ test("spec 17.3-6: a 体組成 saved on /progress/body is on the chart when goin
   await expect(page.locator(`[data-testid="body-weight-chart-dot"][data-date="${day}"]`)).toHaveAttribute("data-value", "70.8");
   await expect(page.getByTestId("body-weight-latest")).toBeVisible();
   await expect(page.getByTestId("body-weight-latest")).toHaveText("70.8 kg");
-  await expect(page.getByTestId("body-weight-change")).toHaveText("-1.2 kg");
+  await expect(page.getByTestId("body-weight-change")).toHaveText("−1.2 kg");
   await expect(page.getByTestId("body-bodyFat-latest")).toHaveText("18.4 %");
-  await expect(page.getByTestId("body-bodyFat-change")).toHaveText("-1.6 %");
+  await expect(page.getByTestId("body-bodyFat-change")).toHaveText("−1.6 %");
 
   // A correction of that day (asked to confirm first) moves the point too.
   await body(page).getByRole("link", { name: "体組成を記録" }).click();
@@ -178,8 +178,8 @@ test("spec 8.2-1: switching the period recomputes the 体組成 card's points, s
   await expectPeriod({
     weightDots: 3,
     fatDots: 2,
-    weight: ["72 kg", "70.5 kg", "-1.5 kg"],
-    fat: ["20 %", "19 %", "-1 %"],
+    weight: ["72 kg", "70.5 kg", "−1.5 kg"],
+    fat: ["20 %", "19 %", "−1 %"],
     startDay: "2026/03/01(日)",
   });
 
@@ -188,8 +188,8 @@ test("spec 8.2-1: switching the period recomputes the 体組成 card's points, s
   await expectPeriod({
     weightDots: 5,
     fatDots: 4,
-    weight: ["75 kg", "70.5 kg", "-4.5 kg"],
-    fat: ["23 %", "19 %", "-4 %"],
+    weight: ["75 kg", "70.5 kg", "−4.5 kg"],
+    fat: ["23 %", "19 %", "−4 %"],
     startDay: "2025/12/20(土)",
   });
 
@@ -198,8 +198,8 @@ test("spec 8.2-1: switching the period recomputes the 体組成 card's points, s
   await expectPeriod({
     weightDots: 6,
     fatDots: 5,
-    weight: ["80 kg", "70.5 kg", "-9.5 kg"],
-    fat: ["26 %", "19 %", "-7 %"],
+    weight: ["80 kg", "70.5 kg", "−9.5 kg"],
+    fat: ["26 %", "19 %", "−7 %"],
     startDay: "2025/06/01(日)",
   });
 
@@ -208,8 +208,8 @@ test("spec 8.2-1: switching the period recomputes the 体組成 card's points, s
   await expectPeriod({
     weightDots: 3,
     fatDots: 2,
-    weight: ["72 kg", "70.5 kg", "-1.5 kg"],
-    fat: ["20 %", "19 %", "-1 %"],
+    weight: ["72 kg", "70.5 kg", "−1.5 kg"],
+    fat: ["20 %", "19 %", "−1 %"],
     startDay: "2026/03/01(日)",
   });
 });
