@@ -45,13 +45,36 @@ async function reduceTransparency(page: Page) {
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
 }
 
+/** The motion left on a dialog and its scrim: computed values and how many of their transitions still run. */
+const dialogMotion = (dialog: Locator) =>
+  dialog.evaluate((el) => ({
+    transform: getComputedStyle(el).transform,
+    opacity: getComputedStyle(el).opacity,
+    scrim: getComputedStyle(el, "::backdrop").opacity,
+    running: document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.target === el && animation.playState === "running").length,
+  }));
+const AT_REST = { transform: "none", opacity: "1", scrim: "1", running: 0 };
+
+/**
+ * Waits until an open dialog has come to rest: its body's data drawn (`content` shown, no loading status
+ * left) and its entrance over, on the surface and the scrim. The 390px sheet slides in on transform with
+ * its opacity at 1 all along, so an opacity check alone passes mid-slide; closed before its entrance has
+ * moved, the sheet has nothing to leave from and starts no exit transition (FIX-36). A list that lands
+ * after the close would also change the sheet's height mid-exit.
+ */
+async function untilAtRest(dialog: Locator, content?: Locator) {
+  if (content) await expect(content).toBeVisible();
+  await expect(dialog.locator(".ui-loading")).toHaveCount(0);
+  await expect.poll(() => dialogMotion(dialog)).toEqual(AT_REST);
+}
+
 /** What a dialog looked like when its exit transition started, after its own close button was pressed. */
-type ExitSample = { property: string; open: boolean; connected: boolean; running: boolean; before: number; during: number; body: number } | null;
+type ExitSample = { restingAtClose: boolean; exit: { property: string; open: boolean; connected: boolean; running: boolean; before: number; during: number; body: number } | null };
 
 /**
  * Presses the open dialog's close button and reads the dialog when its own exit transition starts:
  * whether it is still in the page, closed, with a transition running, and as tall as before with its
- * body still there. Event-driven, so a slow machine cannot miss the exit; null when no exit started.
+ * body still there. Event-driven, so a slow machine cannot miss the exit; `exit` is null when none started.
  */
 async function closeAndCatchExit(page: Page): Promise<ExitSample> {
   return page.evaluate(
@@ -59,9 +82,13 @@ async function closeAndCatchExit(page: Page): Promise<ExitSample> {
       new Promise<ExitSample>((resolve) => {
         const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
         const before = dialog.getBoundingClientRect().height;
+        // At rest when the close is pressed (`untilAtRest`): no transition of its own or its scrim still running.
+        const restingAtClose = !document.getAnimations().some((animation) => (animation.effect as KeyframeEffect | null)?.target === dialog && animation.playState === "running");
         dialog.addEventListener("transitionstart", (event) => {
           if (event.target !== dialog || !["transform", "opacity"].includes(event.propertyName)) return;
           resolve({
+            restingAtClose,
+            exit: {
             property: event.propertyName,
             open: dialog.open,
             connected: dialog.isConnected,
@@ -69,22 +96,25 @@ async function closeAndCatchExit(page: Page): Promise<ExitSample> {
             before,
             during: dialog.getBoundingClientRect().height,
             body: dialog.querySelector(".ui-dialog__body")!.textContent!.trim().length,
+            },
           });
         });
-        setTimeout(() => resolve(null), 3000);
+        setTimeout(() => resolve({ restingAtClose, exit: null }), 3000);
         dialog.querySelector<HTMLButtonElement>(".ui-dialog__header .ui-icon-button")!.click();
       }),
   );
 }
 
-function expectExitRan(sample: ExitSample) {
-  expect(sample, "an exit transition started").not.toBeNull();
-  expect(sample!.connected).toBe(true);
-  expect(sample!.open).toBe(false);
-  expect(sample!.running).toBe(true);
+function expectExitRan({ restingAtClose, exit }: ExitSample) {
+  // Checked first: a dialog closed mid-entrance may start no exit at all, which is the test's fault, not the dialog's.
+  expect(restingAtClose, "the dialog was at rest when it was closed").toBe(true);
+  expect(exit, "an exit transition started").not.toBeNull();
+  expect(exit!.connected).toBe(true);
+  expect(exit!.open).toBe(false);
+  expect(exit!.running).toBe(true);
   // The surface keeps its content and size while it leaves (no collapse mid-exit).
-  expect(sample!.body).toBeGreaterThan(0);
-  expect(Math.abs(sample!.during - sample!.before)).toBeLessThan(1);
+  expect(exit!.body).toBeGreaterThan(0);
+  expect(Math.abs(exit!.during - exit!.before)).toBeLessThan(1);
 }
 
 test.describe("layers", () => {
@@ -257,6 +287,7 @@ test.describe("dialog and sheet", () => {
     await page.getByRole("button", { name: "ダイアログを開く" }).click();
     const dialog = page.locator("dialog");
     await expect(dialog).toBeVisible();
+    await untilAtRest(dialog);
     // The closed state transitions display and overlay discretely so the exit can be seen.
     expect(await style(dialog, "transition-behavior")).toContain("allow-discrete");
     expectExitRan(await closeAndCatchExit(page));
@@ -455,7 +486,7 @@ test.describe("dialog exit on the real screens", () => {
       await page.getByRole("button", { name: "朝食に追加", exact: true }).first().click();
       const dialog = page.getByRole("dialog", { name: "食品を追加" });
       await expect(dialog).toBeVisible();
-      await expect.poll(() => style(dialog, "opacity")).toBe("1");
+      await untilAtRest(dialog, dialog.getByRole("button", { name: "ごはん(精白米)を選ぶ" }));
       expectExitRan(await closeAndCatchExit(page));
       await expect(page.locator("dialog")).toHaveCount(0);
     });
@@ -472,9 +503,88 @@ test.describe("dialog exit on the real screens", () => {
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "ごはん(精白米)を訂正" }).click();
     const dialog = page.getByRole("dialog", { name: "記録を訂正" });
-    await expect(dialog.getByLabel("摂取量")).toBeVisible();
-    await expect.poll(() => style(dialog, "transform")).toBe("none");
+    await untilAtRest(dialog, dialog.getByLabel("摂取量"));
     expectExitRan(await closeAndCatchExit(page));
     await expect(page.locator("dialog")).toHaveCount(0);
   });
+});
+
+
+/** What the open dialog's height did from its close until it left the page, sampled on every frame. */
+type ExitHeights = { restingAtClose: boolean; before: number; heights: number[]; bodyChangedMidExit: boolean; left: boolean };
+
+/**
+ * Presses the open dialog's close button and samples its height on every frame of its exit (while it is still
+ * drawn), until it leaves the page; `release` runs right after the press (the delayed list then lands mid-exit). `bodyChangedMidExit` says the
+ * body's own content changed while the closed dialog was still drawn, so a constant height is not vacuous.
+ */
+async function closeAndSampleHeights(page: Page): Promise<ExitHeights> {
+  return page.evaluate(
+    () =>
+      new Promise<ExitHeights>((resolve) => {
+        const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+        const body = dialog.querySelector(".ui-dialog__body")!;
+        const before = dialog.getBoundingClientRect().height;
+        const restingAtClose = !document.getAnimations().some((animation) => (animation.effect as KeyframeEffect | null)?.target === dialog && animation.playState === "running");
+        const heights: number[] = [];
+        let bodyChangedMidExit = false;
+        const observer = new MutationObserver(() => {
+          if (dialog.isConnected && !dialog.open) bodyChangedMidExit = true;
+        });
+        observer.observe(body, { subtree: true, childList: true, characterData: true });
+        const started = performance.now();
+        const sample = () => {
+          if (!dialog.isConnected || performance.now() - started > 3000) {
+            observer.disconnect();
+            resolve({ restingAtClose, before, heights, bodyChangedMidExit, left: !dialog.isConnected });
+            return;
+          }
+          // Once its exit has run, the closed dialog is display: none (a 0 box) until it is removed: not part of the exit.
+          if (getComputedStyle(dialog).display !== "none") heights.push(dialog.getBoundingClientRect().height);
+          requestAnimationFrame(sample);
+        };
+        dialog.querySelector<HTMLButtonElement>(".ui-dialog__header .ui-icon-button")!.click();
+        void (window as unknown as { __releaseFoods: () => Promise<void> }).__releaseFoods();
+        sample();
+      }),
+  );
+}
+
+test.describe("dialog exit while its body is still loading (FIX-40)", () => {
+  for (const locale of LOCALES) {
+    for (const viewport of [mobile, desktop]) {
+      test(`${viewport.width}px ${locale}: the add-food ${viewport.width < 1024 ? "sheet" : "dialog"} keeps its height while it leaves, though its list lands mid-exit`, async ({ page, context }) => {
+        await page.setViewportSize(viewport);
+        await signIn(context);
+        await useLocale(page, locale);
+        // The food list is held until the close is pressed, then lands within the 140ms exit.
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        await page.exposeFunction("__releaseFoods", () => release());
+        await page.route((url) => url.pathname === "/api/v1/foods", async (route) => {
+          if (route.request().method() !== "GET") return route.continue();
+          const response = await route.fetch();
+          await gate;
+          await route.fulfill({ response });
+        });
+        await page.goto("/meals");
+        await page.getByRole("button", { name: locale === "ja" ? "朝食に追加" : "Add to Breakfast", exact: true }).first().click();
+        const dialog = page.locator("dialog[open]");
+        await expect(dialog).toBeVisible();
+        // Still loading, and the entrance over (closed mid-entrance, the sheet would start no exit).
+        await expect(dialog.locator(".ui-loading")).toBeVisible();
+        await expect.poll(() => dialogMotion(dialog)).toEqual(AT_REST);
+
+        const sample = await closeAndSampleHeights(page);
+        expect(sample.restingAtClose, "the dialog was at rest when it was closed").toBe(true);
+        expect(sample.left, "the dialog left the page after its exit").toBe(true);
+        expect(sample.bodyChangedMidExit, "the list landed while the closed dialog was still drawn").toBe(true);
+        expect(sample.heights.length).toBeGreaterThan(1);
+        const tallest = Math.max(...sample.heights);
+        const shortest = Math.min(...sample.heights);
+        expect({ before: sample.before, shortest, tallest }, "the height on every frame of the exit").toEqual({ before: sample.before, shortest: expect.closeTo(sample.before, 0), tallest: expect.closeTo(sample.before, 0) });
+        await expect(page.locator("dialog")).toHaveCount(0);
+      });
+    }
+  }
 });
