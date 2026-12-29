@@ -203,6 +203,34 @@ describe("cardio entries (spec 6.2)", () => {
     expect((await setsOf(owner, session.id))[2]).toEqual([]);
   });
 
+it.each([
+    ["calories", 250],
+    ["caloriesBurned", 250],
+    ["heartRate", 150],
+    ["avgHeartRate", 142],
+    ["route", [[35.68, 139.76], [35.69, 139.77]]],
+    ["gps", { lat: 35.68, lng: 139.76 }],
+    ["polyline", "_p~iF~ps|U_ulLnnqC"],
+  ])("refuses %s on a cardio entry by name, on create and on update (spec 6.2: never recorded)", async (key, value) => {
+    const { owner, session, running } = await setup();
+    const created = await api.addSet(owner, session.id, running.id, { durationSeconds: 600, distanceM: 1000, [key]: value });
+    expectFields(created, [key]);
+    expect((await setsOf(owner, session.id))[0]).toEqual([]);
+
+    const set = await addSetTo(owner, session.id, running.id, { durationSeconds: 600 });
+    const updated = await api.patchSet(owner, session.id, running.id, set.id, { version: set.version, durationSeconds: 900, [key]: value });
+    expectFields(updated, [key]);
+
+    const [row] = await db.select().from(workoutSets).where(eq(workoutSets.id, set.id));
+    expect(row).toMatchObject({ durationSeconds: 600, distanceM: null, version: set.version });
+    const sets = await setsOf(owner, session.id);
+    expect(sets[0]).toEqual([set]);
+    // No response carries the key: not the stored set, not the session read back.
+    for (const body of [set, (await api.get(owner, session.id)).json]) {
+      expect(JSON.stringify(body)).not.toContain(`"${key}"`);
+    }
+  });
+
   it("refuses a warm-up cardio entry, on create and on update (always a working set)", async () => {
     const { owner, session, running } = await setup();
     expectFields(await api.addSet(owner, session.id, running.id, { kind: "warmup", durationSeconds: 300 }), ["kind"]);
