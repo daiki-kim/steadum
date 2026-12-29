@@ -1,27 +1,43 @@
 import { randomUUID } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sessionAuth } from "@/server/auth";
 import { verifyGoogleIdToken } from "@/server/auth/google";
 import { issueLoginNonce } from "@/server/auth/login-nonce";
 import { createRateLimiter } from "@/server/auth/rate-limit";
 import { loginRoute, logoutRoute, sessionRoute } from "@/server/auth/routes";
-import { closeAllDbClients } from "@/server/db/client";
 import { createSession } from "@/server/auth/session";
 import { authSessions, users } from "@/server/db/schema";
 import { defineRoute, ok } from "@/server/http";
 
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
-import { closeTestDb, getTestDb, testDatabaseUrl, uniqueTestEmail } from "../../support/db";
-import { callAuth, sessionsOf, sessionTokenFrom, userBySub } from "./support";
+import { uniqueTestEmail } from "../../support/db";
+import { dedicatedDatabase } from "../support/dedicated-database";
+import { callAuth, sessionTokenFrom } from "./support";
 
 /**
  * SEC-7: the email address is not kept on the user. The verified token's
  * address is written on the session row at sign-in, so it is gone once the
  * user has no session left.
+ *
+ * Every sign-in deletes other users' expired sessions, and every integration
+ * file signs in. In the run's shared database another file's sign-in could
+ * sweep this file's expired session first, so the sweep test could not tell
+ * its own sign-in's sweep from another file's (FIX-37). So this file has a
+ * database of its own: only its own sign-ins sweep.
  */
+
+const testDb = dedicatedDatabase();
+const getTestDb = () => testDb.db();
+
+async function userBySub(sub: string) {
+  const [row] = await getTestDb().select().from(users).where(eq(users.googleSub, sub));
+  return row;
+}
+
+const sessionsOf = (userId: string) => getTestDb().select().from(authSessions).where(eq(authSessions.ownerId, userId));
 
 const key = createFakeKey();
 const verify = (token: string) => verifyGoogleIdToken(token, { jwks: fakeJwks(key), audience: TEST_AUDIENCE });
@@ -36,19 +52,9 @@ const LISTED = "allowed_accounts";
 
 const whoami = defineRoute({ auth: sessionAuth, handler: async ({ user }) => ok({ id: user.id }) });
 
-beforeAll(() => {
-  vi.stubEnv("DATABASE_URL", testDatabaseUrl());
-});
-
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
-});
-
-afterAll(async () => {
-  vi.unstubAllEnvs();
-  await closeAllDbClients();
-  await closeTestDb();
 });
 
 async function columnsOf(table: string): Promise<string[]> {
@@ -130,9 +136,9 @@ describe("data minimisation (SEC-7)", () => {
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", `${a.email},${b.email}`);
     expect((await login(a)).status).toBe(200);
     const userA = await userBySub(a.sub);
-    // Older than anything else in the shared test database, so it is inside the bounded sweep.
-    await getTestDb().update(authSessions).set({ expiresAt: new Date("1970-01-01T00:00:01Z") }).where(eq(authSessions.ownerId, userA!.id));
-    expect(await sessionsOf(userA!.id)).toHaveLength(1);
+    // Expired a minute ago; no other file's sign-in reaches this database, so only b's sign-in can delete it.
+    await getTestDb().update(authSessions).set({ expiresAt: sql`now() - interval '1 minute'` }).where(eq(authSessions.ownerId, userA!.id));
+    expect(await sessionsOf(userA!.id), "the expired session exists before b signs in").toHaveLength(1);
 
     expect((await login(b)).status).toBe(200);
     expect(await sessionsOf(userA!.id)).toEqual([]);
