@@ -75,7 +75,8 @@ export function Dialog({ open, onClose, title, description, describedOnly = fals
   // A closed dialog keeps the size it had when the close started, for its whole exit (FIX-40): `Held` stops the
   // parent's renders, but a part of the body that re-renders itself (a list whose data lands) would otherwise grow
   // or shrink the surface while it leaves. Measured before paint, while the native dialog is still open; let go
-  // when it opens again, so a fresh body sizes it.
+  // when it opens again, so a fresh body sizes it. offsetHeight is the layout height, so a transform the surface
+  // has at that moment (mid-entrance) cannot shrink or grow what is held.
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -85,7 +86,7 @@ export function Dialog({ open, onClose, title, description, describedOnly = fals
       return;
     }
     dialog.style.boxSizing = "border-box";
-    dialog.style.height = `${dialog.getBoundingClientRect().height}px`;
+    dialog.style.height = `${dialog.offsetHeight}px`;
   }, [open]);
 
   useEffect(() => {

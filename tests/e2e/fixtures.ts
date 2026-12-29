@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 
 import { uniqueClientAddress } from "./support/client-address";
-import { guardContext, guardNewContexts } from "./support/network-guard";
+import { guardContext, guardNewContexts, settleNetworkChecks } from "./support/network-guard";
 
 /**
  * The server port is chosen at run time in global-setup, after the config has
@@ -30,6 +30,7 @@ export const test = base.extend<{ networkViolations: string[]; guardedNewContext
   networkViolations: async ({}, provide) => {
     const violations: string[] = [];
     await provide(violations);
+    await settleNetworkChecks(violations);
     expect(violations, "E2E requests must stay on this machine (tests/e2e/support/network-guard.ts)").toEqual([]);
   },
   context: async ({ context, networkViolations }, provide) => {

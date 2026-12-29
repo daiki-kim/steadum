@@ -109,12 +109,26 @@ function Closable({ grow }: { grow: { current: (() => void) | null } }) {
   );
 }
 
-/** jsdom lays nothing out: the dialog reports the height a browser would, from its row count (8 rows grow it). */
+/**
+ * jsdom lays nothing out: the dialog reports the layout height a browser would (offsetHeight), from its row count
+ * (8 rows grow it). Its box on screen (getBoundingClientRect) is drawn half as tall, as under a transform, which
+ * the held height must not take (FIX-41).
+ */
 function measureByRows() {
-  return vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLDialogElement) {
-    const height = 100 + 40 * this.querySelectorAll("li").length;
+  const layout = (dialog: HTMLElement) => 100 + 40 * dialog.querySelectorAll("li").length;
+  const offset = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this instanceof HTMLDialogElement ? layout(this) : 0;
+  });
+  const box = vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLDialogElement) {
+    const height = layout(this) / 2;
     return { x: 0, y: 0, top: 0, left: 0, right: 390, bottom: height, width: 390, height, toJSON() {} } as DOMRect;
   });
+  return {
+    mockRestore() {
+      offset.mockRestore();
+      box.mockRestore();
+    },
+  };
 }
 
 describe("Dialog size during its exit (FIX-40)", () => {

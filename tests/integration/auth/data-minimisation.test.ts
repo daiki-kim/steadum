@@ -15,7 +15,7 @@ import { defineRoute, ok } from "@/server/http";
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
 import { uniqueTestEmail } from "../../support/db";
 import { dedicatedDatabase } from "../support/dedicated-database";
-import { callAuth, sessionsOf as sessionsIn, sessionTokenFrom, userBySub as userIn } from "./support";
+import { callAuth, sessionsOf, sessionTokenFrom, userBySub } from "./support";
 
 /**
  * SEC-7: the email address is not kept on the user. The verified token's
@@ -31,8 +31,6 @@ import { callAuth, sessionsOf as sessionsIn, sessionTokenFrom, userBySub as user
 
 const testDb = dedicatedDatabase();
 const getTestDb = () => testDb.db();
-const userBySub = (sub: string) => userIn(sub, getTestDb());
-const sessionsOf = (userId: string) => sessionsIn(userId, getTestDb());
 
 // dedicatedDatabase hands back DATABASE_URL only; the allowlist stubs below are this file's to undo.
 afterAll(() => vi.unstubAllEnvs());
@@ -99,9 +97,9 @@ describe("data minimisation (SEC-7)", () => {
     expect(one.status).toBe(200);
     expect(two.json?.user).toEqual({ id: one.json?.user.id, email: second });
 
-    const user = await userBySub(sub);
+    const user = await userBySub(sub, getTestDb());
     expect(Object.keys(user!).sort()).toEqual(["createdAt", "googleSub", "id"]);
-    const sessions = await sessionsOf(user!.id);
+    const sessions = await sessionsOf(user!.id, getTestDb());
     expect(sessions.map((row) => row.email).sort()).toEqual([second, first].sort());
 
     // The settings screen reads the address of its own session.
@@ -133,13 +131,13 @@ describe("data minimisation (SEC-7)", () => {
     const b = { sub: `sub-${randomUUID()}`, email: uniqueTestEmail("signs-in-b") };
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", `${a.email},${b.email}`);
     expect((await login(a)).status).toBe(200);
-    const userA = await userBySub(a.sub);
+    const userA = await userBySub(a.sub, getTestDb());
     // Expired a minute ago; no other file's sign-in reaches this database, so only b's sign-in can delete it.
     await getTestDb().update(authSessions).set({ expiresAt: sql`now() - interval '1 minute'` }).where(eq(authSessions.ownerId, userA!.id));
-    expect(await sessionsOf(userA!.id), "the expired session exists before b signs in").toHaveLength(1);
+    expect(await sessionsOf(userA!.id, getTestDb()), "the expired session exists before b signs in").toHaveLength(1);
 
     expect((await login(b)).status).toBe(200);
-    expect(await sessionsOf(userA!.id)).toEqual([]);
+    expect(await sessionsOf(userA!.id, getTestDb())).toEqual([]);
     // Only the allowlist entry keeps it, until the account is withdrawn.
     expect(await tablesContaining(a.email)).toEqual([LISTED]);
   });
@@ -157,7 +155,7 @@ describe("data minimisation (SEC-7)", () => {
     expect(out.status).toBe(204);
     // Spec 4.4: the admin sees the allowlist's addresses, so the entry stays while the account exists.
     expect(await tablesContaining(email)).toEqual([LISTED]);
-    const user = await userBySub(sub);
+    const user = await userBySub(sub, getTestDb());
     expect(user).toBeDefined();
 
     await getTestDb().delete(users).where(eq(users.id, user!.id));
