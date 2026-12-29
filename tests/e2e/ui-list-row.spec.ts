@@ -71,7 +71,7 @@ const LISTS: ListCase[] = [
   { name: "meal entries", path: "/meals", list: (p) => p.locator('[data-meal="breakfast"] .ui-list'), link: false, actions: true },
   { name: "body records", path: "/progress/body", list: (p) => p.locator(".body-screen__list .ui-list"), link: false, actions: true },
   // UI-9: the templates to start from, beside the workout day's sessions and on Today; the start is the row's action.
-  { name: "start from a template (workouts day)", path: "/workouts", list: (p) => p.locator(".wk-day__start .ui-list"), link: false, actions: true, featureCard: true },
+  { name: "start from a template (workouts day)", path: "/workouts", list: (p) => p.locator(".wk-day__start .ui-list"), link: false, actions: true },
   { name: "start from a template (today)", path: "/today", list: (p) => p.getByTestId("today-workout").locator(".ui-list"), link: false, actions: true },
 ];
 
