@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { inArray, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminRoutes } from "@/server/admin";
 import { ENDED_INVITE_RETENTION_DAYS, purgeEndedInvites } from "@/server/auth/access";
@@ -34,6 +34,9 @@ import { userWithSession } from "../admin/support";
  */
 
 const testDb = dedicatedDatabase();
+
+// dedicatedDatabase hands back DATABASE_URL only; the admin and allowlist stubs below are this file's to undo.
+afterAll(() => vi.unstubAllEnvs());
 
 const days = (n: number) => sql`now() - make_interval(days => ${n})`;
 const ahead = sql`now() + make_interval(days => 3)`;

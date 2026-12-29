@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import type { Database } from "@/server/db/client";
 import { authSessions, profiles, users } from "@/server/db/schema";
 
 import { getTestDb } from "../../support/db";
@@ -57,16 +58,19 @@ export function sessionTokenFrom(headers: Headers): string | undefined {
   return token ? token : undefined;
 }
 
-export async function userBySub(sub: string) {
-  const [row] = await getTestDb().select().from(users).where(eq(users.googleSub, sub));
+// Each reader takes the database to read (default: the run's shared one), so a
+// file on a dedicatedDatabase passes its own.
+
+export async function userBySub(sub: string, db: Database = getTestDb()) {
+  const [row] = await db.select().from(users).where(eq(users.googleSub, sub));
   return row;
 }
 
-export async function sessionsOf(userId: string) {
-  return getTestDb().select().from(authSessions).where(eq(authSessions.ownerId, userId));
+export async function sessionsOf(userId: string, db: Database = getTestDb()) {
+  return db.select().from(authSessions).where(eq(authSessions.ownerId, userId));
 }
 
-export async function profileOf(userId: string) {
-  const [row] = await getTestDb().select().from(profiles).where(eq(profiles.ownerId, userId));
+export async function profileOf(userId: string, db: Database = getTestDb()) {
+  const [row] = await db.select().from(profiles).where(eq(profiles.ownerId, userId));
   return row;
 }

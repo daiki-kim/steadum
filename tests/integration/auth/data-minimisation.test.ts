@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sessionAuth } from "@/server/auth";
 import { verifyGoogleIdToken } from "@/server/auth/google";
@@ -15,7 +15,7 @@ import { defineRoute, ok } from "@/server/http";
 import { createFakeKey, fakeJwks, googleClaims, signIdToken, TEST_AUDIENCE } from "../../support/auth/fake-google";
 import { uniqueTestEmail } from "../../support/db";
 import { dedicatedDatabase } from "../support/dedicated-database";
-import { callAuth, sessionTokenFrom } from "./support";
+import { callAuth, sessionsOf as sessionsIn, sessionTokenFrom, userBySub as userIn } from "./support";
 
 /**
  * SEC-7: the email address is not kept on the user. The verified token's
@@ -31,13 +31,11 @@ import { callAuth, sessionTokenFrom } from "./support";
 
 const testDb = dedicatedDatabase();
 const getTestDb = () => testDb.db();
+const userBySub = (sub: string) => userIn(sub, getTestDb());
+const sessionsOf = (userId: string) => sessionsIn(userId, getTestDb());
 
-async function userBySub(sub: string) {
-  const [row] = await getTestDb().select().from(users).where(eq(users.googleSub, sub));
-  return row;
-}
-
-const sessionsOf = (userId: string) => getTestDb().select().from(authSessions).where(eq(authSessions.ownerId, userId));
+// dedicatedDatabase hands back DATABASE_URL only; the allowlist stubs below are this file's to undo.
+afterAll(() => vi.unstubAllEnvs());
 
 const key = createFakeKey();
 const verify = (token: string) => verifyGoogleIdToken(token, { jwks: fakeJwks(key), audience: TEST_AUDIENCE });

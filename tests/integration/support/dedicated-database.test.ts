@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
 import postgres from "postgres";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +12,9 @@ import { dedicatedDatabase, releaseDatabase } from "./dedicated-database";
  * throws (a leaked database per failing run otherwise piles up until the
  * owning pid is gone), and a dedicated database scoped to a describe block
  * hands DATABASE_URL back to the file's own value afterwards.
+ *
+ * FIX-39: the helper hands back DATABASE_URL only, so every file using it that
+ * stubs any other variable undoes its own stubs in an afterAll.
  */
 
 async function exists(name: string): Promise<boolean> {
@@ -20,6 +26,37 @@ async function exists(name: string): Promise<boolean> {
     await admin.end();
   }
 }
+
+/** True when `source` uses dedicatedDatabase and stubs a variable other than DATABASE_URL without an afterAll that unstubs every variable. */
+function leavesStubs(source: string): boolean {
+  if (!/\bdedicatedDatabase\(\)/.test(source)) return false;
+  const stubbed = [...source.matchAll(/vi\.stubEnv\(\s*["'`]([A-Z0-9_]+)["'`]/g)].map((m) => m[1]);
+  if (!stubbed.some((name) => name !== "DATABASE_URL")) return false;
+  return !/afterAll\(\s*(?:async\s*)?\(\)\s*=>\s*(?:\{\s*)?vi\.unstubAllEnvs\(\)/.test(source);
+}
+
+describe("files using dedicatedDatabase", () => {
+  it("undo their own stubs of other variables: the helper hands back DATABASE_URL only", () => {
+    const root = join(process.cwd(), "tests", "integration");
+    const files = readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".test.ts"))
+      .map((entry) => join(entry.parentPath, entry.name));
+    const users = files.filter((path) => /\bdedicatedDatabase\(\)/.test(readFileSync(path, "utf8")));
+    expect(users.length, "the scan finds the helper's users").toBeGreaterThanOrEqual(3);
+    expect(files.filter((path) => leavesStubs(readFileSync(path, "utf8"))).map((path) => relative(root, path))).toEqual([]);
+  });
+
+  it("the check is not blind: a stub left behind is reported, DATABASE_URL alone or an unstub hook is not", () => {
+    const uses = "const testDb = dedicatedDatabase();\n";
+    const stub = 'vi.stubEnv("STEADUM_ALLOWED_EMAILS", email);\n';
+    expect(leavesStubs(uses + stub)).toBe(true);
+    expect(leavesStubs(uses + stub + "afterEach(() => vi.unstubAllEnvs());\n")).toBe(true);
+    expect(leavesStubs(uses + 'vi.stubEnv("DATABASE_URL", url);\n')).toBe(false);
+    expect(leavesStubs(stub)).toBe(false);
+    expect(leavesStubs(uses + stub + "afterAll(() => vi.unstubAllEnvs());\n")).toBe(false);
+    expect(leavesStubs(uses + stub + "afterAll(async () => {\n  vi.unstubAllEnvs();\n});\n")).toBe(false);
+  });
+});
 
 describe("releaseDatabase", () => {
   it("drops the database when closing a client throws, and rethrows that error", async () => {

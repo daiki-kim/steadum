@@ -20,6 +20,10 @@ import { createTestDatabase, type TestDatabase } from "../../support/test-databa
  * hands DATABASE_URL back, closes every client and drops it. Call once, at the
  * top level of a file or of a describe block (then only that block's tests
  * use it; the file's other tests keep the run's shared database).
+ *
+ * It restores DATABASE_URL only. A file that stubs any other variable undoes
+ * those stubs itself, with its own afterAll(() => vi.unstubAllEnvs())
+ * (dedicated-database.test.ts checks every file using it).
  */
 export function dedicatedDatabase(): { db: () => Database; url: () => string } {
   let database: TestDatabase | undefined;
