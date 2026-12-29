@@ -5,10 +5,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { z } from "zod";
 
 import { closeAllDbClients } from "@/server/db/client";
-import { idempotencyRecords } from "@/server/db/schema";
+import { idempotencyRecords, users } from "@/server/db/schema";
 import { created, defineRoute, ok, queryInt } from "@/server/http";
 
-import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
+import { closeTestDb, getTestDb, testDatabaseUrl, uniqueTestId } from "../../support/db";
+import { dedicatedDatabase } from "../support/dedicated-database";
 import { call, createOwner, createWidget, ensureWidgetTable, testAuth, widgetCount, widgets } from "./support";
 
 beforeAll(async () => {
@@ -236,6 +237,51 @@ describe("non-2xx results", () => {
   });
 });
 
+describe("idempotency sweep", () => {
+  // The sweep deletes expired records of every owner after any idempotent
+  // request, and every integration file sends such requests. In the run's
+  // shared database another file's request could sweep these fixtures first,
+  // so the test could not tell its own request's sweep from another's
+  // (FIX-37). This block has a database of its own: only its own request sweeps.
+  const testDb = dedicatedDatabase();
+
+  const ownRecords = (owner: string) =>
+    testDb.db().select().from(idempotencyRecords).where(eq(idempotencyRecords.ownerId, owner)).then((rows) => rows.map((row) => row.idempotencyKey).sort());
+
+  async function newOwner(): Promise<string> {
+    const [user] = await testDb.db().insert(users).values({ googleSub: uniqueTestId("sub") }).returning({ id: users.id });
+    return user!.id;
+  }
+
+  // No widget table in this database: a route that writes nothing but its idempotency record.
+  const touch = defineRoute({ auth: testAuth, idempotent: true, handler: async () => created({}) });
+
+  it("deletes expired records of any owner after an idempotent request", async () => {
+    const stale = await newOwner();
+    const record = (idempotencyKey: string, expiresAt: ReturnType<typeof sql>) => ({
+      ownerId: stale,
+      routeKey: "POST /api/v1/old",
+      idempotencyKey,
+      requestHash: "h",
+      responseStatus: 201,
+      responseBody: {},
+      expiresAt,
+    });
+    await testDb.db().insert(idempotencyRecords).values([
+      ...[1, 2, 3].map((n) => record(`old-${n}`, sql`now() - interval '1 hour'`)),
+      record("live", sql`now() + interval '1 hour'`),
+    ]);
+    expect(await ownRecords(stale), "the expired records exist before the request").toEqual(["live", "old-1", "old-2", "old-3"]);
+
+    const owner = await newOwner();
+    const key = randomUUID();
+    expect((await call(touch, "/api/v1/touch", { method: "POST", owner, key })).status).toBe(201);
+    expect(await ownRecords(stale)).toEqual(["live"]);
+    // The request's own record is live and stays.
+    expect(await ownRecords(owner)).toEqual([key]);
+  });
+});
+
 describe("idempotency scope", () => {
   it("rejects the same key with a different query string (422)", async () => {
     const owner = await createOwner();
@@ -254,35 +300,5 @@ describe("idempotency scope", () => {
     expect(res.status).toBe(422);
     expect(res.json?.error.code).toBe("idempotency_key_reused");
     expect(await widgetCount(owner)).toBe(1);
-  });
-
-  it("deletes expired records of any owner after an idempotent request", async () => {
-    const stale = await createOwner();
-    await getTestDb()
-      .insert(idempotencyRecords)
-      .values(
-        [1, 2, 3].map((n) => ({
-          ownerId: stale,
-          routeKey: "POST /api/v1/old",
-          idempotencyKey: `old-${n}`,
-          requestHash: "h",
-          responseStatus: 201,
-          responseBody: {},
-          expiresAt: sql`now() - interval '1 hour'`,
-        })),
-      );
-    await getTestDb().insert(idempotencyRecords).values({
-      ownerId: stale,
-      routeKey: "POST /api/v1/old",
-      idempotencyKey: "live",
-      requestHash: "h",
-      responseStatus: 201,
-      responseBody: {},
-      expiresAt: sql`now() + interval '1 hour'`,
-    });
-
-    const owner = await createOwner();
-    expect((await call(createWidget, "/api/v1/widgets", { method: "POST", owner, key: randomUUID(), body: { name: "sweep", quantity: 1 } })).status).toBe(201);
-    expect((await records(stale)).map((row) => row.idempotencyKey)).toEqual(["live"]);
   });
 });

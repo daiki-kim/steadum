@@ -16,24 +16,27 @@ import { createTestDatabase, type TestDatabase } from "../../support/test-databa
  * when this file changes them.
  *
  * Registers the hooks itself: creates and migrates the database before the
- * file's tests, points DATABASE_URL (the routes' database) at it, and closes
- * every client and drops it afterwards. Call once, at the top level of a file.
+ * tests, points DATABASE_URL (the routes' database) at it, and afterwards
+ * hands DATABASE_URL back, closes every client and drops it. Call once, at the
+ * top level of a file or of a describe block (then only that block's tests
+ * use it; the file's other tests keep the run's shared database).
  */
 export function dedicatedDatabase(): { db: () => Database; url: () => string } {
   let database: TestDatabase | undefined;
   let client: DbClient | undefined;
+  let previousUrl: string | undefined;
 
   beforeAll(async () => {
+    previousUrl = process.env.DATABASE_URL;
     database = await createTestDatabase();
     client = createDbClient(database.url, { max: 4 });
     vi.stubEnv("DATABASE_URL", database.url);
   });
 
   afterAll(async () => {
-    vi.unstubAllEnvs();
-    await client?.sql.end({ timeout: 5 });
-    await closeAllDbClients();
-    await database?.drop();
+    vi.stubEnv("DATABASE_URL", previousUrl);
+    const own = client;
+    await releaseDatabase(database, [async () => own?.sql.end({ timeout: 5 }), closeAllDbClients]);
   });
 
   const ready = () => {
@@ -41,4 +44,19 @@ export function dedicatedDatabase(): { db: () => Database; url: () => string } {
     return { database, client };
   };
   return { db: () => ready().client.db, url: () => ready().database.url };
+}
+
+/**
+ * Runs every closer, then drops the database even when a closer threw (a
+ * database left behind otherwise stays until a later run sweeps it). The
+ * first closer error is rethrown; with a failed drop as well, both are.
+ */
+export async function releaseDatabase(database: TestDatabase | undefined, closers: Array<() => Promise<unknown>>): Promise<void> {
+  const errors: unknown[] = [];
+  for (const close of closers) {
+    await close().catch((error: unknown) => errors.push(error));
+  }
+  await database?.drop().catch((error: unknown) => errors.push(error));
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, "releaseDatabase: closing or dropping the database failed");
 }
