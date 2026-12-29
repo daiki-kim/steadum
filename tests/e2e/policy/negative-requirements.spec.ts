@@ -41,6 +41,18 @@ test.afterAll(async () => {
 
 const headers = () => ({ Origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
 
+/**
+ * The address of every `file` (page.tsx, route.ts) under `dir` (relative to src/app), as Next.js serves it:
+ * route groups such as "(app)" leave the address.
+ */
+function servedRoutes(dir: string, fileName: "page.tsx" | "route.ts"): string[] {
+  const app = join(process.cwd(), "src", "app");
+  return readdirSync(join(app, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === fileName)
+    .map((entry) => `/${relative(app, entry.parentPath).split(sep).filter((segment) => !/^\(.+\)$/.test(segment)).join("/")}`)
+    .sort();
+}
+
 async function setLocale(ownerId: string, locale: "ja" | "en") {
   await sql`UPDATE profiles SET locale = ${locale} WHERE owner_id = ${ownerId}`;
 }
@@ -568,6 +580,13 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     }
   });
 
+  test("the screens and API routes the admin area serves are the ones audited here (a new one fails until it is checked)", () => {
+    // /admin is the screen audited above; the PAGES probed below must stay unserved.
+    expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin"]);
+    // The allowlist is read-only (GET only, probed below); invites are created and revoked, never turned into admins.
+    expect(servedRoutes(join("api", "v1", "admin"), "route.ts")).toEqual(["/api/v1/admin/allowlist", "/api/v1/admin/invites", "/api/v1/admin/invites/[id]"]);
+  });
+
   test("the admin's own session gets 404 or 405 for every plausible admin, role or suspension address and verb, OPTIONS included; the account is unchanged", async ({ page, context, browser }) => {
     await signIn(context);
     const memberContext = await browser.newContext();
@@ -661,17 +680,21 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
   } as const;
   const AREAS = ["today", "workouts", "meals", "progress"];
   /**
-   * Every screen of the four areas, as the app's routes write them: each page.tsx under src/app/(app)/<area>
-   * (Settings, which has no hint and carries the replay button, is not an area).
+   * The screens of the app shell that are not in an area: Settings has no hint and carries the replay button;
+   * the save fixture is served only to the E2E suite (UI_FIXTURES=1).
    */
+  const NOT_AREAS = ["/save-fixture", "/settings"];
+  /** Every screen of the four areas, as the app's routes write them: each page.tsx under src/app/(app)/<area>. */
   function areaRoutes(): string[] {
-    const root = join(process.cwd(), "src", "app", "(app)");
-    return AREAS.flatMap((area) =>
-      readdirSync(join(root, area), { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name === "page.tsx")
-        .map((entry) => `/${relative(root, entry.parentPath).split(sep).join("/")}`),
-    ).sort();
+    return servedRoutes("(app)", "page.tsx").filter((route) => AREAS.includes(route.split("/")[1]!));
   }
+
+  test("every screen of the app shell is in one of the four areas or named as not one (a new top-level screen fails until it is mapped)", () => {
+    const routes = servedRoutes("(app)", "page.tsx");
+    expect(routes.filter((route) => !AREAS.includes(route.split("/")[1]!))).toEqual(NOT_AREAS);
+    expect(routes).toEqual(expect.arrayContaining(AREAS.map((area) => `/${area}`)));
+    expect(areaRoutes().length).toBeGreaterThanOrEqual(24);
+  });
 
   /**
    * Seeds one of each own row a screen of the areas opens (an exercise, a template, a food, a menu, a
