@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
@@ -76,5 +76,80 @@ describe("Dialog renders", () => {
     expect(dialog.querySelector(".ui-dialog__title")).toHaveTextContent("title 1");
     expect(dialog.querySelector(".ui-dialog__description")).toHaveTextContent("about 1");
     expect(dialog.querySelector(".ui-dialog__body")).toHaveTextContent("body 1");
+  });
+});
+
+
+/** A body that grows itself (its own state, as a list whose data lands) after the parent has closed the dialog. */
+function GrowingBody({ growRef }: { growRef: { current: (() => void) | null } }) {
+  const [rows, setRows] = useState(1);
+  useEffect(() => {
+    growRef.current = () => setRows(8);
+  }, [growRef]);
+  return (
+    <ul>
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index}>row {index}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Closable({ grow }: { grow: { current: (() => void) | null } }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((value) => !value)}>
+        toggle
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Add food">
+        <GrowingBody growRef={grow} />
+      </Dialog>
+    </>
+  );
+}
+
+/** jsdom lays nothing out: the dialog reports the height a browser would, from its row count (8 rows grow it). */
+function measureByRows() {
+  return vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLDialogElement) {
+    const height = 100 + 40 * this.querySelectorAll("li").length;
+    return { x: 0, y: 0, top: 0, left: 0, right: 390, bottom: height, width: 390, height, toJSON() {} } as DOMRect;
+  });
+}
+
+describe("Dialog size during its exit (FIX-40)", () => {
+  it("keeps the height it had at the close while a body that re-renders itself grows mid-exit", () => {
+    motionAllowed();
+    vi.useFakeTimers();
+    const measure = measureByRows();
+    const grow = { current: null as (() => void) | null };
+    renderWithIntl(<Closable grow={grow} />);
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.style.height).toBe("");
+    act(() => screen.getByRole("button", { name: "toggle", hidden: true }).click());
+    expect(dialog.open).toBe(false);
+    expect(dialog.style.height).toBe("140px");
+    expect(dialog.style.boxSizing).toBe("border-box");
+    act(() => grow.current!());
+    expect(dialog.querySelectorAll("li")).toHaveLength(8);
+    expect(dialog.style.height).toBe("140px");
+    measure.mockRestore();
+  });
+
+  it("lets go of the height when opened again, mid-exit, so the fresh body sizes the surface", () => {
+    motionAllowed();
+    vi.useFakeTimers();
+    const measure = measureByRows();
+    const grow = { current: null as (() => void) | null };
+    renderWithIntl(<Closable grow={grow} />);
+    const toggle = screen.getByRole("button", { name: "toggle", hidden: true });
+    act(() => toggle.click());
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.style.height).toBe("140px");
+    act(() => toggle.click());
+    expect(dialog.open).toBe(true);
+    expect(dialog.style.height).toBe("");
+    expect(dialog.style.boxSizing).toBe("");
+    measure.mockRestore();
   });
 });
