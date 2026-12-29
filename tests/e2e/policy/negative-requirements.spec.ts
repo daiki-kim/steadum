@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
 import type { Locator, Page, Request } from "@playwright/test";
 import postgres from "postgres";
@@ -456,10 +456,24 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     en: { admin: "Admin", entry: "Invites and allowlist", allowlist: "Allowlist", planted: { suspend: "Suspend", add: "Add admin" } },
   } as const;
 
-  /** Each control in `scope` (hidden ones too), by its accessible name or, without one, its text or tag. */
+  /** Every control of the create-invite dialog, before and after the link is created. Anything else is reported. */
+  const DIALOG_CONTROLS = {
+    ja: [/^閉じる$/, /^メールアドレス\(任意\)$/, /^発行する$/, /^招待リンク$/, /^コピー$/, /^完了$/],
+    en: [/^Close$/, /^Email \(optional\)$/, /^Create$/, /^Invite link$/, /^Copy$/, /^Done$/],
+  } as const;
+  const DIALOG_COPY = {
+    ja: { create: "招待リンクを発行", created: "招待リンクを発行しました", email: "メールアドレス(任意)", submit: "発行する", link: "招待リンク", done: "完了", planted: "管理者にする" },
+    en: { create: "Create invite link", created: "Invite link created", email: "Email (optional)", submit: "Create", link: "Invite link", done: "Done", planted: "Make admin" },
+  } as const;
+
+  /** Each control in `scope` (hidden ones too), by its accessible name or, without one, its label, text or tag. */
   async function controlsIn(scope: Locator): Promise<string[]> {
     return scope.locator(CONTROLS).evaluateAll((els) =>
-      els.map((el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim() || `<${el.tagName.toLowerCase()}>`),
+      els.map(
+        (el) =>
+          (el.getAttribute("aria-label") ?? (el as HTMLInputElement).labels?.[0]?.textContent ?? el.textContent ?? "").replace(/\s+/g, " ").trim() ||
+          `<${el.tagName.toLowerCase()}>`,
+      ),
     );
   }
 
@@ -484,6 +498,27 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
       allowlistRow: await controlsIn(row),
       settingsCard,
     };
+  }
+
+  /**
+   * Opens the create-invite dialog on the loaded /admin, records its controls, creates a link (any address),
+   * records the controls of the created state, and closes it. `plant` runs on the created state before it is read.
+   */
+  async function auditDialog(page: Page, locale: "ja" | "en", plant?: () => Promise<void>) {
+    const copy = DIALOG_COPY[locale];
+    await page.getByRole("button", { name: copy.create, exact: true }).first().click();
+    const form = page.getByRole("dialog", { name: copy.create, exact: true });
+    await expect(form.getByLabel(copy.email)).toBeVisible();
+    const formControls = await controlsIn(form);
+    await form.getByRole("button", { name: copy.submit, exact: true }).click();
+    const created = page.getByRole("dialog", { name: copy.created, exact: true });
+    await expect(created.getByLabel(copy.link, { exact: true })).toHaveValue(/\/invite#/);
+    await plant?.();
+    const createdControls = await controlsIn(created);
+    await created.getByRole("button", { name: copy.done, exact: true }).click();
+    await expect(page.locator("dialog")).toHaveCount(0);
+    const unexpected = (names: string[]) => names.filter((name) => !DIALOG_CONTROLS[locale].some((allowed) => allowed.test(name)));
+    return { form: unexpected(formControls), created: unexpected(createdControls), seen: [...formControls, ...createdControls].length };
   }
 
   test("with an allowlisted account and an invite on screen, Settings and the admin screen offer no way to add, change or suspend an account (ja 390px, en 1280px)", async ({ page, context, browser }) => {
@@ -516,10 +551,24 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
         ),
       );
       expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], settingsCard: [COPY[locale].entry] });
+
+      // The create-invite dialog, before and after the link is made, offers only its own controls; a planted
+      // make-admin button in the created state is reported.
+      await page.reload();
+      await mainText(page);
+      const dialog = await auditDialog(page, locale);
+      expect(dialog.seen, `${locale} ${width}px`).toBeGreaterThanOrEqual(5);
+      expect({ form: dialog.form, created: dialog.created }, `${locale} ${width}px`).toEqual({ form: [], created: [] });
+      const plantedDialog = await auditDialog(page, locale, () =>
+        page.evaluate((label) => {
+          [...document.querySelectorAll("dialog")].at(-1)!.insertAdjacentHTML("beforeend", `<button type="button">${label}</button>`);
+        }, DIALOG_COPY[locale].planted),
+      );
+      expect({ form: plantedDialog.form, created: plantedDialog.created }, `${locale} ${width}px`).toEqual({ form: [], created: [DIALOG_COPY[locale].planted] });
     }
   });
 
-  test("the admin's own session gets 404 or 405 for every plausible admin, role or suspension address and verb; the account is unchanged", async ({ page, context, browser }) => {
+  test("the admin's own session gets 404 or 405 for every plausible admin, role or suspension address and verb, OPTIONS included; the account is unchanged", async ({ page, context, browser }) => {
     await signIn(context);
     const memberContext = await browser.newContext();
     const email = `gap15-api-${randomUUID()}@steadum.invalid`;
@@ -555,7 +604,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     ];
     const PAGES = ["/admin/admins", "/admin/admins/new", "/admin/users", `/admin/users/${id}`, "/admin/suspensions", "/admin/settings"];
     const probes = [
-      ...API.flatMap((path) => ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].map((method) => ({ method, path }))),
+      ...API.flatMap((path) => ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map((method) => ({ method, path }))),
       ...PAGES.map((path) => ({ method: "GET", path })),
     ];
     // Sent from the admin's page, so its session, origin and the app's routing all apply (and a route the
@@ -565,7 +614,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
         async ({ probes, id, email }) => {
           const out: string[] = [];
           for (const { method, path } of probes) {
-            const write = !["GET", "HEAD"].includes(method);
+            const write = !["GET", "HEAD", "OPTIONS"].includes(method);
             const response = await fetch(path, {
               method,
               redirect: "manual",
@@ -611,21 +660,77 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     en: /how to use|\bhelp\b|\btips?\b|tutorial|getting started|\bguide\b/i,
   } as const;
   const AREAS = ["today", "workouts", "meals", "progress"];
-  /** Every screen of the four areas (Settings, which has no hint and carries the replay button, is not one). */
-  const SCREENS = [
-    "/today",
-    "/workouts",
-    "/workouts/history",
-    "/workouts/templates",
-    "/workouts/exercises",
-    "/meals",
-    "/meals/foods",
-    "/meals/menus",
-    "/meals/targets",
-    "/progress",
-    "/progress/body",
-    "/progress/goals",
-  ];
+  /**
+   * Every screen of the four areas, as the app's routes write them: each page.tsx under src/app/(app)/<area>
+   * (Settings, which has no hint and carries the replay button, is not an area).
+   */
+  function areaRoutes(): string[] {
+    const root = join(process.cwd(), "src", "app", "(app)");
+    return AREAS.flatMap((area) =>
+      readdirSync(join(root, area), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name === "page.tsx")
+        .map((entry) => `/${relative(root, entry.parentPath).split(sep).join("/")}`),
+    ).sort();
+  }
+
+  /**
+   * Seeds one of each own row a screen of the areas opens (an exercise, a template, a food, a menu, a
+   * completed session on a past day with a set and a meal, an active session), and returns the address
+   * of every area route with its segments filled in. A route the app gains without an address here
+   * fails the test that compares the two.
+   */
+  async function seedScreens(page: Page, ownerId: string): Promise<Record<string, string>> {
+    const { today } = (await (await page.request.get("/api/v1/body-goals")).json()) as { today: string };
+    const past = new Date(`${today}T00:00:00Z`);
+    past.setUTCDate(past.getUTCDate() - 3);
+    const day = past.toISOString().slice(0, 10);
+    const [exercise] = await sql<{ id: string }[]>`
+      INSERT INTO exercises (owner_id, name, category, equipment, record_mode) VALUES (${ownerId}, 'GAP15 bench', 'chest', 'barbell', 'weighted') RETURNING id`;
+    const [template] = await sql<{ id: string }[]>`INSERT INTO workout_templates (owner_id, name) VALUES (${ownerId}, 'GAP15 template') RETURNING id`;
+    await sql`INSERT INTO workout_template_exercises (owner_id, template_id, exercise_id, position) VALUES (${ownerId}, ${template!.id}, ${exercise!.id}, 0)`;
+    const [food] = await sql<{ id: string }[]>`
+      INSERT INTO foods (owner_id, name, base_unit, calories, protein_g, fat_g, carb_g) VALUES (${ownerId}, 'GAP15 granola', 'g', 420, 9, 14, 64) RETURNING id`;
+    const [menu] = await sql<{ id: string }[]>`INSERT INTO custom_menus (owner_id, name) VALUES (${ownerId}, 'GAP15 menu') RETURNING id`;
+    await sql`INSERT INTO custom_menu_items (owner_id, menu_id, food_id, quantity, position) VALUES (${ownerId}, ${menu!.id}, ${food!.id}, 50, 0)`;
+    const [done] = await sql<{ id: string }[]>`
+      INSERT INTO workout_sessions (owner_id, name, status, started_at, ended_at)
+      VALUES (${ownerId}, 'GAP15 done', 'completed', ${`${day}T03:00:00Z`}, ${`${day}T04:00:00Z`}) RETURNING id`;
+    const [entry] = await sql<{ id: string }[]>`
+      INSERT INTO workout_session_exercises (owner_id, session_id, exercise_id, position, name_snapshot, record_mode_snapshot, side_multiplier_snapshot)
+      VALUES (${ownerId}, ${done!.id}, ${exercise!.id}, 0, 'GAP15 bench', 'weighted', 1) RETURNING id`;
+    await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${ownerId}, ${entry!.id}, 0, 60, 8)`;
+    await sql`
+      INSERT INTO food_entries (owner_id, local_date, meal, food_id, name_snapshot, unit_snapshot, quantity, calories, protein_g, fat_g, carb_g)
+      VALUES (${ownerId}, ${day}, 'breakfast', ${food!.id}, 'GAP15 granola', 'g', 50, 210, 4.5, 7, 32)`;
+    const [active] = await sql<{ id: string }[]>`
+      INSERT INTO workout_sessions (owner_id, name, status, started_at) VALUES (${ownerId}, 'GAP15', 'active', now()) RETURNING id`;
+    return {
+      "/meals": "/meals",
+      "/meals/[date]": `/meals/${day}`,
+      "/meals/foods": "/meals/foods",
+      "/meals/foods/[id]": `/meals/foods/${food!.id}`,
+      "/meals/foods/new": "/meals/foods/new",
+      "/meals/menus": "/meals/menus",
+      "/meals/menus/[id]": `/meals/menus/${menu!.id}`,
+      "/meals/menus/new": "/meals/menus/new",
+      "/meals/targets": "/meals/targets",
+      "/progress": "/progress",
+      "/progress/body": "/progress/body",
+      "/progress/goals": "/progress/goals",
+      "/today": "/today",
+      "/workouts": "/workouts",
+      "/workouts/[date]": `/workouts/${day}`,
+      "/workouts/exercises": "/workouts/exercises",
+      "/workouts/exercises/[id]": `/workouts/exercises/${exercise!.id}`,
+      "/workouts/exercises/[id]/progress": `/workouts/exercises/${exercise!.id}/progress`,
+      "/workouts/exercises/new": "/workouts/exercises/new",
+      "/workouts/history": "/workouts/history",
+      "/workouts/sessions/[id]": `/workouts/sessions/${active!.id}`,
+      "/workouts/templates": "/workouts/templates",
+      "/workouts/templates/[id]": `/workouts/templates/${template!.id}`,
+      "/workouts/templates/new": "/workouts/templates/new",
+    };
+  }
 
   /** Loads `path` until its data has loaded, and reports any help the page showed, even for a moment. */
   async function standingHelp(page: Page, locale: "ja" | "en", path: string): Promise<string[]> {
@@ -647,15 +752,17 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
 
   for (const [locale, width, intro] of [["ja", 390, "completed"], ["en", 1280, "skipped"]] as const) {
     test(`${locale} ${width}px, intro ${intro} and every hint dismissed: no screen of the four areas shows a hint, the intro or other standing help`, async ({ page, context }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(240_000);
       await page.setViewportSize({ width, height: 844 });
       await context.addInitScript(recordSeenText);
       const me = await signUp(context, { locale });
       await sql`UPDATE onboarding_states SET intro = ${intro}, dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
-      const [session] = await sql<{ id: string }[]>`
-        INSERT INTO workout_sessions (owner_id, name, status, started_at) VALUES (${me.userId}, 'GAP15', 'active', now()) RETURNING id`;
-      for (const path of [...SCREENS, `/workouts/sessions/${session!.id}`]) {
-        expect(await standingHelp(page, locale, path), `${locale} ${path}`).toEqual([]);
+      const screens = await seedScreens(page, me.userId);
+      // Every route of the four areas has its address: none is left unchecked.
+      expect(Object.keys(screens).sort()).toEqual(areaRoutes());
+      expect(areaRoutes().length).toBeGreaterThanOrEqual(24);
+      for (const [route, path] of Object.entries(screens)) {
+        expect(await standingHelp(page, locale, path), `${locale} ${route} ${path}`).toEqual([]);
       }
 
       // The check is not blind: a help note shown for a moment on load is reported, though it is gone.
