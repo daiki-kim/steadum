@@ -13,7 +13,6 @@
     "title": "Daily total",
     "target": "Target {target} {unit}",
     "percent": "{percent}%",
-    "noTarget": "No target",
     "noTargetTitle": "No nutrition target for this day",
     "setTarget": "Set targets",
     "intakeOnly": "Intake only (no target)",

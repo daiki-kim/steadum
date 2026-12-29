@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { signIn } from "../support/login";
-import { addDays, headers, insertTargetSet, ownerToday, total } from "./support";
+import { addDays, headers, insertTargetSet, ownerToday, summary, total } from "./support";
 
 /**
  * The nutrition targets screen (B-022, spec 7.6, 17.2) and the target shown
@@ -97,7 +97,8 @@ test.describe("nutrition targets", () => {
     await expect(total(page, "calories")).toContainText("目標 2,400 kcal");
     // Before any set: no target, and the way to set one.
     await page.goto(`/meals/${addDays(today, -20)}`);
-    await expect(total(page, "calories")).toContainText("目標未設定");
+    await expect(summary(page).getByRole("heading", { name: "この日の栄養目標はありません" })).toBeVisible();
+    await expect(total(page, "calories").locator(".ml-macro__target")).toHaveCount(0);
   });
 
   test("a save conflicting with one made elsewhere today offers both; keeping mine saves it", async ({ page, context }) => {

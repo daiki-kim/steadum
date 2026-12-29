@@ -76,7 +76,9 @@ test.describe("day and navigation", () => {
       await expect(meal(page, name).getByRole("button", { name: `${name}に追加` })).toBeVisible();
     }
     await expect(summary(page)).toContainText("この日の栄養目標はありません");
-    await expect(total(page, "calories")).toContainText("目標未設定");
+    // Said once (FIX-33): the totals carry no per-tile 「目標未設定」 under it.
+    await expect(total(page, "calories").locator(".ml-macro__value")).toBeVisible();
+    await expect(summary(page).getByText("目標未設定")).toHaveCount(0);
     await expect(page.getByRole("note").filter({ hasText: "診断・治療・助言に代わらず" })).toBeVisible();
     await expect(page.getByRole("note").filter({ hasText: "完全性" })).toBeVisible();
     await summary(page).getByRole("link", { name: "目標を設定する" }).click();

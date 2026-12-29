@@ -58,6 +58,27 @@ describe("DaySummary", () => {
     expect(calories.querySelector(".ml-bar")).not.toBeNull();
   });
 
+  it("says the missing target once: the empty state above, the four totals with no per-tile 「目標未設定」 (FIX-33)", () => {
+    const { container, getAllByText } = renderWithIntl(<DaySummary day={{ ...day([entry("a", RICE)]), target: null }} title="1日の合計" />);
+    expect(getAllByText("この日の栄養目標はありません")).toHaveLength(1);
+    expect(container.textContent).not.toContain("目標未設定");
+    for (const key of ["calories", "proteinG", "fatG", "carbG"]) {
+      const item = macro(container, key);
+      // The intake figure stays; no target line, percent or bar under it.
+      expect(item.querySelector(".ml-macro__value")!.textContent).toMatch(/\d/);
+      expect(item.querySelector(".ml-macro__target")).toBeNull();
+      expect(item.querySelector(".ml-bar")).toBeNull();
+    }
+    expect(macro(container, "calories").querySelector(".ml-macro__value")!.textContent).toBe("156 kcal");
+  });
+
+  it("says the missing target once in English too (FIX-33)", () => {
+    const { container, getAllByText } = renderWithIntl(<DaySummary day={{ ...day([entry("a", RICE)]), target: null }} title="Day total" />, { locale: "en" });
+    expect(getAllByText("No nutrition target for this day")).toHaveLength(1);
+    expect(container.textContent).not.toContain("No target");
+    expect(container.querySelectorAll(".ml-macro__target")).toHaveLength(0);
+  });
+
   it("writes the day the target starts as 2026/06/01 in ja and en (no month-first en date, UI-1)", () => {
     const ja = renderWithIntl(<DaySummary day={day([entry("a", RICE)])} title="1日の合計" />);
     expect(ja.container.querySelector(".ml-summary__from")!.textContent).toBe("2026/06/01 から有効な目標");
