@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, memo, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { DescribedOnly } from "./field";
 import { Icon } from "./icons";
@@ -41,6 +41,8 @@ export type DialogProps = {
  * until its exit transition has ended (at once under reduced motion), drawing
  * the title and body it had when it closed (`Held`, without a state update during render), so a
  * caller that clears its body on close does not collapse the surface mid-exit; then it calls `onExited`.
+ * It also keeps its height from the close to the end of the exit, so a body part that updates itself then
+ * (data landing) does not resize the leaving surface (FIX-40).
  * Opening it again meanwhile shows the same element again, with a fresh body.
  */
 export function Dialog({ open, onClose, title, description, describedOnly = false, children, className, returnFocusTo, onExited }: DialogProps) {
@@ -69,6 +71,22 @@ export function Dialog({ open, onClose, title, description, describedOnly = fals
       onExitedRef.current?.();
     }, ref.current);
   }, [open, present]);
+
+  // A closed dialog keeps the size it had when the close started, for its whole exit (FIX-40): `Held` stops the
+  // parent's renders, but a part of the body that re-renders itself (a list whose data lands) would otherwise grow
+  // or shrink the surface while it leaves. Measured before paint, while the native dialog is still open; let go
+  // when it opens again, so a fresh body sizes it.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open) {
+      dialog.style.removeProperty("height");
+      dialog.style.removeProperty("box-sizing");
+      return;
+    }
+    dialog.style.boxSizing = "border-box";
+    dialog.style.height = `${dialog.getBoundingClientRect().height}px`;
+  }, [open]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
