@@ -67,6 +67,17 @@ const setValues = {
     .nullable(),
 };
 
+/**
+ * Keys spec 6.2 says a cardio entry never records (calories, heart rate,
+ * route, GPS). Named here so each is refused on its own field rather than as
+ * an anonymous unknown key (GAP-12); strict parsing refuses any other key.
+ */
+export const UNTRACKED_CARDIO_KEYS = ["calories", "caloriesBurned", "heartRate", "avgHeartRate", "route", "gps", "polyline"] as const;
+
+const untracked = Object.fromEntries(
+  UNTRACKED_CARDIO_KEYS.map((key) => [key, z.never({ error: "Not recorded: calories, heart rate, route and GPS are out of scope." }).optional()]),
+) as Record<(typeof UNTRACKED_CARDIO_KEYS)[number], z.ZodOptional<z.ZodNever>>;
+
 const isoInstant = z.iso.datetime({ offset: true, error: "Must be an ISO 8601 date-time with an offset." });
 
 /** Ids of children in their new display order (sessions' exercises, an exercise's sets). */
@@ -118,6 +129,7 @@ export const addSetSchema = z.strictObject({
   assistanceWeightKg: setValues.assistanceWeightKg.default(null),
   durationSeconds: setValues.durationSeconds.default(null),
   distanceM: setValues.distanceM.default(null),
+  ...untracked,
 });
 
 /** `PATCH .../sets/[setId]`. Omitted keys keep their value; `null` clears it. */
@@ -130,6 +142,7 @@ export const updateSetSchema = z.strictObject({
   assistanceWeightKg: setValues.assistanceWeightKg.optional(),
   durationSeconds: setValues.durationSeconds.optional(),
   distanceM: setValues.distanceM.optional(),
+  ...untracked,
 });
 
 /**
