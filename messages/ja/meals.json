@@ -13,7 +13,6 @@
     "title": "1日の合計",
     "target": "目標 {target} {unit}",
     "percent": "{percent}%",
-    "noTarget": "目標未設定",
     "noTargetTitle": "この日の栄養目標はありません",
     "setTarget": "目標を設定する",
     "intakeOnly": "摂取量のみ(目標なし)",

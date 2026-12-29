@@ -42,7 +42,9 @@ export function TotalValue({ total, nutrient }: { total: NutrientTotal; nutrient
 /**
  * The day's totals (spec 7.7): calories and PFC with the target in force that
  * day and a progress bar (number and percent in words too, spec 14); sugar,
- * fiber and salt as intake only. Without a target, a way to set one.
+ * fiber and salt as intake only. Without a target, the empty state above says
+ * so once and a way to set one; the tiles then show the intake figures only
+ * (FIX-33: no per-tile "no target" repeating it).
  */
 export function DaySummary({ day, title, headingLevel = 2, feature = true }: { day: FoodDay; title: string; headingLevel?: 2 | 3; feature?: boolean }) {
   const t = useTranslations("meals");
@@ -73,9 +75,7 @@ export function DaySummary({ day, title, headingLevel = 2, feature = true }: { d
               <p className="ml-macro__value">
                 <TotalValue total={total} nutrient={key} />
               </p>
-              {goal === null ? (
-                <p className="ml-macro__target">{t("summary.noTarget")}</p>
-              ) : (
+              {goal === null ? null : (
                 <>
                   <p className="ml-macro__target">
                     {t("summary.target", { target: formatNutrient(goal, key, locale) ?? "", unit })}
