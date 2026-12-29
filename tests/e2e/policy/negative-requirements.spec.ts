@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import type { Page, Request } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
-import { signIn } from "../support/login";
+import { allowlist, signIn, signUp } from "../support/login";
 
 /**
  * Negative requirements and policy text (GAP-3) against the production build
@@ -17,6 +19,12 @@ import { signIn } from "../support/login";
  *          No automatic workout or meal plan on the workout and meal screens (GAP-13):
  *          no recommend/plan wording, even for a moment, and no template, session,
  *          menu or food entry the user did not make.
+ * - 4.4-2 / 4.4-14  no adding or changing the admin and no suspension (GAP-15): with an
+ *          allowlisted account and an invite on screen, Settings and /admin offer no control
+ *          beyond the invite ones, and every plausible admin, role or suspension address and
+ *          verb answers the admin's own session 404 or 405.
+ * - 4.5-7  no standing help (GAP-15): once the intro is over and the hints are dismissed, no
+ *          screen of the four areas shows a hint, the intro or help wording, even for a moment.
  * - 15-1   the settings privacy note, word for word (ja, en).
  * - 15-5   the meals disclaimer's "no guarantee of completeness or fit" sentence, word for word (ja, en).
  */
@@ -42,6 +50,36 @@ async function mainText(page: Page): Promise<string> {
   const main = page.locator("main");
   await expect(main.getByRole("status").filter({ hasText: /読み込み中|Loading/ })).toHaveCount(0);
   return main.innerText();
+}
+
+/**
+ * Records every piece of text that is ever put into the document (text nodes, element text and the
+ * aria-label, title, placeholder and alt attributes), so a card that is rendered and removed again
+ * before the screen settles is still seen. Script and style contents are not text on the screen.
+ */
+function recordSeenText() {
+  const seen: string[] = [];
+  (window as unknown as { __seenText: string[] }).__seenText = seen;
+  const NOT_TEXT = "script,style,noscript,template";
+  const ATTRS = ["aria-label", "title", "placeholder", "alt"];
+  const inNonText = (node: Node | null) => !!(node instanceof Element ? node : node?.parentElement)?.closest(NOT_TEXT);
+  const textOf = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll(NOT_TEXT).forEach((n) => n.remove());
+    const attrs = [copy, ...copy.querySelectorAll("*")].flatMap((n) => ATTRS.map((a) => n.getAttribute(a) ?? ""));
+    return [copy.textContent ?? "", ...attrs].join(" ");
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (inNonText(record.target)) continue;
+      if (record.type === "characterData") seen.push((record.target as CharacterData).data);
+      if (record.type === "attributes") seen.push((record.target as Element).getAttribute(record.attributeName!) ?? "");
+      for (const node of record.addedNodes) {
+        if (node.nodeType === Node.TEXT_NODE) seen.push((node as Text).data);
+        else if (node instanceof Element && !node.matches(NOT_TEXT)) seen.push(textOf(node));
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
 }
 
 test.describe("3.1-4 no offline sync: no Service Worker, no manifest", () => {
@@ -218,36 +256,6 @@ test.describe("9.2-7 no plan generation on the workout and meal screens", () => 
       out[table] = row!.n;
     }
     return out;
-  }
-
-  /**
-   * Records every piece of text that is ever put into the document (text nodes, element text and the
-   * aria-label, title, placeholder and alt attributes), so a card that is rendered and removed again
-   * before the screen settles is still seen. Script and style contents are not text on the screen.
-   */
-  function recordSeenText() {
-    const seen: string[] = [];
-    (window as unknown as { __seenText: string[] }).__seenText = seen;
-    const NOT_TEXT = "script,style,noscript,template";
-    const ATTRS = ["aria-label", "title", "placeholder", "alt"];
-    const inNonText = (node: Node | null) => !!(node instanceof Element ? node : node?.parentElement)?.closest(NOT_TEXT);
-    const textOf = (el: Element) => {
-      const copy = el.cloneNode(true) as Element;
-      copy.querySelectorAll(NOT_TEXT).forEach((n) => n.remove());
-      const attrs = [copy, ...copy.querySelectorAll("*")].flatMap((n) => ATTRS.map((a) => n.getAttribute(a) ?? ""));
-      return [copy.textContent ?? "", ...attrs].join(" ");
-    };
-    new MutationObserver((records) => {
-      for (const record of records) {
-        if (inNonText(record.target)) continue;
-        if (record.type === "characterData") seen.push((record.target as CharacterData).data);
-        if (record.type === "attributes") seen.push((record.target as Element).getAttribute(record.attributeName!) ?? "");
-        for (const node of record.addedNodes) {
-          if (node.nodeType === Node.TEXT_NODE) seen.push((node as Text).data);
-          else if (node instanceof Element && !node.matches(NOT_TEXT)) seen.push(textOf(node));
-        }
-      }
-    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }
 
   type Audit = { words: string[]; requests: string[]; rows: Record<string, [number, number]> };
@@ -431,6 +439,254 @@ test.describe("15-1 / 15-5 policy text", () => {
         const text = (await note.innerText()).trim();
         for (const term of TERMS[locale]) expect(text, `${locale} ${path}`).toMatch(term);
       }
+    }
+  });
+});
+
+test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: the admin screen and API", () => {
+  const CONTROLS =
+    'button, a[href], input, select, textarea, summary, [contenteditable="true"], [role="button"], [role="link"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="tab"]';
+  /** Every control the admin screen offers: back to Settings, create an invite link, revoke one. Anything else is reported. */
+  const ADMIN_CONTROLS = {
+    ja: [/^←?設定へ戻る$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/],
+    en: [/^←?Back to Settings$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
+  } as const;
+  const COPY = {
+    ja: { admin: "管理", entry: "招待リンクと許可リスト", allowlist: "許可リスト", planted: { suspend: "利用停止", add: "管理者を追加" } },
+    en: { admin: "Admin", entry: "Invites and allowlist", allowlist: "Allowlist", planted: { suspend: "Suspend", add: "Add admin" } },
+  } as const;
+
+  /** Each control in `scope` (hidden ones too), by its accessible name or, without one, its text or tag. */
+  async function controlsIn(scope: Locator): Promise<string[]> {
+    return scope.locator(CONTROLS).evaluateAll((els) =>
+      els.map((el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim() || `<${el.tagName.toLowerCase()}>`),
+    );
+  }
+
+  type ScreenAudit = { unexpected: string[]; allowlistRow: string[]; settingsCard: string[] };
+
+  /** Loads Settings and /admin with their data shown, and reports every control beyond the invite ones. */
+  async function auditScreen(page: Page, locale: "ja" | "en", member: string, inviteId: string, plant?: () => Promise<void>): Promise<ScreenAudit> {
+    const copy = COPY[locale];
+    await page.goto("/settings");
+    const card = page.locator("#main").getByRole("region", { name: copy.admin, exact: true });
+    await expect(card.getByRole("link", { name: copy.entry })).toBeVisible();
+    const settingsCard = await controlsIn(card);
+    await page.goto("/admin");
+    const row = page.getByRole("region", { name: copy.allowlist, exact: true }).getByRole("listitem").filter({ hasText: member });
+    await expect(row).toBeVisible();
+    await expect(page.locator(`[data-invite-id="${inviteId}"]`)).toBeVisible();
+    await mainText(page);
+    await plant?.();
+    const all = await controlsIn(page.locator("#main"));
+    return {
+      unexpected: all.filter((name) => !ADMIN_CONTROLS[locale].some((allowed) => allowed.test(name))),
+      allowlistRow: await controlsIn(row),
+      settingsCard,
+    };
+  }
+
+  test("with an allowlisted account and an invite on screen, Settings and the admin screen offer no way to add, change or suspend an account (ja 390px, en 1280px)", async ({ page, context, browser }) => {
+    const admin = await signIn(context);
+    const memberContext = await browser.newContext();
+    const email = `gap15-member-${randomUUID()}@steadum.invalid`;
+    const member = await signIn(memberContext, { email });
+    await memberContext.close();
+    await allowlist(member.userId, email);
+    const issued = await page.request.post("/api/v1/admin/invites", { headers: { origin: process.env.E2E_BASE_URL! }, data: { email: `gap15-invite-${randomUUID()}@steadum.invalid` } });
+    expect(issued.status()).toBe(201);
+    const { invite } = (await issued.json()) as { invite: { id: string } };
+
+    for (const [locale, width] of [["ja", 390], ["en", 1280]] as const) {
+      await setLocale(admin.userId, locale);
+      await page.setViewportSize({ width, height: 844 });
+      const found = await auditScreen(page, locale, email, invite.id);
+      expect(found, `${locale} ${width}px`).toEqual({ unexpected: [], allowlistRow: [], settingsCard: [COPY[locale].entry] });
+
+      // The check is not blind: a suspend button in the account's row and an add-admin link are both reported.
+      const planted = COPY[locale].planted;
+      const caught = await auditScreen(page, locale, email, invite.id, () =>
+        page.evaluate(
+          ({ email, planted }) => {
+            const row = [...document.querySelectorAll("#main li")].find((li) => li.textContent?.includes(email))!;
+            row.insertAdjacentHTML("beforeend", `<button type="button">${planted.suspend}</button>`);
+            document.querySelector("#main")!.insertAdjacentHTML("beforeend", `<a href="/admin/admins/new">${planted.add}</a>`);
+          },
+          { email, planted },
+        ),
+      );
+      expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], settingsCard: [COPY[locale].entry] });
+    }
+  });
+
+  test("the admin's own session gets 404 or 405 for every plausible admin, role or suspension address and verb; the account is unchanged", async ({ page, context, browser }) => {
+    await signIn(context);
+    const memberContext = await browser.newContext();
+    const email = `gap15-api-${randomUUID()}@steadum.invalid`;
+    const member = await signIn(memberContext, { email });
+    await memberContext.close();
+    await allowlist(member.userId, email);
+    const id = member.userId;
+    const accountRows = () => sql`SELECT u.id, u.google_sub, a.email, a.created_at FROM users u JOIN allowed_accounts a ON a.owner_id = u.id WHERE u.id = ${id}`;
+    const before = await accountRows();
+
+    const API = [
+      "/api/v1/admin/allowlist",
+      `/api/v1/admin/allowlist/${id}`,
+      `/api/v1/admin/allowlist/${id}/suspend`,
+      "/api/v1/admin/admins",
+      `/api/v1/admin/admins/${id}`,
+      "/api/v1/admin/users",
+      `/api/v1/admin/users/${id}`,
+      `/api/v1/admin/users/${id}/role`,
+      `/api/v1/admin/users/${id}/admin`,
+      `/api/v1/admin/users/${id}/suspend`,
+      `/api/v1/admin/users/${id}/suspension`,
+      "/api/v1/admin/accounts",
+      `/api/v1/admin/accounts/${id}`,
+      `/api/v1/admin/accounts/${id}/suspend`,
+      "/api/v1/admin/roles",
+      "/api/v1/admin/suspensions",
+      "/api/v1/admin/settings",
+      "/api/v1/admins",
+      `/api/v1/users/${id}`,
+      `/api/v1/users/${id}/suspend`,
+      `/api/v1/accounts/${id}/suspend`,
+    ];
+    const PAGES = ["/admin/admins", "/admin/admins/new", "/admin/users", `/admin/users/${id}`, "/admin/suspensions", "/admin/settings"];
+    const probes = [
+      ...API.flatMap((path) => ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].map((method) => ({ method, path }))),
+      ...PAGES.map((path) => ({ method: "GET", path })),
+    ];
+    // Sent from the admin's page, so its session, origin and the app's routing all apply (and a route the
+    // page intercepts is seen like a served one).
+    const served = () =>
+      page.evaluate(
+        async ({ probes, id, email }) => {
+          const out: string[] = [];
+          for (const { method, path } of probes) {
+            const write = !["GET", "HEAD"].includes(method);
+            const response = await fetch(path, {
+              method,
+              redirect: "manual",
+              headers: write ? { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() } : {},
+              body: write ? JSON.stringify({ ownerId: id, email, role: "admin", admin: true, suspended: true, version: 1 }) : undefined,
+            });
+            await response.arrayBuffer();
+            if (![404, 405].includes(response.status)) out.push(`${method} ${path} ${response.status}`);
+          }
+          return out;
+        },
+        { probes, id, email },
+      );
+
+    await page.goto("/admin");
+    await expect(page.getByRole("region", { name: "許可リスト", exact: true }).getByRole("listitem").filter({ hasText: email })).toBeVisible();
+    // The one address of the list that is served is the allowlist itself, read-only: the probe sees the admin's session.
+    expect(await served()).toEqual(["GET /api/v1/admin/allowlist 200"]);
+    expect(await accountRows()).toEqual(before);
+
+    // The probe is not blind: a planted suspend on the account is reported.
+    await page.route(`**/api/v1/admin/allowlist/${id}`, (route) =>
+      route.request().method() === "PATCH" ? route.fulfill({ json: { account: { email, suspended: true } } }) : route.fallback(),
+    );
+    expect(await served()).toEqual(["GET /api/v1/admin/allowlist 200", `PATCH /api/v1/admin/allowlist/${id} 200`]);
+  });
+});
+
+test.describe("4.5-7 no standing help once the intro is over and the hints are dismissed", () => {
+  type Onboarding = { flow: Record<string, { body?: string } | string>; hint: Record<string, string> };
+  const onboarding = (locale: "ja" | "en") => JSON.parse(readFileSync(join(process.cwd(), "messages", locale, "onboarding.json"), "utf8")) as Onboarding;
+  /** The onboarding's own explanations: the intro's label and step bodies, and the area hints. */
+  const HELP_TEXTS = Object.fromEntries(
+    (["ja", "en"] as const).map((locale) => {
+      const { flow, hint } = onboarding(locale);
+      const bodies = Object.values(flow).flatMap((step) => (typeof step === "object" && step.body ? [step.body] : []));
+      return [locale, [flow.label as string, ...bodies, hint.today!, hint.workouts!, hint.meals!, hint.progress!]];
+    }),
+  ) as Record<"ja" | "en", string[]>;
+  /** Words standing help would be written with. */
+  const HELP_WORDS = {
+    ja: /使い方|ヘルプ|ヒント|チュートリアル|ガイド/,
+    en: /how to use|\bhelp\b|\btips?\b|tutorial|getting started|\bguide\b/i,
+  } as const;
+  const AREAS = ["today", "workouts", "meals", "progress"];
+  /** Every screen of the four areas (Settings, which has no hint and carries the replay button, is not one). */
+  const SCREENS = [
+    "/today",
+    "/workouts",
+    "/workouts/history",
+    "/workouts/templates",
+    "/workouts/exercises",
+    "/meals",
+    "/meals/foods",
+    "/meals/menus",
+    "/meals/targets",
+    "/progress",
+    "/progress/body",
+    "/progress/goals",
+  ];
+
+  /** Loads `path` until its data has loaded, and reports any help the page showed, even for a moment. */
+  async function standingHelp(page: Page, locale: "ja" | "en", path: string): Promise<string[]> {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+    const text = await mainText(page);
+    await page.waitForLoadState("networkidle");
+    const found: string[] = [];
+    for (const note of await page.locator('#main [role="note"][aria-label], .ui-notice--help').all()) {
+      const label = (await note.getAttribute("aria-label")) ?? "";
+      if (/^(ヒント|Tip)$/.test(label) || (await note.evaluate((el) => el.classList.contains("ui-notice--help")))) found.push(`note: ${label}`);
+    }
+    if ((await page.locator(".onb").count()) > 0) found.push("intro");
+    const seen = [...(await page.evaluate(() => (window as unknown as { __seenText: string[] }).__seenText)), text].join("\n");
+    for (const help of HELP_TEXTS[locale]) if (seen.includes(help)) found.push(`text: ${help}`);
+    for (const word of seen.match(new RegExp(HELP_WORDS[locale].source, HELP_WORDS[locale].flags + "g")) ?? []) found.push(`word: ${word}`);
+    return [...new Set(found)].sort();
+  }
+
+  for (const [locale, width, intro] of [["ja", 390, "completed"], ["en", 1280, "skipped"]] as const) {
+    test(`${locale} ${width}px, intro ${intro} and every hint dismissed: no screen of the four areas shows a hint, the intro or other standing help`, async ({ page, context }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height: 844 });
+      await context.addInitScript(recordSeenText);
+      const me = await signUp(context, { locale });
+      await sql`UPDATE onboarding_states SET intro = ${intro}, dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
+      const [session] = await sql<{ id: string }[]>`
+        INSERT INTO workout_sessions (owner_id, name, status, started_at) VALUES (${me.userId}, 'GAP15', 'active', now()) RETURNING id`;
+      for (const path of [...SCREENS, `/workouts/sessions/${session!.id}`]) {
+        expect(await standingHelp(page, locale, path), `${locale} ${path}`).toEqual([]);
+      }
+
+      // The check is not blind: a help note shown for a moment on load is reported, though it is gone.
+      const planted = locale === "ja" ? { label: "ヒント", text: "使い方: 食品を追加します" } : { label: "Tip", text: "How to use: add a food" };
+      await page.addInitScript((planted) => {
+        window.addEventListener("load", () => {
+          const note = document.createElement("div");
+          note.className = "ui-notice ui-notice--help";
+          note.setAttribute("role", "note");
+          note.setAttribute("aria-label", planted.label);
+          note.innerHTML = `<p>${planted.text}</p>`;
+          document.querySelector("#main")!.prepend(note);
+          setTimeout(() => note.remove(), 100);
+        });
+      }, planted);
+      await expect
+        .poll(() => standingHelp(page, locale, "/meals"))
+        .toEqual(locale === "ja" ? ["word: ヒント", "word: 使い方"] : ["word: How to use", "word: Tip"]);
+    });
+  }
+
+  test("the check is not blind: before its dismissal, each area's real hint is reported (ja, en)", async ({ page, context }) => {
+    await context.addInitScript(recordSeenText);
+    for (const locale of ["ja", "en"] as const) {
+      const me = await signUp(context, { locale, introSkipped: true });
+      const { hint } = onboarding(locale);
+      for (const area of AREAS) {
+        const found = await standingHelp(page, locale, `/${area}`);
+        expect(found, `${locale} ${area}`).toEqual(expect.arrayContaining([`note: ${hint.label}`, `text: ${hint[area]}`]));
+      }
+      await sql`UPDATE onboarding_states SET dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
     }
   });
 });
