@@ -77,8 +77,10 @@ e2e-dev: db
 # Terraform fmt/validate plus the port, lifecycle and user-data contract
 # (deploy/terraform/check.sh). Needs the terraform CLI, and registry access for
 # `init -backend=false` until the shared provider cache holds the pinned
-# provider; fails rather than skips without them. Never plans. The cache is
-# shared by every worktree; check.sh serializes init on it.
+# provider; from then on init reads only the cache (-plugin-dir,
+# scripts/terraform-init.sh) and runs offline. Fails rather than skips without
+# them. Never plans. The cache is shared by every worktree; check.sh
+# serializes init on it.
 export TF_PLUGIN_CACHE_DIR ?= $(HOME)/.terraform.d/plugin-cache
 
 infra-check:
