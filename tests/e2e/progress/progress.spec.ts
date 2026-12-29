@@ -353,6 +353,102 @@ test.describe("/progress trends", () => {
   });
 });
 
+/** The words of the ended-goal tests, per locale. */
+const GOAL_WORDS = {
+  ja: {
+    view: "目標を見る",
+    achieved: { open: "達成として終了", dialog: "目標を達成として終了しますか", confirm: "達成として終了" },
+    cancelled: { open: "中止する", dialog: "目標を中止しますか", confirm: "中止する" },
+    noGoal: "進行中の身体目標はありません",
+    legendTarget: "進行中の身体目標",
+    summaryTarget: /目標は .*に始めた進行中の目標/,
+    summaryNewTarget: "目標は 68 kg(",
+  },
+  en: {
+    view: "View goal",
+    achieved: { open: "End as achieved", dialog: "End the goal as achieved?", confirm: "End as achieved" },
+    cancelled: { open: "Cancel goal", dialog: "Cancel the goal?", confirm: "Cancel goal" },
+    noGoal: "No active body goal",
+    legendTarget: "Active body goal",
+    summaryTarget: /Target .*the active goal started on/,
+    summaryNewTarget: "Target 68 kg (",
+  },
+} as const;
+
+/** Both body charts drew their dots, so an absent target line is not just a chart still loading. */
+async function bodyChartsDrawn(page: Page) {
+  await expect(page.getByTestId("body-weight-chart-dot")).toHaveCount(3);
+  await expect(page.getByTestId("body-bodyFat-chart-dot")).toHaveCount(2);
+}
+
+// Spec 8.2-4 draws only the active body goal's target: an ended goal (達成 or 中止) leaves the
+// chart, and a newer active goal is the only line (GAP-16). Each fails if the card drew past[0].
+test.describe("/progress target line of an ended body goal (spec 8.2-4)", () => {
+  for (const locale of ["ja", "en"] as const) {
+    const words = GOAL_WORDS[locale];
+    for (const status of ["achieved", "cancelled"] as const) {
+      test(`a goal ended as ${status} takes its target line away and the no-goal notice shows (${locale})`, async ({ page }) => {
+        const { userId } = await signIn(page.context());
+        if (locale === "en") await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
+        await page.clock.install({ time: NOON });
+        await seed(page, userId);
+        await page.goto("/progress");
+
+        // Active: both lines are drawn, with the legend and the caption naming the goal.
+        await bodyChartsDrawn(page);
+        await expect(page.getByTestId("body-weight-chart-target")).toHaveAttribute("data-value", "65");
+        await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveAttribute("data-value", "15");
+        await expect(body(page).getByText(words.noGoal)).toHaveCount(0);
+
+        // End it on the goals screen, then come back.
+        await page.getByTestId("body-goal-panel").getByRole("link", { name: words.view }).click();
+        await expect(page).toHaveURL(/\/progress\/goals$/);
+        await page.getByTestId("goal-active").getByRole("button", { name: words[status].open }).click();
+        await page.getByRole("dialog", { name: words[status].dialog }).getByRole("button", { name: words[status].confirm }).click();
+        await expect(page.getByTestId("goal-past").getByRole("listitem")).toHaveCount(1);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/progress$/);
+
+        await bodyChartsDrawn(page);
+        await expect(page.getByTestId("body-weight-chart-target")).toHaveCount(0);
+        await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveCount(0);
+        await expect(body(page).locator(".pg-legend__item--target")).toHaveCount(0);
+        await expect(page.getByTestId("body-weight-summary")).not.toContainText(words.summaryTarget);
+        await expect(body(page).getByText(words.noGoal)).toBeVisible();
+
+        // The same after a reload (not only the cache the ending updated).
+        await page.reload();
+        await bodyChartsDrawn(page);
+        await expect(page.getByTestId("body-weight-chart-target")).toHaveCount(0);
+        await expect(page.getByTestId("body-bodyFat-chart-target")).toHaveCount(0);
+        await expect(body(page).getByText(words.noGoal)).toBeVisible();
+      });
+    }
+
+    test(`with an ended goal and a newer active one, only the active goal's target is drawn (${locale})`, async ({ page }) => {
+      const { userId } = await signIn(page.context());
+      if (locale === "en") await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
+      await page.clock.install({ time: NOON });
+      await seed(page, userId);
+      const ended = (await (await page.request.get("/api/v1/body-goals")).json()).active as { id: string; version: number };
+      await send(page, "patch", `/api/v1/body-goals/${ended.id}`, { version: ended.version, status: "achieved" });
+      await send(page, "post", "/api/v1/body-goals", { targetWeightKg: 68, targetBodyFatPercent: 17 });
+      await page.goto("/progress");
+
+      await bodyChartsDrawn(page);
+      const weight = page.getByTestId("body-weight-chart-target");
+      await expect(weight).toHaveCount(1);
+      await expect(weight).toHaveAttribute("data-value", "68");
+      const bodyFat = page.getByTestId("body-bodyFat-chart-target");
+      await expect(bodyFat).toHaveCount(1);
+      await expect(bodyFat).toHaveAttribute("data-value", "17");
+      await expect(body(page).locator(".pg-legend__item--target").first()).toHaveText(words.legendTarget);
+      await expect(page.getByTestId("body-weight-summary")).toContainText(words.summaryNewTarget);
+      await expect(body(page).getByText(words.noGoal)).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("/progress when the day changes (lessons: 日付またぎ)", () => {
   test("past midnight the trends ask for the new period and the map's tab stop returns to the new today", async ({ page }) => {
     await signIn(page.context());
