@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHeatmap, MONTH_LABEL_MIN_WEEKS, moveIndex } from "./grid";
+import { buildHeatmap, MONTH_LABEL_MIN_WEEKS, moveIndex } from "@/ui";
 
 describe("buildHeatmap", () => {
   // 2026-11-29 is a Sunday: the last week holds only today.

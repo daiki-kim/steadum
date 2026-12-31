@@ -30,7 +30,25 @@ export { Section, type SectionProps } from "./section";
 export { SegmentedControl, type SegmentOption, type SegmentedControlProps } from "./segmented-control";
 export { EmptyState, Loading, NotFound, Unavailable, type EmptyStateAction, type EmptyStateProps, type NotFoundProps, type UnavailableProps } from "./states";
 export { TOAST_DURATION_MS, ToastProvider, useToast } from "./toast";
-export { afterExit, MOTION_EXIT_MS, useDialogPresence } from "./motion";
+export { afterExit, MOTION_EXIT_MS, useDialogPresence, usePrefersReducedMotion } from "./motion";
+export {
+  buildHeatmap,
+  ContributionGrid,
+  FIT_GAP,
+  FIT_MIN_WEEKS,
+  FIT_PITCH,
+  fitWeeks,
+  gridGeometry,
+  moveIndex,
+  MONTH_LABEL_MIN_WEEKS,
+  type ContributionGridProps,
+  type HeatmapCell,
+  type HeatmapModel,
+  type HeatmapMonth,
+} from "./contribution-grid";
+export { PulseLine, type PulseLineProps } from "./pulse-line";
+export { Reveal, type RevealProps } from "./reveal";
+export { Stepper, type StepperProps } from "./stepper";
 export { PressFeedback } from "./press-feedback";
 export { FrameNoticeProvider, FrameNotices, Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";

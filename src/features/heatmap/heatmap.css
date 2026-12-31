@@ -18,12 +18,14 @@
 }
 
 .hm {
-  /* One week (a column) is --hm-pitch wide: the cell and the gap after it. */
-  --hm-pitch: 20px;
-  --hm-gap: 4px;
-  --hm-cell: calc(var(--hm-pitch) - var(--hm-gap));
+  /* One week (a column) is --ui-grid-pitch wide: the cell and the gap after it (the shared grid reads both). */
+  --ui-grid-pitch: 20px;
+  --ui-grid-gap: 4px;
+  --ui-grid-cell: calc(var(--ui-grid-pitch) - var(--ui-grid-gap));
   --hm-weekday-width: 40px;
   --hm-tone: var(--color-workout);
+  /* The shared grid's squares, its today ring and the legend's squares take the map's own accent. */
+  --ui-grid-tone: var(--hm-tone);
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -49,8 +51,8 @@
 .hm__weekdays {
   display: grid;
   flex: none;
-  grid-template-rows: repeat(7, var(--hm-cell));
-  row-gap: var(--hm-gap);
+  grid-template-rows: repeat(7, var(--ui-grid-cell));
+  row-gap: var(--ui-grid-gap);
   width: var(--hm-weekday-width);
   /* Aligns with the grid under the month row. */
   padding-top: calc(1.25rem + 4px);
@@ -84,13 +86,13 @@
    * Where the 53 weeks fit (PC) this is at least their width and changes
    * nothing; without round() it is ignored and the scroller fills the row.
    */
-  max-width: calc(round(down, 100cqi - var(--hm-weekday-width) - 8px + var(--hm-gap), var(--hm-pitch)) - var(--hm-gap) + 8px);
+  max-width: calc(round(down, 100cqi - var(--hm-weekday-width) - 8px + var(--ui-grid-gap), var(--ui-grid-pitch)) - var(--ui-grid-gap) + 8px);
 }
 
 .hm__months {
   display: grid;
-  grid-template-columns: repeat(53, var(--hm-cell));
-  column-gap: var(--hm-gap);
+  grid-template-columns: repeat(53, var(--ui-grid-cell));
+  column-gap: var(--ui-grid-gap);
   height: 1.25rem;
   margin-bottom: 4px;
   color: var(--color-text-muted);
@@ -113,68 +115,6 @@
    scroller holds the weeks only (FIX-10). */
 .hm__month--end {
   justify-self: end;
-}
-
-.hm__grid {
-  display: grid;
-  grid-template-rows: repeat(7, var(--hm-cell));
-  row-gap: var(--hm-gap);
-  width: max-content;
-}
-
-.hm__row {
-  display: grid;
-  grid-template-columns: repeat(53, var(--hm-cell));
-  column-gap: var(--hm-gap);
-}
-
-.hm__cell {
-  display: flex;
-  width: var(--hm-cell);
-  height: var(--hm-cell);
-}
-
-.hm__link {
-  display: flex;
-  flex: 1;
-  text-decoration: none;
-}
-
-/* Just outside the square: the gap leaves room, and the scroller's padding on the edges. */
-.hm__link:focus-visible {
-  outline-offset: 1px;
-}
-
-.hm__link:hover > .hm__mark {
-  box-shadow: inset 0 0 0 1px var(--color-text-muted);
-}
-
-/* Level marks: one size, the shade steps up (UX-7). 0 is a dark square close to
-   the card; 1 is the faintest that still has 3:1 on it, 3 is the accent itself
-   and 4 goes past it towards the text colour, so that each level is a clear
-   step (about 1.4:1) from the next. */
-.hm__mark {
-  display: block;
-  flex: none;
-  width: var(--hm-cell);
-  height: var(--hm-cell);
-  background: var(--color-surface-highest);
-}
-
-[data-level="1"] > .hm__mark {
-  background: color-mix(in srgb, var(--hm-tone) 55%, var(--color-surface-high));
-}
-
-[data-level="2"] > .hm__mark {
-  background: color-mix(in srgb, var(--hm-tone) 75%, var(--color-surface-high));
-}
-
-[data-level="3"] > .hm__mark {
-  background: var(--hm-tone);
-}
-
-[data-level="4"] > .hm__mark {
-  background: color-mix(in srgb, var(--hm-tone) 55%, var(--color-text));
 }
 
 .hm__detail {
@@ -285,10 +225,10 @@
     --hm-weekday-width: 32px;
     /* The card's width shared by the 53 weeks (8px for the scroller's padding,
        2px of rounding room). At 1024px the narrowest card still gives 11px. */
-    --hm-pitch: round(down, clamp(8px, calc((100cqi - var(--hm-weekday-width) - 10px) / 53), 14px), 1px);
-    --hm-gap: round(var(--hm-pitch) * 0.22, 1px);
+    --ui-grid-pitch: round(down, clamp(8px, calc((100cqi - var(--hm-weekday-width) - 10px) / 53), 14px), 1px);
+    --ui-grid-gap: round(var(--ui-grid-pitch) * 0.22, 1px);
     /* Declared again: a custom property's var()s resolve where it is declared. */
-    --hm-cell: calc(var(--hm-pitch) - var(--hm-gap));
+    --ui-grid-cell: calc(var(--ui-grid-pitch) - var(--ui-grid-gap));
   }
 
   .hm__weekdays,

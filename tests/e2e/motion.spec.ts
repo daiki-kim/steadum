@@ -594,3 +594,249 @@ test.describe("dialog exit while its body is still loading (FIX-40)", () => {
     }
   }
 });
+
+
+/**
+ * DESIGN.md Motion > Moments (MOTION-2) on /ui-fixtures: Reveal, Stepper, the shared grid's cascade and the Pulse
+ * line, at rest on the first render and played by 「瞬間を再生」 (each part mounted again asked to play). Timings are
+ * read from the browser's own animations (delay + duration), so a slower token or a longer stagger fails here.
+ */
+type Timing = { part: string; delay: number; duration: number; end: number; name: string };
+
+/** Every animation whose target sits inside the Moments fixture, with its timing in ms. */
+const momentAnimations = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-testid="moments"]')!;
+    return document
+      .getAnimations()
+      .filter((animation) => {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        return target instanceof Element && root.contains(target);
+      })
+      .map((animation) => {
+        const target = (animation.effect as KeyframeEffect).target as Element;
+        const timing = animation.effect!.getComputedTiming();
+        const part = target.closest(".ui-grid")
+          ? "grid"
+          : target.closest(".ui-pulse")
+            ? target.closest('[data-testid="moments-pulse"]')
+              ? "pulse"
+              : "map-pulse"
+            : target.closest(".ui-stepper__segment")
+              ? "stepper"
+              : "reveal";
+        return {
+          part,
+          name: (animation as CSSAnimation).animationName ?? "",
+          delay: Number(timing.delay ?? 0),
+          duration: Number(timing.duration ?? 0),
+          end: Number(timing.endTime ?? 0),
+        };
+      });
+  });
+
+const byPart = (timings: Timing[], part: string) => timings.filter((timing) => timing.part === part);
+
+test.describe("Moments parts (MOTION-2)", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: nothing plays on the first render; played, every part ends within its limit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      const grid = page.getByTestId("moments-grid");
+      await expect(grid).toBeVisible();
+      // No part animates on its first render without play.
+      expect(await momentAnimations(page)).toEqual([]);
+
+      await page.getByRole("button", { name: "瞬間を再生" }).click();
+      await expect(page.locator(".ui-grid--cascade")).toHaveCount(1);
+      const timings = await momentAnimations(page);
+
+      // The cascade: one fade per square over --motion-base, column c of n waiting c × 460 / (n − 1); the last ends at 640ms.
+      const columns = await grid.locator(".ui-grid__row").first().locator(".ui-grid__cell").count();
+      const squares = await grid.locator(".ui-grid__mark").count();
+      const cascade = byPart(timings, "grid");
+      expect(cascade).toHaveLength(squares);
+      expect(new Set(cascade.map((timing) => timing.duration))).toEqual(new Set([180]));
+      expect(Math.max(...cascade.map((timing) => timing.end))).toBeCloseTo(640, 3);
+      expect(Math.max(...cascade.map((timing) => timing.end))).toBeLessThanOrEqual(640);
+      expect(new Set(cascade.map((timing) => Math.round(timing.delay * 1000) / 1000)).size).toBe(columns);
+      expect(Math.min(...cascade.map((timing) => timing.delay))).toBe(0);
+
+      // The line under the map draws over --motion-draw from 160ms, so the moment ends by 800ms; the fixed line from 0.
+      expect(byPart(timings, "map-pulse").map(({ delay, duration }) => [delay, duration])).toEqual([[160, 640]]);
+      expect(byPart(timings, "pulse").map(({ delay, duration }) => [delay, duration])).toEqual([[0, 640]]);
+      expect(Math.max(...timings.map((timing) => timing.end))).toBeLessThanOrEqual(800);
+
+      // The stepper fills the current segment only, over --motion-fill.
+      expect(byPart(timings, "stepper").map(({ name, delay, duration }) => [name, delay, duration])).toEqual([["ui-stepper-fill", 0, 480]]);
+      // Reveal: 5 children over --motion-reveal, 40ms apart, the stagger stopping at the 4th.
+      expect(byPart(timings, "reveal").map(({ delay, duration }) => [delay, duration])).toEqual([
+        [0, 320],
+        [40, 320],
+        [80, 320],
+        [120, 320],
+        [120, 320],
+      ]);
+      // Settled: every part at rest in its final state.
+      await page.waitForTimeout(900);
+      const rest = await page.evaluate(() => ({
+        dash: getComputedStyle(document.querySelector('[data-testid="moments-pulse"] .ui-pulse path')!).strokeDashoffset,
+        fill: getComputedStyle(document.querySelector('.ui-stepper__segment[data-state="current"] > .ui-stepper__fill')!).transform,
+        reveal: [...document.querySelectorAll('[data-testid="moments-reveal"] > *')].map((el) => [getComputedStyle(el).opacity, getComputedStyle(el).transform]),
+      }));
+      expect(rest.dash).toMatch(/^0(px)?$/);
+      expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(rest.fill);
+      for (const [opacity, transform] of rest.reveal) {
+        expect(opacity).toBe("1");
+        expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(transform);
+      }
+    });
+
+    test(`${viewport.width}px: the map fills its container with whole weeks, today last and ringed, the line's peak over today`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      const grid = page.getByTestId("moments-grid");
+      await expect(grid).toBeVisible();
+      const measured = await grid.evaluate((el) => {
+        const box = el.parentElement!.getBoundingClientRect();
+        const gridBox = el.getBoundingClientRect();
+        const today = el.querySelector<HTMLElement>(".ui-grid__mark[data-today]")!;
+        const todayBox = today.getBoundingClientRect();
+        const row = today.closest(".ui-grid__row")!;
+        const svg = el.parentElement!.querySelector("svg.ui-pulse")!;
+        const peak = Number(/L([\d.]+) 2/.exec(svg.querySelector("path")!.getAttribute("d")!)![1]);
+        return {
+          container: box.width,
+          grid: gridBox.width,
+          weeks: row.children.length,
+          todayIsLast: row.lastElementChild!.contains(today),
+          todayDate: today.dataset.date,
+          todayCentre: todayBox.left + todayBox.width / 2,
+          svgWidth: svg.getBoundingClientRect().width,
+          peakX: svg.getBoundingClientRect().left + peak,
+          ring: getComputedStyle(today).boxShadow,
+          ringColour: getComputedStyle(today).color,
+        };
+      });
+      // weeks = clamp(floor((width + 3) / 14), 4, 53): the most whole weeks that fit.
+      expect(measured.weeks).toBe(Math.min(53, Math.max(4, Math.floor((measured.container + 3) / 14))));
+      expect(measured.grid).toBeLessThanOrEqual(measured.container);
+      expect(measured.grid).toBe(measured.weeks * 14 - 3);
+      expect(measured.todayIsLast).toBe(true);
+      expect(measured.todayDate).toBe("2026-06-18");
+      expect(Math.abs(measured.svgWidth - measured.grid)).toBeLessThanOrEqual(1);
+      expect(Math.abs(measured.peakX - measured.todayCentre)).toBeLessThanOrEqual(1);
+      // The inset 1px ring in the area accent (green here).
+      expect(measured.ring).toBe("rgb(95, 184, 141) 0px 0px 0px 1px inset");
+    });
+
+    test(`${viewport.width}px: today's ring and the Pulse line take each map's tone; on a filled square the ring is the page colour`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      const GREEN = "rgb(95, 184, 141)";
+      const SKY = "rgb(122, 179, 224)";
+      const BG = "rgb(12, 14, 17)";
+      const maps = { "moments-grid": GREEN, "moments-grid-meal-area": SKY, "moments-grid-meal-tone": SKY } as const;
+      const read = (id: string) =>
+        page.getByTestId(id).evaluate((grid) => {
+          const today = grid.querySelector<HTMLElement>(".ui-grid__mark[data-today]")!;
+          return {
+            level: today.dataset.level,
+            ring: getComputedStyle(today).boxShadow,
+            fill: getComputedStyle(today).backgroundColor,
+            stroke: getComputedStyle(grid.parentElement!.querySelector(".ui-pulse path")!).stroke,
+          };
+        });
+      for (const [id, tone] of Object.entries(maps)) {
+        await expect(page.getByTestId(id)).toBeVisible();
+        const empty = await read(id);
+        expect(empty.level, id).toBe("0");
+        expect(empty.ring, id).toBe(`${tone} 0px 0px 0px 1px inset`);
+        expect(empty.stroke, id).toBe(tone);
+      }
+      // The fixed line outside a map: the area accent (green here).
+      expect(await page.getByTestId("moments-pulse").locator("path").evaluate((el) => getComputedStyle(el).stroke)).toBe(GREEN);
+      // Filled at every level, the ring is the page colour, never the fill's own tone (level 3 is the tone itself).
+      for (const level of ["1", "2", "3", "4"]) {
+        await page.getByRole("button", { name: "今日を記録" }).click();
+        for (const [id, tone] of Object.entries(maps)) {
+          await expect(page.getByTestId(id).locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", level);
+          // The edge keeps the level's fill (the square keeps its size); the page-colour line runs one pixel inside.
+          // Polled: the fill fades to its new level (the change since mount), the ring's edge follows it at rest.
+          await expect
+            .poll(async () => {
+              const filled = await read(id);
+              return filled.ring === `${filled.fill} 0px 0px 0px 1px inset, ${BG} 0px 0px 0px 2px inset` ? "edge in the fill, line inside" : filled.ring;
+            }, `${id} level ${level}`)
+            .toBe("edge in the fill, line inside");
+          if (level === "3") await expect.poll(async () => (await read(id)).fill, `${id} level 3 is the tone`).toBe(tone);
+        }
+      }
+    });
+
+    test(`${viewport.width}px: today's square fades to its new level only after a change since mount`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      const today = page.getByTestId("moments-grid").locator(".ui-grid__mark[data-today]");
+      await expect(today).toHaveAttribute("data-level", "0");
+      await expect(today).not.toHaveAttribute("data-changed");
+      expect(await style(today, "transition-duration")).toBe("0s");
+      await page.getByRole("button", { name: "今日を記録" }).click();
+      await expect(today).toHaveAttribute("data-level", "1");
+      await expect(today).toHaveAttribute("data-changed", "");
+      expect(await style(today, "transition-property")).toBe("background-color");
+      expect(await style(today, "transition-duration")).toBe("0.18s");
+      // The other squares never transition.
+      expect(await page.getByTestId("moments-grid").locator(".ui-grid__mark[data-changed]").count()).toBe(1);
+    });
+  }
+});
+
+test.describe("fit-to-width maps keep their height from the server markup (MOTION-2)", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: the map and its line take the same height before and after they measure`, async ({ browser }) => {
+      const heights = async (javaScriptEnabled: boolean) => {
+        const context = await browser.newContext({ viewport, javaScriptEnabled, baseURL: process.env.E2E_BASE_URL });
+        const page = await context.newPage();
+        await page.goto("/ui-fixtures");
+        if (javaScriptEnabled) await expect(page.getByTestId("moments-grid")).toBeVisible();
+        else await expect(page.locator(".ui-grid-fit")).toHaveCount(3);
+        const measured = await page.locator(".ui-grid-fit").evaluateAll((boxes) =>
+          boxes.map((box) => ({ height: box.getBoundingClientRect().height, drawn: box.children.length })),
+        );
+        await context.close();
+        return measured;
+      };
+      const server = await heights(false);
+      const measured = await heights(true);
+      // Server markup: an empty box (nothing measured yet), already 7 × 11px squares + 6 × 3px gaps + the line's row.
+      expect(server.map(({ drawn }) => drawn)).toEqual([0, 0, 0]);
+      expect(server.map(({ height }) => height)).toEqual([117, 117, 117]);
+      expect(measured.map(({ drawn }) => drawn)).toEqual([2, 2, 2]);
+      expect(measured.map(({ height }) => height)).toEqual(server.map(({ height }) => height));
+    });
+  }
+});
+
+test.describe("Moments parts under reduced motion (MOTION-2, M7)", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: played, nothing animates and every part shows its final state`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      await expect(page.getByTestId("moments-grid")).toBeVisible();
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await page.getByRole("button", { name: "瞬間を再生" }).click();
+      await page.getByRole("button", { name: "今日を記録" }).click();
+      await expect(page.getByTestId("moments-grid").locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", "1");
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const state = await page.evaluate(() => ({
+        played: document.querySelectorAll('[data-testid="moments"] [data-play], [data-testid="moments"] .ui-grid--cascade, [data-testid="moments"] [data-changed]').length,
+        dash: [...document.querySelectorAll('[data-testid="moments"] .ui-pulse path')].map((path) => getComputedStyle(path).strokeDashoffset),
+      }));
+      expect(state.played).toBe(0);
+      for (const dash of state.dash) expect(dash).toMatch(/^0(px)?$/);
+    });
+  }
+});

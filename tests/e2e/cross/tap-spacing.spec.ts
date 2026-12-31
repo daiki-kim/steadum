@@ -139,7 +139,7 @@ for (const width of [390, 1024]) {
           await expectSettled(page);
           // The consistency map is a dense grid of small squares at every width (B-041 from 1024px,
           // UX-7 on the phone too): one tab stop with the arrow keys, and the same days in the table.
-          const violations = await tapSpacingViolations(page, { exclude: ".hm__link" });
+          const violations = await tapSpacingViolations(page, { exclude: ".ui-grid__link" });
           expect(violations, `${screen.path}: ${JSON.stringify(violations, null, 1)}`).toEqual([]);
         }
       });
@@ -163,12 +163,12 @@ test.describe("the spacing check itself (lessons: a detector must be shown to ca
     await page.goto("/today");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     for (const kind of ["workouts", "meals"]) {
-      await expect(page.getByTestId(`heatmap-${kind}`).locator(".hm__link").first()).toBeVisible();
+      await expect(page.getByTestId(`heatmap-${kind}`).locator(".ui-grid__link").first()).toBeVisible();
     }
     await expectSettled(page);
     // The maps' cells are on screen and are what the screens above exclude (B-041, UX-7): unexcluded, they are reported.
     expect((await tapSpacingViolations(page)).length).toBeGreaterThan(0);
-    const before = await tapSpacingViolations(page, { exclude: ".hm__link" });
+    const before = await tapSpacingViolations(page, { exclude: ".ui-grid__link" });
     expect(before).toEqual([]);
 
     await page.evaluate(() => {
@@ -205,7 +205,7 @@ test.describe("the spacing check itself (lessons: a detector must be shown to ca
       fixed.style.cssText = `position:fixed;top:${under.top}px;left:${under.left}px;width:100px;height:44px;z-index:1000`;
       box.appendChild(fixed);
     });
-    const names = (await tapSpacingViolations(page, { exclude: ".hm__link" })).map((v) => [v.a, v.b].map((n) => n.match(/"(.*)"$/)![1]).join(" / "));
+    const names = (await tapSpacingViolations(page, { exclude: ".ui-grid__link" })).map((v) => [v.a, v.b].map((n) => n.match(/"(.*)"$/)![1]).join(" / "));
     expect(names.sort()).toEqual(["a1 / a2", "b1 / b2", "g1 / g2", "h1 / h2"]);
   });
 });

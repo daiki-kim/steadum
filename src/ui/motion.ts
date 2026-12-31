@@ -6,7 +6,7 @@
  * prefers-reduced-motion, where it leaves at once (M7).
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 /**
  * DESIGN.md Motion > Moments: the only moments of the expressive tier, in the order of its table (the style
@@ -23,6 +23,22 @@ export const MOTION_EXIT_MS = 140;
 export function prefersReducedMotion(): boolean {
   if (typeof globalThis.matchMedia !== "function") return true;
   return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+function onReducedMotionChange(change: () => void): () => void {
+  if (typeof globalThis.matchMedia !== "function") return () => {};
+  const query = globalThis.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/**
+ * prefersReducedMotion() as React state (M7, MOTION-2): a Moments part asked to play renders its final state
+ * instead when this is true. The server and the hydrating render read true, so a part never plays from markup.
+ */
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(onReducedMotionChange, prefersReducedMotion, () => true);
 }
 
 /** One frame at 60Hz: the fallback waits this much past --motion-exit, so a transition that ran is never cut short. */

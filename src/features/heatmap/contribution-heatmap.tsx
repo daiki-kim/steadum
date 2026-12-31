@@ -11,9 +11,9 @@ import {
   type ContributionDay,
   type ContributionKind,
 } from "@/shared/contributions";
+import { buildHeatmap, ContributionGrid, MONTH_LABEL_MIN_WEEKS, moveIndex } from "@/ui";
 
 import { formatDay, formatMonth, spokenDay, weekdayNames } from "./format";
-import { buildHeatmap, MONTH_LABEL_MIN_WEEKS, moveIndex } from "./grid";
 
 export type ContributionHeatmapProps = {
   kind: ContributionKind;
@@ -58,6 +58,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
     const minutes = Math.max(1, Math.round(cardio.cardioSeconds / 60));
     return [cardio.strengthSets > 0 ? t("workouts.amount", { count: cardio.strengthSets }) : null, t("workouts.cardio", { minutes })].filter((part) => part !== null);
   };
+  const levelOf = (date: string) => contributionLevel(kind, counts.get(date) ?? 0);
   const amount = (date: string): string => amountParts(date).join(" · ");
   const last = model.dates.length - 1;
 
@@ -158,45 +159,39 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
               </span>
             ))}
           </div>
-          <div
-            className="hm__grid"
+          <ContributionGrid
+            model={model}
+            today={today}
+            levelOf={levelOf}
             role="grid"
             aria-label={t("gridLabel", { title })}
             aria-describedby={`${ids}-hint`}
             onKeyDown={onKeyDown}
             onPointerLeave={() => setHovered(null)}
-          >
-            {model.rows.map((row, d) => (
-              <div className="hm__row" role="row" key={d}>
-                {row.map((cell, w) =>
-                  cell ? (
-                    <div role="gridcell" className="hm__cell" key={w}>
-                      <Link
-                        ref={(element) => {
-                          if (element) cells.current.set(cell.index, element);
-                          else cells.current.delete(cell.index);
-                        }}
-                        href={contributionHref(kind, cell.date)}
-                        // 371 cells per map: prefetching them would render dozens of dated screens per view.
-                        prefetch={false}
-                        className="hm__link"
-                        tabIndex={cell.index === activeIndex ? 0 : -1}
-                        aria-label={describe(cell.date, true)}
-                        data-date={cell.date}
-                        data-level={contributionLevel(kind, counts.get(cell.date) ?? 0)}
-                        onFocus={() => setActive(cell.index)}
-                        onPointerEnter={() => setHovered(cell.index)}
-                      >
-                        <span className="hm__mark" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  ) : (
-                    <div role="gridcell" className="hm__cell hm__cell--blank" key={w} />
-                  ),
-                )}
-              </div>
-            ))}
-          </div>
+            // Hooks the cut-cell check of tests/e2e/states reads; the grid's own classes carry the style.
+            rowClassName="hm__row"
+            cellClassName="hm__cell"
+            renderCell={(cell, mark) => (
+              <Link
+                ref={(element) => {
+                  if (element) cells.current.set(cell.index, element);
+                  else cells.current.delete(cell.index);
+                }}
+                href={contributionHref(kind, cell.date)}
+                // 371 cells per map: prefetching them would render dozens of dated screens per view.
+                prefetch={false}
+                className="ui-grid__link"
+                tabIndex={cell.index === activeIndex ? 0 : -1}
+                aria-label={describe(cell.date, true)}
+                data-date={cell.date}
+                data-level={levelOf(cell.date)}
+                onFocus={() => setActive(cell.index)}
+                onPointerEnter={() => setHovered(cell.index)}
+              >
+                {mark}
+              </Link>
+            )}
+          />
         </div>
       </div>
       {/* Not live: the focused link already announces the same text. */}
@@ -205,8 +200,8 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
       </p>
       <ul className="hm__legend" aria-label={t("legendLabel")}>
         {CONTRIBUTION_LEVELS.map((level) => (
-          <li key={level} className="hm__legend-item" data-level={level}>
-            <span className="hm__mark" aria-hidden="true" />
+          <li key={level} className="hm__legend-item">
+            <span className="ui-grid__mark" aria-hidden="true" data-level={level} />
             {t(`${kind}.legend.level${level}`)}
           </li>
         ))}

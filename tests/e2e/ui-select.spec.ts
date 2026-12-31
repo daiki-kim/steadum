@@ -123,7 +123,7 @@ for (const viewport of [
         await signIn(context);
         await useLocale(page, locale);
         await page.goto("/today");
-        const mark = page.locator(".hm__mark").first();
+        const mark = page.locator(".ui-grid__mark").first();
         await expect(mark).toBeVisible();
         expect(await mark.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("0px");
       });

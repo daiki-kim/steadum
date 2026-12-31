@@ -661,17 +661,20 @@ describe("style contract", () => {
       ["default", "var(--color-workout)"],
       ["meals", "var(--color-meal)"],
     ]);
+    // The shared grid (MOTION-2) shades its squares in --ui-grid-tone, which each map sets to its own tone.
+    expect(heatmap.match(/\.hm\s*\{([^}]*)\}/)![1]).toMatch(/--ui-grid-tone:\s*var\(--hm-tone\);/);
     expect(resolve("--color-workout")).toBe(resolve("--color-primary"));
     expect(resolve("--color-meal")).toBe(resolve("--color-secondary"));
-    const levels = [...heatmap.matchAll(/\[data-level="(\d)"\] > \.hm__mark \{([^}]*)\}/g)];
+    const levels = [...componentsCss.matchAll(/\.ui-grid__mark\[data-level="(\d)"\] \{([^}]*)\}/g)];
     expect(levels.map(([, level]) => level)).toEqual(["1", "2", "3", "4"]);
     // Shade only: no level sets its own size (UX-7).
     for (const [, level, body] of levels) expect(body, `level ${level}`).not.toMatch(/\b(width|height)\s*:/);
+    const TONE = "var(--ui-grid-tone, var(--color-accent))";
     for (const tone of ["--color-workout", "--color-meal"]) {
       const colors = levels.map(([, level, body]) => {
-        const background = body!.match(/background:\s*([^;]+);/)![1]!;
-        const share = background.match(/color-mix\(in srgb, var\(--hm-tone\) (\d+)%, var\((--color-[a-z-]+)\)\)/);
-        if (!share) expect(background, `level ${level}`).toBe("var(--hm-tone)");
+        const background = body!.match(/--ui-grid-fill:\s*([^;]+);/)![1]!;
+        const share = background.match(/^color-mix\(in srgb, var\(--ui-grid-tone, var\(--color-accent\)\) (\d+)%, var\((--color-[a-z-]+)\)\)$/);
+        if (!share) expect(background, `level ${level}`).toBe(TONE);
         return share ? mix(resolve(tone), resolve(share[2]!), Number(share[1])) : resolve(tone);
       });
       for (const [i, color] of colors.entries()) {
@@ -680,6 +683,50 @@ describe("style contract", () => {
         if (i > 0) expect(contrast(color, colors[i - 1]!), `${tone} level ${i + 1} against level ${i}`).toBeGreaterThanOrEqual(1.4);
       }
     }
+  });
+
+  it("rings today's square in the map's tone at 3:1 or more on the empty square, and keeps the selected square's line (MOTION-2)", () => {
+    const rule = (selector: string) => componentsCss.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+    // A square is drawn in its fill (--ui-grid-fill), the empty one's on the base rule, each level's on its own.
+    const base = rule(".ui-grid__mark");
+    expect(base).toMatch(/background:\s*var\(--ui-grid-fill\);/);
+    const empty = base.match(/--ui-grid-fill:\s*var\((--color-[a-z-]+)\);/)![1]!;
+    expect(empty).toBe("--color-surface-highest");
+    const today = rule(".ui-grid__mark[data-today]");
+    expect(today).toMatch(/color:\s*var\(--ui-grid-tone, var\(--color-accent\)\);/);
+    expect(today).toMatch(/box-shadow:\s*inset 0 0 0 1px currentColor;/);
+    // The ring in either area's accent: green 6.31:1, sky 6.77:1 on the empty square.
+    const ratios = ["--color-workout", "--color-meal"].map((tone) => Number(contrast(resolve(tone), resolve(empty)).toFixed(2)));
+    expect(ratios).toEqual([6.31, 6.77]);
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+    // On a filled square the tone would vanish into the fill (level 3 is the tone itself): the edge keeps the fill
+    // (the square keeps its size) and a page-colour line runs one pixel inside it, 3:1 or more against every filled
+    // level of both areas.
+    const filledToday = rule('.ui-grid__mark[data-today]:not([data-level="0"])');
+    expect(filledToday).toMatch(/color:\s*var\(--ui-grid-fill\);/);
+    expect(filledToday).toMatch(/box-shadow:\s*inset 0 0 0 1px currentColor, inset 0 0 0 2px var\(--color-bg\);/);
+    const filled = [...componentsCss.matchAll(/\.ui-grid__mark\[data-level="(\d)"\] \{\s*--ui-grid-fill:\s*([^;]+);/g)];
+    expect(filled.map(([, level]) => level)).toEqual(["1", "2", "3", "4"]);
+    const rows: string[] = [];
+    for (const [tone, area] of [
+      ["--color-workout", "workouts"],
+      ["--color-meal", "meals"],
+    ] as const) {
+      for (const [, level, background] of filled) {
+        const share = background!.match(/^color-mix\(in srgb, var\(--ui-grid-tone, var\(--color-accent\)\) (\d+)%, var\((--color-[a-z-]+)\)\)$/);
+        const fill = share ? mix(resolve(tone), resolve(share[2]!), Number(share[1])) : resolve(tone);
+        const ratio = contrast(resolve("--color-bg"), fill);
+        rows.push(`${area} ${level}: ${ratio >= 3 ? "ok" : ratio.toFixed(2)}`);
+      }
+    }
+    expect(rows).toEqual(["workouts 1: ok", "workouts 2: ok", "workouts 3: ok", "workouts 4: ok", "meals 1: ok", "meals 2: ok", "meals 3: ok", "meals 4: ok"]);
+    // The hovered (selected) square keeps its muted line, today's included: the same 1px line, no fill lost.
+    expect(rule(".ui-grid__link:hover > .ui-grid__mark")).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--color-text-muted\);/);
+    expect(rule(".ui-grid__link:hover > .ui-grid__mark[data-today]")).toMatch(/^\s*box-shadow:\s*inset 0 0 0 1px var\(--color-text-muted\);\s*$/);
+  });
+
+  it("strokes the Pulse line in the map's tone, the area accent by default (MOTION-2)", () => {
+    expect(componentsCss.match(/(?:^|\})\s*\.ui-pulse path\s*\{([^}]*)\}/)![1]).toMatch(/stroke:\s*var\(--ui-grid-tone, var\(--color-accent\)\);/);
   });
 
   /*
@@ -1218,9 +1265,19 @@ const PILLS_ALLOWED: Allowed = {
 /** AI-14: animations (and keyframes) that run without an action. */
 const ANIMATION = `${VENDOR}animation(?:-name)?`;
 const animations = (list: { file: string; css: string }[]) => ruleDeclarationsIn(list, ANIMATION);
+/** A value matched as written, whole. */
+const exactly = (value: string) => new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 /** AI-14: the loading spinner is the one animation (a status, not decoration). */
 const ANIMATIONS_ALLOWED: Allowed = {
   "src/ui/styles/components.css .ui-loading__spinner": { value: /^ui-spin \d*\.?\d+m?s linear infinite$/, reason: "loading state" },
+  // MOTION-2: the Moments parts, each played only on a moment's trigger (data-play or the cascade modifier, M6).
+  "src/ui/styles/components.css .ui-reveal[data-play] > *": { value: exactly("ui-reveal var(--motion-reveal) var(--ease-emphasized) both"), reason: "Moments E1" },
+  'src/ui/styles/components.css .ui-stepper[data-play] .ui-stepper__segment[data-state="current"] > .ui-stepper__fill': {
+    value: exactly("ui-stepper-fill var(--motion-fill) var(--ease-emphasized) both"),
+    reason: "Moments E1",
+  },
+  "src/ui/styles/components.css .ui-grid--cascade .ui-grid__mark": { value: exactly("ui-grid-cascade var(--motion-base) var(--ease-out) both"), reason: "Moments E2" },
+  "src/ui/styles/components.css .ui-pulse[data-play] path": { value: exactly("ui-pulse-draw var(--motion-draw) var(--ease-emphasized) both"), reason: "Moments E2, E5" },
 };
 const keyframes = (list: { file: string; css: string }[]) =>
   list.flatMap(({ css }) => [...css.matchAll(new RegExp(`@${VENDOR}keyframes\\s+([a-z0-9-]+)`, "gi"))].map((m) => m[1]!));
@@ -1414,7 +1471,7 @@ describe("anti-AI patterns (mechanical rules)", () => {
   it("animates nothing on its own but the loading spinner (AI-14)", () => {
     expect(outside(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
     expect(stale(animations(sheets), ANIMATIONS_ALLOWED)).toEqual([]);
-    expect(keyframes(sheets)).toEqual(["ui-spin"]);
+    expect(keyframes(sheets)).toEqual(["ui-spin", "ui-reveal", "ui-stepper-fill", "ui-grid-cascade", "ui-pulse-draw"]);
     expect(startingStyles(sheets).filter((key) => !STARTING_STYLES_ALLOWED.includes(key))).toEqual([]);
     expect(STARTING_STYLES_ALLOWED.filter((key) => !startingStyles(sheets).includes(key))).toEqual([]);
   });

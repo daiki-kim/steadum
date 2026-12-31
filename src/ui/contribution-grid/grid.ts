@@ -20,9 +20,12 @@ export type HeatmapModel = {
 /** A month label takes about this many week columns; a shorter gap would overlap the next label. */
 export const MONTH_LABEL_MIN_WEEKS = 3;
 
-/** The grid of the 53 weeks ending today (spec 11.1, `last53Weeks`: weeks start on Sunday). */
-export function buildHeatmap(today: string): HeatmapModel {
-  const weeks = last53Weeks(today);
+/**
+ * The grid of the 53 weeks ending today (spec 11.1, `last53Weeks`: weeks start on Sunday), or of its last
+ * `count` weeks (a fit-to-width map); today's column is always the last.
+ */
+export function buildHeatmap(today: string, count = 53): HeatmapModel {
+  const weeks = last53Weeks(today).slice(-Math.min(53, Math.max(1, count)));
   const dates: string[] = [];
   const rows: (HeatmapCell | null)[][] = Array.from({ length: 7 }, () => Array<HeatmapCell | null>(weeks.length).fill(null));
   const months: HeatmapMonth[] = [];
@@ -41,6 +44,22 @@ export function buildHeatmap(today: string): HeatmapModel {
   const first = dates[0]!.slice(0, 7);
   if ((months[0]?.week ?? weeks.length) >= MONTH_LABEL_MIN_WEEKS && months[0]?.month !== first) months.unshift({ week: 0, month: first });
   return { dates, rows, months };
+}
+
+/** A fit-to-width map (MOTION-2, the intro's sample maps): GitHub's 11px cell and 3px gap, 14px a week. */
+export const FIT_PITCH = 14;
+export const FIT_GAP = 3;
+/** The fewest weeks a fit-to-width map shows, however narrow its container. */
+export const FIT_MIN_WEEKS = 4;
+
+/** How many whole weeks fit in `width`: clamp(floor((width + gap) / pitch), 4, 53). */
+export function fitWeeks(width: number, pitch = FIT_PITCH, gap = FIT_GAP): number {
+  return Math.min(53, Math.max(FIT_MIN_WEEKS, Math.floor((width + gap) / pitch)));
+}
+
+/** A grid's width in px and the x of today's column centre (the last column), for a line drawn under it. */
+export function gridGeometry(weeks: number, pitch = FIT_PITCH, gap = FIT_GAP): { width: number; todayCentre: number } {
+  return { width: weeks * pitch - gap, todayCentre: (weeks - 1) * pitch + (pitch - gap) / 2 };
 }
 
 /**
