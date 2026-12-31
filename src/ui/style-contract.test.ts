@@ -2014,10 +2014,69 @@ function designMoments(md: string): string[] {
   return [...section.matchAll(/^\| E\d+ ([^|]+?) \|/gm)].map(([, name]) => name!.trim().toLowerCase().replace(/\s+/g, "-"));
 }
 
-/** A selector that names a Moments part: one of the four classes, or an element or modifier of the first three. */
+/** A compound that is a Moments part: one of the four classes, or an element or modifier of the first three. */
 const MOMENT_PART = /\.(?:ui-(?:reveal|stepper|pulse)(?:(?:__|--)[a-z0-9-]+)?|ui-grid--cascade)(?![\w-])/;
-const namesMomentPart = (selector: string) =>
-  selector !== "" && layers(selector).every((part) => MOMENT_PART.test(part.replace(/:not\([^)]*\)/g, "")));
+/** A selector without :has(), :is(), :where() and :not(): their arguments name other elements, not the one styled. */
+function withoutRelational(selector: string): string {
+  let out = "";
+  for (let i = 0; i < selector.length; ) {
+    const open = /^:(?:has|is|where|not)\(/i.exec(selector.slice(i));
+    if (!open) {
+      out += selector[i];
+      i += 1;
+      continue;
+    }
+    i += open[0].length;
+    for (let depth = 1; i < selector.length && depth > 0; i += 1) {
+      if (selector[i] === "(") depth += 1;
+      else if (selector[i] === ")") depth -= 1;
+    }
+  }
+  return out;
+}
+/** A complex selector's compounds, each with the combinator after it (`" "`, `>`, `+`, `~`; `""` for the last). */
+function compounds(selector: string): Array<{ compound: string; next: string }> {
+  const out: Array<{ compound: string; next: string }> = [];
+  let current = "";
+  let combinator = " ";
+  let bracket = 0;
+  for (const char of withoutRelational(selector).trim()) {
+    if (char === "[") bracket += 1;
+    if (char === "]") bracket -= 1;
+    if (bracket === 0 && /[\s>+~]/.test(char)) {
+      if (current) out.push({ compound: current, next: "" });
+      current = "";
+      if (char !== " " && char.trim() !== "") combinator = char;
+      continue;
+    }
+    if (!current && out.length > 0) {
+      out.at(-1)!.next = combinator;
+      combinator = " ";
+    }
+    current += char;
+  }
+  if (current) out.push({ compound: current, next: "" });
+  return out;
+}
+/**
+ * A complex selector that styles a Moments part: the part is its last compound, or an ancestor of it reached only
+ * through descendant or child combinators (`.ui-reveal .x`), never a sibling (`+`, `~`) or a :has()/:is()/:where()/
+ * :not() argument.
+ */
+function stylesMomentPart(selector: string): boolean {
+  const list = compounds(selector);
+  return list.some(({ compound }, i) => MOMENT_PART.test(compound) && list.slice(i, -1).every(({ next }) => next === " " || next === ">"));
+}
+/** The full selectors a declaration's rule styles, nesting resolved (`&` replaced, or the parent as an ancestor). */
+function composedSelectors(d: RuleDeclaration & { within: string[] }): string[] {
+  let parts = [""];
+  for (const selector of [...d.within, d.selector].filter((s) => s !== "" && !s.startsWith("@"))) {
+    const next = layers(selector);
+    parts = parts.flatMap((parent) => next.map((part) => (parent === "" ? part : part.includes("&") ? part.replace(/&/g, parent) : `${parent} ${part}`)));
+  }
+  return parts.filter(Boolean);
+}
+const inMomentPart = (d: LocatedDeclaration) => d.file.startsWith("src/ui/") && composedSelectors(d).length > 0 && composedSelectors(d).every(stylesMomentPart);
 /** The token definitions themselves (tokens.css :root), which name no token in their values. */
 const isTokenDefinition = (d: LocatedDeclaration) =>
   d.file === "src/ui/styles/tokens.css" && d.selector === ":root" && d.property in EXPRESSIVE_TOKENS && namesExpressive(d.value) === 0;
@@ -2038,7 +2097,7 @@ function expressiveOutsideParts(list: { file: string; css: string }[]): string[]
   const found = expressiveDeclarations(list);
   const outsideParts = found
     // A Moments part uses a token; it never redefines one (its value lives in tokens.css).
-    .filter((d) => d.property in EXPRESSIVE_TOKENS || !(d.file.startsWith("src/ui/") && [...d.within.filter((s) => !s.startsWith("@")), d.selector].some(namesMomentPart)))
+    .filter((d) => d.property in EXPRESSIVE_TOKENS || !inMomentPart(d))
     .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
   const definitions = list.flatMap(({ file, css }) =>
     locatedDeclarationsIn([{ file, css }], "--[a-z0-9-]+").filter(isTokenDefinition),
@@ -2054,31 +2113,47 @@ function expressiveInFeatures(featureCss: { file: string; css: string }[], featu
   ];
 }
 
-/** M7: the only prelude expressive CSS may sit in (optionally narrowed by more media features). */
-const NO_PREFERENCE = /^@media \(prefers-reduced-motion: no-preference\)(?: and \([^()]+\))*$/;
+/** The shared components that draw the Moments (MOTION-2); any other src/ui or src/app component is not one. */
+const MOMENT_SOURCES = /^src\/ui\/(?:reveal|stepper|pulse-line)\.tsx$|^src\/ui\/contribution-grid\//;
+/** An expressive token in an inline style (`style={{ … }}`) of a shared or app component that does not draw a moment. */
+const expressiveInlineStyles = (sources: { file: string; source: string }[]) =>
+  sources
+    .filter(({ file }) => /^src\/(?:ui|app)\//.test(file) && !MOMENT_SOURCES.test(file))
+    .filter(({ source }) => styleProps(source).some((style) => namesExpressive(style) > 0))
+    .map(({ file }) => file);
+
+/** M7: the only prelude expressive CSS may sit in (a media type and more media features may narrow it). */
+const NO_PREFERENCE = /^@media (?:(?:only )?[a-z]+ and )?(?:\([^()]+\) and )*\(prefers-reduced-motion: no-preference\)(?: and \([^()]+\))*$/i;
 const gated = (within: string[]) => within.some((prelude) => NO_PREFERENCE.test(prelude.replace(/\s*:\s*/g, ": ")));
 const KEYFRAMES = new RegExp(`^@${VENDOR}keyframes\\s+([a-z0-9-]+)$`, "i");
+const ANIMATION_KEYWORDS =
+  /^(?:none|infinite|both|forwards|backwards|normal|reverse|alternate|alternate-reverse|running|paused|linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|initial|inherit|unset|revert)$/i;
+/** The keyframes an animation or animation-name value runs. */
+const animationNames = (value: string) =>
+  layers(value).flatMap((layer) => layer.split(/\s+/).filter((word) => /^[a-z_][a-z0-9_-]*$/i.test(word) && !ANIMATION_KEYWORDS.test(word)));
 /**
- * M7: keyframes (the spinner's aside), animations (the spinner's aside) and declarations naming an expressive token
- * that are not inside @media (prefers-reduced-motion: no-preference).
+ * M7: the expressive CSS that is not inside @media (prefers-reduced-motion: no-preference): every declaration naming
+ * an expressive token, every animation of a Moments part (whatever its tokens), and the keyframes those run.
+ * A productive animation is not judged here: AI-14 allows none but the spinner.
  */
 function ungatedMotion(list: { file: string; css: string }[]): string[] {
-  const keyframesOut = cssTree(list)
-    .blocks.filter((b) => KEYFRAMES.exec(b.prelude)?.[1] !== undefined && KEYFRAMES.exec(b.prelude)![1] !== "ui-spin" && !gated(b.within))
-    .map((b) => `${b.file} ${b.prelude}`);
   const animation = new RegExp(`^${VENDOR}animation(?:-[a-z]+)*$`);
-  const declarationsOut = locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*")
-    .filter((d) => {
-      if (isTokenDefinition(d)) return false;
-      const animates = animation.test(d.property) && d.value !== "none" && !allowedHere(d, ANIMATIONS_ALLOWED);
-      return (animates || namesExpressive(`${d.property}:${d.value}`) > 0) && !gated(d.within);
-    })
+  const all = locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*").filter((d) => !isTokenDefinition(d));
+  const expressiveAnimations = all.filter(
+    (d) => animation.test(d.property) && d.value !== "none" && !allowedHere(d, ANIMATIONS_ALLOWED) && (namesExpressive(d.value) > 0 || inMomentPart(d)),
+  );
+  const run = new Set(expressiveAnimations.filter((d) => /^(?:-[a-z]+-)?animation(?:-name)?$/.test(d.property)).flatMap((d) => animationNames(d.value)));
+  const keyframesOut = cssTree(list)
+    .blocks.filter((b) => run.has(KEYFRAMES.exec(b.prelude)?.[1] ?? "") && !gated(b.within))
+    .map((b) => `${b.file} ${b.prelude}`);
+  const declarationsOut = all
+    .filter((d) => (expressiveAnimations.includes(d) || namesExpressive(`${d.property}:${d.value}`) > 0) && !gated(d.within))
     .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
   return [...keyframesOut, ...declarationsOut];
 }
 
 /** The one selector that may draw a stroke (Moments E2, E5): the Pulse line's path. */
-const PULSE_PATH = /^\.ui-pulse(?![\w-])\S*\s*>?\s*path$/;
+const PULSE_PATH = /^\.ui-pulse(?:\[[^\]]*\]|[.:][\w-]+)*(?: | ?> ?)path$/;
 const DASHOFFSET = /stroke-dashoffset/gi;
 const namesDashoffset = (text: string) => (text.match(DASHOFFSET) ?? []).length;
 /**
@@ -2086,18 +2161,16 @@ const namesDashoffset = (text: string) => (text.match(DASHOFFSET) ?? []).length;
  * component source that sets it (`strokeDashoffset`), since a component's stroke is drawn by its sheet.
  */
 function strayDashoffsets(list: { file: string; css: string }[], sources: { file: string; source: string }[]): string[] {
-  const pulsePath = (file: string, selector: string) => file.startsWith("src/ui/") && selector !== "" && layers(selector).every((part) => PULSE_PATH.test(part));
+  const pulsePath = (d: LocatedDeclaration) =>
+    d.file.startsWith("src/ui/") && composedSelectors(d).length > 0 && composedSelectors(d).every((part) => PULSE_PATH.test(part.trim().replace(/\s+/g, " ")));
   const runners = new Map<string, boolean>();
-  for (const d of ruleDeclarationsIn(list, `${VENDOR}animation(?:-name)?`)) {
-    for (const layer of layers(d.value)) {
-      const name = layer.split(/\s+/).find((word) => /^[a-z][a-z0-9-]*$/i.test(word) && !/^(?:none|infinite|both|forwards|backwards|normal|reverse|alternate|running|paused|linear|ease)$/.test(word));
-      if (name) runners.set(name, (runners.get(name) ?? true) && pulsePath(d.file, d.selector));
-    }
+  for (const d of locatedDeclarationsIn(list, `${VENDOR}animation(?:-name)?`)) {
+    for (const name of animationNames(d.value)) runners.set(name, (runners.get(name) ?? true) && pulsePath(d));
   }
   const found = locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*").filter((d) => namesDashoffset(`${d.property}:${d.value}`) > 0);
   const stray = found
     .filter((d) => {
-      if (pulsePath(d.file, d.selector)) return false;
+      if (pulsePath(d)) return false;
       const frames = d.within.map((prelude) => KEYFRAMES.exec(prelude)?.[1]).filter((name): name is string => name !== undefined);
       return !(frames.length > 0 && frames.every((name) => runners.get(name) === true));
     })
@@ -2149,6 +2222,10 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       ".ui-pulse path { animation-duration: var(--motion-draw); }",
       ".ui-grid--cascade .ui-grid__col { animation-delay: calc(var(--col) * var(--motion-spread)); }",
       ".ui-reveal { .x { animation-delay: var(--motion-stagger); } }",
+      ".ui-reveal .x, .ui-reveal > .y { animation-delay: var(--motion-stagger); }",
+      ".ui-stepper { @media (prefers-reduced-motion: no-preference) { animation-duration: var(--motion-fill); } }",
+      ".ui-pulse[data-play] path { animation-duration: var(--motion-draw); }",
+      ".ui-reveal { & > .x { animation-delay: var(--motion-stagger); } }",
     ];
     for (const css of inside) expect(expressiveOutsideParts(shared(css)), css).toEqual([]);
     const planted = [
@@ -2160,6 +2237,16 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       ".ui-revealed { animation-duration: var(--motion-reveal); }",
       ".ui-pulse { --motion-draw: 900ms; }",
       "@keyframes x { to { opacity: var(--motion-stagger); } }",
+      // A rule that only mentions a part styles another element: a :has()/:is()/:where() argument, or a sibling.
+      ".ui-card:has(.ui-reveal) { animation-duration: var(--motion-reveal); }",
+      ".ui-reveal + .ui-card { animation-duration: var(--motion-reveal); }",
+      ".ui-reveal ~ .ui-card { animation-duration: var(--motion-reveal); }",
+      ".ui-reveal~.ui-card { animation-duration: var(--motion-reveal); }",
+      ":is(.ui-reveal) ~ .ui-dialog { animation-duration: var(--motion-reveal); }",
+      ":where(.ui-pulse) .x { animation-duration: var(--motion-draw); }",
+      ".ui-reveal + .x .y { animation-delay: var(--motion-stagger); }",
+      ".ui-reveal { & + .x { animation-delay: var(--motion-stagger); } }",
+      ".ui-reveal { + .x { animation-delay: var(--motion-stagger); } }",
     ];
     for (const css of planted) expect(expressiveOutsideParts(shared(css)), css).toHaveLength(1);
     // The same rule outside src/ui is not a Moments part.
@@ -2189,6 +2276,23 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
     expect(expressiveInFeatures([], [{ file: "src/features/x/x.tsx", source: '<div style={{ width: "var(--motion-base)" }} data-x="--motion-drawn" />' }])).toEqual([]);
   });
 
+  it("names no expressive token in an inline style of a shared or app component that draws no moment", () => {
+    expect(scriptSources.some(({ file }) => file.startsWith("src/app/"))).toBe(true);
+    expect(expressiveInlineStyles(scriptSources)).toEqual([]);
+  });
+
+  it("catches an expressive token in an inline style under src/ui (outside the Moments parts) and src/app", () => {
+    const style = '<div style={{ animationDelay: "var(--motion-stagger)" }} />';
+    expect(expressiveInlineStyles([{ file: "src/ui/card.tsx", source: style }])).toEqual(["src/ui/card.tsx"]);
+    expect(expressiveInlineStyles([{ file: "src/app/(app)/today/page.tsx", source: style }])).toEqual(["src/app/(app)/today/page.tsx"]);
+    expect(expressiveInlineStyles([{ file: "src/ui/dialog.tsx", source: '<div style={{ ["--d" as string]: "var(--ease-emphasized)" }} />' }])).toHaveLength(1);
+    // The Moments parts set their own timing inline; a productive token or a non-style mention is not caught here.
+    for (const file of ["src/ui/reveal.tsx", "src/ui/stepper.tsx", "src/ui/pulse-line.tsx", "src/ui/contribution-grid/contribution-grid.tsx"]) {
+      expect(expressiveInlineStyles([{ file, source: style }]), file).toEqual([]);
+    }
+    expect(expressiveInlineStyles([{ file: "src/ui/card.tsx", source: '<div style={{ width: "var(--motion-base)" }} />' }])).toEqual([]);
+  });
+
   it("caps a productive duration at 240ms and an expressive one at 640ms (M1)", () => {
     expect(slowMotion(withComponents(""))).toEqual([]);
     expect(slowMotion(one(":root { --motion-draw: 641ms; }"))).toHaveLength(1);
@@ -2215,11 +2319,16 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       ".ui-pulse { @media (prefers-reduced-motion: no-preference) { path { animation-name: ui-pulse-draw; } } }",
       "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }",
       "@keyframes ui-spin { to { transform: rotate(360deg); } } .ui-loading__spinner { animation: ui-spin 0.8s linear infinite; }",
+      "@media screen and (prefers-reduced-motion: no-preference) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
+      "@media only screen and (prefers-reduced-motion: no-preference) and (min-width: 1024px) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
+      // A productive animation and its keyframes are not judged here (AI-14 allows none but the spinner).
+      "@keyframes fade { from { opacity: 0; } } .ui-card { animation: fade var(--motion-base) var(--ease-out); }",
     ];
     for (const css of gatedCss) expect(ungatedMotion(shared(css)), css).toEqual([]);
     const planted = [
-      "@keyframes ui-reveal { from { opacity: 0; } }",
-      "@-webkit-keyframes ui-reveal { from { opacity: 0; } }",
+      "@keyframes ui-reveal { from { opacity: 0; } } @media (prefers-reduced-motion: no-preference) { .ui-reveal { animation-name: ui-reveal; } }",
+      "@-webkit-keyframes ui-draw { from { opacity: 0; } } @media (prefers-reduced-motion: no-preference) { .x { animation: ui-draw var(--motion-draw) var(--ease-emphasized); } }",
+      "@media not screen and (prefers-reduced-motion: no-preference) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
       ".ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; }",
       ".ui-reveal { animation-name: ui-reveal; }",
       ".ui-stepper__segment { transition: transform var(--motion-fill) var(--ease-emphasized); }",
@@ -2229,7 +2338,9 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       "@supports (display: grid) { .ui-grid--cascade .ui-grid__col { animation-delay: var(--motion-spread); } }",
     ];
     for (const css of planted) expect(ungatedMotion(shared(css)), css).toHaveLength(1);
-    expect(ungatedMotion(withComponents("@keyframes ui-reveal { from { opacity: 0; } }"))).toHaveLength(1);
+    expect(ungatedMotion(withComponents(".ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; }"))).toHaveLength(1);
+    // A Moments part's animation is expressive even on a productive token.
+    expect(ungatedMotion(shared(".ui-pulse path { animation: ui-pulse-draw var(--motion-base) var(--ease-out); } @keyframes ui-pulse-draw { to { opacity: 1; } }"))).toHaveLength(2);
   });
 
   it("draws a stroke (stroke-dashoffset) only on .ui-pulse path", () => {
@@ -2241,6 +2352,8 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
     const allowed = [
       ".ui-pulse path { stroke-dasharray: 1; stroke-dashoffset: 0; }",
       ".ui-pulse[data-play] > path { stroke-dashoffset: 0; }",
+      ".ui-pulse.is-on>path { stroke-dashoffset: 0; }",
+      ".ui-pulse { path { stroke-dashoffset: 0; } }",
       "@media (prefers-reduced-motion: no-preference) { @keyframes ui-pulse-draw { from { stroke-dashoffset: 1; } } .ui-pulse path { animation: ui-pulse-draw var(--motion-draw) var(--ease-emphasized) both; } }",
     ];
     for (const css of allowed) expect(strayDashoffsets(shared(css), []), css).toEqual([]);
@@ -2249,6 +2362,10 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       ".ui-pulse { stroke-dashoffset: 0; }",
       ".ui-pulse path, .ui-chart path { stroke-dashoffset: 0; }",
       ".ui-pulse-line path { stroke-dashoffset: 0; }",
+      ".ui-pulse~path { stroke-dashoffset: 0; }",
+      ".ui-pulse+path { stroke-dashoffset: 0; }",
+      ".ui-pulse ~ path { stroke-dashoffset: 0; }",
+      ".ui-pulse { & + path { stroke-dashoffset: 0; } }",
       "@keyframes draw { from { stroke-dashoffset: 1; } } .ui-chart path { animation: draw var(--motion-base) var(--ease-out); }",
       "@keyframes draw { from { stroke-dashoffset: 1; } } .ui-pulse path, .ui-chart path { animation-name: draw; }",
       "@keyframes orphan { from { stroke-dashoffset: 1; } }",
