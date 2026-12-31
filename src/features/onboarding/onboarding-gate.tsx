@@ -10,6 +10,7 @@ import { MEALS_HREF } from "@/features/meals";
 import type { FirstRecords, HintArea, IntroOutcome, LogFocus, OnboardingView } from "@/shared/onboarding";
 import type { TimeZoneChoice } from "@/shared/profile";
 
+import { useFollowFirstRecords } from "./first-records-query";
 import { OnboardingFlow, type IntroEnd } from "./onboarding-flow";
 
 /** What the intro's time-zone step needs from the server; given only while the intro is pending. */
@@ -64,6 +65,8 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
   const router = useRouter();
   // A start the last step asked for lasts only for the navigation to Today it began.
   useDropPendingStartAway();
+  // Today's first-records card stays right across the app: the user's own records re-read its pair (ONB-7).
+  useFollowFirstRecords(view);
   const ending = useRef<{ outcome: IntroOutcome; round: string; focus?: LogFocus }>({ outcome: "completed", round: view.round });
   const end = useSaveAction({
     slot: "onboarding.intro",

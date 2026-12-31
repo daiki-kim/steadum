@@ -81,3 +81,10 @@
 .onb-first__actions {
   margin-top: 12px;
 }
+
+/* Pending (a read under way after the user's own record landed elsewhere): the complete state's room is kept,
+   unseen, so the answer fills the card in place and nothing below it moves when it completes. */
+.onb-first__reserve {
+  grid-column: 1 / -1;
+  visibility: hidden;
+}

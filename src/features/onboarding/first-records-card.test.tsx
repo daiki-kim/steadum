@@ -8,6 +8,7 @@ import { catalogs } from "@/i18n/messages";
 import type { FirstRecords, LogFocus } from "@/shared/onboarding";
 
 import { FirstRecordsCard, type FirstRecordsCardProps } from "./first-records-card";
+import { changesFirstRecords } from "./first-records-query";
 
 /**
  * ONB-7: Today's 最初の記録 card. Rows follow the stored focus, their state comes from the
@@ -161,5 +162,61 @@ describe("FirstRecordsCard E5 (first-records-complete)", () => {
     view.rerenderWith({ records: { workouts: false, meals: true } });
     expect(pulse(view.container)!.hasAttribute("data-play")).toBe(false);
     expect(within(card()).getByRole("status").textContent).toBe("最初の記録がそろいました");
+  });
+});
+
+describe("FirstRecordsCard pending (a read under way after the user's own record landed elsewhere)", () => {
+  it("shows the areas but no state, no mark and no count: never a 未記録 that may be wrong", () => {
+    motion(false);
+    renderCard({ focus: "both", records: NONE, settled: false, pending: true });
+    expect(card().getAttribute("aria-busy")).toBe("true");
+    expect(rows().map((row) => row.textContent)).toEqual(["ワークアウト", "食事"]);
+    expect(card().querySelector(".onb-first__count")!.textContent).toBe("");
+    expect(card().textContent).not.toContain("未記録");
+  });
+
+  it("keeps the complete state's room unseen: out of the accessibility tree and the tab order, no live text", () => {
+    motion(false);
+    renderCard({ focus: "workouts", records: NONE, settled: false, pending: true });
+    const reserve = card().querySelector(".onb-first__reserve")!;
+    expect(reserve.getAttribute("aria-hidden")).toBe("true");
+    expect(reserve.hasAttribute("inert")).toBe(true);
+    expect(reserve.querySelector(".onb-first__complete svg.ui-pulse")).not.toBeNull();
+    expect(reserve.querySelector(".onb-first__actions button")).not.toBeNull();
+    expect(within(card()).queryAllByRole("button")).toHaveLength(0);
+    expect(within(card()).getByRole("status").textContent).toBe("");
+  });
+
+  it("the answer fills it in at rest: a completion the read brings plays no moment, and the reserve goes", () => {
+    motion(false);
+    const view = renderCard({ focus: "workouts", records: NONE, settled: false, pending: true });
+    view.rerenderWith({ records: { workouts: true, meals: false }, settled: true, pending: false });
+    expect(rows().map((row) => row.textContent)).toEqual(["✓ワークアウト記録済み"]);
+    expect(within(card()).getByRole("status").textContent).toBe("最初の記録がそろいました");
+    expect(pulse(view.container)!.hasAttribute("data-play")).toBe(false);
+    expect(card().querySelector(".onb-first__reserve")).toBeNull();
+    expect(card().hasAttribute("aria-busy")).toBe(false);
+  });
+});
+
+describe("changesFirstRecords (the changes that re-read the pair app-wide)", () => {
+  it("names every path that makes or removes a first record", () => {
+    for (const path of [
+      "/api/v1/workout-sessions",
+      "/api/v1/workout-sessions/0b1c",
+      "/api/v1/workout-sessions/0b1c/exercises/9f/sets",
+      "/api/v1/workout-sessions/0b1c/exercises/9f/sets/7a",
+      "/api/v1/food-entries",
+      "/api/v1/food-entries/3d",
+      "/api/v1/custom-menus/5e/food-entries",
+    ]) {
+      expect(changesFirstRecords(path), path).toBe(true);
+    }
+  });
+
+  it("leaves out changes that cannot: body records, menus themselves, foods, templates, the profile, hints", () => {
+    for (const path of ["/api/v1/body-records/2026-06-15", "/api/v1/custom-menus/5e", "/api/v1/custom-menus", "/api/v1/foods", "/api/v1/workout-templates/1", "/api/v1/profile", "/api/v1/onboarding/hints", "/api/v1/food-entriesx", "/api/v1/workout-sessionsx"]) {
+      expect(changesFirstRecords(path), path).toBe(false);
+    }
   });
 });

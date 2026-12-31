@@ -164,13 +164,14 @@ export async function seedCardioSession(page: Page, context: BrowserContext, loc
 
 /**
  * The consistency map counts up to the server's today, so its response is fixed to
- * 53 weeks ending on `today` ({@link DAY} unless given) with a steady pattern of records.
+ * 53 weeks ending on `today` ({@link DAY} unless given) with a steady pattern of records; `areas` leaves a map
+ * empty when the screen shot must agree with an account that has no record of that area (ONB-7).
  */
-export async function fixContributions(page: Page, today: string = DAY) {
+export async function fixContributions(page: Page, today: string = DAY, areas: { workouts?: boolean; meals?: boolean } = {}) {
   const weeks = last53Weeks(today);
   const days = weeks.flat().filter((date) => date <= today);
-  const workouts = days.flatMap((date, index) => (index % 3 === 0 ? [{ date, count: 4 + (index % 4) * 3, level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }] : []));
-  const meals = days.flatMap((date, index) => (index % 5 === 4 ? [] : [{ date, count: 1 + (index % 4), level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }]));
+  const workouts = areas.workouts === false ? [] : days.flatMap((date, index) => (index % 3 === 0 ? [{ date, count: 4 + (index % 4) * 3, level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }] : []));
+  const meals = areas.meals === false ? [] : days.flatMap((date, index) => (index % 5 === 4 ? [] : [{ date, count: 1 + (index % 4), level: (1 + (index % 4)) as 1 | 2 | 3 | 4 }]));
   await page.route("**/api/v1/contributions", (route) => route.fulfill({ json: { today, from: weeks[0]![0]!, workouts, meals } }));
 }
 

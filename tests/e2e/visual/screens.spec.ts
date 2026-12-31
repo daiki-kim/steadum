@@ -318,6 +318,9 @@ for (const size of WIDTHS) {
       for (const { name, focus, workout, meal, count } of cards) {
         test(`today first records ${name}`, async ({ page, context }) => {
           await page.emulateMedia({ reducedMotion: "reduce" });
+          // The maps agree with the card: an area with no record has an empty map.
+          await page.unrouteAll({ behavior: "wait" });
+          await fixContributions(page, DAY, { workouts: workout, meals: meal });
           const me = await signUp(context, { locale, introSkipped: true });
           await db()`UPDATE onboarding_states SET focus = ${focus} WHERE owner_id = ${me.userId}`;
           if (workout) await completedSession(me.userId);

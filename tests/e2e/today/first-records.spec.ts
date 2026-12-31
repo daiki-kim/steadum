@@ -66,6 +66,57 @@ async function completedSession(page: Page, ownerId: string) {
   await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${ownerId}, ${entry!.id}, 0, 60, 8)`;
 }
 
+/** A session in progress with one recorded working set (60 kg × 8), to complete on the workout screens. */
+async function activeSession(ownerId: string) {
+  const [exercise] = await sql<{ id: string }[]>`
+    INSERT INTO exercises (owner_id, name, category, equipment, record_mode) VALUES (${ownerId}, 'ONB7 press', 'chest', 'barbell', 'weighted') RETURNING id`;
+  const [session] = await sql<{ id: string }[]>`
+    INSERT INTO workout_sessions (owner_id, name, status, started_at) VALUES (${ownerId}, 'ONB7 now', 'active', now() - interval '20 minutes') RETURNING id`;
+  const [entry] = await sql<{ id: string }[]>`
+    INSERT INTO workout_session_exercises (owner_id, session_id, exercise_id, position, name_snapshot, record_mode_snapshot, side_multiplier_snapshot)
+    VALUES (${ownerId}, ${session!.id}, ${exercise!.id}, 0, 'ONB7 press', 'weighted', 1) RETURNING id`;
+  await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${ownerId}, ${entry!.id}, 0, 60, 8)`;
+  return session!.id;
+}
+
+type Sample = { state: string; busy: boolean; height: number };
+
+/** Records the card's workout row and height on every frame from now on (the document survives client navigation). */
+async function sampleCard(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __samples: Sample[]; __stop?: boolean };
+    w.__samples = [];
+    const tick = () => {
+      const card = document.querySelector('[data-testid="first-records"]');
+      if (card) {
+        w.__samples.push({
+          state: card.querySelector('.onb-first__area[data-kind="workouts"] .onb-first__state')?.textContent ?? "",
+          busy: card.getAttribute("aria-busy") === "true",
+          height: card.getBoundingClientRect().height,
+        });
+      }
+      if (!w.__stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  return async () => {
+    await page.waitForTimeout(300);
+    return page.evaluate(() => {
+      const w = window as unknown as { __samples: Sample[]; __stop?: boolean };
+      w.__stop = true;
+      return w.__samples;
+    });
+  };
+}
+
+/** From Today, opens the session in progress, completes it there and lands on the workout day (client navigation only). */
+async function completeFromToday(page: Page) {
+  await page.locator('#main a[href^="/workouts/sessions/"]').first().click();
+  await expect(page).toHaveURL(/\/workouts\/sessions\/[^/]+$/);
+  await page.getByRole("button", { name: "完了する", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/workouts\/sessions\//);
+}
+
 async function pastDay(page: Page, days: number): Promise<string> {
   const today = await ownerToday(page);
   const date = new Date(`${today}T00:00:00Z`);
@@ -234,6 +285,62 @@ test("ja: a session completed elsewhere shows as done when the user comes back t
   await expect(card(page).locator("svg.ui-pulse")).not.toHaveAttribute("data-play");
 });
 
+test("ja: a session completed on the workout screens is on the card at once when the user comes back (the re-read ran while away)", async ({ page }) => {
+  const me = await signedUp(page, { focus: "workouts" });
+  await activeSession(me.userId);
+  await page.goto("/today");
+  await waitForTodayLoaded(page);
+  await expectRows(page, "ja", [["workouts", false]]);
+  await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
+  // The completion lands while Today is not shown: the app re-reads the pair there and then.
+  const reread = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/onboarding");
+  await completeFromToday(page);
+  await reread;
+  const stop = await sampleCard(page);
+  await page.locator('a[href="/today"]:visible').first().click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expectRows(page, "ja", [["workouts", true]]);
+  const samples = await stop();
+  expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+  // From its first frame the card says 記録済み: no 未記録 first, no pending form, one height.
+  expect(samples.length).toBeGreaterThan(0);
+  expect([...new Set(samples.map(({ state, busy }) => `${state}${busy ? " busy" : ""}`))]).toEqual([COPY.ja.logged]);
+  expect(Math.max(...samples.map(({ height }) => height)) - Math.min(...samples.map(({ height }) => height))).toBeLessThanOrEqual(1);
+  expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
+});
+
+test("ja: back on Today before the re-read answers (held 1s), the card waits in its pending form: never 未記録 for the done area, and its height never changes", async ({ page }) => {
+  const me = await signedUp(page, { focus: "workouts" });
+  await activeSession(me.userId);
+  await page.goto("/today");
+  await waitForTodayLoaded(page);
+  await expectRows(page, "ja", [["workouts", false]]);
+  // Every read of the onboarding view from here on answers 1s late (longer than the way back to Today).
+  await page.route("**/api/v1/onboarding", async (route) => {
+    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await completeFromToday(page);
+  const stop = await sampleCard(page);
+  await page.locator('a[href="/today"]:visible').first().click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(card(page)).toHaveAttribute("aria-busy", "true");
+  await expectRows(page, "ja", [["workouts", true]]);
+  const samples = await stop();
+  // The rule: while the read is under way the row shows no state (pending, aria-busy) and the card keeps the
+  // complete state's room; the answer fills it in place.
+  expect(samples.some(({ busy }) => busy)).toBe(true);
+  expect(samples.filter(({ busy }) => busy).every(({ state }) => state === "")).toBe(true);
+  expect(samples.map(({ state }) => state)).not.toContain(COPY.ja.notLogged);
+  expect(samples.at(-1)!.state).toBe(COPY.ja.logged);
+  const heights = samples.map(({ height }) => height);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+  // The answer is a re-read, not the user's step on this screen: drawn at rest.
+  await expect(status(page)).toHaveText(COPY.ja.complete);
+  expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
+  await expect(card(page).locator("svg.ui-pulse").last()).not.toHaveAttribute("data-play");
+});
+
 test("ja: E5 plays once when the card completes while mounted (one Pulse line drawing, ending by 640ms; the phrase at once in a polite live region)", async ({ page }) => {
   await signedUp(page, { focus: "meals" });
   await menu(page, "ONB7 夕食");
@@ -325,4 +432,24 @@ test("ja: Settings' replay brings the card back; with every area recorded it mou
   await expect(status(page)).toHaveText(COPY.ja.complete);
   await expect(card(page).getByRole("button")).toHaveText([COPY.ja.dismiss]);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test("ja: the replay from Settings, skipped, then Today by the app's own navigation: the card mounts complete and nothing animates", async ({ page }) => {
+  const me = await signedUp(page, { focus: "both" });
+  await sql`UPDATE onboarding_states SET dismissed_hints = ARRAY['today', 'workouts', 'meals', 'progress'] WHERE owner_id = ${me.userId}`;
+  await completedSession(page, me.userId);
+  await meal(page);
+  await page.goto("/settings");
+  await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
+  await page.getByRole("button", { name: "ガイドとヒントをもう一度表示" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("セットも食事も、数秒で記録");
+  await page.getByRole("button", { name: "スキップ", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.locator('a[href="/today"]:visible').first().click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expectRows(page, "ja", [["workouts", true], ["meals", true]]);
+  await expect(status(page)).toHaveText(COPY.ja.complete);
+  expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect(card(page).getByRole("button")).toHaveText([COPY.ja.dismiss]);
 });
