@@ -38,8 +38,9 @@ const ACCOUNT = "someone.private@example.com";
 const credential = () => refusedCredential({ email: ACCOUNT, name: "Someone Private", sub: "123" });
 
 /** Google's script, served after `delay` resolves; its button hands back {@link credential}. */
-async function slowGoogle(page: Page, delay: Promise<void>) {
+async function slowGoogle(page: Page, delay: Promise<void>, requested: () => void = () => {}) {
   await page.route(GIS, async (route) => {
+    requested();
     await delay;
     await route.fulfill({
       contentType: "text/javascript",
@@ -60,11 +61,24 @@ async function slowGoogle(page: Page, delay: Promise<void>) {
 test.describe("Authentication", () => {
   test("loading: Google's button is announced as loading, then signing in is announced while the server answers", async ({ page }) => {
     let release!: () => void;
-    await slowGoogle(page, new Promise<void>((resolve) => (release = resolve)));
-    await page.goto("/login");
+    let requested!: () => void;
+    const started = new Promise<void>((resolve) => (requested = resolve));
+    await slowGoogle(page, new Promise<void>((resolve) => (release = resolve)), requested);
+    // FIX-42: the page's font is held until Google's script has been requested, so the script
+    // always starts before the load event, and the load event then waits on the held script.
+    // The navigation therefore must not wait for "load" (it would time out on a slow machine).
+    let fontHeld = false;
+    await page.route("**/_next/static/media/*.woff2", async (route) => {
+      fontHeld = true;
+      await started;
+      await route.continue();
+    });
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
     const google = page.getByRole("group", { name: "Google でログイン" });
     await expect(google).toHaveAttribute("aria-busy", "true");
     await expect(google).toContainText("Google ログインを読み込み中");
+    // The hold above is in place (the page still preloads its font under that path).
+    expect(fontHeld).toBe(true);
     release();
     await expect(page.getByRole("button", { name: "Fake Google" })).toBeVisible();
     await expect(google).not.toHaveAttribute("aria-busy", "true");
