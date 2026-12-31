@@ -226,3 +226,36 @@ test.describe("database unreachable", () => {
     }
   });
 });
+
+/**
+ * UX-12: the small label that sat above the headline (「本人専用」 / "Owner access") is gone in both locales,
+ * and the headline sits right under the brand row at the card's own rhythm (brand margin 8px + gap 16px),
+ * so no empty gap is left where the label was.
+ */
+test.describe("login headline without the eyebrow (UX-12)", () => {
+  const COPY = {
+    ja: { headline: "日々の記録を、静かな前進へ。", removed: "本人専用", privacy: "記録は本人だけが閲覧できます。" },
+    en: { headline: "Turn daily records into steady progress.", removed: "Owner access", privacy: "Only you can see your records." },
+  } as const;
+  for (const locale of ["ja", "en"] as const) {
+    for (const width of [390, 1280]) {
+      test(`${locale} ${width}px: no label above the headline, which sits 24px under the brand`, async ({ page, baseURL }) => {
+        await fakeGoogle(page);
+        await page.setViewportSize({ width, height: 844 });
+        await page.context().addCookies([{ name: "steadum_locale", value: locale, url: baseURL! }]);
+        await page.goto("/login");
+        const card = page.locator(".login-card");
+        const heading = card.getByRole("heading", { level: 1 });
+        await expect(heading).toHaveText(COPY[locale].headline);
+        await expect(heading).toBeVisible();
+        await expect(card.getByText(COPY[locale].privacy, { exact: true })).toBeVisible();
+        await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
+        await expect(card.getByText(COPY[locale].removed)).toHaveCount(0);
+        expect(await card.textContent()).not.toContain(COPY[locale].removed);
+        const brand = await card.locator(".login-brand").boundingBox();
+        const head = await heading.boundingBox();
+        expect(Math.round(head!.y - (brand!.y + brand!.height))).toBe(24);
+      });
+    }
+  }
+});

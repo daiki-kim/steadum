@@ -34,15 +34,6 @@
   font-size: 1.25rem;
 }
 
-.login-eyebrow {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
 .login-headline {
   margin: 0;
   font-family: var(--font-display-stack);
