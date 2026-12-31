@@ -94,7 +94,7 @@ test("the 継続マップ shades workouts in green and meals in sky blue, and th
   expect(await tone("workouts")).toBe("#5fb88d");
   expect(await tone("meals")).toBe("#7ab3e0");
   // The legend's strongest-but-one square is the tone itself.
-  const legendMark = (kind: string) => page.getByTestId(`heatmap-${kind}`).locator('[data-level="3"] > .hm__mark').first();
+  const legendMark = (kind: string) => page.getByTestId(`heatmap-${kind}`).locator('.ui-grid__mark[data-level="3"]').first();
   expect(await legendMark("workouts").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(GREEN);
   expect(await legendMark("meals").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(BLUE);
   expect(await accentOf(page.getByTestId("nutrition-trend"))).toBe("#7ab3e0");

@@ -2099,3 +2099,217 @@ html:has(.ui-action-bar) {
     justify-items: end;
   }
 }
+
+/*
+ * 継続マップ grid (src/ui/contribution-grid, MOTION-2): the one grid every map draws. A week (a column) is
+ * --ui-grid-pitch wide, the cell and the gap after it; a map sets both on an ancestor (the heatmap sizes them to its
+ * card) or takes GitHub's 11px cell and 3px gap. Every level is the same square, told apart by shade only (UX-7):
+ * 0 is a dark square close to the card, 1 the faintest that still has 3:1 on it, 3 the tone itself and 4 past it
+ * towards the text colour, each a clear step (about 1.4:1) from the next. The tone is the map's area accent
+ * (--ui-grid-tone, the area accent by default). Today's square carries an inset 1px ring in that tone (3:1 or
+ * more on the empty square; src/ui/style-contract.test.ts).
+ */
+.ui-grid-fit {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ui-grid {
+  --ui-grid-cell: calc(var(--ui-grid-pitch, 14px) - var(--ui-grid-gap, 3px));
+  display: grid;
+  grid-template-rows: repeat(7, var(--ui-grid-cell));
+  row-gap: var(--ui-grid-gap, 3px);
+  width: max-content;
+}
+
+.ui-grid__row {
+  display: grid;
+  grid-auto-columns: var(--ui-grid-cell);
+  grid-auto-flow: column;
+  column-gap: var(--ui-grid-gap, 3px);
+}
+
+.ui-grid__cell {
+  display: flex;
+  width: var(--ui-grid-cell);
+  height: var(--ui-grid-cell);
+}
+
+.ui-grid__link {
+  display: flex;
+  flex: 1;
+  text-decoration: none;
+}
+
+/* Just outside the square: the gap leaves room, and a scroller's padding on the edges. */
+.ui-grid__link:focus-visible {
+  outline-offset: 1px;
+}
+
+.ui-grid__link:hover > .ui-grid__mark {
+  box-shadow: inset 0 0 0 1px var(--color-text-muted);
+}
+
+.ui-grid__mark {
+  display: block;
+  flex: none;
+  width: var(--ui-grid-cell, 11px);
+  height: var(--ui-grid-cell, 11px);
+  background: var(--color-surface-highest);
+}
+
+.ui-grid__mark[data-level="1"] {
+  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-surface-high));
+}
+
+.ui-grid__mark[data-level="2"] {
+  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 75%, var(--color-surface-high));
+}
+
+.ui-grid__mark[data-level="3"] {
+  background: var(--ui-grid-tone, var(--color-accent));
+}
+
+.ui-grid__mark[data-level="4"] {
+  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-text));
+}
+
+/* The ring is drawn in the square's own colour (it has no text), so the line takes the map's tone. */
+.ui-grid__mark[data-today] {
+  color: var(--ui-grid-tone, var(--color-accent));
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* DESIGN.md Motion: today's square fades to its new level only after a change since mount (the user's own record). */
+.ui-grid__mark[data-changed] {
+  transition: background-color var(--motion-base) var(--ease-standard);
+}
+
+/*
+ * The Pulse line (src/ui/pulse-line.tsx, DESIGN.md Motion > Moments): the logo mark as a 1px stroke in the area
+ * accent; its peak may run past the box (under a map, today's column is half a cell from the end).
+ */
+.ui-pulse {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.ui-pulse path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+/* Stepper (src/ui/stepper.tsx): done and current segments filled, upcoming in the outline colour; the count says it in text. */
+.ui-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ui-stepper__track {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  max-width: 200px;
+}
+
+.ui-stepper__segment {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-outline);
+}
+
+.ui-stepper__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-primary);
+  transform-origin: left center;
+}
+
+.ui-stepper__segment[data-state="upcoming"] > .ui-stepper__fill {
+  display: none;
+}
+
+.ui-stepper__count {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Moments (DESIGN.md Motion > Moments, MOTION-2): the expressive tier, drawn only by these parts and only when a
+ * part is asked to play (data-play, or the cascade modifier); never under reduced motion (M7).
+ * - Reveal (E1): each child from opacity 0 and 8px below, 40ms apart; the 4th child on share the last delay.
+ * - Stepper (E1): the current segment fills from the inline start.
+ * - Cascade (E2): column c of n waits c × --motion-spread / (n − 1), then fades over --motion-base: done by 640ms.
+ * - Pulse line (E2, E5): drawn once; under a cascading map it starts 4 staggers (160ms) in, so E2 ends by 800ms.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ui-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  .ui-reveal[data-play] > * {
+    animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both;
+  }
+
+  .ui-reveal[data-play] > :nth-child(2) {
+    animation-delay: var(--motion-stagger);
+  }
+
+  .ui-reveal[data-play] > :nth-child(3) {
+    animation-delay: calc(2 * var(--motion-stagger));
+  }
+
+  .ui-reveal[data-play] > :nth-child(n + 4) {
+    animation-delay: calc(3 * var(--motion-stagger));
+  }
+
+  @keyframes ui-stepper-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .ui-stepper[data-play] .ui-stepper__segment[data-state="current"] > .ui-stepper__fill {
+    animation: ui-stepper-fill var(--motion-fill) var(--ease-emphasized) both;
+  }
+
+  @keyframes ui-grid-cascade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ui-grid--cascade .ui-grid__mark {
+    animation: ui-grid-cascade var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(var(--ui-grid-col, 0) * var(--motion-spread) / var(--ui-grid-span, 1));
+  }
+
+  @keyframes ui-pulse-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  .ui-pulse[data-play] path {
+    animation: ui-pulse-draw var(--motion-draw) var(--ease-emphasized) both;
+  }
+
+  .ui-pulse[data-play][data-after="cascade"] path {
+    animation-delay: calc(4 * var(--motion-stagger));
+  }
+}

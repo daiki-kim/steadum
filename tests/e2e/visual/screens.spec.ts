@@ -164,6 +164,8 @@ for (const size of WIDTHS) {
       });
 
       test("today", async ({ page, context }) => {
+        // The maps' baselines are taken under reduced motion (MOTION-2): the final state, the today ring included.
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await seedOwner(page, context, locale);
         await page.goto("/today");
         // The days to the deadline count from the browser's (fixed) today, not the server's.
@@ -249,6 +251,7 @@ for (const size of WIDTHS) {
       });
 
       test("progress", async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await seedOwner(page, context, locale);
         await page.goto("/progress");
         await expect(page.getByTestId("goal-deadline-days")).toHaveText(locale === "en" ? " (90 days left)" : "(あと 90 日)");
@@ -294,6 +297,7 @@ for (const size of WIDTHS) {
       });
 
       test("today hint", async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await signUp(context, { locale, introSkipped: true });
         await page.goto("/today");
         await expect(page.locator("#main").getByRole("note", { name: locale === "en" ? "Tip" : "ヒント" })).toBeVisible();

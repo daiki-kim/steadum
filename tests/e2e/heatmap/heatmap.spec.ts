@@ -263,9 +263,9 @@ test.describe("/progress 継続マップ", () => {
               const style = getComputedStyle(el);
               return { width: box.width, height: box.height, left: box.left, radius: parseFloat(style.borderTopLeftRadius), color: style.backgroundColor };
             });
-          const levels = [0, 1, 2, 3, 4].map((level) => marks(`a[data-level="${level}"] > .hm__mark`));
+          const levels = [0, 1, 2, 3, 4].map((level) => marks(`a[data-level="${level}"] > .ui-grid__mark`));
           const row = [...root.querySelectorAll('[role="row"]:last-child > [role="gridcell"]')].map((el) => el.getBoundingClientRect().left);
-          return { levels, legend: marks(".hm__legend-item > .hm__mark"), pitch: row[row.length - 1]! - row[row.length - 2]! };
+          return { levels, legend: marks(".hm__legend-item > .ui-grid__mark"), pitch: row[row.length - 1]! - row[row.length - 2]! };
         });
         const all = [...measured.levels.flat(), ...measured.legend];
         for (const [level, marks] of measured.levels.entries()) expect(marks.length, `${kind} level ${level} is on the map`).toBeGreaterThan(0);
@@ -289,6 +289,37 @@ test.describe("/progress 継続マップ", () => {
         expect(scroll).toBeLessThanOrEqual(0);
       }
     });
+  }
+
+/**
+   * MOTION-2: today's square is ringed in the map's own accent on both maps (an inset 1px line, 3:1 or more on
+   * the empty square; the contract pins the ratio), and the selected (hovered) square keeps its muted line.
+   */
+  for (const width of [390, 1280]) {
+    for (const locale of ["ja", "en"] as const) {
+      test(`today's square is ringed in each map's accent; the hovered square keeps its line (${width}px ${locale})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const { userId } = await signIn(page.context());
+        if (locale === "en") await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
+        await fixContributions(page);
+        await page.goto("/progress");
+        const RING = { workouts: "rgb(95, 184, 141) 0px 0px 0px 1px inset", meals: "rgb(122, 179, 224) 0px 0px 0px 1px inset" };
+        for (const kind of ["workouts", "meals"] as const) {
+          const marks = map(page, kind).locator(".ui-grid__mark[data-today]");
+          await expect(marks).toHaveCount(1);
+          const link = map(page, kind).locator("a[data-date]:has(> .ui-grid__mark[data-today])");
+          await expect(link).toHaveAttribute("data-date", DAY);
+          await expect(link).toBeInViewport();
+          expect(await marks.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(RING[kind]);
+          // Only today: the day before has no ring.
+          const before = cell(page, kind, "2026-06-14").locator(".ui-grid__mark");
+          expect(await before.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
+          // The hovered square: the muted line, as before the ring.
+          await before.hover();
+          expect(await before.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("rgb(170, 171, 175) 0px 0px 0px 1px inset");
+        }
+      });
+    }
   }
 
   test("loading, then unavailable with a retry that brings the maps back", async ({ page }) => {

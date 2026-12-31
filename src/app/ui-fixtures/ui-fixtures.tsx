@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Chip, ChipCheckbox, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, SegmentedControl, SelectField, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
+import type { ContributionLevel } from "@/shared/contributions";
+import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Chip, ChipCheckbox, ContributionGrid, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, PulseLine, Reveal, SegmentedControl, SelectField, Stepper, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
 
 function ToastButton() {
   const toast = useToast();
@@ -46,6 +47,44 @@ function MotionList() {
           />
         ))}
       </List>
+    </>
+  );
+}
+
+/** A fixed Thursday, never the run date: today's square is the 5th of the last column. */
+const MOMENTS_TODAY = "2026-06-18";
+
+/**
+ * DESIGN.md Motion > Moments (MOTION-2): the Moments parts at rest on the first render; 「瞬間を再生」 mounts them
+ * again asked to play (a moment's trigger), and 「今日を記録」 raises today's square a level (its change since mount).
+ */
+function MomentsFixture() {
+  const [round, setRound] = useState(0);
+  const [todayLevel, setTodayLevel] = useState<ContributionLevel>(0);
+  const play = round > 0;
+  const levelOf = (date: string): ContributionLevel =>
+    date === MOMENTS_TODAY ? todayLevel : ((Number(date.slice(8)) * 7 + Number(date.slice(5, 7))) % 5) as ContributionLevel;
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setRound((count) => count + 1)}>
+        瞬間を再生
+      </Button>
+      <Button variant="secondary" onClick={() => setTodayLevel((level) => Math.min(4, level + 1) as ContributionLevel)}>
+        今日を記録
+      </Button>
+      <div key={round} data-testid="moments">
+        <Reveal play={play} data-testid="moments-reveal">
+          <Stepper step={2} play={play} />
+          <p>見出し</p>
+          <p>本文</p>
+          <p>操作</p>
+          <p>見本</p>
+        </Reveal>
+        <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} play={play} pulse aria-hidden="true" data-testid="moments-grid" />
+        <div data-testid="moments-pulse">
+          <PulseLine play={play} />
+        </div>
+      </div>
     </>
   );
 }
@@ -141,6 +180,9 @@ export function UiFixtures() {
         </Card>
         <Card title="動き" region>
           <MotionList />
+        </Card>
+        <Card title="瞬間" region>
+          <MomentsFixture />
         </Card>
         <AreaNav
           label="エリアのナビ"
