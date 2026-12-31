@@ -436,7 +436,7 @@ describe("contribution map: a cardio entry counts one set per started 10 minutes
 });
 
 describe("export (spec 12.2)", () => {
-  it("includes cardio entries with their duration and distance, under the current export schema version", async () => {
+  it("includes cardio entries with their duration and distance, under export schema version 4", async () => {
     const owner = await createOwner();
     const session = await completed(owner, "2026-11-20T00:00:00Z", [{ exerciseId: RUNNING, sets: [{ durationSeconds: 1800, distanceM: 5000 }] }]);
     const response = await call(exportApi.GET, "/api/v1/account/export", { method: "GET", owner });
@@ -445,7 +445,7 @@ describe("export (spec 12.2)", () => {
       schemaVersion: number;
       workoutSessions: { id: string; exercises: { recordModeSnapshot: string; nameSnapshot: string; sets: Record<string, unknown>[] }[] }[];
     };
-    // The version itself (5 since ONB-3) is pinned in tests/integration/export/export.test.ts.
+    // The title is the name private/docs/spec-coverage.md cites; the version itself (5 since ONB-3) is pinned in tests/integration/export/export.test.ts.
     expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     const exported = data.workoutSessions.find((s) => s.id === session.id)!;
     expect(exported.exercises).toMatchObject([
