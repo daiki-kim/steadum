@@ -10,7 +10,7 @@ import type { FirstRecords, LogFocus } from "@/shared/onboarding";
 import { FirstRecordsCard, type FirstRecordsCardProps } from "./first-records-card";
 
 /**
- * ONB-7: Today's 最初の記録 card (final.md §1 Today). Rows follow the stored focus, their state comes from the
+ * ONB-7: Today's 最初の記録 card. Rows follow the stored focus, their state comes from the
  * server's pair, the text carries the state, and E5 (the Pulse line drawing) plays only when the card becomes
  * complete after its mount read has settled; a card that mounts complete is drawn at rest. The frames are CSS and
  * are measured in a real browser (tests/e2e/today/first-records.spec.ts).

@@ -18,7 +18,7 @@ export const ONBOARDING_PATH = "/api/v1/onboarding";
 
 type Kind = keyof FirstRecords;
 
-/** The rows a focus asks for (final.md §1 Today): one for Workouts or Meals, both (workout first) for Both or unanswered. */
+/** The rows a focus asks for (ONB-7): one for Workouts or Meals, both (workout first) for Both or unanswered. */
 export function firstRecordKinds(focus: LogFocus | null): Kind[] {
   if (focus === "workouts") return ["workouts"];
   if (focus === "meals") return ["meals"];
@@ -38,7 +38,7 @@ export type FirstRecordsCardProps = {
 };
 
 /**
- * Today's 最初の記録 card (spec 4.5, final.md §1 Today): one flat row per area the focus names, each saying
+ * Today's 最初の記録 card (spec 4.5, ONB-7): one flat row per area the focus names, each saying
  * whether a first record exists (the words carry the state; the ✓ and the accent repeat it), and the count.
  * Once every row is done: the Pulse line, the complete phrase in a polite live region (mounted empty before, so
  * it is announced) and 閉じる, the card's only button. The rows are state only: the next actions are Today's

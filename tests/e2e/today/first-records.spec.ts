@@ -8,7 +8,7 @@ import { waitForTodayLoaded } from "../support/layout";
 import { signInAgain, signUp } from "../support/login";
 
 /**
- * Today's 最初の記録 card (spec 4.5; ONB-7, final.md §1 Today) against the production build. It is the today
+ * Today's 最初の記録 card (spec 4.5; ONB-7) against the production build. It is the today
  * hint: shown if and only if "today" is among the undismissed hints, with one row per area the stored focus
  * names, each row's state from the server's EXISTS pair. It follows records made from Today's own dialog and
  * records made elsewhere (read again on mount), plays E5 once when it completes while mounted, and 閉じる is its
@@ -175,6 +175,26 @@ for (const locale of ["ja", "en"] as const) {
       }
     });
   }
+}
+
+for (const width of [320, 344, 360]) {
+  test(`en ${width}px: the complete card fits: the count stays on the title's line, the rows and Dismiss inside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const me = await signedUp(page, { locale: "en", focus: "both" });
+    await completedSession(page, me.userId);
+    await meal(page);
+    await page.goto("/today");
+    await waitForTodayLoaded(page);
+    await expectRows(page, "en", [["workouts", true], ["meals", true]]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const title = (await card(page).getByRole("heading", { level: 2 }).boundingBox())!;
+    const count = (await card(page).locator(".onb-first__count").boundingBox())!;
+    expect(Math.abs(count.y + count.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(2);
+    for (const part of [card(page).getByRole("button", { name: COPY.en.dismissLabel }), ...(await card(page).locator(".onb-first__area > *").all())]) {
+      expect(await part.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await part.evaluate((element) => element.getClientRects().length)).toBe(1);
+    }
+  });
 }
 
 test("ja: a menu added from Today's dialog turns the meal row done without a reload", async ({ page }) => {
