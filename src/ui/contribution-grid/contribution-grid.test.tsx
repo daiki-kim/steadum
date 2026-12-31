@@ -183,6 +183,24 @@ describe("ContributionGrid in fit-to-width mode", () => {
     expect(svg.hasAttribute("data-play")).toBe(false);
   });
 
+  it.each([
+    // Sunday: today alone in the last column, at the top; Saturday: the last column full, today at the bottom.
+    ["2026-12-27", 0],
+    ["2027-01-02", 6],
+  ])("today %s (row %i) is the last column, and the line's peak sits over that column's centre", (today, row) => {
+    motion(false);
+    sized(326);
+    const { container } = render(<ContributionGrid today={today} weeks="fit" levelOf={() => 0} pulse />);
+    const rows = container.querySelectorAll(".ui-grid__row");
+    for (const each of rows) expect(each.children).toHaveLength(23);
+    expect(rows[row]!.children[22]!.querySelector(".ui-grid__mark")!.getAttribute("data-date")).toBe(today);
+    expect(rows[row]!.children[22]!.querySelector(".ui-grid__mark")!.hasAttribute("data-today")).toBe(true);
+    // Days after today in its week are blank: none on Saturday, six on Sunday.
+    expect([...rows].filter((each) => each.children[22]!.classList.contains("ui-grid__cell--blank"))).toHaveLength(6 - row);
+    const peak = 22 * 14 + 5.5;
+    expect(container.querySelector("svg.ui-pulse path")!.getAttribute("d")).toBe(`M0 13 H${peak - 8} L${peak} 2 L${peak + 8} 13 H${peak + 8}`);
+  });
+
   it("with play, cascades and draws the line after it", () => {
     motion(false);
     sized(326);

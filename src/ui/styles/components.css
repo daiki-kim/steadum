@@ -2158,33 +2158,35 @@ html:has(.ui-action-bar) {
 }
 
 .ui-grid__mark {
+  --ui-grid-fill: var(--color-surface-highest);
   display: block;
   flex: none;
   width: var(--ui-grid-cell, 11px);
   height: var(--ui-grid-cell, 11px);
-  background: var(--color-surface-highest);
+  background: var(--ui-grid-fill);
 }
 
 .ui-grid__mark[data-level="1"] {
-  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-surface-high));
+  --ui-grid-fill: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-surface-high));
 }
 
 .ui-grid__mark[data-level="2"] {
-  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 75%, var(--color-surface-high));
+  --ui-grid-fill: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 75%, var(--color-surface-high));
 }
 
 .ui-grid__mark[data-level="3"] {
-  background: var(--ui-grid-tone, var(--color-accent));
+  --ui-grid-fill: var(--ui-grid-tone, var(--color-accent));
 }
 
 .ui-grid__mark[data-level="4"] {
-  background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-text));
+  --ui-grid-fill: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-text));
 }
 
 /*
- * The ring is drawn in the square's own colour (it has no text): the map's tone on an empty square, and the page
- * background on a filled one, where the tone would vanish into the fill (3:1 or more on every level, both areas).
- * Hovered, today's square keeps its ring and the line thickens: the hover cue without losing the today mark.
+ * Today's ring, drawn in the square's own colour (it has no text). On an empty square: the map's tone at its edge.
+ * On a filled one the tone would vanish into the fill, so the edge keeps the fill and a page-colour line runs one
+ * pixel inside it (3:1 or more on every level, both areas): the square keeps its size and reads as hollow.
+ * Hovered, today's square takes the same muted line as every other square; its mark returns when the pointer leaves.
  */
 .ui-grid__mark[data-today] {
   color: var(--ui-grid-tone, var(--color-accent));
@@ -2192,11 +2194,12 @@ html:has(.ui-action-bar) {
 }
 
 .ui-grid__mark[data-today]:not([data-level="0"]) {
-  color: var(--color-bg);
+  color: var(--ui-grid-fill);
+  box-shadow: inset 0 0 0 1px currentColor, inset 0 0 0 2px var(--color-bg);
 }
 
 .ui-grid__link:hover > .ui-grid__mark[data-today] {
-  box-shadow: inset 0 0 0 2px currentColor;
+  box-shadow: inset 0 0 0 1px var(--color-text-muted);
 }
 
 /* DESIGN.md Motion: today's square fades to its new level only after a change since mount (the user's own record). */

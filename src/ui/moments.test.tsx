@@ -111,6 +111,16 @@ describe("Stepper", () => {
     expect(container.querySelector("[style]")).toBeNull();
   });
 
+  it.each([
+    [0, 1, ["current", "upcoming", "upcoming", "upcoming", "upcoming"]],
+    [6, 5, ["done", "done", "done", "done", "current"]],
+  ])("draws step %i at the nearest end (%i / 5)", (step, shown, states) => {
+    motion(false);
+    const { container } = render(<Stepper step={step} />);
+    expect(screen.getByText(`${shown} / 5`)).toBeVisible();
+    expect([...container.querySelectorAll(".ui-stepper__segment")].map((segment) => segment.getAttribute("data-state"))).toEqual(states);
+  });
+
   it("fills the current segment only when asked, and not under reduced motion", () => {
     motion(false);
     const played = render(<Stepper step={5} play />);

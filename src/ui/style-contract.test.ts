@@ -672,7 +672,7 @@ describe("style contract", () => {
     const TONE = "var(--ui-grid-tone, var(--color-accent))";
     for (const tone of ["--color-workout", "--color-meal"]) {
       const colors = levels.map(([, level, body]) => {
-        const background = body!.match(/background:\s*([^;]+);/)![1]!;
+        const background = body!.match(/--ui-grid-fill:\s*([^;]+);/)![1]!;
         const share = background.match(/^color-mix\(in srgb, var\(--ui-grid-tone, var\(--color-accent\)\) (\d+)%, var\((--color-[a-z-]+)\)\)$/);
         if (!share) expect(background, `level ${level}`).toBe(TONE);
         return share ? mix(resolve(tone), resolve(share[2]!), Number(share[1])) : resolve(tone);
@@ -687,7 +687,10 @@ describe("style contract", () => {
 
   it("rings today's square in the map's tone at 3:1 or more on the empty square, and keeps the selected square's line (MOTION-2)", () => {
     const rule = (selector: string) => componentsCss.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
-    const empty = rule(".ui-grid__mark").match(/background:\s*var\((--color-[a-z-]+)\);/)![1]!;
+    // A square is drawn in its fill (--ui-grid-fill), the empty one's on the base rule, each level's on its own.
+    const base = rule(".ui-grid__mark");
+    expect(base).toMatch(/background:\s*var\(--ui-grid-fill\);/);
+    const empty = base.match(/--ui-grid-fill:\s*var\((--color-[a-z-]+)\);/)![1]!;
     expect(empty).toBe("--color-surface-highest");
     const today = rule(".ui-grid__mark[data-today]");
     expect(today).toMatch(/color:\s*var\(--ui-grid-tone, var\(--color-accent\)\);/);
@@ -696,10 +699,13 @@ describe("style contract", () => {
     const ratios = ["--color-workout", "--color-meal"].map((tone) => Number(contrast(resolve(tone), resolve(empty)).toFixed(2)));
     expect(ratios).toEqual([6.31, 6.77]);
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
-    // On a filled square the tone would vanish into the fill (level 3 is the tone itself): the ring takes the page
-    // background there, 3:1 or more against every filled level of both areas.
-    expect(rule('.ui-grid__mark[data-today]:not([data-level="0"])')).toMatch(/^\s*color:\s*var\(--color-bg\);\s*$/);
-    const filled = [...componentsCss.matchAll(/\.ui-grid__mark\[data-level="(\d)"\] \{\s*background:\s*([^;]+);/g)];
+    // On a filled square the tone would vanish into the fill (level 3 is the tone itself): the edge keeps the fill
+    // (the square keeps its size) and a page-colour line runs one pixel inside it, 3:1 or more against every filled
+    // level of both areas.
+    const filledToday = rule('.ui-grid__mark[data-today]:not([data-level="0"])');
+    expect(filledToday).toMatch(/color:\s*var\(--ui-grid-fill\);/);
+    expect(filledToday).toMatch(/box-shadow:\s*inset 0 0 0 1px currentColor, inset 0 0 0 2px var\(--color-bg\);/);
+    const filled = [...componentsCss.matchAll(/\.ui-grid__mark\[data-level="(\d)"\] \{\s*--ui-grid-fill:\s*([^;]+);/g)];
     expect(filled.map(([, level]) => level)).toEqual(["1", "2", "3", "4"]);
     const rows: string[] = [];
     for (const [tone, area] of [
@@ -714,9 +720,9 @@ describe("style contract", () => {
       }
     }
     expect(rows).toEqual(["workouts 1: ok", "workouts 2: ok", "workouts 3: ok", "workouts 4: ok", "meals 1: ok", "meals 2: ok", "meals 3: ok", "meals 4: ok"]);
-    // The hovered (selected) square keeps its muted line; hovered, today's square keeps its ring, thickened.
+    // The hovered (selected) square keeps its muted line, today's included: the same 1px line, no fill lost.
     expect(rule(".ui-grid__link:hover > .ui-grid__mark")).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--color-text-muted\);/);
-    expect(rule(".ui-grid__link:hover > .ui-grid__mark[data-today]")).toMatch(/^\s*box-shadow:\s*inset 0 0 0 2px currentColor;\s*$/);
+    expect(rule(".ui-grid__link:hover > .ui-grid__mark[data-today]")).toMatch(/^\s*box-shadow:\s*inset 0 0 0 1px var\(--color-text-muted\);\s*$/);
   });
 
   it("strokes the Pulse line in the map's tone, the area accent by default (MOTION-2)", () => {

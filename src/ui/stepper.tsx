@@ -16,8 +16,10 @@ export type StepperProps = {
  * outline colour), decorative, and the visible "n / total" that carries the state in text. The current segment
  * fills from the inline start only when `play` is set and motion is not reduced (M7).
  */
-export function Stepper({ step, total = 5, play = false }: StepperProps) {
+export function Stepper({ step: asked, total = 5, play = false }: StepperProps) {
   const reduce = usePrefersReducedMotion();
+  // A step outside 1..total is drawn at the nearest end: the count never reads "0 / 5" or "6 / 5".
+  const step = Math.min(total, Math.max(1, Math.round(asked)));
   return (
     <div className="ui-stepper" data-play={play && !reduce ? "" : undefined}>
       <span className="ui-stepper__track">

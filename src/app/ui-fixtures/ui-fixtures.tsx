@@ -66,12 +66,14 @@ function MomentsFixture() {
     date === MOMENTS_TODAY ? todayLevel : ((Number(date.slice(8)) * 7 + Number(date.slice(5, 7))) % 5) as ContributionLevel;
   return (
     <>
-      <Button variant="secondary" onClick={() => setRound((count) => count + 1)}>
-        瞬間を再生
-      </Button>
-      <Button variant="secondary" onClick={() => setTodayLevel((level) => Math.min(4, level + 1) as ContributionLevel)}>
-        今日を記録
-      </Button>
+      <div className="ui-page__actions">
+        <Button variant="secondary" onClick={() => setRound((count) => count + 1)}>
+          瞬間を再生
+        </Button>
+        <Button variant="secondary" onClick={() => setTodayLevel((level) => Math.min(4, level + 1) as ContributionLevel)}>
+          今日を記録
+        </Button>
+      </div>
       <div key={round} data-testid="moments">
         <Reveal play={play} data-testid="moments-reveal">
           <Stepper step={2} play={play} />

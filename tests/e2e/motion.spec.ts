@@ -761,8 +761,14 @@ test.describe("Moments parts (MOTION-2)", () => {
         await page.getByRole("button", { name: "今日を記録" }).click();
         for (const [id, tone] of Object.entries(maps)) {
           await expect(page.getByTestId(id).locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", level);
-          const filled = await read(id);
-          expect(filled.ring, `${id} level ${level}`).toBe(`${BG} 0px 0px 0px 1px inset`);
+          // The edge keeps the level's fill (the square keeps its size); the page-colour line runs one pixel inside.
+          // Polled: the fill fades to its new level (the change since mount), the ring's edge follows it at rest.
+          await expect
+            .poll(async () => {
+              const filled = await read(id);
+              return filled.ring === `${filled.fill} 0px 0px 0px 1px inset, ${BG} 0px 0px 0px 2px inset` ? "edge in the fill, line inside" : filled.ring;
+            }, `${id} level ${level}`)
+            .toBe("edge in the fill, line inside");
           if (level === "3") await expect.poll(async () => (await read(id)).fill, `${id} level 3 is the tone`).toBe(tone);
         }
       }
