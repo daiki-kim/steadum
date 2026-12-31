@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { requestPendingStart, useDropPendingStartAway } from "@/client/pending-start";
 import { useSaveAction } from "@/client/use-save-field";
 import { MEALS_HREF } from "@/features/meals";
-import type { HintArea, IntroOutcome, LogFocus, OnboardingView } from "@/shared/onboarding";
+import type { FirstRecords, HintArea, IntroOutcome, LogFocus, OnboardingView } from "@/shared/onboarding";
 import type { TimeZoneChoice } from "@/shared/profile";
 
 import { OnboardingFlow, type IntroEnd } from "./onboarding-flow";
@@ -15,11 +15,18 @@ import { OnboardingFlow, type IntroEnd } from "./onboarding-flow";
 /** What the intro's time-zone step needs from the server; given only while the intro is pending. */
 export type IntroData = { timeZones: readonly TimeZoneChoice[]; today: string };
 
-type Hints = { hints: readonly HintArea[]; dismiss: (area: HintArea) => void };
+type Hints = {
+  hints: readonly HintArea[];
+  dismiss: (area: HintArea) => void;
+  /** What Today's first-records card reads from the frame's view (ONB-7): the round, the stored answer and the pair. */
+  round: string;
+  focus: LogFocus | null;
+  firstRecords: FirstRecords | null;
+};
 
-const HintsContext = createContext<Hints>({ hints: [], dismiss: () => undefined });
+const HintsContext = createContext<Hints>({ hints: [], dismiss: () => undefined, round: "none", focus: null, firstRecords: null });
 
-/** The areas whose first-visit hint is still to show (`AreaHint`). */
+/** The areas whose first-visit hint is still to show (`AreaHint`), and what Today's card shows. */
 export function useOnboardingHints(): Hints {
   return useContext(HintsContext);
 }
@@ -87,6 +94,9 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
   const hints: Hints = {
     hints: view.hints.filter((area) => !dismissed.areas.includes(area)),
     dismiss: (area) => setDismissed((current) => ({ round: current.round, areas: [...current.areas, area] })),
+    round: view.round,
+    focus: view.focus,
+    firstRecords: view.firstRecords,
   };
 
   return (

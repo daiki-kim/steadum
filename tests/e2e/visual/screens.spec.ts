@@ -1,10 +1,44 @@
 import type { Locator, Page } from "@playwright/test";
+import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
+import { headers } from "../meals/support";
 import { signIn, signUp } from "../support/login";
 import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, fixStrengthProgress, NOW, seedCardioSession, seedOwner, STRENGTH_EXERCISE_ID, type Locale } from "./seed";
+
+let sql: postgres.Sql | undefined;
+function db(): postgres.Sql {
+  const url = process.env.E2E_DATABASE_URL;
+  if (!url) throw new Error("E2E_DATABASE_URL is not set; global-setup did not run");
+  sql ??= postgres(url, { max: 2, onnotice: () => undefined });
+  return sql;
+}
+
+/** Before the fixed day (so Today's own cards and the fixed maps do not show it): a record the card counts. */
+const PAST = "2026-06-10";
+
+/** A completed session with one working set on a past day (the first-records card's workout row). */
+async function completedSession(ownerId: string) {
+  const [exercise] = await db()<{ id: string }[]>`
+    INSERT INTO exercises (owner_id, name, category, equipment, record_mode) VALUES (${ownerId}, 'Bench', 'chest', 'barbell', 'weighted') RETURNING id`;
+  const [session] = await db()<{ id: string }[]>`
+    INSERT INTO workout_sessions (owner_id, name, status, started_at, ended_at)
+    VALUES (${ownerId}, 'Push', 'completed', ${`${PAST}T09:00:00Z`}, ${`${PAST}T10:00:00Z`}) RETURNING id`;
+  const [entry] = await db()<{ id: string }[]>`
+    INSERT INTO workout_session_exercises (owner_id, session_id, exercise_id, position, name_snapshot, record_mode_snapshot, side_multiplier_snapshot)
+    VALUES (${ownerId}, ${session!.id}, ${exercise!.id}, 0, 'Bench', 'weighted', 1) RETURNING id`;
+  await db()`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${ownerId}, ${entry!.id}, 0, 60, 8)`;
+}
+
+/** A food entry on a past day (the first-records card's meal row). */
+async function pastMeal(page: Page) {
+  const foods = (await (await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん")}`)).json()) as { items: { id: string; name: string }[] };
+  const rice = foods.items.find((food) => food.name === "ごはん(精白米)")!;
+  const response = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: rice.id, localDate: PAST, meal: "lunch", quantity: 150 } });
+  expect(response.status()).toBe(201);
+}
 
 /** When the seeded session started (./seed.ts): 18:40 in Tokyo on the fixed day. */
 const SESSION_STARTED = new Date(`${DAY}T18:40:00+09:00`).toISOString();
@@ -275,14 +309,28 @@ for (const size of WIDTHS) {
       // The browser's zone is the owner's default (the intro's own shots are in ./onboarding.spec.ts).
       test.use({ timezoneId: "Asia/Tokyo" });
 
-      test("today hint", async ({ page, context }) => {
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        await signUp(context, { locale, introSkipped: true });
-        await page.goto("/today");
-        await expect(page.locator("#main").getByRole("note", { name: locale === "en" ? "Tip" : "ヒント" })).toBeVisible();
-        await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);
-        await snapshot(page, `today-hint-${size.name}-${locale}.png`);
-      });
+      // Today's 最初の記録 card (ONB-7) at rest: none done (Both), one of one done (Workouts), complete (Both).
+      const cards = [
+        { name: "none", focus: null, workout: false, meal: false, count: "0 / 2" },
+        { name: "workouts-done", focus: "workouts", workout: true, meal: false, count: "1 / 1" },
+        { name: "complete", focus: "both", workout: true, meal: true, count: "2 / 2" },
+      ] as const;
+      for (const { name, focus, workout, meal, count } of cards) {
+        test(`today first records ${name}`, async ({ page, context }) => {
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          const me = await signUp(context, { locale, introSkipped: true });
+          await db()`UPDATE onboarding_states SET focus = ${focus} WHERE owner_id = ${me.userId}`;
+          if (workout) await completedSession(me.userId);
+          if (meal) await pastMeal(page);
+          await page.goto("/today");
+          const card = page.locator("#main").getByRole("region", { name: locale === "en" ? "First records" : "最初の記録" });
+          await expect(card).toBeVisible();
+          await expect(card.locator(".onb-records__count")).toHaveText(count);
+          await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);
+          await expect(page.locator(".td-maps .ui-grid").first()).toBeVisible();
+          await snapshot(page, `today-first-records-${name}-${size.name}-${locale}.png`);
+        });
+      }
       });
 
       test("admin", async ({ page, context }) => {

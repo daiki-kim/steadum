@@ -1,0 +1,83 @@
+/* Today's 最初の記録 card (spec 4.5; ONB-7, final.md §1 Today): the title with the count at its end, one flat 44px
+   row per area with a 1px divider (no raised surface, AI-9), and once complete the Pulse line, the phrase and
+   閉じる. A done row's mark and state take its area's accent (the meal row sits in .ui-area--meal); the words carry
+   the state. It sits in the frame's notice slot under Today's title row. */
+.onb-records {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+}
+
+.onb-records__count {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.onb-records__rows,
+.onb-records__complete,
+.onb-records__actions {
+  grid-column: 1 / -1;
+}
+
+.onb-records__rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onb-records__row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--color-line);
+}
+
+.onb-records__mark,
+.onb-records__state {
+  color: var(--color-text-muted);
+}
+
+.onb-records__label {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.onb-records__state {
+  font-size: 0.875rem;
+  text-align: end;
+}
+
+.onb-records__row[data-done] .onb-records__mark,
+.onb-records__row[data-done] .onb-records__state {
+  color: var(--color-accent);
+}
+
+/* The live region stays mounted and takes no room until the phrase goes in. */
+.onb-records__complete {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.onb-records__complete:empty {
+  margin-top: 0;
+}
+
+.onb-records__complete > p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.onb-records__actions {
+  margin-top: 12px;
+}
