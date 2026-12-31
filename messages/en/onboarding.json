@@ -27,12 +27,18 @@
     },
     "endLabel": "End of getting started"
   },
+  "firstRecords": {
+    "title": "First records",
+    "count": "{done} / {total}",
+    "logged": "Logged",
+    "complete": "Your first records are in.",
+    "dismissLabel": "Dismiss first records"
+  },
   "hint": {
     "label": "Tip",
     "dismiss": "Dismiss",
     "dismissLabel": "Dismiss tip",
     "saveLabel": "Dismissed tip",
-    "today": "Today's records and targets come together here.",
     "workouts": "Start a session from Log, then add your sets.",
     "meals": "Add foods or menus to a meal of the day.",
     "progress": "Switch the period to compare your trends."

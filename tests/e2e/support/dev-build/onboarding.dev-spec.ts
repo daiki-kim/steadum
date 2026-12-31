@@ -33,9 +33,13 @@ test("the intro, its time zone suggestion and a hint each act once under StrictM
   }
   await expect.poll(() => sent.filter((entry) => entry === "PATCH /api/v1/profile")).toHaveLength(1);
   await page.getByRole("button", { name: "あとで記録する", exact: true }).click();
+  // Today's hint is the 最初の記録 card (ONB-7); a note hint is dismissed on the meals screen.
+  await expect(page.locator("#main").getByRole("region", { name: "最初の記録" })).toBeVisible();
+  await expect(page.locator("#main")).toBeFocused();
+  await page.locator('a[href="/meals"]:visible').first().click();
+  await expect(page).toHaveURL(/\/meals$/);
   const hint = page.locator("#main").getByRole("note", { name: "ヒント" });
   await expect(hint).toBeVisible();
-  await expect(page.locator("#main")).toBeFocused();
   // Its answer is awaited, so the reload below reads the stored dismissal (not a send cut off by the reload).
   await Promise.all([page.waitForResponse((response) => response.url().endsWith("/api/v1/onboarding/hints")), page.getByRole("button", { name: "ヒントを閉じる" }).click()]);
   await expect(hint).toHaveCount(0);

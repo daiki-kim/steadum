@@ -3,7 +3,7 @@ import { z } from "zod";
 import { defineRoute, ok, type AuthResolver } from "@/server/http";
 import { HINT_AREAS, INTRO_OUTCOMES, LOG_FOCUSES } from "@/shared/onboarding";
 
-import { dismissHint, endIntro, replayOnboarding } from "./service";
+import { dismissHint, endIntro, readOnboarding, replayOnboarding } from "./service";
 
 /**
  * `/api/v1/onboarding/*` (spec 4.5, 12.1). Every answer is the frame's view
@@ -12,6 +12,8 @@ import { dismissHint, endIntro, replayOnboarding } from "./service";
  * round), so they carry no version: a resend or a second device lands on the
  * same state.
  *
+ * - `GET /` answers the view as it stands (Today's first-records card reads it
+ *   again on mount and after the user's own changes, ONB-7).
  * - `POST /intro { outcome: "completed" | "skipped", round, focus? }` ends the
  *   intro of that round and stores the answer `focus` ("workouts" | "meals" |
  *   "both") when given; without it the stored one is kept. Another round's
@@ -20,6 +22,12 @@ import { dismissHint, endIntro, replayOnboarding } from "./service";
  * - `POST /replay` shows the intro and every hint again.
  */
 export function onboardingRoutes(auth: AuthResolver) {
+  const view = {
+    GET: defineRoute({
+      auth,
+      handler: async ({ user, tx }) => ok(await readOnboarding(tx, user.id)),
+    }),
+  };
   const intro = {
     POST: defineRoute({
       auth,
@@ -43,5 +51,5 @@ export function onboardingRoutes(auth: AuthResolver) {
       handler: async ({ user, tx }) => ok(await replayOnboarding(tx, user.id)),
     }),
   };
-  return { intro, hints, replay };
+  return { view, intro, hints, replay };
 }

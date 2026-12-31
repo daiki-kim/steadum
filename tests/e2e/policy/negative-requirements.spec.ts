@@ -198,6 +198,8 @@ test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗�
 
   test("with a clear weight trend and a goal with a deadline, no screen predicts, recommends or plans (ja and en)", async ({ page, context }) => {
     const { userId } = await signIn(context);
+    // Today is checked with its 最初の記録 card showing (ONB-7): the intro over, the today hint not dismissed.
+    await sql`INSERT INTO onboarding_states (owner_id, intro) VALUES (${userId}, 'completed')`;
     const view = await page.request.get("/api/v1/body-goals");
     const { today } = (await view.json()) as { today: string };
     const day = (offset: number) => {
@@ -219,6 +221,7 @@ test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗�
       for (const path of ["/today", "/progress", "/progress/goals"]) {
         await page.goto(path);
         await expect(page.getByTestId("goal-deadline").first(), `${locale} ${path}`).toBeVisible();
+        if (path === "/today") await expect(page.locator("#main").getByRole("region", { name: locale === "ja" ? "最初の記録" : "First records" })).toBeVisible();
         const goal = page.getByTestId(path === "/progress/goals" ? "goal-active" : "body-goal-panel");
         await expect(goal, `${locale} ${path}`).toContainText("68");
         const text = await mainText(page);
@@ -673,6 +676,12 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
    * Control words the intro shares with other screens (ONB-4: at most 8): Back, Next, Skip, Start, Dismiss, the two
    * reused first-record actions and Change. Anything else the intro or its samples write is its own explanation.
    */
+  /**
+   * State words Today's 最初の記録 card shares with other screens, where they are part of the screen's own state text
+   * (Today's 「記録済み 1 品」, the session's 「記録済みの本番セット」): a word, not an explanation. Each one is
+   * checked below to be written by another namespace of the same locale.
+   */
+  const SHARED_STATES = { ja: ["記録済み"], en: [] as string[] } as const;
   const SHARED_CONTROLS = {
     ja: ["戻る", "次へ", "スキップ", "はじめる", "閉じる", "空のセッションを開始", "食事を記録", "変更"],
     en: ["Back", "Next", "Skip", "Start", "Dismiss", "Start an empty session", "Log a meal", "Change"],
@@ -699,8 +708,8 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     (["ja", "en"] as const).map((locale) => {
       const { flow, firstRecords, hint } = onboarding(locale);
       const own = [...leavesOf(flow), ...leavesOf(firstRecords), ...leavesOf(catalog<Tree>(locale, "onboardingTry"))];
-      const shared: readonly string[] = SHARED_CONTROLS[locale];
-      return [locale, [...new Set([...own.filter((text) => !shared.includes(text)), hint.today!, hint.workouts!, hint.meals!, hint.progress!])].map(helpText)];
+      const shared: readonly string[] = [...SHARED_CONTROLS[locale], ...SHARED_STATES[locale]];
+      return [locale, [...new Set([...own.filter((text) => !shared.includes(text)), hint.workouts!, hint.meals!, hint.progress!])].map(helpText)];
     }),
   ) as Record<"ja" | "en", HelpText[]>;
   const HELP_TEXTS = {
@@ -714,20 +723,30 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     expect(SHARED_CONTROLS.ja.length).toBeLessThanOrEqual(8);
     expect(SHARED_CONTROLS.en).toHaveLength(SHARED_CONTROLS.ja.length);
     for (const locale of ["ja", "en"] as const) {
-      const { flow } = onboarding(locale);
+      const { flow, firstRecords } = onboarding(locale);
       const welcome = flow.welcome as Tree;
       const finish = flow.finish as Tree;
       const sample = catalog<Tree>(locale, "onboardingTry");
       const checked = HELP_TEXTS[locale].map(({ source }) => source);
       expect(checked).toEqual(expect.arrayContaining([welcome.title, welcome.body, welcome.question, welcome.from, finish.later, sample.sampleLine]));
+      // Today's 最初の記録 card (ONB-7): its title and its complete phrase.
+      expect(checked).toEqual(expect.arrayContaining([firstRecords!.title, firstRecords!.complete]));
       for (const word of SHARED_CONTROLS[locale]) expect(checked).not.toContain(word);
+      // A shared state word is one another screen writes too, never an escape for the card's own text.
+      for (const word of SHARED_STATES[locale]) {
+        expect(checked).not.toContain(word);
+        const elsewhere = readdirSync(join(process.cwd(), "messages", locale))
+          .filter((name) => name.endsWith(".json") && !name.startsWith("onboarding"))
+          .flatMap((name) => leavesOf(catalog<Tree>(locale, name.replace(/\.json$/, ""))));
+        expect(elsewhere.some((text) => text.includes(word)), word).toBe(true);
+      }
     }
     // The generic strings left out, by name: a new short string shows up here.
     expect(OWN_TEXTS.ja.filter(({ letters }) => letters < MIN_LETTERS.ja).map(({ source }) => source).sort()).toEqual(
-      ["<strong>今日</strong> {date}", "今日 {date}", "両方", "見本", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+      ["<strong>今日</strong> {date}", "今日 {date}", "両方", "見本", "{meal} · {state}", "{weight} kg × {reps}", "{done} / {total}"].sort(),
     );
     expect(OWN_TEXTS.en.filter(({ letters }) => letters < MIN_LETTERS.en).map(({ source }) => source).sort()).toEqual(
-      ["<strong>Today</strong> {date}", "Today: {date}", "Both", "Sample", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+      ["<strong>Today</strong> {date}", "Today: {date}", "Both", "Sample", "{meal} · {state}", "{weight} kg × {reps}", "{done} / {total}", "Logged"].sort(),
     );
   });
 
@@ -905,10 +924,12 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     await context.addInitScript(recordSeenText);
     for (const locale of ["ja", "en"] as const) {
       const me = await signUp(context, { locale, introSkipped: true });
-      const { hint } = onboarding(locale);
+      const { hint, firstRecords } = onboarding(locale);
       for (const area of AREAS) {
         const found = await standingHelp(page, locale, `/${area}`);
-        expect(found, `${locale} ${area}`).toEqual(expect.arrayContaining([`note: ${hint.label}`, `text: ${hint[area]}`]));
+        // Today's hint is the 最初の記録 card (ONB-7): its own strings are reported.
+        const expected = area === "today" ? [`text: ${firstRecords!.title as string}`] : [`note: ${hint.label}`, `text: ${hint[area]}`];
+        expect(found, `${locale} ${area}`).toEqual(expect.arrayContaining(expected));
       }
       await sql`UPDATE onboarding_states SET dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
     }
