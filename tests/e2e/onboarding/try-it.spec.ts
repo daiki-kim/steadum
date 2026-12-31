@@ -43,7 +43,7 @@ const COPY = {
     sampleLine: "見本です(保存されません)",
     addSet: "セットを追加",
     workoutHead: "ワークアウト",
-    workoutCaption: ["今日 1〜4 セット", "今日 5〜8 セット"],
+    workoutCaption: ["今日 記録なし", "今日 1〜4 セット", "今日 5〜8 セット"],
     addFood: "オートミールを追加",
     addTo: ["昼食に追加", "夕食に追加", "間食に追加"],
     heads: ["朝食 · 未記録", "朝食 · 記録済み 1 品", "昼食 · 記録済み 1 品", "夕食 · 記録済み 1 品", "間食 · 記録済み 1 品"],
@@ -61,7 +61,7 @@ const COPY = {
     sampleLine: "Sample only, nothing is saved.",
     addSet: "Add set",
     workoutHead: "Workouts",
-    workoutCaption: ["Today 1–4 sets", "Today 5–8 sets"],
+    workoutCaption: ["Today No records", "Today 1–4 sets", "Today 5–8 sets"],
     addFood: "Add oatmeal",
     addTo: ["Add to Lunch", "Add to Dinner", "Add to Snack"],
     heads: ["Breakfast · Not logged", "Breakfast · 1 food logged", "Lunch · 1 food logged", "Dinner · 1 food logged", "Snack · 1 food logged"],
@@ -152,23 +152,25 @@ for (const size of WIDTHS) {
         await expect(preview(page).locator(".onb-preview__head .onb-map__title")).toHaveText(copy.workoutHead);
         const add = named(page, copy.addSet);
         await expect(add).toBeVisible();
-        await expect(rows(page)).toHaveCount(1);
-        await expect(todayMark(page)).toHaveAttribute("data-level", "1");
+        // No set yet: today's square is empty, so the first press visibly fills it.
+        await expect(rows(page)).toHaveCount(0);
+        await expect(todayMark(page)).toHaveAttribute("data-level", "0");
         expect(plain(await caption(page).textContent())).toBe(copy.workoutCaption[0]);
         const before = await layout(page);
         if (size.width === 390) await expectClearOfBar(page, add);
 
         const seen: { rows: number; level: string | null; caption: string }[] = [];
-        for (let press = 1; press <= 4; press += 1) {
+        for (let press = 1; press <= 5; press += 1) {
           await add.click();
-          await expect(rows(page)).toHaveCount(press + 1);
+          await expect(rows(page)).toHaveCount(press);
           seen.push({ rows: await rows(page).count(), level: await todayMark(page).getAttribute("data-level"), caption: plain(await caption(page).textContent()) });
         }
         expect(seen).toEqual([
-          { rows: 2, level: "1", caption: copy.workoutCaption[0] },
-          { rows: 3, level: "1", caption: copy.workoutCaption[0] },
-          { rows: 4, level: "1", caption: copy.workoutCaption[0] },
-          { rows: 5, level: "2", caption: copy.workoutCaption[1] },
+          { rows: 1, level: "1", caption: copy.workoutCaption[1] },
+          { rows: 2, level: "1", caption: copy.workoutCaption[1] },
+          { rows: 3, level: "1", caption: copy.workoutCaption[1] },
+          { rows: 4, level: "1", caption: copy.workoutCaption[1] },
+          { rows: 5, level: "2", caption: copy.workoutCaption[2] },
         ]);
         expect((await rows(page).allTextContents()).map(plain)).toEqual([1, 2, 3, 4, 5].map((n) => `${n}60 kg × 8`));
         await expect(caption(page)).toBeVisible();
@@ -203,6 +205,8 @@ for (const size of WIDTHS) {
         expect(await tiles(page)).toEqual(TILES[0]);
         await expect(preview(page).getByRole("note")).toHaveText(copy.note);
         await expect(preview(page).getByRole("note")).toBeVisible();
+        // Japanese wraps between phrases, never inside a word (「完全性」, 「保証しません」).
+        expect(await preview(page).getByRole("note").evaluate((el) => getComputedStyle(el).wordBreak)).toBe("auto-phrase");
         const before = await layout(page);
 
         const add = preview(page).locator(".onb-try__add");
@@ -255,7 +259,7 @@ for (const locale of ["ja", "en"] as const) {
     await open(page, locale, "workout");
     await named(page, copy.addSet).click();
     await named(page, copy.addSet).click();
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(2);
     await named(page, copy.next).click();
     await expect(heading(page)).toHaveText(copy.mealTitle);
     await preview(page).locator(".onb-try__add").click();
@@ -263,8 +267,8 @@ for (const locale of ["ja", "en"] as const) {
     await expect(todayMark(page)).toHaveAttribute("data-level", "2");
     await named(page, copy.back).click();
     await expect(heading(page)).toHaveText(copy.workoutTitle);
-    await expect(rows(page)).toHaveCount(1);
-    await expect(todayMark(page)).toHaveAttribute("data-level", "1");
+    await expect(rows(page)).toHaveCount(0);
+    await expect(todayMark(page)).toHaveAttribute("data-level", "0");
     await expect(named(page, copy.addSet)).not.toHaveAttribute("aria-disabled", "true");
     await named(page, copy.next).click();
     await expect(heading(page)).toHaveText(copy.mealTitle);
@@ -319,7 +323,7 @@ test.describe("narrow phones and the 1024px switch", () => {
           await signUp(context, { locale });
           await open(page, locale, "workout");
           const workoutBefore = await layout(page);
-          for (let press = 0; press < 4; press += 1) await named(page, copy.addSet).click();
+          for (let press = 0; press < 5; press += 1) await named(page, copy.addSet).click();
           await expect(rows(page)).toHaveCount(5);
           const workoutAfter = await layout(page);
           expect(workoutAfter.overflow).toBeLessThanOrEqual(0);
@@ -369,7 +373,7 @@ test("GAP-13: pressing every sample button to its cap sends no request and chang
   page.on("request", (request) => requests.push(`${request.method()} ${new URL(request.url()).pathname} ${request.resourceType()}`));
 
   const workoutAdd = named(page, copy.addSet);
-  for (let press = 0; press < 5; press += 1) await workoutAdd.press("Enter");
+  for (let press = 0; press < 6; press += 1) await workoutAdd.press("Enter");
   await expect(rows(page)).toHaveCount(5);
   await named(page, copy.next).click();
   await expect(heading(page)).toHaveText(copy.mealTitle);
@@ -404,9 +408,13 @@ test.describe("motion", () => {
   test("a press inserts the row (opacity and 4px over --motion-base) and fades today's square to its level; a changed figure fades over --motion-fast showing its final value at once", async ({ page, context }) => {
     await signUp(context);
     await open(page, "ja", "workout");
-    const workout = await pressAndRead(page, named(page, COPY.ja.addSet), ".onb-caption");
-    expect(workout.running).toEqual(["row opacity 180", "row transform 180"]);
-    // Today's square changes level on the fourth press (5 sets): background-color over --motion-base.
+    // The first press fills today's square (level 0 → 1): background-color over --motion-base.
+    const first = await pressAndRead(page, named(page, COPY.ja.addSet), ".onb-caption");
+    expect(first.running).toEqual(["row opacity 180", "row transform 180", "today background-color 180"]);
+    // A press that keeps the level inserts the row only.
+    const same = await pressAndRead(page, named(page, COPY.ja.addSet), ".onb-caption");
+    expect(same.running).toEqual(["row opacity 180", "row transform 180"]);
+    // The fifth press (5 sets) moves the square to level 2.
     for (let press = 0; press < 2; press += 1) await named(page, COPY.ja.addSet).click();
     const level = await pressAndRead(page, named(page, COPY.ja.addSet), ".onb-caption");
     expect(level.running).toEqual(["row opacity 180", "row transform 180", "today background-color 180"]);
@@ -424,7 +432,7 @@ test.describe("motion", () => {
     test("rows, squares and figures change at once: no animation runs after a press", async ({ page, context }) => {
       await signUp(context);
       await open(page, "ja", "workout");
-      for (let press = 0; press < 4; press += 1) {
+      for (let press = 0; press < 5; press += 1) {
         const read = await pressAndRead(page, named(page, COPY.ja.addSet), ".onb-caption");
         expect(read.running).toEqual([]);
       }

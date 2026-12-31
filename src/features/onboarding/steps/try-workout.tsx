@@ -10,13 +10,14 @@ import { Badge, Button, ContributionGrid, ListItem } from "@/ui";
 import "./try.css";
 
 /**
- * The workout sample: one 60 kg × 8 set to start, and at most 5. Five is the first count at level 2 (spec 11.2),
- * so the presses show a level change, and five rows still fit the desktop panel.
+ * The workout sample: no set to start (today's square empty, so the first press visibly fills it), and at most 5.
+ * Five is the first count at level 2 (spec 11.2), so the presses show a second level change, and five rows still fit
+ * the desktop panel.
  */
-export const WORKOUT_SAMPLE = { startSets: 1, maxSets: 5, weight: 60, reps: 8 } as const;
+export const WORKOUT_SAMPLE = { startSets: 0, maxSets: 5, weight: 60, reps: 8 } as const;
 
 /**
- * Step 2 or 3 (spec 4.5): logging a set, with sample data only. Each press appends a copy of the last set (the
+ * Step 2 or 3 (spec 4.5): logging a set, with sample data only. Each press appends a 60 kg × 8 set (the
  * list-insert motion), moves today's square to the level the 継続マップ gives that many sets (spec 11.2, the
  * function the server's contributions use) and says it in the caption, a polite live region. At the cap the
  * button stays focusable with its label, as aria-disabled. The sample is this component's state: it starts over
@@ -38,14 +39,16 @@ export function TryWorkoutStep({ today }: { today: string }) {
         <p className="onb-map__title">{nav("workouts")}</p>
         <Badge tone="outline">{t("sample")}</Badge>
       </div>
-      <ol className="onb-try__rows">
-        {Array.from({ length: sets }, (_, index) => (
-          <ListItem key={index} className="onb-try__row" entered={index >= WORKOUT_SAMPLE.startSets}>
-            <span className="onb-try__index">{index + 1}</span>
-            <span>{t("workout.set", { weight: WORKOUT_SAMPLE.weight, reps: WORKOUT_SAMPLE.reps })}</span>
-          </ListItem>
-        ))}
-      </ol>
+      {sets > 0 ? (
+        <ol className="onb-try__rows">
+          {Array.from({ length: sets }, (_, index) => (
+            <ListItem key={index} className="onb-try__row" entered={index >= WORKOUT_SAMPLE.startSets}>
+              <span className="onb-try__index">{index + 1}</span>
+              <span>{t("workout.set", { weight: WORKOUT_SAMPLE.weight, reps: WORKOUT_SAMPLE.reps })}</span>
+            </ListItem>
+          ))}
+        </ol>
+      ) : null}
       <Button variant="secondary" block className="onb-try__add" aria-disabled={full || undefined} onClick={() => setSets((count) => Math.min(count + 1, WORKOUT_SAMPLE.maxSets))}>
         <span aria-hidden="true">＋</span> {session("sets.addShort")}
       </Button>

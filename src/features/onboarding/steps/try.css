@@ -85,6 +85,8 @@
 
 .onb-try__disclaimer {
   margin: 0;
+  /* Japanese wraps between phrases, never inside a word (as the app's other notes). */
+  word-break: auto-phrase;
   color: var(--color-text-muted);
   font-size: 0.75rem;
 }

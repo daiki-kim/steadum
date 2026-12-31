@@ -54,40 +54,46 @@ const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElem
 const caption = () => screen.getByRole("status");
 
 describe("TryWorkoutStep", () => {
-  it("starts with one 60 kg × 8 set, today's square at level 1 and its caption; nothing marked as added", () => {
+  it("starts with no set: today's square empty (level 0) and the caption 「記録なし」", () => {
     const { container } = renderWithIntl(<TryWorkoutStep today={TODAY} />);
-    expect(rows(container).map((row) => row.textContent)).toEqual(["160 kg × 8"]);
-    expect(rows(container)[0]!.hasAttribute("data-entered")).toBe(false);
+    expect(rows(container)).toHaveLength(0);
     expect(todayMark(container).getAttribute("data-date")).toBe(TODAY);
-    expect(todayMark(container).getAttribute("data-level")).toBe("1");
+    expect(todayMark(container).getAttribute("data-level")).toBe("0");
     expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
-    expect(caption().textContent).toBe("今日 1〜4 セット");
+    expect(caption().textContent).toBe("今日 記録なし");
   });
 
-  it("appends a set per press with the list-insert mark, and moves today's square by the shared rule: 1–4 sets level 1, 5 level 2", () => {
+  it("appends a set per press with the list-insert mark, and moves today's square by the shared rule: the first press to level 1, 5 sets level 2", () => {
     const { container } = renderWithIntl(<TryWorkoutStep today={TODAY} />);
     const add = screen.getByRole("button", { name: "セットを追加" });
-    const levels: string[] = [];
-    for (let press = 1; press <= 4; press += 1) {
+    const seen: { level: string; caption: string }[] = [];
+    for (let press = 1; press <= 5; press += 1) {
       fireEvent.click(add);
-      levels.push(todayMark(container).getAttribute("data-level")!);
+      seen.push({ level: todayMark(container).getAttribute("data-level")!, caption: caption().textContent! });
     }
-    expect(levels).toEqual(["1", "1", "1", "2"]);
+    expect(seen).toEqual([
+      { level: "1", caption: "今日 1〜4 セット" },
+      { level: "1", caption: "今日 1〜4 セット" },
+      { level: "1", caption: "今日 1〜4 セット" },
+      { level: "1", caption: "今日 1〜4 セット" },
+      { level: "2", caption: "今日 5〜8 セット" },
+    ]);
     expect(rows(container).map((row) => row.textContent)).toEqual(["160 kg × 8", "260 kg × 8", "360 kg × 8", "460 kg × 8", "560 kg × 8"]);
-    expect(rows(container).map((row) => row.hasAttribute("data-entered"))).toEqual([false, true, true, true, true]);
+    expect(rows(container).every((row) => row.hasAttribute("data-entered"))).toBe(true);
     expect(todayMark(container).hasAttribute("data-changed")).toBe(true);
     // The level comes from the map's own function, with the set count as its input.
-    expect(vi.mocked(contributionLevel).mock.calls).toEqual(expect.arrayContaining([["workouts", 1], ["workouts", 4], ["workouts", 5]]));
+    expect(vi.mocked(contributionLevel).mock.calls).toEqual(expect.arrayContaining([["workouts", 0], ["workouts", 1], ["workouts", 4], ["workouts", 5]]));
+    expect(contributionLevel("workouts", 0)).toBe(0);
     for (const sets of [1, 2, 3, 4]) expect(contributionLevel("workouts", sets)).toBe(1);
     expect(contributionLevel("workouts", 5)).toBe(2);
-    expect(caption().textContent).toBe("今日 5〜8 セット");
   });
 
   it("at 5 sets keeps the button, focusable and labelled the same, as aria-disabled; a further press adds nothing", () => {
     const { container } = renderWithIntl(<TryWorkoutStep today={TODAY} />);
     const add = screen.getByRole("button", { name: "セットを追加" });
-    expect(add.getAttribute("aria-disabled")).toBeNull();
     for (let press = 1; press <= 4; press += 1) fireEvent.click(add);
+    expect(add.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(add);
     expect(add.getAttribute("aria-disabled")).toBe("true");
     expect(add.hasAttribute("disabled")).toBe(false);
     expect(add.textContent).toBe("＋ セットを追加");
@@ -98,6 +104,7 @@ describe("TryWorkoutStep", () => {
   it("is a sample: the Sample chip, no save state on its rows, and the caption a polite live region from the first render", () => {
     const { container } = renderWithIntl(<TryWorkoutStep today={TODAY} />);
     expect(within(container.querySelector(".onb-preview__head")!).getByText("見本")).toBeTruthy();
+    expect(container.querySelectorAll("[role=status]")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "セットを追加" }));
     expect(container.querySelector(".ui-save-status")).toBeNull();
     expect(container.querySelectorAll("[role=status]")).toHaveLength(1);
@@ -107,17 +114,20 @@ describe("TryWorkoutStep", () => {
   it("starts over when it is shown again", () => {
     const first = renderWithIntl(<TryWorkoutStep today={TODAY} />);
     fireEvent.click(screen.getByRole("button", { name: "セットを追加" }));
-    expect(rows(first.container)).toHaveLength(2);
+    expect(rows(first.container)).toHaveLength(1);
     first.unmount();
     const again = renderWithIntl(<TryWorkoutStep today={TODAY} />);
-    expect(rows(again.container)).toHaveLength(1);
+    expect(rows(again.container)).toHaveLength(0);
+    expect(todayMark(again.container).getAttribute("data-level")).toBe("0");
   });
 
   it("writes the English labels", () => {
     const { container } = renderWithIntl(<TryWorkoutStep today={TODAY} />, { locale: "en" });
     const add = screen.getByRole("button", { name: "Add set" });
+    expect(caption().textContent).toBe("Today No records");
+    fireEvent.click(add);
     expect(caption().textContent).toBe("Today 1–4 sets");
-    for (let press = 1; press <= 4; press += 1) fireEvent.click(add);
+    for (let press = 2; press <= 5; press += 1) fireEvent.click(add);
     expect(caption().textContent).toBe("Today 5–8 sets");
     expect(add.textContent).toBe("＋ Add set");
     expect(within(container.querySelector(".onb-preview__head")!).getByText("Sample")).toBeTruthy();

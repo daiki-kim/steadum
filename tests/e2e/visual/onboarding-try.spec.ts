@@ -60,11 +60,11 @@ for (const size of WIDTHS) {
 
       test("onboarding try-it: the workout sample after one press and at its cap", async ({ page }) => {
         await add(page, copy.addSet).click();
-        await expect(page.locator(".onb-try__rows > li")).toHaveCount(2);
+        await expect(page.locator(".onb-try__rows > li")).toHaveCount(1);
         await expect(todayMark(page)).toHaveAttribute("data-date", DAY);
         await snapshot(page, `onboarding-try-workout-${size.name}-${locale}.png`);
         await page.setViewportSize({ width: size.width, height: size.height });
-        for (let press = 0; press < 3; press += 1) await add(page, copy.addSet).click();
+        for (let press = 0; press < 4; press += 1) await add(page, copy.addSet).click();
         await expect(add(page, copy.addSet)).toHaveAttribute("aria-disabled", "true");
         await expect(todayMark(page)).toHaveAttribute("data-level", "2");
         await snapshot(page, `onboarding-try-workout-cap-${size.name}-${locale}.png`);
