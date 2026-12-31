@@ -66,7 +66,7 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
   // A start the last step asked for lasts only for the navigation to Today it began.
   useDropPendingStartAway();
   // Today's first-records card stays right across the app: the user's own records re-read its pair (ONB-7).
-  useFollowFirstRecords(view);
+  useFollowFirstRecords(view, dismissed.round === view.round && dismissed.areas.includes("today"));
   const ending = useRef<{ outcome: IntroOutcome; round: string; focus?: LogFocus }>({ outcome: "completed", round: view.round });
   const end = useSaveAction({
     slot: "onboarding.intro",

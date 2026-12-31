@@ -17,6 +17,11 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.5rem;
   white-space: nowrap;
+  /* The shared spinner takes the count's place while a read is under way (ONB-7); it keeps the line's height. */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 1.5rem;
 }
 
 .onb-first__areas,

@@ -79,7 +79,7 @@ async function activeSession(ownerId: string) {
   return session!.id;
 }
 
-type Sample = { state: string; busy: boolean; height: number };
+type Sample = { state: string; busy: boolean; spinner: boolean; height: number };
 
 /** Records the card's workout row and height on every frame from now on (the document survives client navigation). */
 async function sampleCard(page: Page) {
@@ -92,6 +92,7 @@ async function sampleCard(page: Page) {
         w.__samples.push({
           state: card.querySelector('.onb-first__area[data-kind="workouts"] .onb-first__state')?.textContent ?? "",
           busy: card.getAttribute("aria-busy") === "true",
+          spinner: card.querySelector(".onb-first__count .ui-loading__spinner") !== null,
           height: card.getBoundingClientRect().height,
         });
       }
@@ -309,37 +310,53 @@ test("ja: a session completed on the workout screens is on the card at once when
   expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
 });
 
-test("ja: back on Today before the re-read answers (held 1s), the card waits in its pending form: never 未記録 for the done area, and its height never changes", async ({ page }) => {
-  const me = await signedUp(page, { focus: "workouts" });
-  await activeSession(me.userId);
-  await page.goto("/today");
-  await waitForTodayLoaded(page);
-  await expectRows(page, "ja", [["workouts", false]]);
-  // Every read of the onboarding view from here on answers 1s late (longer than the way back to Today).
-  await page.route("**/api/v1/onboarding", async (route) => {
-    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1000));
-    await route.continue();
+// The pending form keeps the height the answer can need: the complete state's room only when every other row is
+// already done; otherwise the incomplete height. Both outcomes, for each kind of card a session can change.
+const HELD: { name: string; focus: Focus; withMeal: boolean; rows: [Kind, boolean][] }[] = [
+  { name: "Workouts, completes", focus: "workouts", withMeal: false, rows: [["workouts", true]] },
+  { name: "Both, stays 1 / 2", focus: "both", withMeal: false, rows: [["workouts", true], ["meals", false]] },
+  { name: "Both with a meal, completes", focus: "both", withMeal: true, rows: [["workouts", true], ["meals", true]] },
+  { name: "unanswered, stays 1 / 2", focus: null, withMeal: false, rows: [["workouts", true], ["meals", false]] },
+];
+for (const { name, focus, withMeal, rows } of HELD) {
+  test(`ja: ${name}: back on Today before the re-read answers (held 1s), the card waits with the spinner, never says 未記録 for the done area, and its height never changes`, async ({ page }) => {
+    const me = await signedUp(page, { focus });
+    await activeSession(me.userId);
+    if (withMeal) await meal(page);
+    await page.goto("/today");
+    await waitForTodayLoaded(page);
+    await expectRows(page, "ja", rows.map(([kind]) => [kind, kind === "meals" && withMeal]));
+    // Every read of the onboarding view from here on answers 1s late (longer than the way back to Today).
+    await page.route("**/api/v1/onboarding", async (route) => {
+      if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await completeFromToday(page);
+    const stop = await sampleCard(page);
+    await page.locator('a[href="/today"]:visible').first().click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(card(page)).toHaveAttribute("aria-busy", "true");
+    // The shared muted spinner in the count's place says the card is loading.
+    const spinner = card(page).locator(".onb-first__count .ui-loading__spinner");
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveAttribute("aria-hidden", "true");
+    await expectRows(page, "ja", rows);
+    await expect(spinner).toHaveCount(0);
+    const samples = await stop();
+    expect(samples.some(({ busy }) => busy)).toBe(true);
+    expect(samples.filter(({ busy }) => busy).every(({ state, spinner: shown }) => state === "" && shown)).toBe(true);
+    expect(samples.filter(({ busy }) => !busy).every(({ spinner: shown }) => !shown)).toBe(true);
+    expect(samples.map(({ state }) => state)).not.toContain(COPY.ja.notLogged);
+    expect(samples.at(-1)!.state).toBe(COPY.ja.logged);
+    const heights = samples.map(({ height }) => height);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    const complete = rows.every(([, done]) => done);
+    await expect(status(page)).toHaveText(complete ? COPY.ja.complete : "");
+    // The answer is a re-read, not the user's step on this screen: nothing plays.
+    expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
+    if (complete) await expect(card(page).locator("svg.ui-pulse").last()).not.toHaveAttribute("data-play");
   });
-  await completeFromToday(page);
-  const stop = await sampleCard(page);
-  await page.locator('a[href="/today"]:visible').first().click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(card(page)).toHaveAttribute("aria-busy", "true");
-  await expectRows(page, "ja", [["workouts", true]]);
-  const samples = await stop();
-  // The rule: while the read is under way the row shows no state (pending, aria-busy) and the card keeps the
-  // complete state's room; the answer fills it in place.
-  expect(samples.some(({ busy }) => busy)).toBe(true);
-  expect(samples.filter(({ busy }) => busy).every(({ state }) => state === "")).toBe(true);
-  expect(samples.map(({ state }) => state)).not.toContain(COPY.ja.notLogged);
-  expect(samples.at(-1)!.state).toBe(COPY.ja.logged);
-  const heights = samples.map(({ height }) => height);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
-  // The answer is a re-read, not the user's step on this screen: drawn at rest.
-  await expect(status(page)).toHaveText(COPY.ja.complete);
-  expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
-  await expect(card(page).locator("svg.ui-pulse").last()).not.toHaveAttribute("data-play");
-});
+}
 
 test("ja: E5 plays once when the card completes while mounted (one Pulse line drawing, ending by 640ms; the phrase at once in a polite live region)", async ({ page }) => {
   await signedUp(page, { focus: "meals" });

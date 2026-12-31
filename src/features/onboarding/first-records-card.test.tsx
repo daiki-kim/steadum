@@ -8,6 +8,8 @@ import { catalogs } from "@/i18n/messages";
 import type { FirstRecords, LogFocus } from "@/shared/onboarding";
 
 import { FirstRecordsCard, type FirstRecordsCardProps } from "./first-records-card";
+import type { MutationRequest } from "@/client/mutation-queue";
+
 import { changesFirstRecords } from "./first-records-query";
 
 /**
@@ -172,7 +174,25 @@ describe("FirstRecordsCard pending (a read under way after the user's own record
     expect(card().getAttribute("aria-busy")).toBe("true");
     expect(rows().map((row) => row.textContent)).toEqual(["ワークアウト", "食事"]);
     expect(card().querySelector(".onb-first__count")!.textContent).toBe("");
+    expect(card().querySelector(".onb-first__count .ui-loading__spinner")!.getAttribute("aria-hidden")).toBe("true");
     expect(card().textContent).not.toContain("未記録");
+  });
+
+  it("keeps the complete state's room only when the answer can complete the card (every other row done)", () => {
+    motion(false);
+    const view = renderCard({ focus: "both", records: NONE, settled: false, pending: true });
+    expect(card().querySelector(".onb-first__reserve")).toBeNull();
+    view.rerenderWith({ records: { workouts: false, meals: true } });
+    expect(card().querySelector(".onb-first__reserve")).not.toBeNull();
+    view.rerenderWith({ focus: null, records: NONE });
+    expect(card().querySelector(".onb-first__reserve")).toBeNull();
+  });
+
+  it("shows no spinner once the answer is in", () => {
+    motion(false);
+    renderCard({ focus: "both", records: NONE, settled: true });
+    expect(card().querySelector(".ui-loading__spinner")).toBeNull();
+    expect(card().hasAttribute("aria-busy")).toBe(false);
   });
 
   it("keeps the complete state's room unseen: out of the accessibility tree and the tab order, no live text", () => {
@@ -200,23 +220,32 @@ describe("FirstRecordsCard pending (a read under way after the user's own record
 });
 
 describe("changesFirstRecords (the changes that re-read the pair app-wide)", () => {
-  it("names every path that makes or removes a first record", () => {
-    for (const path of [
-      "/api/v1/workout-sessions",
-      "/api/v1/workout-sessions/0b1c",
-      "/api/v1/workout-sessions/0b1c/exercises/9f/sets",
-      "/api/v1/workout-sessions/0b1c/exercises/9f/sets/7a",
-      "/api/v1/food-entries",
-      "/api/v1/food-entries/3d",
-      "/api/v1/custom-menus/5e/food-entries",
-    ]) {
-      expect(changesFirstRecords(path), path).toBe(true);
-    }
+  const S = "/api/v1/workout-sessions";
+  it("names the changes that can make or remove a first record", () => {
+    const flips: MutationRequest[] = [
+      { method: "POST", path: S, body: {} },
+      { method: "PATCH", path: `${S}/0b1c`, body: { version: 3, status: "completed" } },
+      { method: "DELETE", path: `${S}/0b1c`, body: { version: 4 } },
+      { method: "POST", path: "/api/v1/food-entries", body: {} },
+      { method: "DELETE", path: "/api/v1/food-entries/3d", body: { version: 1 } },
+      { method: "POST", path: "/api/v1/custom-menus/5e/food-entries", body: {} },
+    ];
+    for (const request of flips) expect(changesFirstRecords(request), `${request.method} ${request.path}`).toBe(true);
   });
 
-  it("leaves out changes that cannot: body records, menus themselves, foods, templates, the profile, hints", () => {
-    for (const path of ["/api/v1/body-records/2026-06-15", "/api/v1/custom-menus/5e", "/api/v1/custom-menus", "/api/v1/foods", "/api/v1/workout-templates/1", "/api/v1/profile", "/api/v1/onboarding/hints", "/api/v1/food-entriesx", "/api/v1/workout-sessionsx"]) {
-      expect(changesFirstRecords(path), path).toBe(false);
-    }
+  it("leaves out a session's autosaves, an entry's edit and changes elsewhere", () => {
+    const keeps: MutationRequest[] = [
+      { method: "PATCH", path: `${S}/0b1c`, body: { version: 3, exerciseOrder: ["a"] } },
+      { method: "PATCH", path: `${S}/0b1c`, body: { version: 3, notes: "completed" } },
+      { method: "POST", path: `${S}/0b1c/exercises`, body: {} },
+      { method: "POST", path: `${S}/0b1c/exercises/9f/sets`, body: {} },
+      { method: "PATCH", path: `${S}/0b1c/exercises/9f/sets/7a`, body: {} },
+      { method: "DELETE", path: `${S}/0b1c/exercises/9f/sets/7a`, body: {} },
+      { method: "PATCH", path: "/api/v1/food-entries/3d", body: {} },
+      { method: "POST", path: "/api/v1/custom-menus", body: {} },
+      { method: "PATCH", path: "/api/v1/body-records/2026-06-15", body: {} },
+      { method: "POST", path: "/api/v1/onboarding/hints", body: {} },
+    ];
+    for (const request of keeps) expect(changesFirstRecords(request), `${request.method} ${request.path}`).toBe(false);
   });
 });

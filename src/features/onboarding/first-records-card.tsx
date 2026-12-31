@@ -7,19 +7,12 @@ import { useState } from "react";
 import type { FirstRecords, LogFocus } from "@/shared/onboarding";
 import { Button, Card, PulseLine } from "@/ui";
 
-import { fetchFirstRecords, firstRecordsKey } from "./first-records-query";
+import { fetchFirstRecords, firstRecordKinds, firstRecordsKey } from "./first-records-query";
 import { useOnboardingHints } from "./onboarding-gate";
 
 import "./first-records.css";
 
-type Kind = keyof FirstRecords;
-
-/** The rows a focus asks for (ONB-7): one for Workouts or Meals, both (workout first) for Both or unanswered. */
-export function firstRecordKinds(focus: LogFocus | null): Kind[] {
-  if (focus === "workouts") return ["workouts"];
-  if (focus === "meals") return ["meals"];
-  return ["workouts", "meals"];
-}
+export { firstRecordKinds };
 
 export type FirstRecordsCardProps = {
   focus: LogFocus | null;
@@ -32,8 +25,9 @@ export type FirstRecordsCardProps = {
   settled: boolean;
   /**
    * The records shown may be out of date and a read is under way (a record of the user's own landed while Today
-   * was not shown): the rows show their areas but no state and no count, and the card keeps the complete state's
-   * height, so the answer fills it in place instead of first saying 未記録.
+   * was not shown): the rows show their areas but no state, the count's place shows the shared spinner, and the
+   * card keeps the height the answer can need (the complete state's only when every other row is already done),
+   * so the answer fills it in place instead of first saying 未記録.
    */
   pending?: boolean;
   onDismiss: () => void;
@@ -60,6 +54,9 @@ export function FirstRecordsCard({ focus, records, settled, pending = false, onD
   if (start === null && settled) setStart(complete);
   const play = start === false && complete;
   const shown = !pending && complete;
+  // The answer can complete the card only if every other row is already done: only then is the complete state's
+  // room kept (an answer that leaves a row undone keeps the card's present height).
+  const couldComplete = kinds.length - done <= 1;
   const dismiss = (
     <Button variant="secondary" aria-label={t("firstRecords.dismissLabel")} onClick={onDismiss}>
       {t("hint.dismiss")}
@@ -67,7 +64,9 @@ export function FirstRecordsCard({ focus, records, settled, pending = false, onD
   );
   return (
     <Card title={t("firstRecords.title")} region className="onb-first" data-testid="first-records" aria-busy={pending || undefined} data-pending={pending ? "" : undefined}>
-      <span className="onb-first__count">{pending ? null : t("firstRecords.count", { done, total: kinds.length })}</span>
+      <span className="onb-first__count">
+        {pending ? <span className="ui-loading__spinner" aria-hidden="true" /> : t("firstRecords.count", { done, total: kinds.length })}
+      </span>
       <ul className="onb-first__areas">
         {kinds.map((kind) => (
           <li key={kind} className={kind === "meals" ? "onb-first__area ui-area--meal" : "onb-first__area"} data-kind={kind} data-done={!pending && records[kind] ? "" : undefined}>
@@ -88,7 +87,7 @@ export function FirstRecordsCard({ focus, records, settled, pending = false, onD
         ) : null}
       </div>
       {shown ? <div className="onb-first__actions">{dismiss}</div> : null}
-      {pending ? (
+      {pending && couldComplete ? (
         // The complete state's room, drawn by the same parts but unseen, unread and out of the tab order.
         <div className="onb-first__reserve" aria-hidden="true" inert>
           <div className="onb-first__complete">
