@@ -7,6 +7,8 @@
   },
   "meal": {
     "title": "What you eat adds up for the day",
-    "slot": "{meal} · {state}"
+    "slot": "{meal} · {state}",
+    "addFood": "Add oatmeal",
+    "row": "Oatmeal 40 g"
   }
 }
