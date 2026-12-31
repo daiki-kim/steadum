@@ -21,7 +21,7 @@ const HALF = 8;
 /**
  * The Pulse line (DESIGN.md Motion > Moments): the logo mark as a 1px stroke in the area accent, decorative
  * (aria-hidden). It is drawn at rest unless `play` is set, and under reduced motion always (M7); the drawing is
- * the CSS of .ui-pulse (stroke-dashoffset 1 → 0 over pathLength 1).
+ * the CSS of .ui-pulse (its dash offset from 1 to 0 over pathLength 1).
  */
 export function PulseLine({ width = 120, peak = width / 2, play = false, after }: PulseLineProps) {
   const reduce = usePrefersReducedMotion();
