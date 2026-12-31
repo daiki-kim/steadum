@@ -512,6 +512,12 @@ textarea {
   opacity: 0.5;
 }
 
+/* aria-disabled (ONB-6): a button that keeps its focus and its name but does nothing is drawn as a disabled one; no pointer hovers or presses it. */
+.ui-button[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .ui-button[aria-busy="true"] {
   cursor: progress;
 }
@@ -1046,6 +1052,17 @@ textarea {
   .ui-list-item[data-entered] {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* A changed figure (ChangedFigure, DESIGN.md Motion): drawn anew after the user's own action and faded in; never on load (M6). */
+.ui-figure {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+@starting-style {
+  .ui-figure[data-changed] {
+    opacity: 0;
   }
 }
 

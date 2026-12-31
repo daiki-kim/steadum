@@ -1,4 +1,15 @@
-/* The try-it samples (spec 4.5, steps 2–3): flat rows with 1px dividers inside the preview (AI-9). ONB-6 adds the presses. */
+/* The try-it samples (spec 4.5, steps 2–3): flat rows with 1px dividers inside the preview, flat tiles (AI-9). */
+
+/*
+ * From 1024px a sample's preview takes the right column's full height, the action row's row included (the actions
+ * sit in the left column): five sets or a meal with its tiles then fit the 560px panel, and the action row keeps
+ * its place while the sample is pressed.
+ */
+@media (min-width: 1024px) {
+  .onb-reveal > .onb-preview[data-sample] {
+    grid-row: 1 / 7;
+  }
+}
 .onb-try__rows {
   display: grid;
   margin: 0;
@@ -17,7 +28,65 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A meal row: the food and amount, and its calories at the end. */
+.onb-try__row--meal {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .onb-try__index {
   color: var(--color-text-muted);
   font-size: 0.8125rem;
+}
+
+.onb-try__aside {
+  white-space: nowrap;
+}
+
+/*
+ * The day's totals of the sample, label over figure, with no fill (AI-9): two by two in a phone's preview, one row of
+ * four once the preview is 22rem wide inside (four of the longest label, "Carbohydrate", and their gaps).
+ */
+.onb-preview[data-sample="meal"] {
+  container-type: inline-size;
+}
+
+.onb-try__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+@container (min-width: 22rem) {
+  .onb-try__tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.onb-try__tile {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.onb-try__tile dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.onb-try__tile dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.onb-try__disclaimer {
+  margin: 0;
+  /* Japanese wraps between phrases, never inside a word (as the app's other notes). */
+  word-break: auto-phrase;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
 }

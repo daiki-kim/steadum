@@ -1,6 +1,7 @@
 export { AreaNav, areaSectionOf, type AreaSection } from "./area-nav";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Card, type CardProps } from "./card";
+export { ChangedFigure, type ChangedFigureProps } from "./changed-figure";
 export { Chip, ChipCheckbox, type ChipCheckboxProps, type ChipProps } from "./chip";
 export { DayNav, type DayNavProps } from "./day-nav";
 export { Dialog, type DialogProps } from "./dialog";

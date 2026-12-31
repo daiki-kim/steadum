@@ -318,11 +318,13 @@ for (const locale of ["ja", "en"] as const) {
           await expect(heading(page)).toBeFocused();
         }
         if (step === 1 || step === 2) {
-          // The try-it steps: heading, the sample line, the Sample chip and a static preview with nothing to press.
+          // The try-it steps: heading, the sample line, the Sample chip and a preview whose one control is the sample's
+          // add (ONB-6, tests/e2e/onboarding/try-it.spec.ts).
           await expect(page.locator(".onb-body")).toHaveText(copy.sampleLine);
           await expect(preview(page).getByText(copy.sample, { exact: true })).toBeVisible();
           await expectSampleChip(page, copy.sample);
-          await expect(preview(page).getByRole("button")).toHaveCount(0);
+          await expect(preview(page).getByRole("button")).toHaveCount(1);
+          await expect(preview(page).locator(".onb-try__add")).toBeVisible();
         }
         if (width === 390 && step < 4) await expectInThumbReach(page, b.next);
       }
