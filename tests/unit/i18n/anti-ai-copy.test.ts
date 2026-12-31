@@ -42,7 +42,27 @@ const withBannedWords = (list: Message[]) => list.filter(({ text }) => bannedPat
 const STATE_MARKS = new Set(["!", "✓", "×"]);
 const withExclamation = (list: Message[]) => list.filter(({ text }) => !STATE_MARKS.has(text.trim()) && /[!！]/.test(text)).map(where);
 
+/**
+ * One sentence per display in the first-run intro and its samples (ONB-4, copy guidelines): no 「。」 followed
+ * by more text in Japanese, no sentence end followed by another sentence in English.
+ */
+const isIntro = ({ file, key }: Message) => /^messages\/(ja|en)\/onboardingTry\.json$/.test(file) || (/^messages\/(ja|en)\/onboarding\.json$/.test(file) && key.startsWith("flow."));
+const withTwoSentences = (list: Message[]) => list.filter(({ text }) => /。\s*\S/u.test(text) || /[.?!]\s+\S/.test(text)).map(where);
+
 describe("anti-AI copy rules over messages/**", () => {
+  it("writes one sentence per display in the intro and its samples (ONB-4)", () => {
+    const intro = messages.filter(isIntro);
+    expect(intro.length).toBeGreaterThan(20);
+    expect(withTwoSentences(intro)).toEqual([]);
+  });
+
+  it("catches two sentences in ja and en, and passes one", () => {
+    expect(withTwoSentences(one("記録します。続けられます"))).toHaveLength(1);
+    expect(withTwoSentences(one("Log a set. Then a meal."))).toHaveLength(1);
+    expect(withTwoSentences(one("記録が多い日ほど濃くなります"))).toEqual([]);
+    expect(withTwoSentences(one("Sample only, nothing is saved."))).toEqual([]);
+  });
+
   it("reads both catalogs and every feature file of both locales", () => {
     expect(files).toContain("messages/ja.json");
     expect(files).toContain("messages/en.json");

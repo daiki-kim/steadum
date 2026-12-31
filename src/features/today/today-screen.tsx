@@ -3,9 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { type RefObject, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { QueueSnapshot } from "@/client/mutation-queue";
+import { takePendingStart } from "@/client/pending-start";
 import { useMutationQueue } from "@/client/provider";
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
@@ -272,6 +273,16 @@ export function TodayScreen({ today: serverToday }: { today: string }) {
     lastTemplate.current = templateId;
     run(templateId);
   };
+  // A start the intro's last step asked for (ONB-4): taken on the first render, in memory only, and run here once
+  // the session in progress is known, so the busy state, a failure and the conflict dialog are this screen's
+  // own. With a session already in progress the header's resume link shows and nothing starts.
+  const pendingStart = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (pendingStart.current === null) pendingStart.current = takePendingStart();
+    if (!pendingStart.current || active.isPending) return;
+    pendingStart.current = false;
+    if (!active.data) startWith(null);
+  });
   const busy = start.state === "saving" || start.state === "retrying";
   const grid = useRef<HTMLDivElement>(null);
   const wideGoal = useWideGoal(grid);

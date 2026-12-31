@@ -1,31 +1,29 @@
 {
   "flow": {
     "label": "Getting started",
-    "stepCount": "{step} / {total}",
-    "progress": {
-      "title": "Progress",
-      "body": "Look back on body composition, trends and your consistency map."
-    },
     "skip": "Skip",
     "back": "Back",
     "next": "Next",
     "start": "Start",
-    "finish": "Done",
     "welcome": {
-      "title": "Welcome to Steadum",
-      "body": "Log workouts and meals quickly, and look back on how you kept going."
+      "title": "Log a set or a meal in seconds",
+      "body": "Every day you log stays on your consistency map.",
+      "question": "What will you log most?",
+      "both": "Both",
+      "from": "From <strong>today</strong>, {date}"
     },
-    "profile": {
-      "title": "Profile",
-      "body": "Leave these blank to move on, and fill them in later in Settings."
+    "timeZone": {
+      "title": "Check when your day starts",
+      "body": "Your records change date at midnight in this time zone.",
+      "today": "Today: {date}",
+      "change": "Change",
+      "caption": "<strong>Today</strong> {date}"
     },
-    "today": {
-      "title": "Today",
-      "body": "Check today's records and how your targets are going on one screen."
-    },
-    "record": {
-      "title": "Workouts and meals",
-      "body": "Log your sets and what you eat, quickly and on the spot."
+    "finish": {
+      "title": "Each day you log fills a square",
+      "body": "More logged, darker square.",
+      "group": "Your first record",
+      "later": "Log later"
     },
     "endLabel": "End of getting started"
   },
