@@ -62,7 +62,7 @@ describe("FirstRecordsCard rows", () => {
     it(`focus ${String(focus)}: ${labels.length} row(s), workout first`, () => {
       motion(false);
       renderCard({ focus });
-      expect(rows().map((row) => row.querySelector(".onb-records__label")?.textContent)).toEqual(labels);
+      expect(rows().map((row) => row.querySelector(".onb-first__label")?.textContent)).toEqual(labels);
       expect(within(card()).getByText(`0 / ${labels.length}`)).toBeTruthy();
     });
   }
@@ -76,7 +76,7 @@ describe("FirstRecordsCard rows", () => {
     expect(meal!.textContent).toBe("✓食事記録済み");
     expect(meal!.hasAttribute("data-done")).toBe(true);
     // The mark is decoration: the words carry the state.
-    for (const row of [workout!, meal!]) expect(row.querySelector(".onb-records__mark")!.getAttribute("aria-hidden")).toBe("true");
+    for (const row of [workout!, meal!]) expect(row.querySelector(".onb-first__mark")!.getAttribute("aria-hidden")).toBe("true");
     expect(meal!.classList.contains("ui-area--meal")).toBe(true);
     expect(workout!.classList.contains("ui-area--meal")).toBe(false);
     expect(within(card()).getByText("1 / 2")).toBeTruthy();

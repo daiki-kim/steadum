@@ -58,22 +58,22 @@ export function FirstRecordsCard({ focus, records, settled, onDismiss }: FirstRe
   if (start === null && settled) setStart(complete);
   const play = start === false && complete;
   return (
-    <Card title={t("firstRecords.title")} region className="onb-records" data-testid="first-records">
-      <span className="onb-records__count">
+    <Card title={t("firstRecords.title")} region className="onb-first" data-testid="first-records">
+      <span className="onb-first__count">
         {t("firstRecords.count", { done, total: kinds.length })}
       </span>
-      <ul className="onb-records__rows">
+      <ul className="onb-first__areas">
         {kinds.map((kind) => (
-          <li key={kind} className={kind === "meals" ? "onb-records__row ui-area--meal" : "onb-records__row"} data-kind={kind} data-done={records[kind] ? "" : undefined}>
-            <span className="onb-records__mark" aria-hidden="true">
+          <li key={kind} className={kind === "meals" ? "onb-first__area ui-area--meal" : "onb-first__area"} data-kind={kind} data-done={records[kind] ? "" : undefined}>
+            <span className="onb-first__mark" aria-hidden="true">
               {records[kind] ? "✓" : "–"}
             </span>
-            <span className="onb-records__label">{nav(kind)}</span>
-            <span className="onb-records__state">{records[kind] ? t("firstRecords.logged") : today("notLogged")}</span>
+            <span className="onb-first__label">{kind === "workouts" ? nav("workouts") : nav("meals")}</span>
+            <span className="onb-first__state">{records[kind] ? t("firstRecords.logged") : today("notLogged")}</span>
           </li>
         ))}
       </ul>
-      <div className="onb-records__complete" role="status">
+      <div className="onb-first__complete" role="status">
         {complete ? (
           <>
             <PulseLine play={play} />
@@ -82,7 +82,7 @@ export function FirstRecordsCard({ focus, records, settled, onDismiss }: FirstRe
         ) : null}
       </div>
       {complete ? (
-        <div className="onb-records__actions">
+        <div className="onb-first__actions">
           <Button variant="secondary" aria-label={t("firstRecords.dismissLabel")} onClick={onDismiss}>
             {t("hint.dismiss")}
           </Button>

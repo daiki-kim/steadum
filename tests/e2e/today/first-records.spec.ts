@@ -39,7 +39,7 @@ const COPY = {
 } as const;
 
 const card = (page: Page) => page.locator("#main").getByRole("region", { name: /^(最初の記録|First records)$/ });
-const row = (page: Page, kind: Kind) => card(page).locator(`.onb-records__row[data-kind="${kind}"]`);
+const row = (page: Page, kind: Kind) => card(page).locator(`.onb-first__area[data-kind="${kind}"]`);
 const status = (page: Page) => card(page).getByRole("status");
 
 /** The intro over, with the stored answer; the hints (the today one included) still to show. */
@@ -121,21 +121,21 @@ const accentOf = (page: Page, kind: Kind) =>
 
 async function expectRows(page: Page, locale: Locale, expected: [Kind, boolean][]) {
   const copy = COPY[locale];
-  await expect(card(page).locator(".onb-records__row")).toHaveText(
+  await expect(card(page).locator(".onb-first__area")).toHaveText(
     expected.map(([kind, done]) => `${done ? "✓" : "–"}${copy.labels[kind]}${done ? copy.logged : copy.notLogged}`),
   );
   for (const [kind, done] of expected) {
-    const state = row(page, kind).locator(".onb-records__state");
+    const state = row(page, kind).locator(".onb-first__state");
     await expect(state).toBeVisible();
     const color = await state.evaluate((element) => getComputedStyle(element).color);
-    const mark = await row(page, kind).locator(".onb-records__mark").evaluate((element) => getComputedStyle(element).color);
+    const mark = await row(page, kind).locator(".onb-first__mark").evaluate((element) => getComputedStyle(element).color);
     const accent = await accentOf(page, kind);
     // A done row's ✓ and state take its area's accent; an undone one stays muted.
     if (done) expect([color, mark], `${kind} done`).toEqual([accent, accent]);
     else expect(color, `${kind} not done`).not.toBe(accent);
   }
   const done = expected.filter(([, isDone]) => isDone).length;
-  await expect(card(page).locator(".onb-records__count")).toHaveText(`${done} / ${expected.length}`);
+  await expect(card(page).locator(".onb-first__count")).toHaveText(`${done} / ${expected.length}`);
 }
 
 for (const locale of ["ja", "en"] as const) {
@@ -171,7 +171,7 @@ for (const locale of ["ja", "en"] as const) {
         await expect(page.locator("#main").getByRole("note", { name: /^(ヒント|Tip)$/ })).toHaveCount(0);
         await expect(page.locator("#main")).not.toContainText(locale === "ja" ? "今日の記録と目標が、ここにまとまります" : "Today's records and targets come together here.");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-        for (const target of await card(page).locator(".onb-records__row").all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const target of await card(page).locator(".onb-first__area").all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
     });
   }

@@ -325,7 +325,7 @@ for (const size of WIDTHS) {
           await page.goto("/today");
           const card = page.locator("#main").getByRole("region", { name: locale === "en" ? "First records" : "最初の記録" });
           await expect(card).toBeVisible();
-          await expect(card.locator(".onb-records__count")).toHaveText(count);
+          await expect(card.locator(".onb-first__count")).toHaveText(count);
           await expect(page.locator(".td-date time")).toHaveAttribute("datetime", DAY);
           await expect(page.locator(".td-maps .ui-grid").first()).toBeVisible();
           await snapshot(page, `today-first-records-${name}-${size.name}-${locale}.png`);
