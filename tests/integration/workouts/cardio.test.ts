@@ -445,8 +445,8 @@ describe("export (spec 12.2)", () => {
       schemaVersion: number;
       workoutSessions: { id: string; exercises: { recordModeSnapshot: string; nameSnapshot: string; sets: Record<string, unknown>[] }[] }[];
     };
-    expect(EXPORT_SCHEMA_VERSION).toBe(4);
-    expect(data.schemaVersion).toBe(4);
+    // The version (5 since ONB-3) is pinned in export.test.ts.
+    expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     const exported = data.workoutSessions.find((s) => s.id === session.id)!;
     expect(exported.exercises).toMatchObject([
       { recordModeSnapshot: "cardio", nameSnapshot: "Running", sets: [{ kind: "working", durationSeconds: 1800, distanceM: 5000, weightKg: null, reps: null }] },

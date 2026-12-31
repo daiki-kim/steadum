@@ -94,6 +94,8 @@ describe("the export covers every owned table (spec 12.2, 17.4)", () => {
   it("contains every row the user owns in each exported table, and no row of anyone else", async () => {
     const me = await createUserWithEverything(db);
     const other = await createUserWithEverything(db);
+    // The intro's answer (ONB-3) is part of the onboarding row.
+    await db.execute(sql`UPDATE onboarding_states SET focus = 'both' WHERE owner_id = ${me.id}`);
     const excluded = new Set<string>(exportExcludedTables.map((entry) => getTableName(entry.table)));
 
     const mine = await ownedIds(me.id);
@@ -113,7 +115,7 @@ describe("the export covers every owned table (spec 12.2, 17.4)", () => {
     expect(data.profile).toMatchObject({ heightCm: 172.5, activityFactor: 1.55 });
     expect(data.profile).not.toHaveProperty("displayName");
     // The onboarding state (ONB-2) is the owner's single row too.
-    expect(data.onboarding).toMatchObject({ intro: "completed", dismissedHints: ["today", "meals"] });
+    expect(data.onboarding).toMatchObject({ intro: "completed", dismissedHints: ["today", "meals"], focus: "both" });
 
     const theirs = Object.values(await ownedIds(other.id)).flat();
     expect(theirs.length).toBeGreaterThan(0);
@@ -135,6 +137,8 @@ describe("GET /api/v1/account/export", () => {
 
     const { data } = await exportOf(me.id);
 
+    // 5 since ONB-3: the onboarding row gained `focus`.
+    expect(EXPORT_SCHEMA_VERSION).toBe(5);
     expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     expect(data.exportedAt).toBe("2026-11-27T15:30:00.000Z");
     expect(Object.keys(data)).toEqual(
