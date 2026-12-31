@@ -2,7 +2,7 @@
 
 ## Creative direction
 
-Steadum is quiet, focused, and performance-oriented, with a chic, simple finish in the manner of Linear and Tailscale (PO, 2026-11-29). Use a near-black canvas, surfaces that sit only just above it and are separated by a faint 1px line, one restrained type family (the font of linear.app), and calm accents — a sage green that reads healthy without shouting, a soft sky blue and a muted gold (PO, 2026-11-29) — kept to lines, text and small marks. No glow and no gradients, ever. Translucency is not decoration: it is allowed only on the layers that sit over moving content (see Layers), and every action is answered by short, small motion (see Motion) — never motion of its own. Screens are dense and glanceable; this document governs the look and the interaction contract, not the feature set.
+Steadum is quiet, focused, and performance-oriented, with a chic, simple finish in the manner of Linear and Tailscale (PO, 2026-11-29). Use a near-black canvas, surfaces that sit only just above it and are separated by a faint 1px line, one restrained type family (the font of linear.app), and calm accents — a sage green that reads healthy without shouting, a soft sky blue and a muted gold (PO, 2026-11-29) — kept to lines, text and small marks. No glow and no gradients, ever. Translucency is not decoration: it is allowed only on the layers that sit over moving content (see Layers), and every action is answered by short, small motion (see Motion) — never motion of its own; the first run and the first records draw one line, the Pulse line, once, as named in Motion > Moments. Screens are dense and glanceable; this document governs the look and the interaction contract, not the feature set.
 
 ## Tokens
 
@@ -20,7 +20,7 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 - Accents: only the primary button is filled (the Today screen's two actions are the exception the other way: both are outlined on the page background — workout in the primary accent, meal in the secondary — so neither shouts over the other). Secondary actions are outlined (1px line) or text buttons; toggles and chips mark the selected state with a quiet neutral fill, an accent line and accent text, plus a ✓ (`Chip`, `ChipCheckbox` in `src/ui`); a chip that marks a state rather than a choice (the warm-up set, `Chip tone="state"`) takes the tertiary gold for its line and text, on the same neutral fill. Selected sidebar items, segments and tabs add a quiet fill and a thin bar in the area accent; the bottom navigation has no fill, only text and a short bar in the area accent. State never rests on color alone.
 - Depth: no glow. An outer shadow is allowed only as a faint dark drop under floating surfaces (dialogs and sheets, which take `--shadow-dialog`; toasts, the floating action on mobile, and Today's and Meals' action bars below 1024px, which take `--shadow-float`). Floating surfaces are opaque: below 1024px Today's two actions and Meals' two adds each sit in one container on the high surface with a 1px line and 7px padding (FIX-14), so the content scrolling beneath never shows between the buttons.
 - Layers (DESIGN-2): `--layer-chrome: rgb(12 14 17 / 85%)` with `--blur-chrome: 16px`; `--layer-bar: rgb(29 32 36 / 90%)` with `--blur-bar: 12px`; `--layer-scrim: rgb(6 7 9 / 56%)` with `--blur-scrim: 4px`. Solid fallbacks: `--layer-chrome-solid: var(--color-bg)`, `--layer-bar-solid: var(--color-surface-high)`, `--layer-scrim-solid: rgb(6 7 9 / 72%)`. Where each applies: see Layers.
-- Motion (DESIGN-2): durations `--motion-press: 80ms`, `--motion-fast: 120ms`, `--motion-exit: 140ms`, `--motion-base: 180ms`, `--motion-sheet: 220ms`; easings `--ease-out: cubic-bezier(0.2, 0, 0, 1)` (arriving, press release), `--ease-in: cubic-bezier(0.4, 0, 1, 1)` (leaving), `--ease-standard: cubic-bezier(0.2, 0, 0.2, 1)` (color and state changes); press scales `--press-scale: 0.98`, `--press-scale-small: 0.96`. Where each applies: see Motion.
+- Motion (DESIGN-2): durations `--motion-press: 80ms`, `--motion-fast: 120ms`, `--motion-exit: 140ms`, `--motion-base: 180ms`, `--motion-sheet: 220ms`; easings `--ease-out: cubic-bezier(0.2, 0, 0, 1)` (arriving, press release), `--ease-in: cubic-bezier(0.4, 0, 1, 1)` (leaving), `--ease-standard: cubic-bezier(0.2, 0, 0.2, 1)` (color and state changes); press scales `--press-scale: 0.98`, `--press-scale-small: 0.96`. Where each applies: see Motion. Expressive tier (MOTION-1), only for Motion > Moments: `--motion-reveal: 320ms`, `--motion-fill: 480ms`, `--motion-draw: 640ms`, `--motion-stagger: 40ms`, `--motion-spread: 460ms`; easing `--ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1)`.
 
 ## Logo
 
@@ -40,6 +40,7 @@ Steadum is quiet, focused, and performance-oriented, with a chic, simple finish 
 - In a dialog or sheet narrower than 22rem (352px), a segmented control's options take 10px of side padding instead of 16px, and 6px below 18.5rem (296px), so the four meals stay on one row on every phone from 320px in English (FIX-26, as FIX-22 did for the progress switches). A switch whose options should show whole (the record mode, the catalog's categories, a bodyweight set's load) takes `fill`: its options share the track's width and wrap row by row, each row stretched to the track (FIX-29, FIX-32).
 - Toasts on a phone sit 84px over the bottom navigation, above the tallest part that floats over it (the action and submit bars, the floating action, Today's and Meals' action containers), on every screen (FIX-26).
 - Tap targets are at least 44px (except the 継続マップ grid of small squares, reached by keyboard and by its table instead, UX-7). Forms keep labels visible, support keyboard navigation, and never communicate state by color alone.
+- The first-run intro (spec 4.5) is a full-screen flow outside the page frame. Below 1024px: one column, the step's actions in an opaque sticky bar at the bottom. From 1024px: one panel at most 960px wide and at least 560px tall, two columns 5fr/6fr (stepper, heading, line and controls left; the step's preview right, on the page background with a 1px line); the action row is pinned to the bottom of the left column, so it stays at one height on every step. Inside a preview, rows and tiles are flat (1px dividers, no raised surface). 継続マップ grids in the intro size their week count to their container.
 
 ## Layers
 
@@ -78,18 +79,34 @@ Motion only answers something the user did — press, open, close, save, add, re
 | List insert (a row the user just added in this tab) | opacity 0 → 1 and `translateY(4px)` → 0 | `--motion-base` `--ease-out` |
 | List remove (a row the user just removed) | opacity 1 → 0, then unmounted; the rows below close up without animation | `--motion-exit` `--ease-in` |
 | Toast enter / exit | opacity 0 → 1 and `translateY(8px)` → 0 / opacity 1 → 0 | `--motion-base` `--ease-out` / `--motion-exit` `--ease-in` |
+| Changed figure (a figure the user's own action changed in this tab, where a shared tile or total shows it) | the new figure fades in, opacity 0 → 1; no counting, no width change | `--motion-fast` `--ease-standard` |
+| 継続マップ: today's square after the user's own record in this tab (or a sample press in the intro) | background-color to the new level | `--motion-base` `--ease-standard` |
 
-Not animated: page navigation (no view transitions), `details` disclosures (open at once), the focus ring (never transitioned), tab and segment indicators (color only, no sliding bar), charts and the 継続マップ, numbers (no counting up), the loading spinner (as today).
+Not animated: page navigation (no view transitions), `details` disclosures (open at once), the focus ring (never transitioned), tab and segment indicators (color only, no sliding bar), charts and the 継続マップ — except today's square (table above) and the intro's sample map (Moments E2) —, numbers (no counting up), the loading spinner (as today).
+
+### Moments (expressive tier)
+
+A moment is a short drawing the user's own step caused. Only the moments below exist; they are listed in `MOMENTS` (src/ui/motion.ts) and drawn only by `Reveal`, `Stepper`, `PulseLine` and the shared grid's cascade (src/ui). Feature code never names an expressive token.
+
+| ID | Trigger | Frames |
+| --- | --- | --- |
+| E1 intro step | Next, to an intro step not yet shown in this round | old step removed at once, focus to the new h1; current stepper segment `scaleX` 0 → 1 over `--motion-fill`; stepper, h1, line, controls/preview each opacity 0 → 1 and `translateY(8px)` → 0 over `--motion-reveal`, 40ms apart; settled by 480ms |
+| E2 intro payoff | the same arrival, last step only | sample map columns opacity 0 → 1 over `--motion-base` `--ease-out`, spread over `--motion-spread`; the Pulse line under it `stroke-dashoffset` 1 → 0 over `--motion-draw` from 160ms; ends by 800ms |
+| E5 first records complete | Today's 最初の記録 card becomes complete while mounted | the line and 閉じる appear at once (polite live region); the 120px Pulse line draws over `--motion-draw` |
+
+Step 1 of the intro, Back, a revisit, page load, a re-fetch and a cache restore never play a moment; a part mounted in its final state shows it drawn. E3 is retired; E4 is reserved.
+
+**Pulse line.** The logo mark as a 1px stroke in the area accent, `aria-hidden`. Under a 継続マップ it is the grid's width with its peak over today's column; elsewhere it is 120px long, starts at the text start and peaks in the middle. One stroke color per line.
 
 ### Limits
 
-- M1 Duration: every `transition` and `animation` uses a `--motion-*` token; nothing exceeds 240ms. Only exception: the spinner's 0.8s turn.
-- M2 Easing: only `--ease-out`, `--ease-in`, `--ease-standard` (and `linear` for the spinner). No `cubic-bezier` with a y value outside 0–1 (no overshoot), no spring or bounce keyframes, no `steps()`.
+- M1 Duration: every `transition` and `animation` uses a `--motion-*` token. A productive one never exceeds 240ms; an expressive one (Moments) never exceeds 640ms, and a moment ends within 800ms of its trigger, delays included. Only other exception: the spinner's 0.8s turn.
+- M2 Easing: only `--ease-out`, `--ease-in`, `--ease-standard`, `--ease-emphasized` (Moments only) and `linear` for the spinner. No `cubic-bezier` with a y value outside 0–1 (no overshoot), no spring or bounce keyframes, no `steps()`.
 - M3 Press travel: on `:active` the only transforms are `scale(0.98)` for buttons, `scale(0.96)` for chips, segment options and area-nav items, `scale(0.9)` for a bottom-nav icon — no translate, no rotate. No edge moves more than 4px at the widest element of its kind (a full-width 358px button at 0.98 moves 3.6px per edge; a 100px chip at 0.96, 2px).
-- M4 Enter travel: dialogs 8px, toasts 8px, list insert 4px; the sheet is the only element that travels its full height.
-- M5 Properties: only `opacity`, `transform`, `color`, `background-color`, `box-shadow` (the inset 1px lines and bars) and, for `<dialog>`, `overlay`/`display` with `allow-discrete`. Never `width`, `height`, `margin`, `top`/`left`, `filter`, `backdrop-filter` or `outline`.
-- M6 Triggers: `:hover`, `:active`, `[open]`, a change of `data-state`, a row the user added or removed (`data-entered` / a leaving state, set only by the user's own action in this tab — never on first render, a re-fetch or a cache restore). No animation on page load, on scroll (no scroll-driven animations, no reveal-on-scroll), on a timer, or repeating (`infinite`) except the spinner.
-- M7 Reduced motion: under `prefers-reduced-motion: reduce` every transition and animation is off (as today) and a removed row unmounts at once; every state still shows its text and glyph.
+- M4 Enter travel: dialogs 8px, toasts 8px, list insert 4px, intro step reveal 8px (vertical only); the sheet is the only element that travels its full height.
+- M5 Properties: only `opacity`, `transform`, `color`, `background-color`, `box-shadow` (the inset 1px lines and bars) and, for `<dialog>`, `overlay`/`display` with `allow-discrete`, and, for the Pulse line's SVG path only, `stroke-dashoffset`. Never `width`, `height`, `margin`, `top`/`left`, `filter`, `backdrop-filter` or `outline`.
+- M6 Triggers: `:hover`, `:active`, `[open]`, a change of `data-state`, a row the user added or removed (`data-entered` / a leaving state, set only by the user's own action in this tab — never on first render, a re-fetch or a cache restore), a moment's trigger (Moments: Next to an unseen intro step; the first-records card completing while mounted). No animation on page load, on scroll (no scroll-driven animations, no reveal-on-scroll), on a timer, or repeating (`infinite`) except the spinner. A moment never plays on a revisit, Back, a re-fetch or a cache restore.
+- M7 Reduced motion: under `prefers-reduced-motion: reduce` every transition and animation is off (as today) and a removed row unmounts at once; every state still shows its text and glyph. Moments render their final state on the first frame; expressive CSS is written inside `@media (prefers-reduced-motion: no-preference)`.
 - M8 Touch: `-webkit-tap-highlight-color: transparent` on `html` (the press states replace the grey flash) and one passive `touchstart` listener on the document so iOS Safari applies `:active`. Hit areas keep their size: the scale is visual only.
 
 ## Navigation and URLs
@@ -127,6 +144,7 @@ On-screen text is short (PO, 2026-11-29). Information the screen needs (values, 
 - Disclaimers are one small sentence; details go into a disclosure or Settings. Help text is never shown permanently (use `aria-describedby`, or show it on error). Help that is read but not drawn takes `describedOnly` on a field or dialog, or `DescribedOnly` for a group: one hidden description, never an sr-only box that takes room (FIX-32). A confirm dialog's button is danger red only for a destructive step; a positive one (ending a goal as achieved) is the primary (`ConfirmDialog tone="primary"`).
 - Japanese and English carry the same amount of information, and accessible names include the visible text (WCAG 2.5.3).
 - The privacy policy and the terms (`/privacy`, `/terms`, INV-4) are documents, not screens: their points are longer than the 40-character note limit, but each is one sentence in its own list item under a short h2 (a section with one point is a plain paragraph), in one panel at most 720px wide, with no intro line under the title. Figures keep their units on the same line (a no-break space, as in 「約 5 週間」). They open without a session and are linked by a small "Terms and policies" nav of text links at the foot of the login card, at the end of Settings and at the end of each page.
+- Sample data (intro try-it steps only) is always marked: the neutral 「見本 / Sample」 chip on its container and the line 「見本です(保存されません)」 / "Sample only, nothing is saved."; sample rows show no save state, never mix with the user's data, make no request and never appear outside the intro. Sample nutrition tiles carry the existing §15 nutrition note.
 
 ## Out of scope
 
