@@ -8,6 +8,14 @@
 
 import { useCallback, useState } from "react";
 
+/**
+ * DESIGN.md Motion > Moments: the only moments of the expressive tier, in the order of its table (the style
+ * contract checks the two agree). Each is drawn by the Moments parts of src/ui; feature code names a moment,
+ * never an expressive token.
+ */
+export const MOMENTS = Object.freeze(["intro-step", "intro-payoff", "first-records-complete"] as const);
+export type Moment = (typeof MOMENTS)[number];
+
 /** --motion-exit in milliseconds. */
 export const MOTION_EXIT_MS = 140;
 
