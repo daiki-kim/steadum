@@ -5,12 +5,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { findOrCreateUser } from "@/server/auth/users";
 import { closeAllDbClients } from "@/server/db/client";
-import { onboardingStates } from "@/server/db/schema";
+import { foodEntries, onboardingStates } from "@/server/db/schema";
 import { onboardingRoutes, readOnboarding } from "@/server/onboarding";
 import { HINT_AREAS } from "@/shared/onboarding";
 
 import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
-import { expectConstraintViolation } from "../db/fixtures";
+import { createFood, expectConstraintViolation } from "../db/fixtures";
 import { call, createOwner, testAuth } from "../http/support";
 
 const db = getTestDb();
@@ -149,6 +149,57 @@ describe("POST /api/v1/onboarding/intro", () => {
     expect((await call(routes.intro.POST, "/api/v1/onboarding/intro", { method: "POST", key: randomUUID(), body: { outcome: "completed" } })).status).toBe(401);
     const owner = await signedUp();
     expect((await call(routes.intro.POST, "/api/v1/onboarding/intro", { method: "POST", owner, body: { outcome: "completed" } })).status).toBe(400);
+  });
+});
+
+describe("GET /api/v1/onboarding (ONB-7: Today's card reads it again)", () => {
+  const read = (owner?: string) => call(routes.view.GET, "/api/v1/onboarding", { method: "GET", ...(owner ? { owner } : {}) });
+
+  async function mealOf(owner: string) {
+    const food = await createFood(db, owner);
+    await db.insert(foodEntries).values({
+      ownerId: owner,
+      foodId: food.id,
+      localDate: "2026-06-15",
+      meal: "snack",
+      nameSnapshot: food.name,
+      unitSnapshot: "g",
+      quantity: 100,
+      calories: 100,
+      proteinG: 10,
+      fatG: 5,
+      carbG: 3,
+    });
+  }
+
+  it("answers the caller's view as it stands now: a record made since the page load shows in the pair", async () => {
+    const owner = await signedUp();
+    const other = await signedUp();
+    await endIntro(owner, { outcome: "completed", focus: "meals" });
+    expect((await read(owner)).json).toMatchObject({ focus: "meals", firstRecords: { workouts: false, meals: false } });
+    // Another user's record never counts.
+    await mealOf(other);
+    expect((await read(owner)).json).toMatchObject({ firstRecords: { workouts: false, meals: false } });
+    await mealOf(owner);
+    const response = await read(owner);
+    expect(response.status, response.text).toBe(200);
+    expect(response.json).toEqual({ ...(await readOnboarding(db, owner)), firstRecords: { workouts: false, meals: true } });
+  });
+
+  it("gives no pair once the today hint is dismissed, and the empty view to an account without a row", async () => {
+    const owner = await signedUp();
+    await mealOf(owner);
+    await dismiss(owner, { area: "today" });
+    expect((await read(owner)).json).toMatchObject({ hints: ["workouts", "meals", "progress"], firstRecords: null });
+    expect((await read(await createOwner())).json).toEqual({ introPending: false, hints: [], round: "none", focus: null, firstRecords: null });
+  });
+
+  it("is 401 without a user and writes nothing", async () => {
+    expect((await read()).status).toBe(401);
+    const owner = await signedUp();
+    const before = await rowOf(owner);
+    await read(owner);
+    expect(await rowOf(owner)).toEqual(before);
   });
 });
 

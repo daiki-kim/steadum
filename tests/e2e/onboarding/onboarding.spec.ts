@@ -58,7 +58,6 @@ const COPY = {
     conflictTitle: "進行中のセッションがあります",
     mapTitles: { workouts: "ワークアウトの継続", meals: "食事の継続" },
     hints: {
-      today: "今日の記録と目標が、ここにまとまります",
       workouts: "「記録」からセッションを始め、セットを追加します",
       meals: "日付の食事区分に、食品やメニューを追加します",
       progress: "期間を切り替えて、推移と継続マップを見比べます",
@@ -92,7 +91,6 @@ const COPY = {
     conflictTitle: "A session is in progress",
     mapTitles: { workouts: "Workout consistency", meals: "Meal consistency" },
     hints: {
-      today: "Today's records and targets come together here.",
       workouts: "Start a session from Log, then add your sets.",
       meals: "Add foods or menus to a meal of the day.",
       progress: "Switch the period to compare your trends.",
@@ -173,6 +171,8 @@ async function activeSessions(owner: string): Promise<number> {
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 /** The area hint (other notes on the screens, such as disclaimers, are not it). */
 const hint = (page: Page) => page.locator("#main").getByRole("note", { name: /^(ヒント|Tip)$/ });
+/** Today's hint: the 最初の記録 card (ONB-7; its own spec is tests/e2e/today/first-records.spec.ts). */
+const todayCard = (page: Page) => page.locator("#main").getByRole("region", { name: /^(最初の記録|First records)$/ });
 const actionRow = (page: Page) => page.locator(".onb-actions");
 const preview = (page: Page) => page.locator(".onb-preview");
 
@@ -216,10 +216,10 @@ async function expectInThumbReach(page: Page, button: ReturnType<Page["getByRole
   expect(box.y + box.height).toBeLessThanOrEqual(844);
 }
 
-/** The hint sits in the screen's notices, under its title row (DESIGN.md frame order), not above the title. */
-async function expectHintUnderTitle(page: Page) {
+/** The hint (Today's card) sits in the screen's notices, under its title row (DESIGN.md frame order), not above the title. */
+async function expectHintUnderTitle(page: Page, note = hint(page)) {
   const title = (await page.locator("#main h1").first().boundingBox())!;
-  expect((await hint(page).boundingBox())!.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect((await note.boundingBox())!.y).toBeGreaterThanOrEqual(title.y + title.height);
 }
 
 /** No element is wider than the page (DESIGN.md Layout; lessons: 320–390px and the longest locale). */
@@ -340,14 +340,15 @@ for (const locale of ["ja", "en"] as const) {
       expect((await ending).postDataJSON()).toEqual({ outcome: "completed", round: expect.any(String) });
       await expect(page).toHaveURL(/\/today$/);
       await expect(page.locator("#main")).toBeFocused();
-      await expect(hint(page)).toContainText(copy.hints.today);
+      await expect(todayCard(page)).toBeVisible();
+      await expect(hint(page)).toHaveCount(0);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      await expectHintUnderTitle(page);
+      await expectHintUnderTitle(page, todayCard(page));
       await expect.poll(async () => await stateOf(me.userId)).toMatchObject({ intro: "completed", focus: null });
 
       // Stored on the server: a reload does not show the intro again.
       await page.reload();
-      await expect(hint(page)).toBeVisible();
+      await expect(todayCard(page)).toBeVisible();
       await expect(page.getByRole("heading", { name: copy.titles.welcome })).toHaveCount(0);
     });
   }
@@ -447,10 +448,10 @@ test.describe("Skip", () => {
       await buttons(page, "ja").skip.click();
       expect((await ending).postDataJSON()).toEqual({ outcome: "skipped", round: expect.any(String) });
       await expect(page).toHaveURL(/\/today$/);
-      await expect(hint(page)).toBeVisible();
+      await expect(todayCard(page)).toBeVisible();
       await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("skipped");
       await page.reload();
-      await expect(hint(page)).toBeVisible();
+      await expect(todayCard(page)).toBeVisible();
       await expect(buttons(page, "ja").skip).toHaveCount(0);
     });
   }
@@ -479,7 +480,7 @@ test.describe("Skip", () => {
     await expect(heading(page)).toHaveText(COPY.ja.titles.welcome);
     await context.setOffline(true);
     await buttons(page, "ja").skip.click();
-    await expect(hint(page)).toBeVisible();
+    await expect(todayCard(page)).toBeVisible();
     expect((await stateOf(me.userId))?.intro).toBe("pending");
     await context.setOffline(false);
     await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("skipped");
@@ -864,7 +865,7 @@ test.describe("motion", () => {
     test.use({ reducedMotion: "reduce" });
 
     test("nothing animates in the intro, at the step changes, at its end or when a hint is dismissed", async ({ page, context }) => {
-      await signUp(context);
+      const me = await signUp(context);
       await page.goto("/today");
       await expect(page.locator(".onb-preview .ui-grid__mark[data-today]").first()).toBeVisible();
       expect(await animations(page, { all: true })).toEqual([]);
@@ -876,8 +877,12 @@ test.describe("motion", () => {
         expect(await animations(page, { all: true })).toEqual([]);
       }
       await b.later.click();
-      await expect(hint(page)).toBeVisible();
+      await expect(todayCard(page)).toBeVisible();
       expect(await animations(page, { all: true })).toEqual([]);
+      // The ending is stored before the next page load reads it.
+      await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
+      await page.goto("/meals");
+      await expect(hint(page)).toBeVisible();
       await page.getByRole("button", { name: COPY.ja.dismiss }).click();
       await expect(hint(page)).toHaveCount(0);
       expect(await animations(page, { all: true })).toEqual([]);
@@ -923,7 +928,11 @@ test.describe("keyboard", () => {
     await expect(page.locator("#main")).toBeFocused();
     await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
 
-    // The hint is dismissed by keyboard too; focus goes back to the screen, not to the removed button.
+    await expect(todayCard(page)).toBeVisible();
+
+    // A hint is dismissed by keyboard too; focus goes back to the screen, not to the removed button.
+    await page.goto("/meals");
+    await expect(hint(page)).toBeVisible();
     await activate(COPY.ja.dismiss.replace("ヒントを", ""));
     await expect(hint(page)).toHaveCount(0);
     await expect(page.locator("#main")).toBeFocused();
@@ -947,7 +956,12 @@ test.describe("area hints", () => {
     test(`${locale}: each area shows its one hint on its first visit until it is dismissed; Settings has none`, async ({ page, context }) => {
       const me = await signUp(context, { locale });
       await sql`UPDATE onboarding_states SET intro = 'completed' WHERE owner_id = ${me.userId}`;
-      const paths = { today: "/today", workouts: "/workouts", meals: "/meals", progress: "/progress" } as const;
+      // Today's hint is the 最初の記録 card, under the title row as the others.
+      await page.goto("/today");
+      await expect(todayCard(page)).toBeVisible();
+      await expect(hint(page)).toHaveCount(0);
+      await expectHintUnderTitle(page, todayCard(page));
+      const paths = { workouts: "/workouts", meals: "/meals", progress: "/progress" } as const;
       for (const [area, path] of Object.entries(paths) as [keyof typeof paths, string][]) {
         await page.goto(path);
         await expect(hint(page)).toHaveCount(1);
@@ -978,7 +992,7 @@ test.describe("area hints", () => {
       await expect(page.locator(".ml-header, h1").first()).toBeVisible();
       await expect(hint(page)).toHaveCount(0);
       await page.goto("/today");
-      await expect(hint(page)).toContainText(COPY[locale].hints.today);
+      await expect(todayCard(page)).toBeVisible();
     });
   }
 
@@ -996,7 +1010,7 @@ test.describe("area hints", () => {
     await expect(second.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(hint(second)).toHaveCount(0);
     await second.goto("/today");
-    await expect(hint(second)).toBeVisible();
+    await expect(todayCard(second)).toBeVisible();
     await other.close();
   });
 
@@ -1042,7 +1056,7 @@ test.describe("replay from Settings", () => {
       await expect(page.getByRole("button", { name: COPY[locale].replay })).toBeVisible();
       await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
       await page.goto("/today");
-      await expect(hint(page)).toContainText(COPY[locale].hints.today);
+      await expect(todayCard(page)).toBeVisible();
     });
   }
 
