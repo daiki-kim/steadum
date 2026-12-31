@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { gsubFeatures, variationAxes } from "../../tests/support/woff2";
-import { MOTION_EXIT_MS } from "./motion";
+import { MOMENTS, MOTION_EXIT_MS } from "./motion";
 
 /**
  * STYLE-1 (PO, 2026-11-29): a quiet Linear/Tailscale-like finish. Colors,
@@ -43,6 +43,19 @@ function tokenValues(css: string): Map<string, string> {
   return new Map([...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
 }
 const tokens = tokenValues(tokensCss);
+
+/** DESIGN.md Tokens > Motion (DESIGN-5, MOTION-1): the expressive tier, only for Motion > Moments. */
+const EXPRESSIVE_TOKENS: Record<string, string> = {
+  "--motion-reveal": "320ms",
+  "--motion-fill": "480ms",
+  "--motion-draw": "640ms",
+  "--motion-stagger": "40ms",
+  "--motion-spread": "460ms",
+  "--ease-emphasized": "cubic-bezier(0.05, 0.7, 0.1, 1)",
+};
+const EXPRESSIVE_NAME = new RegExp(`(?:${Object.keys(EXPRESSIVE_TOKENS).join("|")})(?![a-z0-9-])`, "g");
+/** How many times a text names an expressive token. */
+const namesExpressive = (text: string) => (text.match(EXPRESSIVE_NAME) ?? []).length;
 
 /** Splits on commas that are not inside parentheses (shadow layers, transition lists). */
 function layers(value: string): string[] {
@@ -103,18 +116,23 @@ function largeRadii(list: { file: string; css: string }[]): Declaration[] {
   );
 }
 
-/** Durations above 240ms (DESIGN.md Motion, M1) in transitions, animations and --motion-* tokens. An infinite loop (a spinner) is a status, not a transition. */
+/**
+ * Durations over the cap of their tier (DESIGN.md Motion, M1) in transitions, animations and --motion-* tokens: a
+ * productive one over 240ms, an expressive one (a layer naming an expressive token, or the token itself) over 640ms.
+ * A --motion-* token in a layer is read as its value. An infinite loop (a spinner) is a status, not a transition.
+ */
 function slowMotion(list: { file: string; css: string }[]): Declaration[] {
   const seconds = (value: string) =>
     [...value.matchAll(/(?:^|[\s,(])(\d*\.?\d+)(ms|s)\b/g)].map(([, n, unit]) => Number(n) / (unit === "ms" ? 1000 : 1));
-  return declarationsIn(list, "transition(?:-duration)?|animation(?:-duration)?|--motion-[a-z-]+").filter(({ property, value }) =>
+  return declarationsIn(list, `${VENDOR}(?:transition|animation)(?:-duration)?|--motion-[a-z-]+`).filter(({ property, value }) =>
     layers(value).some((layer) => {
-      if (property.startsWith("animation") && /\binfinite\b/.test(layer)) return false;
-      return seconds(layer).some((s) => s > 0.24);
+      if (/^(?:-[a-z]+-)?animation/.test(property) && /\binfinite\b/.test(layer)) return false;
+      const expressive = property.startsWith("--") ? property in EXPRESSIVE_TOKENS : namesExpressive(layer) > 0;
+      const read = layer.replace(/var\((--motion-[a-z-]+)\)/g, (whole, name: string) => tokens.get(name) ?? whole);
+      return seconds(read).some((s) => s > (expressive ? 0.64 : 0.24));
     }),
   );
 }
-
 /** WCAG relative luminance of `#rrggbb`. */
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -1079,13 +1097,19 @@ describe("style contract", () => {
  */
 type RuleDeclaration = Declaration & { selector: string };
 
+/** A rule's body with its selector and the preludes of the blocks around it, outermost first (`@media …`, a parent rule). */
+type Rule = { file: string; selector: string; within: string[]; body: string };
+/** A block's prelude (a selector or an at-rule) with the preludes around it, outermost first. */
+type Block = { file: string; prelude: string; within: string[] };
+
 /**
- * Every declaration with the selector of the rule it sits in: the innermost one, so an @media block's
- * rules keep their own, and a nested rule (`.a { .b { … } … }`) neither hides nor takes the
- * declarations of the rule around it. Strings and comments are not parsed (comments are stripped).
+ * Every rule and block of each sheet. A rule's selector is its innermost one, so an @media block's rules keep
+ * their own, and a nested rule (`.a { .b { … } … }`) neither hides nor takes the declarations of the rule
+ * around it. Strings and comments are not parsed (comments are stripped).
  */
-function ruleDeclarationsIn(list: { file: string; css: string }[], property: string): RuleDeclaration[] {
-  const out: RuleDeclaration[] = [];
+function cssTree(list: { file: string; css: string }[]): { rules: Rule[]; blocks: Block[] } {
+  const rules: Rule[] = [];
+  const blocks: Block[] = [];
   for (const { file, css } of list) {
     const frames: Array<{ selector: string; body: string }> = [{ selector: "", body: "" }];
     for (const char of css) {
@@ -1095,15 +1119,30 @@ function ruleDeclarationsIn(list: { file: string; css: string }[], property: str
         const cut = Math.max(frame.body.lastIndexOf(";"), -1) + 1;
         const selector = frame.body.slice(cut).trim().replace(/\s+/g, " ");
         frame.body = frame.body.slice(0, cut);
+        blocks.push({ file, prelude: selector, within: frames.slice(1).map((f) => f.selector) });
         frames.push({ selector, body: "" });
       } else if (char === "}") {
         if (frames.length === 1) continue;
+        const within = frames.slice(1, -1).map((f) => f.selector);
         const { selector, body } = frames.pop()!;
-        for (const declaration of declarationsIn([{ file, css: `{${body}}` }], property)) out.push({ ...declaration, selector });
+        rules.push({ file, selector, within, body });
       } else frame.body += char;
     }
   }
-  return out;
+  return { rules, blocks };
+}
+
+type LocatedDeclaration = RuleDeclaration & { within: string[] };
+/** Every declaration whose property matches `property`, with its rule's selector and the blocks around it. */
+function locatedDeclarationsIn(list: { file: string; css: string }[], property: string): LocatedDeclaration[] {
+  return cssTree(list).rules.flatMap(({ file, selector, within, body }) =>
+    declarationsIn([{ file, css: `{${body}}` }], property).map((declaration) => ({ ...declaration, selector, within })),
+  );
+}
+
+/** Every declaration with the selector of the rule it sits in (see cssTree). */
+function ruleDeclarationsIn(list: { file: string; css: string }[], property: string): RuleDeclaration[] {
+  return locatedDeclarationsIn(list, property).map(({ file, property: name, value, selector }) => ({ file, property: name, value, selector }));
 }
 const at = ({ file, selector }: RuleDeclaration) => `${file} ${selector}`;
 
@@ -1454,7 +1493,7 @@ function offContractTransitions(list: { file: string; css: string }[]): string[]
 
 /** M2: easing written anywhere but the --ease-* tokens (the spinner's linear turn aside). */
 function rawEasings(list: { file: string; css: string }[]): string[] {
-  const raw = /cubic-bezier\(|steps\(|\bstep-(?:start|end)\b|(?:^|[\s,])(?:ease|ease-in|ease-out|ease-in-out|linear)(?=$|[\s,])/;
+  const raw = /cubic-bezier\(|steps\(|\blinear\(|\bstep-(?:start|end)\b|(?:^|[\s,])(?:ease|ease-in|ease-out|ease-in-out|linear)(?=$|[\s,])/;
   return ruleDeclarationsIn(list, "[a-z-]+")
     .filter(({ property }) => !/^--ease-/.test(property))
     .filter((d) => raw.test(d.value) && !allowedHere(d, ANIMATIONS_ALLOWED))
@@ -1638,6 +1677,7 @@ describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
       "--ease-out": "cubic-bezier(0.2, 0, 0, 1)",
       "--ease-in": "cubic-bezier(0.4, 0, 1, 1)",
       "--ease-standard": "cubic-bezier(0.2, 0, 0.2, 1)",
+      ...EXPRESSIVE_TOKENS,
       "--press-scale": "0.98",
       "--press-scale-small": "0.96",
       "--layer-chrome": "rgb(12 14 17 / 85%)",
@@ -1657,9 +1697,9 @@ describe("layers and motion (DESIGN.md v2, DESIGN-3)", () => {
     expect(`${MOTION_EXIT_MS}ms`).toBe(tokens.get("--motion-exit"));
   });
 
-  it("caps every duration at 240ms and every blur at 16px (M1, Layers)", () => {
+  it("caps every productive duration at 240ms, every expressive one at 640ms, and every blur at 16px (M1, Layers)", () => {
     for (const [name, value] of tokens) {
-      if (name.startsWith("--motion-")) expect(Number.parseFloat(value), name).toBeLessThanOrEqual(240);
+      if (name.startsWith("--motion-")) expect(Number.parseFloat(value), name).toBeLessThanOrEqual(name in EXPRESSIVE_TOKENS ? 640 : 240);
       if (name.startsWith("--blur-")) expect(Number.parseFloat(value), name).toBeLessThanOrEqual(16);
     }
   });
@@ -1958,5 +1998,291 @@ describe("shared and app sheets take every colour and shadow from a token (FIX-2
     const shadows = [...tokens].filter(([name]) => name.startsWith("--shadow-"));
     expect(shadows.map(([name]) => name)).toEqual(expect.arrayContaining(["--shadow-float", "--shadow-dialog"]));
     for (const [name, value] of shadows) expect(design, name).toContain(`\`${name}: ${value}\``);
+  });
+});
+
+
+/*
+ * DESIGN.md Motion > Moments (DESIGN-5, MOTION-1): the expressive tier. Only the moments of MOMENTS exist; their
+ * tokens are named only by the Moments parts of src/ui (Reveal, Stepper, PulseLine, the grid's cascade), only under
+ * prefers-reduced-motion: no-preference, and never by feature code. Only the Pulse line draws a stroke, and no curve
+ * overshoots. Each detector is fed a planted violation below.
+ */
+/** The Moments table of DESIGN.md, each row's name slugged (`| E1 intro step |` → `intro-step`). */
+function designMoments(md: string): string[] {
+  const section = md.split(/^### Moments\b.*$/m)[1]?.split(/^#{1,3} /m)[0] ?? "";
+  return [...section.matchAll(/^\| E\d+ ([^|]+?) \|/gm)].map(([, name]) => name!.trim().toLowerCase().replace(/\s+/g, "-"));
+}
+
+/** A selector that names a Moments part: one of the four classes, or an element or modifier of the first three. */
+const MOMENT_PART = /\.(?:ui-(?:reveal|stepper|pulse)(?:(?:__|--)[a-z0-9-]+)?|ui-grid--cascade)(?![\w-])/;
+const namesMomentPart = (selector: string) =>
+  selector !== "" && layers(selector).every((part) => MOMENT_PART.test(part.replace(/:not\([^)]*\)/g, "")));
+/** The token definitions themselves (tokens.css :root), which name no token in their values. */
+const isTokenDefinition = (d: LocatedDeclaration) =>
+  d.file === "src/ui/styles/tokens.css" && d.selector === ":root" && d.property in EXPRESSIVE_TOKENS && namesExpressive(d.value) === 0;
+/** Every declaration that names an expressive token, as a property or in its value, the token definitions aside. */
+const expressiveDeclarations = (list: { file: string; css: string }[]) =>
+  locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*").filter((d) => namesExpressive(`${d.property}:${d.value}`) > 0 && !isTokenDefinition(d));
+/** Raw mentions the rule parser did not read (brace-agnostic cross-check, STYLE-3), as `file: n unread`. */
+function unread(list: { file: string; css: string }[], count: (text: string) => number, parsed: LocatedDeclaration[], skip = 0): string[] {
+  return list.flatMap(({ file, css }) => {
+    const read = parsed.filter((d) => d.file === file).reduce((n, d) => n + count(`${d.property}:${d.value}`), 0);
+    const missed = count(css) - read - (file === "src/ui/styles/tokens.css" ? skip : 0);
+    return missed > 0 ? [`${file}: ${missed} unread`] : [];
+  });
+}
+
+/** An expressive token named anywhere but a Moments part's own rule in a shared sheet (src/ui), or redefined anywhere. */
+function expressiveOutsideParts(list: { file: string; css: string }[]): string[] {
+  const found = expressiveDeclarations(list);
+  const outsideParts = found
+    // A Moments part uses a token; it never redefines one (its value lives in tokens.css).
+    .filter((d) => d.property in EXPRESSIVE_TOKENS || !(d.file.startsWith("src/ui/") && [...d.within.filter((s) => !s.startsWith("@")), d.selector].some(namesMomentPart)))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+  const definitions = list.flatMap(({ file, css }) =>
+    locatedDeclarationsIn([{ file, css }], "--[a-z0-9-]+").filter(isTokenDefinition),
+  ).length;
+  return [...outsideParts, ...unread(list, namesExpressive, found, definitions)];
+}
+
+/** An expressive token named by feature code: a feature sheet, or a feature source (an inline style included). */
+function expressiveInFeatures(featureCss: { file: string; css: string }[], featureSources: { file: string; source: string }[]): string[] {
+  return [
+    ...featureCss.filter(({ css }) => namesExpressive(css) > 0).map(({ file }) => file),
+    ...featureSources.filter(({ source }) => namesExpressive(source) > 0).map(({ file }) => file),
+  ];
+}
+
+/** M7: the only prelude expressive CSS may sit in (optionally narrowed by more media features). */
+const NO_PREFERENCE = /^@media \(prefers-reduced-motion: no-preference\)(?: and \([^()]+\))*$/;
+const gated = (within: string[]) => within.some((prelude) => NO_PREFERENCE.test(prelude.replace(/\s*:\s*/g, ": ")));
+const KEYFRAMES = new RegExp(`^@${VENDOR}keyframes\\s+([a-z0-9-]+)$`, "i");
+/**
+ * M7: keyframes (the spinner's aside), animations (the spinner's aside) and declarations naming an expressive token
+ * that are not inside @media (prefers-reduced-motion: no-preference).
+ */
+function ungatedMotion(list: { file: string; css: string }[]): string[] {
+  const keyframesOut = cssTree(list)
+    .blocks.filter((b) => KEYFRAMES.exec(b.prelude)?.[1] !== undefined && KEYFRAMES.exec(b.prelude)![1] !== "ui-spin" && !gated(b.within))
+    .map((b) => `${b.file} ${b.prelude}`);
+  const animation = new RegExp(`^${VENDOR}animation(?:-[a-z]+)*$`);
+  const declarationsOut = locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*")
+    .filter((d) => {
+      if (isTokenDefinition(d)) return false;
+      const animates = animation.test(d.property) && d.value !== "none" && !allowedHere(d, ANIMATIONS_ALLOWED);
+      return (animates || namesExpressive(`${d.property}:${d.value}`) > 0) && !gated(d.within);
+    })
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+  return [...keyframesOut, ...declarationsOut];
+}
+
+/** The one selector that may draw a stroke (Moments E2, E5): the Pulse line's path. */
+const PULSE_PATH = /^\.ui-pulse(?![\w-])\S*\s*>?\s*path$/;
+const DASHOFFSET = /stroke-dashoffset/gi;
+const namesDashoffset = (text: string) => (text.match(DASHOFFSET) ?? []).length;
+/**
+ * stroke-dashoffset anywhere but `.ui-pulse path` in a shared sheet, or keyframes only that selector runs; and any
+ * component source that sets it (`strokeDashoffset`), since a component's stroke is drawn by its sheet.
+ */
+function strayDashoffsets(list: { file: string; css: string }[], sources: { file: string; source: string }[]): string[] {
+  const pulsePath = (file: string, selector: string) => file.startsWith("src/ui/") && selector !== "" && layers(selector).every((part) => PULSE_PATH.test(part));
+  const runners = new Map<string, boolean>();
+  for (const d of ruleDeclarationsIn(list, `${VENDOR}animation(?:-name)?`)) {
+    for (const layer of layers(d.value)) {
+      const name = layer.split(/\s+/).find((word) => /^[a-z][a-z0-9-]*$/i.test(word) && !/^(?:none|infinite|both|forwards|backwards|normal|reverse|alternate|running|paused|linear|ease)$/.test(word));
+      if (name) runners.set(name, (runners.get(name) ?? true) && pulsePath(d.file, d.selector));
+    }
+  }
+  const found = locatedDeclarationsIn(list, "-?-?[a-z][a-z0-9-]*").filter((d) => namesDashoffset(`${d.property}:${d.value}`) > 0);
+  const stray = found
+    .filter((d) => {
+      if (pulsePath(d.file, d.selector)) return false;
+      const frames = d.within.map((prelude) => KEYFRAMES.exec(prelude)?.[1]).filter((name): name is string => name !== undefined);
+      return !(frames.length > 0 && frames.every((name) => runners.get(name) === true));
+    })
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+  return [...stray, ...unread(list, namesDashoffset, found), ...sources.filter(({ source }) => /strokeDashoffset|stroke-dashoffset/i.test(source)).map(({ file }) => file)];
+}
+
+/** M2: a cubic-bezier() anywhere (sheets and sources) that is not four numbers with x and y in 0–1 (no overshoot). */
+function overshootingCurves(texts: { file: string; text: string }[]): string[] {
+  return texts.flatMap(({ file, text }) =>
+    [...text.matchAll(/cubic-bezier\(([^)]*)\)/gi)]
+      .filter(([, args]) => {
+        const points = args!.split(",").map((n) => n.trim());
+        return points.length !== 4 || points.some((n) => !/^-?\d*\.?\d+$/.test(n) || Number(n) < 0 || Number(n) > 1);
+      })
+      .map(([whole]) => `${file} ${whole}`),
+  );
+}
+
+const featureSources = execFileSync("git", ["ls-files", "src/features/*.ts", "src/features/*.tsx"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter((file) => file && !/\.test\.tsx?$/.test(file))
+  .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+const scriptSources = execFileSync("git", ["ls-files", "src/*.ts", "src/*.tsx"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter((file) => file && !/\.test\.tsx?$/.test(file))
+  .map((file) => ({ file, source: readFileSync(`${root}/${file}`, "utf8") }));
+/** Feed a planted sheet in place of components.css, with every other sheet as it is. */
+const withComponents = (css: string) => sheets.map((s) => (s.file === "src/ui/styles/components.css" ? { ...s, css: `${s.css}\n${css}` } : s));
+const shared = (css: string) => [{ file: "src/ui/styles/components.css", css }];
+
+describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
+  it("lists in MOMENTS exactly the moments of the DESIGN.md Moments table, in its order", () => {
+    expect(designMoments(designMd)).toEqual([...MOMENTS]);
+    // A row DESIGN.md adds without MOMENTS (or the reverse) is caught.
+    const added = designMd.replace(/^(\| E5 first records complete \|.*)$/m, "$1\n| E6 goal reached | x | y |");
+    expect(designMoments(added)).not.toEqual([...MOMENTS]);
+    expect(designMoments(added)).toEqual([...MOMENTS, "goal-reached"]);
+  });
+
+  it("names the expressive tokens only in the Moments parts of src/ui", () => {
+    expect(expressiveOutsideParts(sheets)).toEqual([]);
+  });
+
+  it("catches an expressive token outside .ui-reveal, .ui-stepper, .ui-pulse and .ui-grid--cascade", () => {
+    const inside = [
+      "@media (prefers-reduced-motion: no-preference) { .ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; } }",
+      ".ui-stepper__segment[aria-current] { animation-duration: var(--motion-fill); }",
+      ".ui-pulse path { animation-duration: var(--motion-draw); }",
+      ".ui-grid--cascade .ui-grid__col { animation-delay: calc(var(--col) * var(--motion-spread)); }",
+      ".ui-reveal { .x { animation-delay: var(--motion-stagger); } }",
+    ];
+    for (const css of inside) expect(expressiveOutsideParts(shared(css)), css).toEqual([]);
+    const planted = [
+      ".ui-card { animation-duration: var(--motion-reveal); }",
+      ".ui-button { transition: opacity var(--motion-fast) var(--ease-emphasized); }",
+      ".ui-reveal, .ui-card { animation-duration: var(--motion-reveal); }",
+      ".ui-card:not(.ui-reveal) { animation-duration: var(--motion-fill); }",
+      ".ui-grid .ui-grid__col { animation-delay: var(--motion-spread); }",
+      ".ui-revealed { animation-duration: var(--motion-reveal); }",
+      ".ui-pulse { --motion-draw: 900ms; }",
+      "@keyframes x { to { opacity: var(--motion-stagger); } }",
+    ];
+    for (const css of planted) expect(expressiveOutsideParts(shared(css)), css).toHaveLength(1);
+    // The same rule outside src/ui is not a Moments part.
+    expect(expressiveOutsideParts([{ file: "src/app/app.css", css: ".ui-reveal { animation-duration: var(--motion-reveal); }" }])).toHaveLength(1);
+    // A mention the rule parser cannot read is still counted.
+    expect(expressiveOutsideParts(shared(".ui-card { color: red; }\n/ var(--motion-draw) /"))).toEqual(["src/ui/styles/components.css: 1 unread"]);
+    // The real sheets with one planted line.
+    expect(expressiveOutsideParts(withComponents(".ui-card { transition: opacity var(--motion-reveal) var(--ease-out); }"))).toHaveLength(1);
+  });
+
+  it("names no expressive token in feature code: sheets, sources and inline styles (DESIGN-4)", () => {
+    expect(featureSources.length).toBeGreaterThan(20);
+    expect(expressiveInFeatures(featureSheets, featureSources)).toEqual([]);
+  });
+
+  it("catches an expressive token in a feature sheet, a feature source and a feature inline style", () => {
+    const sheet = [{ file: "src/features/today/today.css", css: ".td-card { animation-delay: var(--motion-stagger); }" }];
+    expect(expressiveInFeatures(sheet, [])).toEqual(["src/features/today/today.css"]);
+    for (const source of [
+      '<div style={{ animationDuration: "var(--motion-draw)" }} />',
+      '<div style={{ ["--d" as string]: "var(--ease-emphasized)" }} />',
+      'const delay = "calc(2 * var(--motion-stagger))";',
+    ]) {
+      expect(expressiveInFeatures([], [{ file: "src/features/x/x.tsx", source }]), source).toEqual(["src/features/x/x.tsx"]);
+    }
+    // A productive token is not expressive, and a longer name is not the token.
+    expect(expressiveInFeatures([], [{ file: "src/features/x/x.tsx", source: '<div style={{ width: "var(--motion-base)" }} data-x="--motion-drawn" />' }])).toEqual([]);
+  });
+
+  it("caps a productive duration at 240ms and an expressive one at 640ms (M1)", () => {
+    expect(slowMotion(withComponents(""))).toEqual([]);
+    expect(slowMotion(one(":root { --motion-draw: 641ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(":root { --motion-reveal: 0.7s; }"))).toHaveLength(1);
+    expect(slowMotion(one(":root { --motion-draw: 640ms; --motion-spread: 460ms; }"))).toEqual([]);
+    expect(slowMotion(one(":root { --motion-linger: 300ms; }"))).toHaveLength(1);
+    expect(slowMotion(one(".ui-pulse path { animation: ui-pulse-draw 700ms var(--ease-emphasized) both; }"))).toHaveLength(1);
+    expect(slowMotion(one(".ui-pulse path { -webkit-animation: ui-pulse-draw var(--motion-draw) var(--ease-emphasized) 160ms both; }"))).toEqual([]);
+    // A productive layer reads its token: a productive layer that names an expressive duration is expressive.
+    expect(slowMotion(one(".x { transition: opacity 300ms var(--ease-out); }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { -webkit-transition: opacity 300ms var(--ease-out); }"))).toHaveLength(1);
+    expect(slowMotion(one(".x { transition: opacity var(--motion-base) var(--ease-out), transform 300ms var(--ease-emphasized); }"))).toEqual([]);
+    expect(slowMotion(one(".x { transition: opacity 250ms var(--ease-out), transform var(--motion-fill) var(--ease-emphasized); }"))).toHaveLength(1);
+  });
+
+  it("writes expressive keyframes and animations only inside @media (prefers-reduced-motion: no-preference) (M7)", () => {
+    expect(ungatedMotion(sheets)).toEqual([]);
+  });
+
+  it("catches expressive keyframes, an animation and an expressive token outside the no-preference block", () => {
+    const gatedCss = [
+      "@media (prefers-reduced-motion: no-preference) { @keyframes ui-reveal { from { opacity: 0; } } .ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; } }",
+      "@media (prefers-reduced-motion:no-preference) and (min-width: 1024px) { .ui-stepper__segment { animation-duration: var(--motion-fill); } }",
+      ".ui-pulse { @media (prefers-reduced-motion: no-preference) { path { animation-name: ui-pulse-draw; } } }",
+      "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }",
+      "@keyframes ui-spin { to { transform: rotate(360deg); } } .ui-loading__spinner { animation: ui-spin 0.8s linear infinite; }",
+    ];
+    for (const css of gatedCss) expect(ungatedMotion(shared(css)), css).toEqual([]);
+    const planted = [
+      "@keyframes ui-reveal { from { opacity: 0; } }",
+      "@-webkit-keyframes ui-reveal { from { opacity: 0; } }",
+      ".ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; }",
+      ".ui-reveal { animation-name: ui-reveal; }",
+      ".ui-stepper__segment { transition: transform var(--motion-fill) var(--ease-emphasized); }",
+      "@media (prefers-reduced-motion: reduce) { .ui-pulse path { animation-duration: var(--motion-draw); } }",
+      "@media not (prefers-reduced-motion: no-preference) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
+      "@media (prefers-reduced-motion: no-preference), (min-width: 1px) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
+      "@supports (display: grid) { .ui-grid--cascade .ui-grid__col { animation-delay: var(--motion-spread); } }",
+    ];
+    for (const css of planted) expect(ungatedMotion(shared(css)), css).toHaveLength(1);
+    expect(ungatedMotion(withComponents("@keyframes ui-reveal { from { opacity: 0; } }"))).toHaveLength(1);
+  });
+
+  it("draws a stroke (stroke-dashoffset) only on .ui-pulse path", () => {
+    expect(scriptSources.length).toBeGreaterThan(50);
+    expect(strayDashoffsets(sheets, scriptSources)).toEqual([]);
+  });
+
+  it("catches stroke-dashoffset anywhere else: another selector, keyframes another part runs, a feature sheet and a component", () => {
+    const allowed = [
+      ".ui-pulse path { stroke-dasharray: 1; stroke-dashoffset: 0; }",
+      ".ui-pulse[data-play] > path { stroke-dashoffset: 0; }",
+      "@media (prefers-reduced-motion: no-preference) { @keyframes ui-pulse-draw { from { stroke-dashoffset: 1; } } .ui-pulse path { animation: ui-pulse-draw var(--motion-draw) var(--ease-emphasized) both; } }",
+    ];
+    for (const css of allowed) expect(strayDashoffsets(shared(css), []), css).toEqual([]);
+    const planted = [
+      ".ui-card path { stroke-dashoffset: 0; }",
+      ".ui-pulse { stroke-dashoffset: 0; }",
+      ".ui-pulse path, .ui-chart path { stroke-dashoffset: 0; }",
+      ".ui-pulse-line path { stroke-dashoffset: 0; }",
+      "@keyframes draw { from { stroke-dashoffset: 1; } } .ui-chart path { animation: draw var(--motion-base) var(--ease-out); }",
+      "@keyframes draw { from { stroke-dashoffset: 1; } } .ui-pulse path, .ui-chart path { animation-name: draw; }",
+      "@keyframes orphan { from { stroke-dashoffset: 1; } }",
+      ".ui-pulse path { transition-property: stroke-dashoffset; } .x { transition: stroke-dashoffset var(--motion-base) var(--ease-out); }",
+    ];
+    for (const css of planted) expect(strayDashoffsets(shared(css), []), css).toHaveLength(1);
+    expect(strayDashoffsets([{ file: "src/features/progress/progress.css", css: ".ui-pulse path { stroke-dashoffset: 0; }" }], [])).toHaveLength(1);
+    expect(strayDashoffsets([], [{ file: "src/ui/pulse-line.tsx", source: "<path strokeDashoffset={1} />" }])).toEqual(["src/ui/pulse-line.tsx"]);
+    expect(strayDashoffsets([], [{ file: "src/features/x/x.tsx", source: '<path style={{ strokeDashoffset: 0 }} />' }])).toEqual(["src/features/x/x.tsx"]);
+    expect(strayDashoffsets(shared(".x { color: red; }\n/ stroke-dashoffset /"), [])).toEqual(["src/ui/styles/components.css: 1 unread"]);
+    expect(strayDashoffsets(withComponents(".ui-card path { stroke-dashoffset: 0; }"), scriptSources)).toHaveLength(1);
+  });
+
+  it("writes no cubic-bezier with a y value outside 0–1, in any sheet or source (M2)", () => {
+    const texts = [...sheets.map(({ file, css }) => ({ file, text: css })), ...scriptSources.map(({ file, source }) => ({ file, text: source }))];
+    expect(overshootingCurves(texts)).toEqual([]);
+  });
+
+  it("catches an overshooting or unreadable curve wherever it is written, and a linear() easing", () => {
+    const sheet = (text: string) => [{ file: "x.css", text }];
+    for (const text of [
+      ":root { --ease-spring: cubic-bezier(0.3, 1.6, 0.6, 1); }",
+      ".ui-reveal { --ease-local: cubic-bezier(0.2, -0.4, 0.2, 1); }",
+      ".x { animation-timing-function: cubic-bezier(0.05, 0.7, 0.1, 1.01); }",
+      ".x { transition-timing-function: CUBIC-BEZIER(0.1, 0.2, 0.3, 1.5); }",
+      ".x { --e: cubic-bezier(0.1, var(--y), 0.3, 1); }",
+      ".x { --e: cubic-bezier(1.2, 0.2, 0.3, 1); }",
+    ]) {
+      expect(overshootingCurves(sheet(text)), text).toHaveLength(1);
+    }
+    expect(overshootingCurves([{ file: "x.ts", text: 'el.animate(frames, { easing: "cubic-bezier(0.3, 1.6, 0.6, 1)" });' }])).toHaveLength(1);
+    expect(overshootingCurves(sheet(":root { --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); }"))).toEqual([]);
+    expect(overshootingCurves(withComponents(".x { --e: cubic-bezier(0.3, 1.6, 0.6, 1); }").map(({ file, css }) => ({ file, text: css })))).toHaveLength(1);
+    expect(rawEasings(one(".x { animation-timing-function: linear(0, 1.2 60%, 1); }"))).toHaveLength(1);
+    expect(rawEasings(one(".x { background: linear-gradient(red, blue); }"))).toEqual([]);
   });
 });
