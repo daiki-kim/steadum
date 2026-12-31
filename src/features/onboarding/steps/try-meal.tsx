@@ -21,7 +21,7 @@ export function TryMealStep({ today }: { today: string }) {
     <div className="onb-preview ui-area--meal" data-sample="meal">
       <div className="onb-preview__head">
         <p className="onb-map__title">{t("meal.slot", { meal: meals("meal.breakfast"), state: day("meals.notLogged") })}</p>
-        <Badge>{t("sample")}</Badge>
+        <Badge tone="outline">{t("sample")}</Badge>
       </div>
       <ContributionGrid weeks="fit" today={ownerToday} levelOf={() => 0} />
     </div>

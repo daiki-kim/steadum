@@ -117,8 +117,19 @@
   font-weight: var(--weight-medium);
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
+  /* A label is one word or a short phrase: never split inside a word (ワークアウ / ト), CJK included. */
+  word-break: keep-all;
+  overflow-wrap: normal;
   cursor: pointer;
+}
+
+/* The ✓ sits in the option's corner, so the checked label keeps the whole width (no shift, no break). */
+.onb-focus__mark {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 0.75rem;
+  line-height: 1;
 }
 
 .onb-focus__option[data-checked] {

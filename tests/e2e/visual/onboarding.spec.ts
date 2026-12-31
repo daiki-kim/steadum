@@ -26,8 +26,8 @@ const LOCALES: Locale[] = ["ja", "en"];
 
 const NB = String.fromCharCode(160);
 const COPY = {
-  ja: { start: "はじめる", next: "次へ", meals: "食事", welcome: "セットも食事も、数秒で記録", timeZone: `1${NB}日の区切りを確認`, finish: `記録した日が、1${NB}マスずつ埋まる`, day: "2026/06/15(月)" },
-  en: { start: "Start", next: "Next", meals: "Meals", welcome: "Log a set or a meal in seconds", timeZone: "Check when your day starts", finish: "Each day you log fills a square", day: "2026/06/15 (Mon)" },
+  ja: { start: "はじめる", next: "次へ", meals: "食事", workouts: "ワークアウト", welcome: "セットも食事も、数秒で記録", timeZone: `1${NB}日の区切りを確認`, finish: `記録した日が、1${NB}マスずつ埋まる`, day: "2026/06/15(月)" },
+  en: { start: "Start", next: "Next", meals: "Meals", workouts: "Workouts", welcome: "Log a set or a meal in seconds", timeZone: "Check when your day starts", finish: "Each day you log fills a square", day: "2026/06/15 (Mon)" },
 } as const;
 
 /** The whole page in one image, as ./screens.spec.ts takes it (the viewport grown to the page; nothing hovered or focused). */
@@ -56,7 +56,7 @@ for (const size of WIDTHS) {
       const heading = (page: Page) => page.getByRole("heading", { level: 1 });
       const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
-      test("onboarding step 1, unanswered and with Meals", async ({ page, context }) => {
+      test("onboarding step 1, unanswered, with Meals and with Workouts", async ({ page, context }) => {
         await signUp(context, { locale });
         await page.goto("/today");
         await expect(heading(page)).toHaveText(copy.welcome);
@@ -67,6 +67,11 @@ for (const size of WIDTHS) {
         await page.getByRole("radio", { name: copy.meals, exact: true }).check();
         await expect(page.locator(".onb-preview .ui-grid__mark[data-today]")).toHaveCount(1);
         await snapshot(page, `onboarding-welcome-meals-${size.name}-${locale}.png`);
+        // The longest label checked: its ✓ takes no width from it, so 「ワークアウト」 stays one line.
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.getByRole("radio", { name: copy.workouts, exact: true }).check();
+        await expect(page.locator(".onb-preview .ui-grid__mark[data-today]")).toHaveCount(1);
+        await snapshot(page, `onboarding-welcome-workouts-${size.name}-${locale}.png`);
       });
 
       test("onboarding step 4", async ({ page, context }) => {

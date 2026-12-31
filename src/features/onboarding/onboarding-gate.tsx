@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { requestPendingStart } from "@/client/pending-start";
+import { requestPendingStart, useDropPendingStartAway } from "@/client/pending-start";
 import { useSaveAction } from "@/client/use-save-field";
 import { MEALS_HREF } from "@/features/meals";
 import type { HintArea, IntroOutcome, LogFocus, OnboardingView } from "@/shared/onboarding";
@@ -47,7 +47,7 @@ const TODAY_HREF = "/today";
  * server keeps what it stored). The last step's first-record actions end the round as completed and then
  * open their screen: Log a meal opens the meals screen, and Start an empty session hands a one-shot start to
  * the Today screen in memory (src/client/pending-start.ts), which starts it with its own busy, failure and
- * conflict handling.
+ * conflict handling; the gate drops a start Today has not taken once another screen is shown.
  */
 export function OnboardingGate({ view, intro, children }: { view: OnboardingView; intro: IntroData | null; children: ReactNode }) {
   const t = useTranslations("onboarding.flow");
@@ -55,6 +55,8 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
   const [dismissed, setDismissed] = useState<{ round: string; areas: readonly HintArea[] }>({ round: view.round, areas: [] });
   if (dismissed.round !== view.round) setDismissed({ round: view.round, areas: [] });
   const router = useRouter();
+  // A start the last step asked for lasts only for the navigation to Today it began.
+  useDropPendingStartAway();
   const ending = useRef<{ outcome: IntroOutcome; round: string; focus?: LogFocus }>({ outcome: "completed", round: view.round });
   const end = useSaveAction({
     slot: "onboarding.intro",

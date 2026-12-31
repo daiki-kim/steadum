@@ -104,6 +104,54 @@ const COPY = {
 } as const;
 
 type StepName = keyof (typeof COPY)["ja"]["titles"];
+/**
+ * Step 1's options with each one checked in turn: every label stays one line inside its option (never split inside a
+ * word, as 「ワークアウ / ト」 was) and the ✓ of the checked one never covers it.
+ */
+async function expectFocusLabelsWhole(page: Page) {
+  for (const radio of await page.getByRole("radio").all()) {
+    await radio.check();
+    const broken = await page.locator(".onb-focus__option").evaluateAll((options) =>
+      options.flatMap((option) => {
+        const label = option.querySelector<HTMLElement>(":scope > span:last-child")!;
+        // The label is a flex item (one box however it wraps): its text's line boxes count the lines.
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+        const box = option.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+        const mark = option.querySelector(".onb-focus__mark")?.getBoundingClientRect();
+        const covered = mark !== undefined && mark.left < text.right && text.left < mark.right && mark.top < text.bottom && text.top < mark.bottom;
+        const outside = text.left < box.left || text.right > box.right;
+        return lines.size !== 1 || outside || covered ? [`${label.textContent}: ${lines.size} lines${outside ? ", outside" : ""}${covered ? ", covered" : ""}`] : [];
+      }),
+    );
+    expect(broken, await radio.getAttribute("value") ?? "").toEqual([]);
+  }
+}
+
+/**
+ * The 見本 / Sample chip: muted text on a --color-line-strong outline, in sentence case as written (final.md
+ * §1), not the filled uppercase status badge.
+ */
+async function expectSampleChip(page: Page, text: string) {
+  const chip = page.locator(".onb-preview .ui-badge").filter({ hasText: text });
+  await expect(chip).toHaveCount(1);
+  const look = await chip.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--color-line-strong)";
+    el.append(probe);
+    const line = getComputedStyle(probe).color;
+    probe.remove();
+    return { transform: style.textTransform, background: style.backgroundColor, shadow: style.boxShadow, line, rendered: (el as HTMLElement).innerText };
+  });
+  expect(look.transform).toBe("none");
+  expect(look.rendered).toBe(text);
+  expect(look.background).toBe("rgba(0, 0, 0, 0)");
+  expect(look.shadow).toContain(look.line);
+}
+
 /** The five steps in the order the answer gives (Meals puts the meal sample first; anything else the workout one). */
 const orderFor = (focus: Focus | null): StepName[] =>
   focus === "meals" ? ["welcome", "tryMeal", "tryWorkout", "timeZone", "finish"] : ["welcome", "tryWorkout", "tryMeal", "timeZone", "finish"];
@@ -229,7 +277,7 @@ for (const locale of ["ja", "en"] as const) {
   const copy = COPY[locale];
   for (const width of [390, 1280]) {
     // The title is the one spec-coverage.md cites (17.4-8): welcome, the try-it steps, the time zone and the last step, unanswered.
-    test(`${locale} ${width}px: the first sign-up walks welcome, profile and the three area steps, then lands on Today with its hint`, async ({ page, context }) => {
+    test(`${locale} ${width}px: the first sign-up walks the five intro steps unanswered, then lands on Today with its hint`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       const me = await signUp(context, { locale });
       await page.goto("/today");
@@ -271,6 +319,8 @@ for (const locale of ["ja", "en"] as const) {
           // The try-it steps: heading, the sample line, the Sample chip and a static preview with nothing to press.
           await expect(page.locator(".onb-body")).toHaveText(copy.sampleLine);
           await expect(preview(page).getByText(copy.sample, { exact: true })).toBeVisible();
+        await expectSampleChip(page, copy.sample);
+          await expectSampleChip(page, copy.sample);
           await expect(preview(page).getByRole("button")).toHaveCount(0);
         }
         if (width === 390 && step < 4) await expectInThumbReach(page, b.next);
@@ -472,9 +522,9 @@ test.describe("step 4: the time zone", () => {
   }
 
   for (const locale of ["ja", "en"] as const) {
-  // The time-zone step is the intro's profile step: it starts from the browser's zone and saves the choice; the
+  // The time-zone step keeps the old profile step's guarantees: it starts from the browser's zone and saves the choice; the
   // profile fields it does not show stay empty.
-  test(`${locale}: the profile step starts from the browser's time zone and saves what is typed; empty fields are left alone`, async ({ browser }) => {
+  test(`${locale}: the time-zone step starts from the browser's time zone and saves the zone chosen; height, birth date and sex are left alone`, async ({ browser }) => {
     const context = await browser.newContext({ timezoneId: "America/New_York", baseURL: process.env.E2E_BASE_URL });
     const page = await context.newPage();
     const me = await signUp(context, { locale });
@@ -669,6 +719,7 @@ test.describe("layout", () => {
         for (const [index, step] of orderFor(null).entries()) {
           if (index > 0) await (index === 1 ? buttons(page, locale).start : buttons(page, locale).next).click();
           await expect(heading(page)).toHaveText(COPY[locale].titles[step]);
+          if (step === "welcome") await expectFocusLabelsWhole(page);
           expect(await actionRow(page).evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
           for (const button of await page.locator(".onb button, .onb-focus__option").all()) {
             if (await button.isVisible()) expect((await button.boundingBox())!.height, await button.textContent() ?? "").toBeGreaterThanOrEqual(44);

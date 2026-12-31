@@ -8,7 +8,7 @@ import type { ContributionLevel } from "@/shared/contributions";
 import type { LogFocus } from "@/shared/onboarding";
 import { Badge, Button, ContributionGrid } from "@/ui";
 
-import { mapArea, useMapTitle } from "./welcome";
+import { mapArea, useMapTitle } from "./maps";
 
 /** The sample map's levels: a fixed spread over the past days (from the date alone, so every render agrees); today is empty. */
 export function sampleLevel(date: string, today: string): ContributionLevel {
@@ -61,7 +61,7 @@ export function FinishStep({ today, focus, play, onAction }: { today: string; fo
         <div className={`onb-map ${mapArea(kind)}`} data-kind={kind}>
           <div className="onb-preview__head">
             <p className="onb-map__title">{title(kind)}</p>
-            <Badge>{tTry("sample")}</Badge>
+            <Badge tone="outline">{tTry("sample")}</Badge>
           </div>
           <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => sampleLevel(date, ownerToday)} pulse play={play} />
         </div>

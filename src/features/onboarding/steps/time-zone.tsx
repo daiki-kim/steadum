@@ -12,7 +12,7 @@ import type { LogFocus } from "@/shared/onboarding";
 import type { Profile, TimeZoneChoice } from "@/shared/profile";
 import { Button, Loading, Unavailable } from "@/ui";
 
-import { OwnMaps } from "./welcome";
+import { OwnMaps } from "./maps";
 
 const noSubscription = () => () => undefined;
 

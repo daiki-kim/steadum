@@ -19,7 +19,7 @@ export function TryWorkoutStep({ today }: { today: string }) {
     <div className="onb-preview ui-area--workout" data-sample="workout">
       <div className="onb-preview__head">
         <p className="onb-map__title">{nav("workouts")}</p>
-        <Badge>{t("sample")}</Badge>
+        <Badge tone="outline">{t("sample")}</Badge>
       </div>
       <ol className="onb-try__rows">
         <li className="onb-try__row">

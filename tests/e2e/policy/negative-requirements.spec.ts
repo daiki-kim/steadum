@@ -677,15 +677,38 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     ja: ["戻る", "次へ", "スキップ", "はじめる", "閉じる", "空のセッションを開始", "食事を記録", "変更"],
     en: ["Back", "Next", "Skip", "Start", "Dismiss", "Start an empty session", "Log a meal", "Change"],
   } as const;
+  /**
+   * A message as the page shows it: rich tags (<strong>…</strong>) drop out and every ICU placeholder ({date})
+   * matches the value put in, so a templated line such as 「今日 {date}から」 is checked too.
+   */
+  type HelpText = { source: string; pattern: RegExp; letters: number };
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function helpText(source: string): HelpText {
+    const literal = source.replace(/<\/?[a-z]+>/g, "");
+    const parts = literal.split(/\{[^{}]+\}/);
+    return { source, pattern: new RegExp(parts.map(escape).join(".+?"), "u"), letters: parts.join("").match(/\p{L}/gu)?.length ?? 0 };
+  }
+  /**
+   * A string with fewer letters of its own than this is a generic word, not an explanation: it would match any
+   * screen (両方, 見本, "{weight} kg × {reps}", "Today: {date}"). Such strings are listed in the test below, so a new
+   * one is seen.
+   */
+  const MIN_LETTERS = { ja: 3, en: 7 } as const;
   /** The onboarding's own text: every leaf of onboarding.flow.*, onboarding.firstRecords.* and onboardingTry.*, and the area hints. */
-  const HELP_TEXTS = Object.fromEntries(
+  const OWN_TEXTS = Object.fromEntries(
     (["ja", "en"] as const).map((locale) => {
       const { flow, firstRecords, hint } = onboarding(locale);
       const own = [...leavesOf(flow), ...leavesOf(firstRecords), ...leavesOf(catalog<Tree>(locale, "onboardingTry"))];
       const shared: readonly string[] = SHARED_CONTROLS[locale];
-      return [locale, [...new Set([...own.filter((text) => !shared.includes(text)), hint.today!, hint.workouts!, hint.meals!, hint.progress!])]];
+      return [locale, [...new Set([...own.filter((text) => !shared.includes(text)), hint.today!, hint.workouts!, hint.meals!, hint.progress!])].map(helpText)];
     }),
-  ) as Record<"ja" | "en", string[]>;
+  ) as Record<"ja" | "en", HelpText[]>;
+  const HELP_TEXTS = {
+    ja: OWN_TEXTS.ja.filter(({ letters }) => letters >= MIN_LETTERS.ja),
+    en: OWN_TEXTS.en.filter(({ letters }) => letters >= MIN_LETTERS.en),
+  };
+  /** The help the page's text holds, by the message it comes from. */
+  const helpIn = (seen: string, locale: "ja" | "en") => HELP_TEXTS[locale].filter(({ pattern }) => pattern.test(seen)).map(({ source }) => `text: ${source}`);
 
   test("the walker reads the intro's and the samples' strings, and allows at most 8 shared control words", () => {
     expect(SHARED_CONTROLS.ja.length).toBeLessThanOrEqual(8);
@@ -695,9 +718,25 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
       const welcome = flow.welcome as Tree;
       const finish = flow.finish as Tree;
       const sample = catalog<Tree>(locale, "onboardingTry");
-      expect(HELP_TEXTS[locale]).toEqual(expect.arrayContaining([welcome.title, welcome.body, welcome.question, finish.later, sample.sampleLine, sample.sample]));
-      for (const word of SHARED_CONTROLS[locale]) expect(HELP_TEXTS[locale]).not.toContain(word);
+      const checked = HELP_TEXTS[locale].map(({ source }) => source);
+      expect(checked).toEqual(expect.arrayContaining([welcome.title, welcome.body, welcome.question, welcome.from, finish.later, sample.sampleLine]));
+      for (const word of SHARED_CONTROLS[locale]) expect(checked).not.toContain(word);
     }
+    // The generic strings left out, by name: a new short string shows up here.
+    expect(OWN_TEXTS.ja.filter(({ letters }) => letters < MIN_LETTERS.ja).map(({ source }) => source).sort()).toEqual(
+      ["<strong>今日</strong> {date}", "今日 {date}", "両方", "見本", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+    );
+    expect(OWN_TEXTS.en.filter(({ letters }) => letters < MIN_LETTERS.en).map(({ source }) => source).sort()).toEqual(
+      ["<strong>Today</strong> {date}", "Today: {date}", "Both", "Sample", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+    );
+  });
+
+  test("a templated intro string is matched with its placeholder filled in and its rich tags dropped", () => {
+    const from = helpText("<strong>今日</strong> {date}から");
+    expect(from.pattern.test("見出し\n今日 2026/06/15(月)から\n")).toBe(true);
+    expect(from.pattern.test("今日 2026/06/15(月)")).toBe(false);
+    expect(helpText("From <strong>today</strong>, {date}").pattern.test("From today, 2026/06/15 (Mon)")).toBe(true);
+    expect(helpText("Log a (sample) set.").pattern.test("Log a (sample) set.")).toBe(true);
   });
   /** Words standing help would be written with. */
   const HELP_WORDS = {
@@ -794,7 +833,7 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     }
     if ((await page.locator(".onb").count()) > 0) found.push("intro");
     const seen = [...(await page.evaluate(() => (window as unknown as { __seenText: string[] }).__seenText)), text].join("\n");
-    for (const help of HELP_TEXTS[locale]) if (seen.includes(help)) found.push(`text: ${help}`);
+    found.push(...helpIn(seen, locale));
     for (const word of seen.match(new RegExp(HELP_WORDS[locale].source, HELP_WORDS[locale].flags + "g")) ?? []) found.push(`word: ${word}`);
     return [...new Set(found)].sort();
   }
@@ -840,15 +879,23 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
       const me = await signUp(fresh, { locale });
       await sql`UPDATE onboarding_states SET intro = 'completed', dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
       const today = await fresh.newPage();
-      const planted = ((onboarding(locale).flow.welcome as Tree).body as string);
-      await today.addInitScript((planted) => {
-        window.addEventListener("load", () => {
-          const line = document.createElement("p");
-          line.textContent = planted;
-          document.querySelector("#main")!.append(line);
-        });
-      }, planted);
-      expect(await standingHelp(today, locale, "/today")).toEqual([`text: ${planted}`]);
+      const welcome = onboarding(locale).flow.welcome as Tree;
+      // A plain line, and a templated one as the page writes it (the date filled in, the bold gone).
+      const planted = welcome.body as string;
+      const filled = locale === "ja" ? "今日 2026/06/15(月)から" : "From today, 2026/06/15 (Mon)";
+      await today.addInitScript(
+        (lines) => {
+          window.addEventListener("load", () => {
+            for (const text of lines) {
+              const line = document.createElement("p");
+              line.textContent = text;
+              document.querySelector("#main")!.append(line);
+            }
+          });
+        },
+        [planted, filled],
+      );
+      expect(await standingHelp(today, locale, "/today")).toEqual([`text: ${planted}`, `text: ${welcome.from as string}`].sort());
       await fresh.close();
     }
     void page;

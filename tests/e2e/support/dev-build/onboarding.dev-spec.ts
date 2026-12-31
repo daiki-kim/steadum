@@ -27,6 +27,9 @@ test("the intro, its time zone suggestion and a hint each act once under StrictM
     if (index > 0) await page.getByRole("button", { name: "次へ", exact: true }).click();
     await expect(heading).toHaveText(title);
     await expect(heading).toBeFocused();
+    // The time-zone step saves the browser's zone once its profile has loaded (a cold dev server compiles the
+    // profile route first), so the step is left only once the saved zone shows.
+    if (index === 2) await expect(page.locator(".onb-tz__value")).toHaveText("America/New_York");
   }
   await expect.poll(() => sent.filter((entry) => entry === "PATCH /api/v1/profile")).toHaveLength(1);
   await page.getByRole("button", { name: "あとで記録する", exact: true }).click();

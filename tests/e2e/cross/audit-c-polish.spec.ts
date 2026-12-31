@@ -36,6 +36,7 @@ const COPY = {
     next: "次へ",
     start: "はじめる",
     change: "変更",
+    back: "戻る",
     replay: "ガイドとヒントをもう一度表示",
   },
   en: {
@@ -54,6 +55,7 @@ const COPY = {
     next: "Next",
     start: "Start",
     change: "Change",
+    back: "Back",
     replay: "Show the guide and tips again",
   },
 } as const;
@@ -354,6 +356,29 @@ for (const locale of LOCALES) {
         await expect(page.getByRole("searchbox", { name: copy.tzSearch })).toBeVisible();
         // The fields of a Settings card are 20px apart (FIX-30): the search and the zone it narrows too.
         await expectZonePairInRhythm(page, ".onb-tz__field", [20]);
+      });
+
+      test("no decorative icons over the five intro steps (the maps' Pulse line is the one drawing)", async ({ page, context }) => {
+        await signUp(context, { locale });
+        await page.goto("/today");
+        /** Pictures in the step other than the 継続マップ grid, its Pulse line and the shared select's arrow (step 4's zone field, a control). */
+        const decorations = () =>
+          page.locator(".onb-main").evaluate((main) =>
+            [...main.querySelectorAll("svg, img, [role='img']")].filter((el) => !el.closest(".ui-pulse, .ui-grid, .ui-field__arrow")).map((el) => el.outerHTML.slice(0, 80)),
+          );
+        for (let step = 1; step <= 5; step += 1) {
+          if (step > 1) await page.getByRole("button", { name: step === 2 ? copy.start : copy.next, exact: true }).click();
+          if (step > 1) await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+          await expect(page.locator(".onb-preview .ui-grid").first()).toBeVisible();
+          expect(await decorations(), `step ${step}`).toEqual([]);
+        }
+        // Not blind: the Pulse line is there and set aside, and an icon added to the step is reported.
+        await expect(page.locator(".onb-main .ui-pulse")).toHaveCount(1);
+        await page.getByRole("button", { name: copy.back, exact: true }).click();
+        await expect(page.locator(".onb-main .ui-field__arrow")).toHaveCount(1);
+        expect(await decorations()).toEqual([]);
+        await page.locator(".onb-main .onb-title").evaluate((title) => title.insertAdjacentHTML("afterbegin", '<svg class="planted" aria-hidden="true"></svg>'));
+        expect(await decorations()).toHaveLength(1);
       });
 
       test("the 404 has one heading and the policy pages' logo row", async ({ page }) => {
