@@ -64,6 +64,24 @@ function setup(
 afterEach(() => vi.unstubAllGlobals());
 
 describe("LoginPanel", () => {
+  // UX-12: no label above the headline in either locale; the brand row is followed by the headline itself.
+  for (const [locale, headline, removed] of [
+    ["ja", "日々の記録を、静かな前進へ。", "本人専用"],
+    ["en", "Turn daily records into steady progress.", "Owner access"],
+  ] as const) {
+    it(`${locale}: shows no label above the headline (no "${removed}")`, () => {
+      vi.stubGlobal("fetch", vi.fn(async () => nonceOk()));
+      const { container } = renderWithIntl(
+        <LoginPanel googleClientId="client-id" devLogin={false} reason={null} loadGoogle={vi.fn(async () => fakeGis())} onSignedIn={vi.fn()} />,
+        { locale },
+      );
+      expect(screen.queryByText(removed)).toBeNull();
+      expect(container.textContent).not.toContain(removed);
+      const heading = screen.getByRole("heading", { level: 1, name: headline });
+      expect(container.querySelector(".login-brand")!.nextElementSibling).toBe(heading);
+    });
+  }
+
   it("shows the brand as the logo mark (decorative) and the wordmark", () => {
     setup();
     const brand = document.querySelector(".login-brand")!;
@@ -107,7 +125,6 @@ describe("LoginPanel", () => {
         // Not an error: no alert, no retry, and the sign-in screen's own lines are gone.
         expect(screen.queryByRole("alert")).toBeNull();
         expect(screen.queryByRole("button", { name: "再試行" })).toBeNull();
-        expect(screen.queryByText("本人専用")).toBeNull();
         expect(screen.queryByText("記録は本人だけが閲覧できます。")).toBeNull();
         expect(screen.queryByRole("group", { name: "Google でログイン" })).toBeNull();
         expect(document.querySelector(".login-brand .ui-logo__wordmark")).toHaveTextContent("Steadum");

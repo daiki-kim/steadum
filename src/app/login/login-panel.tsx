@@ -195,7 +195,6 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
       <p className="login-brand">
         <Logo size={32} badge={<BetaLabel />} />
       </p>
-      {comingSoon ? null : <p className="login-eyebrow">{t("eyebrow")}</p>}
       <h1 id="login-title" className="login-headline" ref={heading} tabIndex={-1}>
         {comingSoon ? t("comingSoonTitle") : t("headline")}
       </h1>
