@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "../../tests/support/render";
 import { Button, Dialog, FormSubmitBar, List, ListRow, PressFeedback, ToastProvider, useToast } from "./index";
-import { afterExit, MOTION_EXIT_MS, useDialogPresence } from "./motion";
+import { afterExit, MOMENTS, MOTION_EXIT_MS, useDialogPresence } from "./motion";
 import { SaveStatus } from "./save";
 
 /*
@@ -417,5 +417,14 @@ describe("PressFeedback (M8)", () => {
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout.match(/<PressFeedback \/>/g)).toHaveLength(1);
     expect(layout).toMatch(/import \{[^}]*\bPressFeedback\b[^}]*\} from "@\/ui"/);
+  });
+});
+
+describe("MOMENTS", () => {
+  // DESIGN.md Motion > Moments: the expressive tier's allow-list (the style contract reads it against DESIGN.md).
+  it("lists the three moments, and cannot be extended at run time", () => {
+    expect([...MOMENTS]).toEqual(["intro-step", "intro-payoff", "first-records-complete"]);
+    expect(Object.isFrozen(MOMENTS)).toBe(true);
+    expect(() => (MOMENTS as unknown as string[]).push("goal-reached")).toThrow(TypeError);
   });
 });

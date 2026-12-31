@@ -91,6 +91,18 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+  /*
+   * The expressive tier (DESIGN.md Motion > Moments, MOTION-1): named only by the Moments parts of src/ui
+   * (.ui-reveal, .ui-stepper, .ui-pulse, .ui-grid--cascade), inside @media (prefers-reduced-motion: no-preference);
+   * MOMENTS (src/ui/motion.ts) lists the moments. Step content arriving; the stepper segment filling; the Pulse
+   * line drawing; the delay between revealed siblings; a cascade's whole delay spread. Reveal, fill and draw only.
+   */
+  --motion-reveal: 320ms;
+  --motion-fill: 480ms;
+  --motion-draw: 640ms;
+  --motion-stagger: 40ms;
+  --motion-spread: 460ms;
+  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
   /* Buttons; chips, segment options and area-nav items. */
   --press-scale: 0.98;
   --press-scale-small: 0.96;
