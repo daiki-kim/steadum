@@ -38,8 +38,10 @@ import { normalizeTimeZone, todayIn } from "@/shared/time";
  * `category` / `recordMode(Snapshot)` `"cardio"`, and sets carry
  * `durationSeconds` and `distanceM` (metres); a reader of version 3 would
  * misread a cardio entry as an empty strength set.
+ * 5 (ONB-3): the onboarding row gained `focus` ("workouts" | "meals" |
+ * "both" | null), the intro's answer to what the user logs most.
  */
-export const EXPORT_SCHEMA_VERSION = 4;
+export const EXPORT_SCHEMA_VERSION = 5;
 
 /**
  * The owned tables the export reads. Together with `exportExcludedTables`

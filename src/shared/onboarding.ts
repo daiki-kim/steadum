@@ -16,6 +16,13 @@ export type IntroState = (typeof INTRO_STATES)[number];
 export const INTRO_OUTCOMES = ["completed", "skipped"] as const;
 export type IntroOutcome = (typeof INTRO_OUTCOMES)[number];
 
+/** What the user logs most, answered in the intro's first step (ONB-3). Unanswered is stored as NULL and read as `both`. */
+export const LOG_FOCUSES = ["workouts", "meals", "both"] as const;
+export type LogFocus = (typeof LOG_FOCUSES)[number];
+
+/** Whether each kind has at least one record the consistency map counts (spec 11.2, 11.3), with no date window. */
+export type FirstRecords = { workouts: boolean; meals: boolean };
+
 /**
  * What the app frame shows for one user. `round` names the current showing
  * of the intro (it changes when Settings replays it), so a browser that
@@ -26,10 +33,14 @@ export type OnboardingView = {
   /** The areas whose hint has not been dismissed yet. */
   hints: HintArea[];
   round: string;
+  /** The intro's stored answer; `null` when never answered. */
+  focus: LogFocus | null;
+  /** Today's first-records card; `null` unless the "today" hint is still in `hints`. */
+  firstRecords: FirstRecords | null;
 };
 
 /** Nothing to show: accounts that existed before onboarding, and users without a state row. */
-export const NO_ONBOARDING: OnboardingView = { introPending: false, hints: [], round: "none" };
+export const NO_ONBOARDING: OnboardingView = { introPending: false, hints: [], round: "none", focus: null, firstRecords: null };
 
 export function isHintArea(value: unknown): value is HintArea {
   return typeof value === "string" && (HINT_AREAS as readonly string[]).includes(value);

@@ -1,0 +1,2 @@
+ALTER TABLE "onboarding_states" ADD COLUMN "focus" text;--> statement-breakpoint
+ALTER TABLE "onboarding_states" ADD CONSTRAINT "onboarding_focus_valid" CHECK ("onboarding_states"."focus" IN ('workouts', 'meals', 'both'));

@@ -95,6 +95,22 @@ describe("migrations on an empty database", () => {
   });
 });
 
+describe("onboarding_states.focus (ONB-3)", () => {
+  it("is a nullable text column guarded by onboarding_focus_valid", async () => {
+    const columns = await sql<{ data_type: string; is_nullable: string; column_default: string | null }[]>`
+      SELECT data_type, is_nullable, column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'onboarding_states' AND column_name = 'focus'
+    `;
+    expect(columns).toEqual([{ data_type: "text", is_nullable: "YES", column_default: null }]);
+    const checks = await sql<{ definition: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+      WHERE conrelid = 'onboarding_states'::regclass AND conname = 'onboarding_focus_valid'
+    `;
+    expect(checks).toHaveLength(1);
+    for (const focus of ["workouts", "meals", "both"]) expect(checks[0]!.definition).toContain(`'${focus}'`);
+  });
+});
+
 describe("ownership", () => {
   it("ownedTables lists exactly the tables with an owner_id column", async () => {
     const listed = ownedTables.map((table) => getTableName(table)).sort();
