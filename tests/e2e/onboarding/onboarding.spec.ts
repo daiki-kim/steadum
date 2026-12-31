@@ -1,4 +1,4 @@
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
 import postgres from "postgres";
 
 import { adminUrl } from "../../support/test-database";
@@ -105,8 +105,9 @@ const COPY = {
 
 type StepName = keyof (typeof COPY)["ja"]["titles"];
 /**
- * Step 1's options with each one checked in turn: every label stays one line inside its option (never split inside a
- * word, as 「ワークアウ / ト」 was) and the ✓ of the checked one never covers it.
+ * Step 1's options with each one checked in turn: every label stays one line inside its option with 6px or more on
+ * each side (never split inside a word, as 「ワークアウ / ト」 was, never touching the border) and the ✓ of the
+ * checked one never covers it.
  */
 async function expectFocusLabelsWhole(page: Page) {
   for (const radio of await page.getByRole("radio").all()) {
@@ -122,7 +123,8 @@ async function expectFocusLabelsWhole(page: Page) {
         const text = range.getBoundingClientRect();
         const mark = option.querySelector(".onb-focus__mark")?.getBoundingClientRect();
         const covered = mark !== undefined && mark.left < text.right && text.left < mark.right && mark.top < text.bottom && text.top < mark.bottom;
-        const outside = text.left < box.left || text.right > box.right;
+        // At least 6px between the label and each side of its option, at every width from 320px.
+        const outside = text.left - box.left < 6 || box.right - text.right < 6;
         return lines.size !== 1 || outside || covered ? [`${label.textContent}: ${lines.size} lines${outside ? ", outside" : ""}${covered ? ", covered" : ""}`] : [];
       }),
     );
@@ -319,7 +321,6 @@ for (const locale of ["ja", "en"] as const) {
           // The try-it steps: heading, the sample line, the Sample chip and a static preview with nothing to press.
           await expect(page.locator(".onb-body")).toHaveText(copy.sampleLine);
           await expect(preview(page).getByText(copy.sample, { exact: true })).toBeVisible();
-        await expectSampleChip(page, copy.sample);
           await expectSampleChip(page, copy.sample);
           await expect(preview(page).getByRole("button")).toHaveCount(0);
         }
@@ -546,6 +547,29 @@ test.describe("step 4: the time zone", () => {
   });
   }
 
+  for (const [failure, answer] of [
+    ["refused (422)", { status: 422, json: { error: { code: "validation_failed", message: "invalid" } } }],
+    ["cut off", "failed"],
+  ] as const) {
+    test(`a browser-zone save that is ${failure} shows the field with its state, as if Change had been pressed; focus stays on the heading`, async ({ browser }) => {
+      const context = await browser.newContext({ timezoneId: "America/New_York", baseURL: process.env.E2E_BASE_URL });
+      const page = await context.newPage();
+      await signUp(context);
+      await page.route("**/api/v1/profile", (route) =>
+        route.request().method() !== "PATCH" ? route.fallback() : answer === "failed" ? route.abort("failed") : route.fulfill(answer),
+      );
+      await page.goto("/today");
+      await walkTo(page, "ja", "timeZone");
+      const field = page.locator(".onb-tz__field");
+      await expect(field).toBeVisible();
+      await expect(page.locator(".onb-tz__row")).toBeHidden();
+      await expect(field.getByLabel("タイムゾーン", { exact: true })).toBeVisible();
+      await expect(field.locator(".ui-save-status")).toHaveAttribute("data-state", /^(validationError|networkError|retrying)$/);
+      await expect(heading(page)).toBeFocused();
+      await context.close();
+    });
+  }
+
   test("a profile already saved keeps its time zone when the intro is shown again", async ({ browser }) => {
     const context = await browser.newContext({ timezoneId: "America/New_York", baseURL: process.env.E2E_BASE_URL });
     const page = await context.newPage();
@@ -633,6 +657,55 @@ test.describe("step 5: the sample map and the first record", () => {
       expect(stored).not.toMatch(/pending/i);
     });
   }
+
+  test("opened on another screen (Progress), Start an empty session lands in the session with one start", async ({ page, context }) => {
+    const me = await signUp(context);
+    const starts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/workout-sessions") starts.push(request.url());
+    });
+    await page.goto("/progress");
+    await walkTo(page, "ja", "finish");
+    await buttons(page, "ja").startSession.click();
+    await expect(page).toHaveURL(/\/workouts\/sessions\/[^/]+$/);
+    expect(starts).toHaveLength(1);
+    await expect.poll(() => activeSessions(me.userId)).toBe(1);
+  });
+
+  test("a start whose way to Today ends on another screen is dropped: a later visit to Today starts nothing", async ({ page, context }) => {
+    const me = await signUp(context);
+    const starts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/workout-sessions") starts.push(request.url());
+    });
+    // The first trip to Today is held on its way, so the app is still on Progress when the user goes to Meals.
+    let held: Route | undefined;
+    await page.route(
+      (url) => url.pathname === "/today",
+      async (route) => {
+        const headers = route.request().headers();
+        if (held !== undefined || headers["rsc"] !== "1" || headers["next-router-prefetch"] !== undefined) return route.fallback();
+        held = route;
+      },
+    );
+    await page.goto("/progress");
+    await walkTo(page, "ja", "finish");
+    await buttons(page, "ja").startSession.click();
+    await expect.poll(() => held !== undefined).toBe(true);
+    await page.locator('a[href="/meals"]:visible').first().click();
+    await expect(page).toHaveURL(/\/meals$/);
+    await expect(heading(page)).toHaveText("食事");
+    // The trip that was overtaken never lands.
+    await held!.abort();
+    await expect(page).toHaveURL(/\/meals$/);
+    // Then Today, in the app (no reload: the module's memory is still there).
+    await page.locator('a[href="/today"]:visible').first().click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(heading(page)).toHaveText("今日");
+    await page.waitForLoadState("networkidle");
+    expect(starts).toEqual([]);
+    expect(await activeSessions(me.userId)).toBe(0);
+  });
 
   test("with a session in progress (a replay), Today shows its resume link and starts nothing", async ({ page, context }) => {
     const me = await signUp(context);

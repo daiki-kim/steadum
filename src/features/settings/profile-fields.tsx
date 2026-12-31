@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
+import type { SaveState } from "@/client/save-state";
 import { useSaveField, type SaveField } from "@/client/use-save-field";
 import { setLocale } from "@/i18n/actions";
 import {
@@ -168,6 +169,9 @@ export function LanguageField({ profile }: { profile: Profile }) {
   );
 }
 
+/** Save states that ask something of the user: the field must be in view to answer them. */
+const ATTENTION_STATES: readonly SaveState[] = ["validationError", "networkError", "retrying", "conflict"];
+
 const searchable = (text: string) => text.toLowerCase().replace(/_/g, " ");
 
 /**
@@ -187,12 +191,15 @@ export function TimeZoneField({
   choices,
   today,
   suggested,
+  onAttention,
 }: {
   profile: Profile;
   choices: readonly TimeZoneChoice[];
   today: string;
   /** A zone to start from instead of the profile's (the intro's browser zone, ONB-2): chosen and saved once, if offered. */
   suggested?: string;
+  /** Called once a save needs the user (refused, failed, retrying or in conflict): the intro shows the field it hid (ONB-4). */
+  onAttention?: () => void;
 }) {
   const t = useTranslations("settings");
   const dayText = useDayText();
@@ -228,6 +235,14 @@ export function TimeZoneField({
     suggestion.current = "submit";
     field.setDraft(suggested);
   });
+  const needsAttention = field.conflict !== null || ATTENTION_STATES.includes(field.state);
+  const attention = useRef(onAttention);
+  useEffect(() => {
+    attention.current = onAttention;
+  });
+  useEffect(() => {
+    if (needsAttention) attention.current?.();
+  }, [needsAttention]);
   const options = useMemo(() => {
     const wanted = searchable(query.trim());
     const matching = wanted === "" ? [...choices] : choices.filter((choice) => searchable(choice.label).includes(wanted));

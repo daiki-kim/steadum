@@ -31,7 +31,8 @@ const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
  * Step 4 (spec 4.5): the time zone, one plain row (its name and today in it). Change opens the Settings field
  * in its place: search, select, and the profile's own autosave and states. The field is mounted from the start
  * (hidden until Change), so a profile never saved before is saved with the browser's zone when the step is
- * shown, as the Settings field does with a suggestion. The preview's map and caption follow the saved zone:
+ * shown, as the Settings field does with a suggestion; if that save needs the user (refused, failed, in
+ * conflict), the field is shown with its state, as if Change had been pressed. The preview's map and caption follow the saved zone:
  * a save re-renders the route in the new zone, and today moves with it.
  */
 export function TimeZoneStep({ timeZones, today, focus }: { timeZones: readonly TimeZoneChoice[]; today: string; focus: LogFocus | null }) {
@@ -40,7 +41,8 @@ export function TimeZoneStep({ timeZones, today, focus }: { timeZones: readonly 
   const dayText = useDayText();
   const ownerToday = useOwnerToday(today);
   const browserZone = useBrowserTimeZone();
-  const [open, setOpen] = useState(false);
+  // Change opens the field and moves focus into it; a pre-save that needs the user only shows it (focus stays).
+  const [open, setOpen] = useState<"closed" | "pressed" | "shown">("closed");
   const field = useRef<HTMLDivElement>(null);
   const profile = useQuery({
     queryKey: PROFILE_QUERY,
@@ -48,7 +50,7 @@ export function TimeZoneStep({ timeZones, today, focus }: { timeZones: readonly 
   });
   // The pressed Change is gone: focus goes to the field's search box.
   useEffect(() => {
-    if (open) field.current?.querySelector<HTMLElement>("input")?.focus();
+    if (open === "pressed") field.current?.querySelector<HTMLElement>("input")?.focus();
   }, [open]);
   const date = dayText(ownerToday);
 
@@ -59,18 +61,24 @@ export function TimeZoneStep({ timeZones, today, focus }: { timeZones: readonly 
     const data = profile.data!;
     controls = (
       <>
-        <div className="onb-tz__row" hidden={open}>
+        <div className="onb-tz__row" hidden={open !== "closed"}>
           <div className="onb-tz__text">
             <span className="onb-tz__label">{ts("timeZone")}</span>
             <span className="onb-tz__value">{data.timezone}</span>
             <span className="onb-tz__today">{t("timeZone.today", { date })}</span>
           </div>
-          <Button variant="secondary" className="onb-tz__change" onClick={() => setOpen(true)}>
+          <Button variant="secondary" className="onb-tz__change" onClick={() => setOpen("pressed")}>
             {t("timeZone.change")}
           </Button>
         </div>
-        <div ref={field} className="onb-tz__field" hidden={!open}>
-          <TimeZoneField profile={data} choices={timeZones} today={today} suggested={data.version === 1 ? browserZone : undefined} />
+        <div ref={field} className="onb-tz__field" hidden={open === "closed"}>
+          <TimeZoneField
+            profile={data}
+            choices={timeZones}
+            today={today}
+            suggested={data.version === 1 ? browserZone : undefined}
+            onAttention={() => setOpen((now) => (now === "closed" ? "shown" : now))}
+          />
         </div>
       </>
     );

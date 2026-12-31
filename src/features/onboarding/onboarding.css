@@ -123,6 +123,17 @@
   cursor: pointer;
 }
 
+/* Narrow phones (below 23rem, 368px): a smaller label and gap keep 「ワークアウト」 6px or more from each border. */
+@media (max-width: 22.99rem) {
+  .onb-focus__options {
+    gap: 6px;
+  }
+
+  .onb-focus__option {
+    font-size: 0.8125rem;
+  }
+}
+
 /* The ✓ sits in the option's corner, so the checked label keeps the whole width (no shift, no break). */
 .onb-focus__mark {
   position: absolute;
