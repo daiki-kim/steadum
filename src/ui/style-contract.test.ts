@@ -2039,11 +2039,12 @@ function compounds(selector: string): Array<{ compound: string; next: string }> 
   const out: Array<{ compound: string; next: string }> = [];
   let current = "";
   let combinator = " ";
-  let bracket = 0;
+  let nesting = 0;
   for (const char of withoutRelational(selector).trim()) {
-    if (char === "[") bracket += 1;
-    if (char === "]") bracket -= 1;
-    if (bracket === 0 && /[\s>+~]/.test(char)) {
+    // Inside [attr] and an argument list (:nth-child(2n + 1)), a space, > + or ~ is not a combinator.
+    if (char === "[" || char === "(") nesting += 1;
+    if (char === "]" || char === ")") nesting -= 1;
+    if (nesting === 0 && /[\s>+~]/.test(char)) {
       if (current) out.push({ compound: current, next: "" });
       current = "";
       if (char !== " " && char.trim() !== "") combinator = char;
@@ -2115,11 +2116,39 @@ function expressiveInFeatures(featureCss: { file: string; css: string }[], featu
 
 /** The shared components that draw the Moments (MOTION-2); any other src/ui or src/app component is not one. */
 const MOMENT_SOURCES = /^src\/ui\/(?:reveal|stepper|pulse-line)\.tsx$|^src\/ui\/contribution-grid\//;
-/** An expressive token in an inline style (`style={{ … }}`) of a shared or app component that does not draw a moment. */
+/** The entries (`key: value`, `...spread`) of a `style={{ … }}` prop, split on its top-level commas. */
+function styleEntries(style: string): string[] {
+  const body = style.replace(/^style=\{\{/, "").replace(/\}\}$/, "");
+  const out: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of body) {
+    if ("([{".includes(char)) depth += 1;
+    if (")]}".includes(char)) depth -= 1;
+    if (char === "," && depth === 0) {
+      out.push(current.trim());
+      current = "";
+    } else current += char;
+  }
+  out.push(current.trim());
+  return out.filter(Boolean);
+}
+/** What a Moments component may set inline from an expressive token: a delay, or a custom property its sheet reads. */
+const MOMENT_INLINE_KEY = /^(?:(?:Webkit)?(?:animationDelay|transitionDelay|AnimationDelay|TransitionDelay)|\[?\s*["'`]--[a-z0-9-]+["'`](?:\s+as\s+[\w.]+)?\s*\]?|["'`]--[a-z0-9-]+["'`])\s*:/;
+/**
+ * An expressive token in an inline style (`style={{ … }}`): in a shared or app component that draws no moment, any
+ * mention; in a Moments component, any entry but a delay or a custom property (never a whole animation or transition).
+ */
 const expressiveInlineStyles = (sources: { file: string; source: string }[]) =>
   sources
-    .filter(({ file }) => /^src\/(?:ui|app)\//.test(file) && !MOMENT_SOURCES.test(file))
-    .filter(({ source }) => styleProps(source).some((style) => namesExpressive(style) > 0))
+    .filter(({ file }) => /^src\/(?:ui|app)\//.test(file))
+    .filter(({ file, source }) =>
+      styleProps(source).some((style) =>
+        MOMENT_SOURCES.test(file)
+          ? styleEntries(style).some((entry) => namesExpressive(entry) > 0 && !MOMENT_INLINE_KEY.test(entry))
+          : namesExpressive(style) > 0,
+      ),
+    )
     .map(({ file }) => file);
 
 /** M7: the only prelude expressive CSS may sit in (a media type and more media features may narrow it). */
@@ -2147,7 +2176,8 @@ function ungatedMotion(list: { file: string; css: string }[]): string[] {
     .blocks.filter((b) => run.has(KEYFRAMES.exec(b.prelude)?.[1] ?? "") && !gated(b.within))
     .map((b) => `${b.file} ${b.prelude}`);
   const declarationsOut = all
-    .filter((d) => (expressiveAnimations.includes(d) || namesExpressive(`${d.property}:${d.value}`) > 0) && !gated(d.within))
+    // A declaration written straight inside a nested @media has that block as its own selector.
+    .filter((d) => (expressiveAnimations.includes(d) || namesExpressive(`${d.property}:${d.value}`) > 0) && !gated([...d.within, d.selector]))
     .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
   return [...keyframesOut, ...declarationsOut];
 }
@@ -2226,6 +2256,9 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       ".ui-stepper { @media (prefers-reduced-motion: no-preference) { animation-duration: var(--motion-fill); } }",
       ".ui-pulse[data-play] path { animation-duration: var(--motion-draw); }",
       ".ui-reveal { & > .x { animation-delay: var(--motion-stagger); } }",
+      // An argument list is not a combinator.
+      ".ui-reveal:nth-child(2n + 1) .x { animation-delay: var(--motion-stagger); }",
+      ".ui-reveal:nth-child(2n+1) > .x { animation-delay: var(--motion-stagger); }",
     ];
     for (const css of inside) expect(expressiveOutsideParts(shared(css)), css).toEqual([]);
     const planted = [
@@ -2286,9 +2319,25 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
     expect(expressiveInlineStyles([{ file: "src/ui/card.tsx", source: style }])).toEqual(["src/ui/card.tsx"]);
     expect(expressiveInlineStyles([{ file: "src/app/(app)/today/page.tsx", source: style }])).toEqual(["src/app/(app)/today/page.tsx"]);
     expect(expressiveInlineStyles([{ file: "src/ui/dialog.tsx", source: '<div style={{ ["--d" as string]: "var(--ease-emphasized)" }} />' }])).toHaveLength(1);
-    // The Moments parts set their own timing inline; a productive token or a non-style mention is not caught here.
-    for (const file of ["src/ui/reveal.tsx", "src/ui/stepper.tsx", "src/ui/pulse-line.tsx", "src/ui/contribution-grid/contribution-grid.tsx"]) {
+    // The Moments components set only a delay or a custom property inline from an expressive token.
+    const moments = ["src/ui/reveal.tsx", "src/ui/stepper.tsx", "src/ui/pulse-line.tsx", "src/ui/contribution-grid/contribution-grid.tsx"];
+    for (const file of moments) {
       expect(expressiveInlineStyles([{ file, source: style }]), file).toEqual([]);
+      for (const source of [
+        '<div style={{ transitionDelay: "calc(2 * var(--motion-stagger))", width: 1 }} />',
+        '<div style={{ ["--reveal-delay" as string]: `calc(${i} * var(--motion-stagger))` }} />',
+        '<div style={{ "--col-delay": "calc(var(--c) * var(--motion-spread))" } as CSSProperties} />',
+      ]) {
+        expect(expressiveInlineStyles([{ file, source }]), source).toEqual([]);
+      }
+      for (const source of [
+        '<div style={{ animation: "ui-reveal var(--motion-reveal) var(--ease-emphasized) both" }} />',
+        '<div style={{ transition: "opacity var(--motion-reveal) var(--ease-emphasized)" }} />',
+        '<div style={{ animationTimingFunction: "var(--ease-emphasized)" }} />',
+        '<div style={{ animationDelay: "0ms", ...{ animationDuration: "var(--motion-draw)" } }} />',
+      ]) {
+        expect(expressiveInlineStyles([{ file, source }]), source).toEqual([file]);
+      }
     }
     expect(expressiveInlineStyles([{ file: "src/ui/card.tsx", source: '<div style={{ width: "var(--motion-base)" }} />' }])).toEqual([]);
   });
@@ -2317,6 +2366,7 @@ describe("the expressive tier: Moments only (DESIGN-5, MOTION-1)", () => {
       "@media (prefers-reduced-motion: no-preference) { @keyframes ui-reveal { from { opacity: 0; } } .ui-reveal { animation: ui-reveal var(--motion-reveal) var(--ease-emphasized) both; } }",
       "@media (prefers-reduced-motion:no-preference) and (min-width: 1024px) { .ui-stepper__segment { animation-duration: var(--motion-fill); } }",
       ".ui-pulse { @media (prefers-reduced-motion: no-preference) { path { animation-name: ui-pulse-draw; } } }",
+      ".ui-stepper { @media (prefers-reduced-motion: no-preference) { animation-duration: var(--motion-fill); } }",
       "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }",
       "@keyframes ui-spin { to { transform: rotate(360deg); } } .ui-loading__spinner { animation: ui-spin 0.8s linear infinite; }",
       "@media screen and (prefers-reduced-motion: no-preference) { .ui-reveal { animation-delay: var(--motion-stagger); } }",
