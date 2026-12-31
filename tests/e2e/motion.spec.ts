@@ -762,7 +762,7 @@ test.describe("Moments parts (MOTION-2)", () => {
         for (const [id, tone] of Object.entries(maps)) {
           await expect(page.getByTestId(id).locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", level);
           // The edge keeps the level's fill (the square keeps its size); the page-colour line runs one pixel inside.
-          // Polled: the fill fades to its new level (the change since mount), the ring's edge follows it at rest.
+          // Polled: the fill fades to its new level (the user's own press), the ring's edge follows it at rest.
           await expect
             .poll(async () => {
               const filled = await read(id);
@@ -774,7 +774,9 @@ test.describe("Moments parts (MOTION-2)", () => {
       }
     });
 
-    test(`${viewport.width}px: today's square fades to its new level only after a change since mount`, async ({ page }) => {
+    // GAP-19: this map is fed only by local state (the fixture's press), so every change is the user's own (the grid's
+    // default); the server-read maps fade only after the user's own save (tests/e2e/heatmap/today-change.spec.ts).
+    test(`${viewport.width}px: today's square fades to its new level after the user's own press, and not on the first render`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto("/ui-fixtures");
       const today = page.getByTestId("moments-grid").locator(".ui-grid__mark[data-today]");

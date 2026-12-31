@@ -22,6 +22,8 @@ export type ContributionHeatmapProps = {
   /** Days with a non-zero count (the API's list); other days count 0. */
   days: readonly ContributionDay[];
   headingLevel?: 2 | 3;
+  /** Whether these days are the first read after the user's own save: today's square fades only then (GAP-19). */
+  ownChange?: boolean;
 };
 
 /**
@@ -39,7 +41,7 @@ export type ContributionHeatmapProps = {
  * day line and the table reach the same days (UX-7). On a phone the
  * 53 weeks scroll sideways inside the card, starting at the latest week.
  */
-export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: ContributionHeatmapProps) {
+export function ContributionHeatmap({ kind, today, days, headingLevel = 2, ownChange = false }: ContributionHeatmapProps) {
   const t = useTranslations("heatmap");
   const locale = useLocale();
   const ids = useId();
@@ -163,6 +165,7 @@ export function ContributionHeatmap({ kind, today, days, headingLevel = 2 }: Con
             model={model}
             today={today}
             levelOf={levelOf}
+            ownChange={ownChange}
             role="grid"
             aria-label={t("gridLabel", { title })}
             aria-describedby={`${ids}-hint`}

@@ -7,6 +7,7 @@ import { CONTRIBUTION_KINDS, type ContributionKind } from "@/shared/contribution
 import { Card, Loading, Unavailable } from "@/ui";
 
 import { ContributionHeatmap } from "./contribution-heatmap";
+import { useOwnChange } from "./own-change";
 import { CONTRIBUTIONS_QUERY_KEY, fetchContributions } from "./queries";
 
 import "./heatmap.css";
@@ -21,11 +22,13 @@ export type ContributionMapsProps = {
 /**
  * The consistency map read surface (spec 11): loads `/api/v1/contributions` once and
  * shows one card per kind, with the loading and unavailable states of
- * DESIGN.md States. A map with no records shows what to record next.
+ * DESIGN.md States. A map with no records shows what to record next. Today's square fades only on the
+ * first read after the user's own save (useOwnChange, GAP-19).
  */
 export function ContributionMaps({ kinds = CONTRIBUTION_KINDS, headingLevel = 2 }: ContributionMapsProps) {
   const t = useTranslations("heatmap");
   const query = useQuery({ queryKey: CONTRIBUTIONS_QUERY_KEY, queryFn: fetchContributions });
+  const ownChange = useOwnChange();
 
   if (query.isPending) return <Loading label={t("loading")} />;
   if (query.isError && !query.data) return <Unavailable headingLevel={headingLevel} onRetry={() => void query.refetch()} />;
@@ -35,7 +38,7 @@ export function ContributionMaps({ kinds = CONTRIBUTION_KINDS, headingLevel = 2 
     <div className="hm-maps">
       {kinds.map((kind) => (
         <Card key={kind} className="hm-maps__card">
-          <ContributionHeatmap kind={kind} today={data.today} days={data[kind]} headingLevel={headingLevel} />
+          <ContributionHeatmap kind={kind} today={data.today} days={data[kind]} headingLevel={headingLevel} ownChange={ownChange} />
         </Card>
       ))}
       {/* A failed refetch keeps the last maps on screen and offers another try. */}

@@ -8,8 +8,9 @@ import { ContributionGrid } from "./contribution-grid";
 
 /**
  * MOTION-2: the shared grid's own state, read from its attributes (jsdom runs no CSS; the motion itself is
- * checked in a real browser in tests/e2e/motion.spec.ts): the today ring, the change since mount on today's
- * square, the cascade modifier, the fit-to-width mode and the Pulse line under it.
+ * checked in a real browser in tests/e2e/motion.spec.ts and tests/e2e/heatmap/today-change.spec.ts): the today
+ * ring, the change marker on today's square (only for the user's own change, GAP-19), the cascade modifier, the
+ * fit-to-width mode and the Pulse line under it.
  */
 
 const TODAY = "2026-12-31"; // Thursday
@@ -49,6 +50,25 @@ describe("ContributionGrid", () => {
     expect(todayMark(container).hasAttribute("data-changed")).toBe(true);
     // Only today's square changes; the others never carry the marker.
     expect(marks(container).filter((mark) => mark.hasAttribute("data-changed"))).toHaveLength(1);
+  });
+
+  it("marks a level change only when it is the user's own: a re-fetch switches at once, the next own change fades", () => {
+    motion(false);
+    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(1)} ownChange={false} />);
+    // A re-fetch (another device) brings level 2: the shade switches with no marker, so nothing transitions.
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(2)} ownChange={false} />);
+    expect(todayMark(container).dataset.level).toBe("2");
+    expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
+    // The user's own save brings level 3: the square fades.
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} ownChange />);
+    expect(todayMark(container).hasAttribute("data-changed")).toBe(true);
+    // A render with the same level keeps it (the fade is still running), whatever the flag says now.
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} ownChange={false} />);
+    expect(todayMark(container).hasAttribute("data-changed")).toBe(true);
+    // A later re-fetch changing the level drops the marker in the same render, so that switch does not fade.
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(4)} ownChange={false} />);
+    expect(todayMark(container).dataset.level).toBe("4");
+    expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
   });
 
   it("does not count a new day as a change of today's square", () => {
