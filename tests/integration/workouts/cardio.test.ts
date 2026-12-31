@@ -445,7 +445,7 @@ describe("export (spec 12.2)", () => {
       schemaVersion: number;
       workoutSessions: { id: string; exercises: { recordModeSnapshot: string; nameSnapshot: string; sets: Record<string, unknown>[] }[] }[];
     };
-    // The title is the name private/docs/spec-coverage.md cites; the version itself (5 since ONB-3) is pinned in tests/integration/export/export.test.ts.
+    // The version (5 since ONB-3) is pinned in export.test.ts.
     expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     const exported = data.workoutSessions.find((s) => s.id === session.id)!;
     expect(exported.exercises).toMatchObject([

@@ -74,9 +74,10 @@ export async function startOnboarding(db: Executor, ownerId: string): Promise<vo
 
 /**
  * Ends the intro of `round` (the `OnboardingView.round` it was shown for)
- * as completed or skipped, storing `focus` when the user answered it; without
- * one the stored answer is kept (a replay ended by Skip does not erase it). An ending for another round, such as an offline
- * skip sent after a replay on another device, is ignored: the current state
+ * as completed or skipped, storing `focus` when the user answered it;
+ * without one the stored answer is kept (a replay ended by Skip does not
+ * erase it). An ending for another round, such as an offline skip sent
+ * after a replay on another device, is ignored: the current state
  * is answered and nothing is written, so the new round's intro still shows.
  * An account without a row (made before onboarding) never had an intro:
  * nothing is written either. The focus follows the same rule.
