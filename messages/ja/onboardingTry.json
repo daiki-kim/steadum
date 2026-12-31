@@ -1,0 +1,12 @@
+{
+  "sample": "見本",
+  "sampleLine": "見本です(保存されません)",
+  "workout": {
+    "title": "セットは、その場で 1 行ずつ",
+    "set": "{weight} kg × {reps}"
+  },
+  "meal": {
+    "title": "食べたものは、今日の合計に",
+    "slot": "{meal} · {state}"
+  }
+}

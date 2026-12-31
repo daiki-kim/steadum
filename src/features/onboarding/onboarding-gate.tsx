@@ -1,15 +1,18 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { requestPendingStart, useDropPendingStartAway } from "@/client/pending-start";
 import { useSaveAction } from "@/client/use-save-field";
-import type { HintArea, IntroOutcome, OnboardingView } from "@/shared/onboarding";
+import { MEALS_HREF } from "@/features/meals";
+import type { HintArea, IntroOutcome, LogFocus, OnboardingView } from "@/shared/onboarding";
 import type { TimeZoneChoice } from "@/shared/profile";
 
-import { OnboardingFlow } from "./onboarding-flow";
+import { OnboardingFlow, type IntroEnd } from "./onboarding-flow";
 
-/** What the intro's profile step needs from the server; given only while the intro is pending. */
+/** What the intro's time-zone step needs from the server; given only while the intro is pending. */
 export type IntroData = { timeZones: readonly TimeZoneChoice[]; today: string };
 
 type Hints = { hints: readonly HintArea[]; dismiss: (area: HintArea) => void };
@@ -22,6 +25,8 @@ export function useOnboardingHints(): Hints {
 }
 
 export const INTRO_PATH = "/api/v1/onboarding/intro";
+
+const TODAY_HREF = "/today";
 
 /**
  * First-run onboarding in the app frame (spec 4.5). The server reads the
@@ -37,13 +42,22 @@ export const INTRO_PATH = "/api/v1/onboarding/intro";
  * and is sent with it (an ending queued for an earlier round is ignored by
  * the server), and a replay from Settings (a new round, read by `router.refresh()`) shows
  * the intro and every hint again.
+ *
+ * The answer of the first step is sent with the ending only when it was given (unanswered omits it, so the
+ * server keeps what it stored). The last step's first-record actions end the round as completed and then
+ * open their screen: Log a meal opens the meals screen, and Start an empty session hands a one-shot start to
+ * the Today screen in memory (src/client/pending-start.ts), which starts it with its own busy, failure and
+ * conflict handling; the gate drops a start Today has not taken once another screen is shown.
  */
 export function OnboardingGate({ view, intro, children }: { view: OnboardingView; intro: IntroData | null; children: ReactNode }) {
   const t = useTranslations("onboarding.flow");
   const [endedRound, setEndedRound] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<{ round: string; areas: readonly HintArea[] }>({ round: view.round, areas: [] });
   if (dismissed.round !== view.round) setDismissed({ round: view.round, areas: [] });
-  const ending = useRef<{ outcome: IntroOutcome; round: string }>({ outcome: "completed", round: view.round });
+  const router = useRouter();
+  // A start the last step asked for lasts only for the navigation to Today it began.
+  useDropPendingStartAway();
+  const ending = useRef<{ outcome: IntroOutcome; round: string; focus?: LogFocus }>({ outcome: "completed", round: view.round });
   const end = useSaveAction({
     slot: "onboarding.intro",
     label: t("endLabel"),
@@ -59,11 +73,15 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [showIntro]);
 
-  const onEnd = (how: IntroOutcome) => {
-    ending.current = { outcome: how, round: view.round };
+  const onEnd = ({ outcome, focus, then }: IntroEnd) => {
+    ending.current = { outcome, round: view.round, ...(focus === null ? {} : { focus }) };
     end.run();
+    // Before the app renders: Today, shown at once when the intro was on it, takes the start on its first render.
+    if (then === "start") requestPendingStart();
     focusMain.current = true;
     setEndedRound(view.round);
+    if (then === "start") router.push(TODAY_HREF);
+    else if (then === "meals") router.push(MEALS_HREF);
   };
 
   const hints: Hints = {
@@ -73,7 +91,7 @@ export function OnboardingGate({ view, intro, children }: { view: OnboardingView
 
   return (
     <HintsContext.Provider value={hints}>
-      {showIntro ? <OnboardingFlow key={view.round} timeZones={intro.timeZones} today={intro.today} onEnd={onEnd} /> : children}
+      {showIntro ? <OnboardingFlow key={view.round} timeZones={intro.timeZones} today={intro.today} focus={view.focus} onEnd={onEnd} /> : children}
     </HintsContext.Provider>
   );
 }

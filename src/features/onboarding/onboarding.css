@@ -1,9 +1,12 @@
-/* First-run onboarding (spec 4.5, ONB-2). The intro takes the whole screen in place of the app frame:
-   a top row (the logo and Skip), then one step. On a phone the step's actions sit at the bottom of the
-   screen, in thumb reach; from 1024px the step is one panel at most 560px wide. Nothing moves or fades. */
+/* First-run onboarding (spec 4.5; ONB-2, ONB-4). The intro takes the whole screen in place of the app frame: a
+   top row (the logo and Skip), then one step (DESIGN.md Layout). Below 1024px one column (stepper, heading,
+   line, the step's controls, its preview) and the step's actions in an opaque sticky bar at the bottom. From
+   1024px one panel at most 960px wide and at least 560px tall, in two columns (5fr / 6fr): stepper, heading,
+   line and controls on the left, the preview on the right; the action row is the left column's last row, so
+   it stays at one height on every step. Inside a preview, rows and tiles are flat (AI-9). */
 .onb {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
   padding: 12px 16px 0;
 }
@@ -14,44 +17,39 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  max-width: 560px;
+  max-width: 960px;
   margin-inline: auto;
 }
 
 .onb-main {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
   max-width: 560px;
   margin-inline: auto;
-  padding-top: 24px;
+  padding-top: 16px;
 }
 
 .onb-main:focus {
   outline: none;
 }
 
-.onb-step {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
+/* The Reveal wrapper adds no box: the stepper, heading, line, controls and preview are the panel's own items. */
+.onb-reveal {
+  display: contents;
 }
 
-.onb-count,
 .onb-body {
   margin: 0;
   color: var(--color-text-muted);
 }
 
-.onb-count {
-  font-size: 0.8125rem;
-}
-
 /* Japanese lines end between phrases, and no line holds only the last word (FIX-30: 「す」 alone at 390px). */
-.onb-body {
+.onb-body,
+.onb-title {
   word-break: auto-phrase;
   text-wrap: pretty;
 }
@@ -79,10 +77,181 @@
   outline: none;
 }
 
-.onb-profile {
+.onb-label {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: var(--weight-medium);
+}
+
+.onb-controls {
+  min-width: 0;
+  margin-top: 4px;
+}
+
+/* Step 1: three options, one tab stop (native radios), each 56px tall; the checked one leads with ✓. */
+.onb-focus {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
+.onb-focus__options {
   display: grid;
-  gap: 20px;
-  margin-top: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.onb-focus__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 4px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-input-line);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+  text-align: center;
+  /* A label is one word or a short phrase: never split inside a word (ワークアウ / ト), CJK included. */
+  word-break: keep-all;
+  overflow-wrap: normal;
+  cursor: pointer;
+}
+
+/* Narrow phones (below 23rem, 368px): a smaller label and gap keep 「ワークアウト」 6px or more from each border. */
+@media (max-width: 22.99rem) {
+  .onb-focus__options {
+    gap: 6px;
+  }
+
+  .onb-focus__option {
+    font-size: 0.8125rem;
+  }
+}
+
+/* The ✓ sits in the option's corner, so the checked label keeps the whole width (no shift, no break). */
+.onb-focus__mark {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.onb-focus__option[data-checked] {
+  background: var(--color-surface-high);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* The radio covers its option, so the whole option is the target; the option draws the state and the ring. */
+.onb-focus__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.onb-focus__option:has(> .onb-focus__input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Step 4: one plain row between two dividers (no card); on a phone Change sits on its own line. */
+.onb-tz__row {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--color-line);
+}
+
+.onb-tz__row[hidden] {
+  display: none;
+}
+
+.onb-tz__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.onb-tz__label,
+.onb-tz__today {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.onb-tz__value {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.onb-tz__change {
+  justify-self: start;
+}
+
+/* Step 5: the first record, stacked at full width on a phone. */
+.onb-finish {
+  display: grid;
+  gap: 8px;
+}
+
+.onb-finish > .onb-label {
+  margin-bottom: 0;
+}
+
+/* The other area's action, outlined in its own accent (the focus area's is the one filled action). */
+.onb-finish > .onb-finish__alt {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* The preview: on a phone a box under the controls; maps, rows and captions flat inside it. */
+.onb-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-low);
+}
+
+.onb-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.onb-map {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.onb-map__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--weight-medium);
+}
+
+.onb-caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.onb-caption strong {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
 }
 
 /* On a phone the step's actions stick to the bottom of the screen, in thumb reach on every step however long
@@ -93,20 +262,27 @@
   z-index: 5;
   display: flex;
   gap: 8px;
+  margin-top: auto;
   margin-inline: -16px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-line);
   background: var(--color-bg);
 }
 
-/* A field reached with Tab is scrolled clear of the bar. */
+/* A control reached with Tab is scrolled clear of the bar. */
 html:has(.onb-actions) {
   scroll-padding-bottom: calc(var(--tap-target) + 40px + env(safe-area-inset-bottom));
 }
 
-/* On a phone Back and Next share the bottom row; Next is the one on the right, nearer the thumb. */
+/* On a phone Back and Next share the bottom row; Next is the one on the right, nearer the thumb. Back alone
+   (the last step, whose actions are its own) takes half of it. */
 .onb-actions > .ui-button {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.onb-actions > .ui-button--secondary:only-child {
+  flex: 0 1 50%;
 }
 
 @media (min-width: 1024px) {
@@ -115,8 +291,15 @@ html:has(.onb-actions) {
   }
 
   .onb-main {
-    align-self: start;
-    justify-content: flex-start;
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: repeat(4, auto) 1fr auto;
+    align-content: stretch;
+    column-gap: 40px;
+    row-gap: 12px;
+    max-width: 960px;
+    min-height: 560px;
     margin-top: 48px;
     padding: 32px;
     border: 1px solid var(--color-line);
@@ -124,11 +307,28 @@ html:has(.onb-actions) {
     background: var(--color-surface-low);
   }
 
+  .onb-reveal > * {
+    grid-column: 1;
+  }
+
+  /* The preview is the panel's right column, on the page background with a 1px line. */
+  .onb-reveal > .onb-preview {
+    grid-row: 1 / 6;
+    grid-column: 2;
+    align-self: start;
+    margin-top: 0;
+    background: var(--color-bg);
+  }
+
   .onb-actions {
     position: static;
-    justify-content: flex-end;
-    margin-inline: 0;
+    grid-row: 6;
+    grid-column: 1;
+    align-self: end;
+    justify-content: flex-start;
+    margin: 0;
     padding: 0;
+    border: 0;
     background: none;
   }
 
@@ -136,8 +336,27 @@ html:has(.onb-actions) {
     scroll-padding-bottom: 0;
   }
 
-  .onb-actions > .ui-button {
+  .onb-actions > .ui-button,
+  .onb-actions > .ui-button--secondary:only-child {
     flex: 0 0 auto;
+    min-width: 112px;
+  }
+
+  .onb-tz__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .onb-tz__change {
+    justify-self: end;
+  }
+
+  .onb-finish {
+    justify-items: start;
+  }
+
+  .onb-finish > .ui-button {
+    min-width: 240px;
   }
 }
 

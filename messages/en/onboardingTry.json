@@ -1,0 +1,12 @@
+{
+  "sample": "Sample",
+  "sampleLine": "Sample only, nothing is saved.",
+  "workout": {
+    "title": "Log each set as you go",
+    "set": "{weight} kg × {reps}"
+  },
+  "meal": {
+    "title": "What you eat adds up for the day",
+    "slot": "{meal} · {state}"
+  }
+}

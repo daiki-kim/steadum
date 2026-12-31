@@ -1,31 +1,29 @@
 {
   "flow": {
     "label": "はじめのガイド",
-    "stepCount": "{step} / {total}",
-    "progress": {
-      "title": "進捗",
-      "body": "体組成や記録の推移と継続マップを振り返ります"
-    },
     "skip": "スキップ",
     "back": "戻る",
     "next": "次へ",
     "start": "はじめる",
-    "finish": "完了",
     "welcome": {
-      "title": "Steadum へようこそ",
-      "body": "ワークアウトと食事をすばやく記録し、積み重ねを振り返れます"
+      "title": "セットも食事も、数秒で記録",
+      "body": "記録した日は、継続マップに残ります",
+      "question": "主に記録するもの",
+      "both": "両方",
+      "from": "<strong>今日</strong> {date}から"
     },
-    "profile": {
-      "title": "プロフィール",
-      "body": "空欄のまま進めて、あとで設定から入力できます"
+    "timeZone": {
+      "title": "1 日の区切りを確認",
+      "body": "記録の日付は、このタイムゾーンの 0 時で切り替わります",
+      "today": "今日 {date}",
+      "change": "変更",
+      "caption": "<strong>今日</strong> {date}"
     },
-    "today": {
-      "title": "今日",
-      "body": "今日の記録と目標の進み具合を 1 画面で確かめます"
-    },
-    "record": {
-      "title": "ワークアウトと食事",
-      "body": "セットや食べたものを、その場ですばやく記録します"
+    "finish": {
+      "title": "記録した日が、1 マスずつ埋まる",
+      "body": "記録が多い日ほど濃くなります",
+      "group": "最初の記録",
+      "later": "あとで記録する"
     },
     "endLabel": "はじめのガイドの終了"
   },

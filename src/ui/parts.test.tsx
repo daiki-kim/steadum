@@ -26,8 +26,10 @@ describe("Badge", () => {
       <>
         <Badge>共通</Badge>
         <Badge tone="archived">アーカイブ済み</Badge>
+        <Badge tone="outline">見本</Badge>
       </>,
     );
+    expect(screen.getByText("見本")).toHaveClass("ui-badge", "ui-badge--outline");
     expect(screen.getByText("共通")).toHaveClass("ui-badge");
     expect(screen.getByText("共通").className).toBe("ui-badge");
     expect(screen.getByText("アーカイブ済み")).toHaveClass("ui-badge", "ui-badge--archived");

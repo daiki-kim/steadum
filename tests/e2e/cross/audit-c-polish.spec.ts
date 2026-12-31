@@ -35,6 +35,9 @@ const COPY = {
     notFound: "ページが見つかりません",
     next: "次へ",
     start: "はじめる",
+    change: "変更",
+    back: "戻る",
+    replay: "ガイドとヒントをもう一度表示",
   },
   en: {
     meals: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" },
@@ -51,6 +54,9 @@ const COPY = {
     notFound: "Page not found",
     next: "Next",
     start: "Start",
+    change: "Change",
+    back: "Back",
+    replay: "Show the guide and tips again",
   },
 } as const;
 
@@ -339,19 +345,40 @@ for (const locale of LOCALES) {
         expect((await logout.boundingBox())!.width).toBeLessThan((await card.boundingBox())!.width / 2);
       });
 
-      test("the profile step of the intro keeps the same rhythm", async ({ page, context }) => {
+      test("the time-zone field the intro opens keeps the Settings rhythm", async ({ page, context }) => {
+        await signUp(context, { locale, introSkipped: true });
+        await page.goto("/settings");
+        // The replay shows the intro over Settings.
+        await page.getByRole("button", { name: copy.replay }).click();
+        await page.getByRole("button", { name: copy.start, exact: true }).click();
+        for (let step = 2; step < 4; step += 1) await page.getByRole("button", { name: copy.next, exact: true }).click();
+        await page.getByRole("button", { name: copy.change, exact: true }).click();
+        await expect(page.getByRole("searchbox", { name: copy.tzSearch })).toBeVisible();
+        // The fields of a Settings card are 20px apart (FIX-30): the search and the zone it narrows too.
+        await expectZonePairInRhythm(page, ".onb-tz__field", [20]);
+      });
+
+      test("no decorative icons over the five intro steps (the maps' Pulse line is the one drawing)", async ({ page, context }) => {
         await signUp(context, { locale });
         await page.goto("/today");
-        await page.getByRole("button", { name: copy.start, exact: true }).click();
-        await expect(page.getByRole("searchbox", { name: copy.tzSearch })).toBeVisible();
-        const { trailing, gaps } = await fieldRhythm(page.locator(".onb-profile > .settings-field"));
-        expect(trailing).toEqual([]);
-        expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(",")).toBeLessThanOrEqual(4);
-        await expectZonePairInRhythm(page, ".onb-profile", gaps);
-        // No decorative icons over the area steps.
-        await page.getByRole("button", { name: copy.next, exact: true }).click();
-        await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-        await expect(page.locator(".onb-step svg")).toHaveCount(0);
+        /** Pictures in the step other than the 継続マップ grid, its Pulse line and the shared select's arrow (step 4's zone field, a control). */
+        const decorations = () =>
+          page.locator(".onb-main").evaluate((main) =>
+            [...main.querySelectorAll("svg, img, [role='img']")].filter((el) => !el.closest(".ui-pulse, .ui-grid, .ui-field__arrow")).map((el) => el.outerHTML.slice(0, 80)),
+          );
+        for (let step = 1; step <= 5; step += 1) {
+          if (step > 1) await page.getByRole("button", { name: step === 2 ? copy.start : copy.next, exact: true }).click();
+          if (step > 1) await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+          await expect(page.locator(".onb-preview .ui-grid").first()).toBeVisible();
+          expect(await decorations(), `step ${step}`).toEqual([]);
+        }
+        // Not blind: the Pulse line is there and set aside, and an icon added to the step is reported.
+        await expect(page.locator(".onb-main .ui-pulse")).toHaveCount(1);
+        await page.getByRole("button", { name: copy.back, exact: true }).click();
+        await expect(page.locator(".onb-main .ui-field__arrow")).toHaveCount(1);
+        expect(await decorations()).toEqual([]);
+        await page.locator(".onb-main .onb-title").evaluate((title) => title.insertAdjacentHTML("afterbegin", '<svg class="planted" aria-hidden="true"></svg>'));
+        expect(await decorations()).toHaveLength(1);
       });
 
       test("the 404 has one heading and the policy pages' logo row", async ({ page }) => {

@@ -60,7 +60,7 @@ test("development: sign in with the development login, open the screens, and re-
   // The development login makes a brand-new account, so the first-run guide
   // (ONB-2) stands in front of every screen until it is skipped or finished.
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText("Steadum へようこそ");
+  await expect(heading).toHaveText("セットも食事も、数秒で記録");
   expect(await violations()).toEqual({ events: [], consoleErrors: [] });
   await Promise.all([
     page.waitForResponse((response) => response.url().endsWith("/api/v1/onboarding/intro") && response.ok()),

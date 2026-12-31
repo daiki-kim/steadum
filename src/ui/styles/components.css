@@ -1443,6 +1443,14 @@ textarea {
   color: var(--color-tertiary);
 }
 
+/* A marker beside content (the intro's 見本 / Sample, ONB-4): muted text on a strong outline, in sentence case. */
+.ui-badge--outline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 /* Checkbox: the whole label is the tap target. */
 .ui-checkbox {
   display: inline-flex;

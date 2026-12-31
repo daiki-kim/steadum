@@ -663,16 +663,81 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
 });
 
 test.describe("4.5-7 no standing help once the intro is over and the hints are dismissed", () => {
-  type Onboarding = { flow: Record<string, { body?: string } | string>; hint: Record<string, string> };
-  const onboarding = (locale: "ja" | "en") => JSON.parse(readFileSync(join(process.cwd(), "messages", locale, "onboarding.json"), "utf8")) as Onboarding;
-  /** The onboarding's own explanations: the intro's label and step bodies, and the area hints. */
-  const HELP_TEXTS = Object.fromEntries(
+  type Tree = { [key: string]: Tree | string };
+  type Onboarding = { flow: Tree; firstRecords?: Tree; hint: Record<string, string> };
+  const catalog = <T,>(locale: "ja" | "en", namespace: string) => JSON.parse(readFileSync(join(process.cwd(), "messages", locale, `${namespace}.json`), "utf8")) as T;
+  const onboarding = (locale: "ja" | "en") => catalog<Onboarding>(locale, "onboarding");
+  /** Every string under a message subtree (the walker: a new key in it is checked without a test edit). */
+  const leavesOf = (tree: Tree | string | undefined): string[] => (tree === undefined ? [] : typeof tree === "string" ? [tree] : Object.values(tree).flatMap(leavesOf));
+  /**
+   * Control words the intro shares with other screens (ONB-4: at most 8): Back, Next, Skip, Start, Dismiss, the two
+   * reused first-record actions and Change. Anything else the intro or its samples write is its own explanation.
+   */
+  const SHARED_CONTROLS = {
+    ja: ["戻る", "次へ", "スキップ", "はじめる", "閉じる", "空のセッションを開始", "食事を記録", "変更"],
+    en: ["Back", "Next", "Skip", "Start", "Dismiss", "Start an empty session", "Log a meal", "Change"],
+  } as const;
+  /**
+   * A message as the page shows it: rich tags (<strong>…</strong>) drop out and every ICU placeholder ({date})
+   * matches the value put in, so a templated line such as 「今日 {date}から」 is checked too.
+   */
+  type HelpText = { source: string; pattern: RegExp; letters: number };
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function helpText(source: string): HelpText {
+    const literal = source.replace(/<\/?[a-z]+>/g, "");
+    const parts = literal.split(/\{[^{}]+\}/);
+    return { source, pattern: new RegExp(parts.map(escape).join(".+?"), "u"), letters: parts.join("").match(/\p{L}/gu)?.length ?? 0 };
+  }
+  /**
+   * A string with fewer letters of its own than this is a generic word, not an explanation: it would match any
+   * screen (両方, 見本, "{weight} kg × {reps}", "Today: {date}"). Such strings are listed in the test below, so a new
+   * one is seen.
+   */
+  const MIN_LETTERS = { ja: 3, en: 7 } as const;
+  /** The onboarding's own text: every leaf of onboarding.flow.*, onboarding.firstRecords.* and onboardingTry.*, and the area hints. */
+  const OWN_TEXTS = Object.fromEntries(
     (["ja", "en"] as const).map((locale) => {
-      const { flow, hint } = onboarding(locale);
-      const bodies = Object.values(flow).flatMap((step) => (typeof step === "object" && step.body ? [step.body] : []));
-      return [locale, [flow.label as string, ...bodies, hint.today!, hint.workouts!, hint.meals!, hint.progress!]];
+      const { flow, firstRecords, hint } = onboarding(locale);
+      const own = [...leavesOf(flow), ...leavesOf(firstRecords), ...leavesOf(catalog<Tree>(locale, "onboardingTry"))];
+      const shared: readonly string[] = SHARED_CONTROLS[locale];
+      return [locale, [...new Set([...own.filter((text) => !shared.includes(text)), hint.today!, hint.workouts!, hint.meals!, hint.progress!])].map(helpText)];
     }),
-  ) as Record<"ja" | "en", string[]>;
+  ) as Record<"ja" | "en", HelpText[]>;
+  const HELP_TEXTS = {
+    ja: OWN_TEXTS.ja.filter(({ letters }) => letters >= MIN_LETTERS.ja),
+    en: OWN_TEXTS.en.filter(({ letters }) => letters >= MIN_LETTERS.en),
+  };
+  /** The help the page's text holds, by the message it comes from. */
+  const helpIn = (seen: string, locale: "ja" | "en") => HELP_TEXTS[locale].filter(({ pattern }) => pattern.test(seen)).map(({ source }) => `text: ${source}`);
+
+  test("the walker reads the intro's and the samples' strings, and allows at most 8 shared control words", () => {
+    expect(SHARED_CONTROLS.ja.length).toBeLessThanOrEqual(8);
+    expect(SHARED_CONTROLS.en).toHaveLength(SHARED_CONTROLS.ja.length);
+    for (const locale of ["ja", "en"] as const) {
+      const { flow } = onboarding(locale);
+      const welcome = flow.welcome as Tree;
+      const finish = flow.finish as Tree;
+      const sample = catalog<Tree>(locale, "onboardingTry");
+      const checked = HELP_TEXTS[locale].map(({ source }) => source);
+      expect(checked).toEqual(expect.arrayContaining([welcome.title, welcome.body, welcome.question, welcome.from, finish.later, sample.sampleLine]));
+      for (const word of SHARED_CONTROLS[locale]) expect(checked).not.toContain(word);
+    }
+    // The generic strings left out, by name: a new short string shows up here.
+    expect(OWN_TEXTS.ja.filter(({ letters }) => letters < MIN_LETTERS.ja).map(({ source }) => source).sort()).toEqual(
+      ["<strong>今日</strong> {date}", "今日 {date}", "両方", "見本", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+    );
+    expect(OWN_TEXTS.en.filter(({ letters }) => letters < MIN_LETTERS.en).map(({ source }) => source).sort()).toEqual(
+      ["<strong>Today</strong> {date}", "Today: {date}", "Both", "Sample", "{meal} · {state}", "{weight} kg × {reps}"].sort(),
+    );
+  });
+
+  test("a templated intro string is matched with its placeholder filled in and its rich tags dropped", () => {
+    const from = helpText("<strong>今日</strong> {date}から");
+    expect(from.pattern.test("見出し\n今日 2026/06/15(月)から\n")).toBe(true);
+    expect(from.pattern.test("今日 2026/06/15(月)")).toBe(false);
+    expect(helpText("From <strong>today</strong>, {date}").pattern.test("From today, 2026/06/15 (Mon)")).toBe(true);
+    expect(helpText("Log a (sample) set.").pattern.test("Log a (sample) set.")).toBe(true);
+  });
   /** Words standing help would be written with. */
   const HELP_WORDS = {
     ja: /使い方|ヘルプ|ヒント|チュートリアル|ガイド/,
@@ -768,7 +833,7 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     }
     if ((await page.locator(".onb").count()) > 0) found.push("intro");
     const seen = [...(await page.evaluate(() => (window as unknown as { __seenText: string[] }).__seenText)), text].join("\n");
-    for (const help of HELP_TEXTS[locale]) if (seen.includes(help)) found.push(`text: ${help}`);
+    found.push(...helpIn(seen, locale));
     for (const word of seen.match(new RegExp(HELP_WORDS[locale].source, HELP_WORDS[locale].flags + "g")) ?? []) found.push(`word: ${word}`);
     return [...new Set(found)].sort();
   }
@@ -807,6 +872,35 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     });
   }
 
+  test("the check is not blind: an intro string rendered on Today after the intro and every hint are over is reported (ja, en)", async ({ page, context }) => {
+    for (const locale of ["ja", "en"] as const) {
+      const fresh = await context.browser()!.newContext({ baseURL: process.env.E2E_BASE_URL });
+      await fresh.addInitScript(recordSeenText);
+      const me = await signUp(fresh, { locale });
+      await sql`UPDATE onboarding_states SET intro = 'completed', dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
+      const today = await fresh.newPage();
+      const welcome = onboarding(locale).flow.welcome as Tree;
+      // A plain line, and a templated one as the page writes it (the date filled in, the bold gone).
+      const planted = welcome.body as string;
+      const filled = locale === "ja" ? "今日 2026/06/15(月)から" : "From today, 2026/06/15 (Mon)";
+      await today.addInitScript(
+        (lines) => {
+          window.addEventListener("load", () => {
+            for (const text of lines) {
+              const line = document.createElement("p");
+              line.textContent = text;
+              document.querySelector("#main")!.append(line);
+            }
+          });
+        },
+        [planted, filled],
+      );
+      expect(await standingHelp(today, locale, "/today")).toEqual([`text: ${planted}`, `text: ${welcome.from as string}`].sort());
+      await fresh.close();
+    }
+    void page;
+  });
+
   test("the check is not blind: before its dismissal, each area's real hint is reported (ja, en)", async ({ page, context }) => {
     await context.addInitScript(recordSeenText);
     for (const locale of ["ja", "en"] as const) {
@@ -818,5 +912,59 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
       }
       await sql`UPDATE onboarding_states SET dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
     }
+  });
+});
+
+test.describe("GAP-13 the intro's last step starts a session only when pressed", () => {
+  const NB = String.fromCharCode(160);
+  async function sessionsOf(ownerId: string): Promise<number> {
+    const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM workout_sessions WHERE owner_id = ${ownerId}`;
+    return row!.n;
+  }
+
+  test("a direct visit to /today starts nothing; step 5 creates a session only after the press; the request is never in the address or storage", async ({ page, context }) => {
+    const starts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/workout-sessions") starts.push(page.url());
+    });
+    const addresses: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) addresses.push(frame.url());
+    });
+
+    // A direct visit, the intro already over.
+    const before = await signUp(context, { introSkipped: true });
+    await page.goto("/today");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(starts).toEqual([]);
+    expect(await sessionsOf(before.userId)).toBe(0);
+
+    // The intro up to its last step, and a while on it: nothing is made before the press.
+    const me = await signUp(context);
+    await page.goto("/today");
+    await page.getByRole("button", { name: "はじめる", exact: true }).click();
+    for (let step = 2; step < 5; step += 1) await page.getByRole("button", { name: "次へ", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`記録した日が、1${NB}マスずつ埋まる`);
+    await page.waitForLoadState("networkidle");
+    expect(starts).toEqual([]);
+    expect(await sessionsOf(me.userId)).toBe(0);
+    const stored = () => page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+    expect(await stored()).not.toMatch(/pending/i);
+
+    await page.getByRole("button", { name: "空のセッションを開始", exact: true }).click();
+    await expect(page).toHaveURL(/\/workouts\/sessions\/[^/]+$/);
+    expect(starts).toHaveLength(1);
+    expect(await sessionsOf(me.userId)).toBe(1);
+    for (const address of [...addresses, page.url()]) expect(new URL(address).search + new URL(address).hash, address).toBe("");
+    expect(await stored()).not.toMatch(/pending/i);
+
+    // Taken once: Today again, by a link or a reload, starts nothing more.
+    await page.goto("/today");
+    await expect(page.locator(".td-actions").getByRole("link", { name: "セッションを再開" })).toBeVisible();
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(starts).toHaveLength(1);
+    expect(await sessionsOf(me.userId)).toBe(1);
   });
 });

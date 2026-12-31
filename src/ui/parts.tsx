@@ -32,12 +32,13 @@ export function BackLink({ href, children, className, ...rest }: BackLinkProps) 
   );
 }
 
-export type BadgeTone = "own" | "accent" | "archived";
+export type BadgeTone = "own" | "accent" | "archived" | "outline";
 
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
   /**
    * `own` in body text, `accent` in the area accent (added, live, current, achieved), `archived` in
-   * the state gold.
+   * the state gold, `outline` a muted outlined pill in sentence case (a marker beside content, such as the
+   * intro's 見本 / Sample: ONB-4).
    */
   tone?: BadgeTone;
 };

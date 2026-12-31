@@ -1,0 +1,23 @@
+/* The try-it samples (spec 4.5, steps 2–3): flat rows with 1px dividers inside the preview (AI-9). ONB-6 adds the presses. */
+.onb-try__rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-line);
+}
+
+.onb-try__row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-target);
+  border-bottom: 1px solid var(--color-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.onb-try__index {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
