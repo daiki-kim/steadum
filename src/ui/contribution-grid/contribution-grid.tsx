@@ -83,7 +83,7 @@ function FitGrid({ pulse = false, play = false, ...rest }: Extract<ContributionG
   }, []);
   const geometry = weeks === null ? null : gridGeometry(weeks);
   return (
-    <div ref={box} className="ui-grid-fit" style={{ "--ui-grid-pitch": `${FIT_PITCH}px`, "--ui-grid-gap": `${FIT_GAP}px` } as CSSProperties}>
+    <div ref={box} className="ui-grid-fit" data-pulse={pulse ? "" : undefined} style={{ "--ui-grid-pitch": `${FIT_PITCH}px`, "--ui-grid-gap": `${FIT_GAP}px` } as CSSProperties}>
       {weeks === null || geometry === null ? null : (
         <>
           <Grid {...rest} weeks={weeks} play={play} />

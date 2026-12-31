@@ -2109,10 +2109,16 @@ html:has(.ui-action-bar) {
  * (--ui-grid-tone, the area accent by default). Today's square carries an inset 1px ring in that tone (3:1 or
  * more on the empty square; src/ui/style-contract.test.ts).
  */
+/* Its final height from the server markup on (7 squares and 6 gaps, and the Pulse line's row), so nothing moves when it measures. */
 .ui-grid-fit {
   display: grid;
   gap: 6px;
   min-width: 0;
+  min-height: calc(7 * var(--ui-grid-pitch) - var(--ui-grid-gap));
+}
+
+.ui-grid-fit[data-pulse] {
+  min-height: calc(7 * var(--ui-grid-pitch) - var(--ui-grid-gap) + 6px + 16px);
 }
 
 .ui-grid {
@@ -2175,10 +2181,22 @@ html:has(.ui-action-bar) {
   background: color-mix(in srgb, var(--ui-grid-tone, var(--color-accent)) 55%, var(--color-text));
 }
 
-/* The ring is drawn in the square's own colour (it has no text), so the line takes the map's tone. */
+/*
+ * The ring is drawn in the square's own colour (it has no text): the map's tone on an empty square, and the page
+ * background on a filled one, where the tone would vanish into the fill (3:1 or more on every level, both areas).
+ * Hovered, today's square keeps its ring and the line thickens: the hover cue without losing the today mark.
+ */
 .ui-grid__mark[data-today] {
   color: var(--ui-grid-tone, var(--color-accent));
   box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.ui-grid__mark[data-today]:not([data-level="0"]) {
+  color: var(--color-bg);
+}
+
+.ui-grid__link:hover > .ui-grid__mark[data-today] {
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 
 /* DESIGN.md Motion: today's square fades to its new level only after a change since mount (the user's own record). */
@@ -2188,7 +2206,7 @@ html:has(.ui-action-bar) {
 
 /*
  * The Pulse line (src/ui/pulse-line.tsx, DESIGN.md Motion > Moments): the logo mark as a 1px stroke in the area
- * accent; its peak may run past the box (under a map, today's column is half a cell from the end).
+ * accent (a map's own tone when it sits under one, as the grid's squares); its peak may run past the box (under a map, today's column is half a cell from the end).
  */
 .ui-pulse {
   display: block;
@@ -2198,7 +2216,7 @@ html:has(.ui-action-bar) {
 
 .ui-pulse path {
   fill: none;
-  stroke: var(--color-accent);
+  stroke: var(--ui-grid-tone, var(--color-accent));
   stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;

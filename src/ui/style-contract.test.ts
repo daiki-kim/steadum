@@ -696,8 +696,31 @@ describe("style contract", () => {
     const ratios = ["--color-workout", "--color-meal"].map((tone) => Number(contrast(resolve(tone), resolve(empty)).toFixed(2)));
     expect(ratios).toEqual([6.31, 6.77]);
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
-    // The hovered (selected) square keeps its muted line over the ring; the focus ring stays the outline.
+    // On a filled square the tone would vanish into the fill (level 3 is the tone itself): the ring takes the page
+    // background there, 3:1 or more against every filled level of both areas.
+    expect(rule('.ui-grid__mark[data-today]:not([data-level="0"])')).toMatch(/^\s*color:\s*var\(--color-bg\);\s*$/);
+    const filled = [...componentsCss.matchAll(/\.ui-grid__mark\[data-level="(\d)"\] \{\s*background:\s*([^;]+);/g)];
+    expect(filled.map(([, level]) => level)).toEqual(["1", "2", "3", "4"]);
+    const rows: string[] = [];
+    for (const [tone, area] of [
+      ["--color-workout", "workouts"],
+      ["--color-meal", "meals"],
+    ] as const) {
+      for (const [, level, background] of filled) {
+        const share = background!.match(/^color-mix\(in srgb, var\(--ui-grid-tone, var\(--color-accent\)\) (\d+)%, var\((--color-[a-z-]+)\)\)$/);
+        const fill = share ? mix(resolve(tone), resolve(share[2]!), Number(share[1])) : resolve(tone);
+        const ratio = contrast(resolve("--color-bg"), fill);
+        rows.push(`${area} ${level}: ${ratio >= 3 ? "ok" : ratio.toFixed(2)}`);
+      }
+    }
+    expect(rows).toEqual(["workouts 1: ok", "workouts 2: ok", "workouts 3: ok", "workouts 4: ok", "meals 1: ok", "meals 2: ok", "meals 3: ok", "meals 4: ok"]);
+    // The hovered (selected) square keeps its muted line; hovered, today's square keeps its ring, thickened.
     expect(rule(".ui-grid__link:hover > .ui-grid__mark")).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--color-text-muted\);/);
+    expect(rule(".ui-grid__link:hover > .ui-grid__mark[data-today]")).toMatch(/^\s*box-shadow:\s*inset 0 0 0 2px currentColor;\s*$/);
+  });
+
+  it("strokes the Pulse line in the map's tone, the area accent by default (MOTION-2)", () => {
+    expect(componentsCss.match(/(?:^|\})\s*\.ui-pulse path\s*\{([^}]*)\}/)![1]).toMatch(/stroke:\s*var\(--ui-grid-tone, var\(--color-accent\)\);/);
   });
 
   /*

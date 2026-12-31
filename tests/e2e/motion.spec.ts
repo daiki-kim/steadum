@@ -730,6 +730,44 @@ test.describe("Moments parts (MOTION-2)", () => {
       expect(measured.ring).toBe("rgb(95, 184, 141) 0px 0px 0px 1px inset");
     });
 
+    test(`${viewport.width}px: today's ring and the Pulse line take each map's tone; on a filled square the ring is the page colour`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ui-fixtures");
+      const GREEN = "rgb(95, 184, 141)";
+      const SKY = "rgb(122, 179, 224)";
+      const BG = "rgb(12, 14, 17)";
+      const maps = { "moments-grid": GREEN, "moments-grid-meal-area": SKY, "moments-grid-meal-tone": SKY } as const;
+      const read = (id: string) =>
+        page.getByTestId(id).evaluate((grid) => {
+          const today = grid.querySelector<HTMLElement>(".ui-grid__mark[data-today]")!;
+          return {
+            level: today.dataset.level,
+            ring: getComputedStyle(today).boxShadow,
+            fill: getComputedStyle(today).backgroundColor,
+            stroke: getComputedStyle(grid.parentElement!.querySelector(".ui-pulse path")!).stroke,
+          };
+        });
+      for (const [id, tone] of Object.entries(maps)) {
+        await expect(page.getByTestId(id)).toBeVisible();
+        const empty = await read(id);
+        expect(empty.level, id).toBe("0");
+        expect(empty.ring, id).toBe(`${tone} 0px 0px 0px 1px inset`);
+        expect(empty.stroke, id).toBe(tone);
+      }
+      // The fixed line outside a map: the area accent (green here).
+      expect(await page.getByTestId("moments-pulse").locator("path").evaluate((el) => getComputedStyle(el).stroke)).toBe(GREEN);
+      // Filled at every level, the ring is the page colour, never the fill's own tone (level 3 is the tone itself).
+      for (const level of ["1", "2", "3", "4"]) {
+        await page.getByRole("button", { name: "今日を記録" }).click();
+        for (const [id, tone] of Object.entries(maps)) {
+          await expect(page.getByTestId(id).locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", level);
+          const filled = await read(id);
+          expect(filled.ring, `${id} level ${level}`).toBe(`${BG} 0px 0px 0px 1px inset`);
+          if (level === "3") await expect.poll(async () => (await read(id)).fill, `${id} level 3 is the tone`).toBe(tone);
+        }
+      }
+    });
+
     test(`${viewport.width}px: today's square fades to its new level only after a change since mount`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto("/ui-fixtures");
@@ -744,6 +782,32 @@ test.describe("Moments parts (MOTION-2)", () => {
       expect(await style(today, "transition-duration")).toBe("0.18s");
       // The other squares never transition.
       expect(await page.getByTestId("moments-grid").locator(".ui-grid__mark[data-changed]").count()).toBe(1);
+    });
+  }
+});
+
+test.describe("fit-to-width maps keep their height from the server markup (MOTION-2)", () => {
+  for (const viewport of [mobile, desktop]) {
+    test(`${viewport.width}px: the map and its line take the same height before and after they measure`, async ({ browser }) => {
+      const heights = async (javaScriptEnabled: boolean) => {
+        const context = await browser.newContext({ viewport, javaScriptEnabled, baseURL: process.env.E2E_BASE_URL });
+        const page = await context.newPage();
+        await page.goto("/ui-fixtures");
+        if (javaScriptEnabled) await expect(page.getByTestId("moments-grid")).toBeVisible();
+        else await expect(page.locator(".ui-grid-fit")).toHaveCount(3);
+        const measured = await page.locator(".ui-grid-fit").evaluateAll((boxes) =>
+          boxes.map((box) => ({ height: box.getBoundingClientRect().height, drawn: box.children.length })),
+        );
+        await context.close();
+        return measured;
+      };
+      const server = await heights(false);
+      const measured = await heights(true);
+      // Server markup: an empty box (nothing measured yet), already 7 × 11px squares + 6 × 3px gaps + the line's row.
+      expect(server.map(({ drawn }) => drawn)).toEqual([0, 0, 0]);
+      expect(server.map(({ height }) => height)).toEqual([117, 117, 117]);
+      expect(measured.map(({ drawn }) => drawn)).toEqual([2, 2, 2]);
+      expect(measured.map(({ height }) => height)).toEqual(server.map(({ height }) => height));
     });
   }
 });

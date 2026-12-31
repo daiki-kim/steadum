@@ -151,6 +151,26 @@ describe("ContributionGrid in fit-to-width mode", () => {
     expect(rows[4]!.children[weeks - 1]!.querySelector(".ui-grid__mark")!.getAttribute("data-date")).toBe(TODAY);
   });
 
+  it("before it has measured, renders its box alone, marked for the Pulse line's row (its height is reserved in CSS)", () => {
+    motion(false);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const withLine = render(<ContributionGrid today={TODAY} weeks="fit" levelOf={levels(0)} pulse />);
+    const box = withLine.container.querySelector<HTMLElement>(".ui-grid-fit")!;
+    expect(box.children).toHaveLength(0);
+    expect(box.hasAttribute("data-pulse")).toBe(true);
+    expect(box.style.getPropertyValue("--ui-grid-pitch")).toBe("14px");
+    withLine.unmount();
+    const without = render(<ContributionGrid today={TODAY} weeks="fit" levelOf={levels(0)} />);
+    expect(without.container.querySelector(".ui-grid-fit")!.hasAttribute("data-pulse")).toBe(false);
+  });
+
   it("draws a map-aligned Pulse line: the grid's width, its peak over today's column centre", () => {
     motion(false);
     sized(326);

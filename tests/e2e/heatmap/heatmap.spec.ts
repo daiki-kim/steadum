@@ -303,20 +303,30 @@ test.describe("/progress 継続マップ", () => {
         if (locale === "en") await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${userId}`;
         await fixContributions(page);
         await page.goto("/progress");
-        const RING = { workouts: "rgb(95, 184, 141) 0px 0px 0px 1px inset", meals: "rgb(122, 179, 224) 0px 0px 0px 1px inset" };
+        const TONE = { workouts: "rgb(95, 184, 141)", meals: "rgb(122, 179, 224)" };
+        const BG = "rgb(12, 14, 17)";
         for (const kind of ["workouts", "meals"] as const) {
           const marks = map(page, kind).locator(".ui-grid__mark[data-today]");
           await expect(marks).toHaveCount(1);
           const link = map(page, kind).locator("a[data-date]:has(> .ui-grid__mark[data-today])");
           await expect(link).toHaveAttribute("data-date", DAY);
           await expect(link).toBeInViewport();
-          expect(await marks.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(RING[kind]);
+          // The map's tone on an empty square; the page colour on a filled one, where the tone would vanish.
+          const level = await link.getAttribute("data-level");
+          // The fixed data leaves today empty on the workout map and at level 2 on the meal map: both rules are seen.
+          expect(level).toBe(kind === "workouts" ? "0" : "2");
+          const ring = level === "0" ? TONE[kind] : BG;
+          expect(await marks.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(`${ring} 0px 0px 0px 1px inset`);
           // Only today: the day before has no ring.
           const before = cell(page, kind, "2026-06-14").locator(".ui-grid__mark");
           expect(await before.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
           // The hovered square: the muted line, as before the ring.
           await before.hover();
           expect(await before.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("rgb(170, 171, 175) 0px 0px 0px 1px inset");
+          // Hovered, today's square keeps its ring in its own colour, thickened.
+          await marks.hover();
+          expect(await marks.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(`${ring} 0px 0px 0px 2px inset`);
+          await page.mouse.move(0, 0);
         }
       });
     }

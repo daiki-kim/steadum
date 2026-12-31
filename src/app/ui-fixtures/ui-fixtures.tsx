@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { ContributionLevel } from "@/shared/contributions";
 import { afterExit, AreaNav, BackLink, Badge, Button, Card, Checkbox, Chip, ChipCheckbox, ContributionGrid, Dialog, EmptyState, FloatingAction, List, ListRow, Loading, Notice, NumberField, PulseLine, Reveal, SegmentedControl, SelectField, Stepper, TextField, ToastProvider, Unavailable, useToast } from "@/ui";
@@ -81,6 +81,13 @@ function MomentsFixture() {
           <p>見本</p>
         </Reveal>
         <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} play={play} pulse aria-hidden="true" data-testid="moments-grid" />
+        {/* A meal map: in a meal area, and with its tone set directly, as a map outside an area would. */}
+        <div className="ui-area--meal">
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-area" />
+        </div>
+        <div style={{ "--ui-grid-tone": "var(--color-meal)" } as CSSProperties}>
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-tone" />
+        </div>
         <div data-testid="moments-pulse">
           <PulseLine play={play} />
         </div>
