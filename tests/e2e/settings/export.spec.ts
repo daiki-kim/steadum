@@ -79,7 +79,8 @@ test("the export button downloads one JSON file with every section and no shared
   await expect(card.getByTestId("export-status")).toContainText(file.suggestedFilename());
 
   const data = JSON.parse(await readFile((await file.path())!, "utf8")) as Record<string, unknown>;
-  expect(data.schemaVersion).toBe(4);
+  // ONB-3 (schema 5): the onboarding row gained `focus`.
+  expect(data.schemaVersion).toBe(5);
   expect(Number.isNaN(Date.parse(String(data.exportedAt)))).toBe(false);
   expect(data.profile).toMatchObject({ heightCm: 172.5, activityFactor: 1.55 });
   // SEC-7 (schema 3): no display name; the account's address is this session's.
