@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { defineRoute, ok, type AuthResolver } from "@/server/http";
-import { HINT_AREAS, INTRO_OUTCOMES } from "@/shared/onboarding";
+import { HINT_AREAS, INTRO_OUTCOMES, LOG_FOCUSES } from "@/shared/onboarding";
 
 import { dismissHint, endIntro, replayOnboarding } from "./service";
 
@@ -12,8 +12,10 @@ import { dismissHint, endIntro, replayOnboarding } from "./service";
  * round), so they carry no version: a resend or a second device lands on the
  * same state.
  *
- * - `POST /intro { outcome: "completed" | "skipped", round }` ends the intro
- *   of that round; another round's ending is ignored.
+ * - `POST /intro { outcome: "completed" | "skipped", round, focus? }` ends the
+ *   intro of that round and stores the answer `focus` ("workouts" | "meals" |
+ *   "both") when given; without it the stored one is kept. Another round's
+ *   ending is ignored, the focus included.
  * - `POST /hints { area }` dismisses that area's hint.
  * - `POST /replay` shows the intro and every hint again.
  */
@@ -22,8 +24,8 @@ export function onboardingRoutes(auth: AuthResolver) {
     POST: defineRoute({
       auth,
       idempotent: true,
-      body: z.strictObject({ outcome: z.enum(INTRO_OUTCOMES), round: z.string().min(1).max(64) }),
-      handler: async ({ user, body, tx }) => ok(await endIntro(tx, user.id, body.outcome, body.round)),
+      body: z.strictObject({ outcome: z.enum(INTRO_OUTCOMES), round: z.string().min(1).max(64), focus: z.enum(LOG_FOCUSES).optional() }),
+      handler: async ({ user, body, tx }) => ok(await endIntro(tx, user.id, body.outcome, body.round, body.focus)),
     }),
   };
   const hints = {

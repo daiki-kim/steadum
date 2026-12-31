@@ -68,6 +68,8 @@ describe("POST /api/v1/account/deletion (spec 12.3, 17.4)", () => {
     const other = await createUserWithEverything(db);
     const otherSession = await db.transaction((tx) => createSession(tx, other.id, other.email));
     vi.stubEnv("STEADUM_ALLOWED_EMAILS", `${me.user.email},${other.email}`);
+    // The onboarding row carries the intro's answer (ONB-3); it goes with the account.
+    await db.execute(sql`UPDATE onboarding_states SET focus = 'meals' WHERE owner_id = ${me.user.id}`);
     const before = await ownedRowCounts(me.user.id);
     expect(Object.entries(before).filter(([, n]) => n === 0)).toEqual([]);
     const otherBefore = await ownedRowCounts(other.id);
@@ -82,6 +84,8 @@ describe("POST /api/v1/account/deletion (spec 12.3, 17.4)", () => {
     expect(await userExists(me.user.id)).toBe(false);
     const after = await ownedRowCounts(me.user.id);
     expect(Object.values(after).every((n) => n === 0), JSON.stringify(after)).toBe(true);
+    const onboardingLeft = await db.execute(sql`SELECT focus FROM onboarding_states WHERE owner_id = ${me.user.id}`);
+    expect(onboardingLeft).toHaveLength(0);
 
     expect(await ownedRowCounts(other.id)).toEqual(otherBefore);
     expect(await userExists(other.id)).toBe(true);

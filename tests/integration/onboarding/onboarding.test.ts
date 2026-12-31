@@ -56,7 +56,13 @@ const replay = (owner: string, key = randomUUID()) => call(routes.replay.POST, "
 describe("the first sign-up (spec 4.5)", () => {
   it("leaves the intro pending and every area's hint to show", async () => {
     const owner = await signedUp();
-    expect(await readOnboarding(db, owner)).toEqual({ introPending: true, hints: [...HINT_AREAS], round: expect.any(String) });
+    expect(await readOnboarding(db, owner)).toEqual({
+      introPending: true,
+      hints: [...HINT_AREAS],
+      round: expect.any(String),
+      focus: null,
+      firstRecords: { workouts: false, meals: false },
+    });
   });
 
   it("does not start it again when the same account signs in later", async () => {
@@ -73,7 +79,7 @@ describe("the first sign-up (spec 4.5)", () => {
 
   it("shows nothing to an account that has no onboarding row (made before onboarding existed)", async () => {
     const owner = await createOwner();
-    expect(await readOnboarding(db, owner)).toEqual({ introPending: false, hints: [], round: "none" });
+    expect(await readOnboarding(db, owner)).toEqual({ introPending: false, hints: [], round: "none", focus: null, firstRecords: null });
   });
 });
 
@@ -135,7 +141,7 @@ describe("POST /api/v1/onboarding/intro", () => {
     const owner = await createOwner();
     const response = await endIntro(owner, { outcome: "completed" });
     expect(response.status).toBe(200);
-    expect(response.json).toEqual({ introPending: false, hints: [], round: "none" });
+    expect(response.json).toEqual({ introPending: false, hints: [], round: "none", focus: null, firstRecords: null });
     expect(await rowOf(owner)).toBeUndefined();
   });
 
@@ -175,7 +181,7 @@ describe("POST /api/v1/onboarding/hints", () => {
 
   it("writes no row for an account without one (it never shows hints)", async () => {
     const owner = await createOwner();
-    expect((await dismiss(owner, { area: "today" })).json).toEqual({ introPending: false, hints: [], round: "none" });
+    expect((await dismiss(owner, { area: "today" })).json).toEqual({ introPending: false, hints: [], round: "none", focus: null, firstRecords: null });
     expect(await rowOf(owner)).toBeUndefined();
   });
 });
@@ -190,7 +196,13 @@ describe("POST /api/v1/onboarding/replay (spec 4.5, 12.1)", () => {
     const response = await replay(owner);
 
     expect(response.status, response.text).toBe(200);
-    expect(response.json).toEqual({ introPending: true, hints: [...HINT_AREAS], round: expect.any(String) });
+    expect(response.json).toEqual({
+      introPending: true,
+      hints: [...HINT_AREAS],
+      round: expect.any(String),
+      focus: null,
+      firstRecords: { workouts: false, meals: false },
+    });
     expect(response.json?.round).not.toBe(before.round);
     expect(await readOnboarding(db, owner)).toEqual(response.json);
   });
