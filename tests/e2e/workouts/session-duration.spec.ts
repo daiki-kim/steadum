@@ -255,7 +255,9 @@ test.describe("starting on a past day (DESIGN-7 2.5)", () => {
     const first = await readSession(page, page.url().split("/").at(-1)!);
     const now = tokyo(new Date(before).toISOString());
     expect(tokyo(first.startedAt).date).toBe(day);
-    expect(Math.abs(tokyo(first.startedAt).minutes - now.minutes)).toBeLessThanOrEqual(1);
+    // Within a minute of the clock, across midnight too (23:59 and 00:00 are one minute apart).
+    const apart = Math.abs(tokyo(first.startedAt).minutes - now.minutes);
+    expect(Math.min(apart, 1440 - apart)).toBeLessThanOrEqual(1);
     await expect(page.getByRole("link", { name: "この日のセッション一覧" })).toHaveAttribute("href", `/workouts/${day}`);
     // Discarded so the template start below has nothing in progress.
     expect((await page.request.delete(`${API}/${first.id}`, { headers: headers(), data: { version: first.version } })).status()).toBe(204);
@@ -321,7 +323,7 @@ test.describe("starting on a past day (DESIGN-7 2.5)", () => {
 
 test.describe("layout (DESIGN-7 §8)", () => {
   for (const locale of ["ja", "en"] as const) {
-    for (const width of [320, 390, 1280]) {
+    for (const width of [320, 344, 360, 390, 1280]) {
       test(`${width}px ${locale}: the session details do not scroll sideways, the start pair and the duration are 44px tall, in the order name, start, duration, note`, async ({ page, context }) => {
         await page.setViewportSize({ width, height: 900 });
         await signIn(context);
