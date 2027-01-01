@@ -166,7 +166,7 @@ describe("SessionScreen: the contribution maps, the history and the exercise pro
   });
 
   it("after correcting a set of a completed session", async () => {
-    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600 });
+    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600, durationSource: "entered" });
     const { sent, recounted } = setup(completed, () => ({ ...completed.exercises[0]!.sets[0]!, weightKg: 62.5, version: 3 }));
     const weight = await screen.findByLabelText("ベンチプレス セット1の重量");
     await userEvent.clear(weight);
@@ -178,7 +178,7 @@ describe("SessionScreen: the contribution maps, the history and the exercise pro
   });
 
   it("after deleting a session", async () => {
-    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600 });
+    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600, durationSource: "entered" });
     const { sent, recounted } = setup(completed, () => undefined);
     await userEvent.click(await screen.findByRole("button", { name: "セッションを削除" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "削除する" }));
@@ -190,7 +190,7 @@ describe("SessionScreen: the contribution maps, the history and the exercise pro
 
 describe("SessionScreen: deleting a session (QA-4)", () => {
   it("re-reads the session as soon as a delete is refused as changed elsewhere, before the choice is made", async () => {
-    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600 });
+    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600, durationSource: "entered" });
     const { sent } = setup(completed, () => new ApiError({ kind: "version_conflict", status: 409, code: "version_conflict", retryable: false, current: { ...completed, version: 4 } }));
     const reads = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input) === `/api/v1/workout-sessions/${SESSION_ID}`).length;
     await userEvent.click(await screen.findByRole("button", { name: "セッションを削除" }));
@@ -203,7 +203,7 @@ describe("SessionScreen: deleting a session (QA-4)", () => {
   });
 
   it("after a delete, does not read the deleted session again, and drops it from the cache once the screen is left", async () => {
-    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600 });
+    const completed = sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 3600, durationSource: "entered" });
     const { sent, client, unmount } = setup(completed, () => undefined);
     const reads = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input) === `/api/v1/workout-sessions/${SESSION_ID}`).length;
     await userEvent.click(await screen.findByRole("button", { name: "セッションを削除" }));
@@ -267,9 +267,28 @@ describe("SessionScreen: completion gates (spec 6.6)", () => {
   });
 
   it("on a completed session without a recorded working set, points to deleting it", async () => {
-    setup(sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 60 }, [{ reps: null }]));
+    setup(sessionOf({ status: "completed", endedAt: "2026-11-28T02:00:00.000Z", durationSeconds: 60, durationSource: "entered" }, [{ reps: null }]));
     const notice = await screen.findByText("記録された本番セットがありません");
     expect(notice.closest(".ui-notice")).not.toBeNull();
     expect(within(notice.closest(".ui-notice") as HTMLElement).getByRole("button", { name: "セッションを削除" })).toBeInTheDocument();
+  });
+});
+
+describe("SessionScreen: the start's conflict (WK-6)", () => {
+  it("shows both starts as the summary writes them (day with weekday and short time), not the raw inputs", async () => {
+    // 10:00 on 2026-11-28 in Tokyo; another device moved it to 12:00 on 2026-11-27.
+    const session = sessionOf({ startedAt: "2026-11-28T01:00:00.000Z" });
+    const current = { ...session, startedAt: "2026-11-27T03:00:00.000Z", version: 4 };
+    setup(session, () => new ApiError({ kind: "version_conflict", status: 409, code: "version_conflict", retryable: false, current }), { timeZone: "Asia/Tokyo" });
+    const time = await screen.findByLabelText("開始時刻");
+    await userEvent.clear(time);
+    await userEvent.type(time, "11:00");
+    await userEvent.tab();
+    await userEvent.tab();
+    await screen.findByRole("button", { name: /最新の値を使う/ });
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("2026/11/27(金) 12:00");
+    expect(text).toContain("2026/11/28(土) 11:00");
+    expect(text).not.toContain("2026-11-28 11:00");
   });
 });

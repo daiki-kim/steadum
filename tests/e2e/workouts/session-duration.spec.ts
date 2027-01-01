@@ -147,6 +147,13 @@ test.describe("the duration (spec 6.4, DESIGN-7 2.3)", () => {
       await expect(page.getByText("1〜1440 の整数で入力してください")).toBeVisible();
       await expect(durationField(page)).toHaveAttribute("aria-invalid", "true");
     }
+    // The words alone by the input (the one "!" is the save status's), across the field's width, not the 12rem input row:
+    // "1〜1440" never splits.
+    const error = page.locator(".wk-duration-field > .ui-field__error");
+    await expect(error).toHaveText("1〜1440 の整数で入力してください");
+    const widths = await error.evaluate((el) => ({ error: el.getBoundingClientRect().width, control: el.parentElement!.querySelector(".ui-field__control")!.getBoundingClientRect().width, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
+    expect(widths.error).toBeGreaterThan(widths.control);
+    expect(widths.lines).toBe(1);
     await durationField(page).fill("1440");
     await durationField(page).blur();
     await expect.poll(() => sent).toEqual([{ version: session.version, durationSeconds: 86_400 }]);
@@ -183,11 +190,27 @@ test.describe("the start (spec 6.4, DESIGN-7 2.3)", () => {
 
     await date.fill(shift(today, 1));
     await page.getByLabel("名称", { exact: true }).focus();
-    const error = page.getByText("未来の日時は入力できません");
-    await expect(error).toBeVisible();
+    const error = page.locator('[data-testid="session-start"] ~ .ui-field__error');
+    // The words alone (the one "!" is the save status's).
+    await expect(error).toHaveText("未来の日時は入力できません");
+    // Only the part that makes it future is marked: here the day.
     await expect(date).toHaveAttribute("aria-invalid", "true");
+    await expect(time).not.toHaveAttribute("aria-invalid");
     await expect(date).toHaveAccessibleDescription(/未来の日時は入力できません/);
     expect(sent).toHaveLength(1);
+
+    // Today at a later time: only the time is marked (skipped in the last minutes of a day, when no later time is left).
+    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+    if (clock < "23:50") {
+      await date.fill(today);
+      await time.focus();
+      await time.fill("23:59");
+      await page.getByLabel("名称", { exact: true }).focus();
+      await expect(error).toHaveText("未来の日時は入力できません");
+      await expect(time).toHaveAttribute("aria-invalid", "true");
+      await expect(date).not.toHaveAttribute("aria-invalid");
+      expect(sent).toHaveLength(1);
+    }
   });
 
   test.describe("the date boundary is the profile's zone, not the device's", () => {
@@ -337,6 +360,20 @@ test.describe("layout (DESIGN-7 §8)", () => {
         for (const name of names) {
           const box = (await page.getByLabel(name, { exact: true }).boundingBox())!;
           expect(box.height, name).toBeGreaterThanOrEqual(44);
+        }
+        // The date and the time are at least as wide as their whole value needs (their auto width):
+        // at 320px the date showed "2026/12/3" under its calendar icon.
+        for (const part of [".wk-start-pair__date", ".wk-start-pair__time"]) {
+          const fit = await page.locator(part).evaluate((el) => {
+            const copy = el.cloneNode(true) as HTMLInputElement;
+            copy.value = (el as HTMLInputElement).value;
+            copy.style.cssText = "width: auto; flex: none; position: absolute; visibility: hidden";
+            el.parentElement!.append(copy);
+            const need = copy.getBoundingClientRect().width;
+            copy.remove();
+            return { have: el.getBoundingClientRect().width, need };
+          });
+          expect(fit.have, `${part} ${JSON.stringify(fit)}`).toBeGreaterThanOrEqual(fit.need - 0.5);
         }
         await expect(page.getByText(locale === "en" ? "Cardio total" : "有酸素の合計", { exact: true })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);

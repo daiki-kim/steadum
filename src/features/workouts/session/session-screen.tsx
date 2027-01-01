@@ -10,7 +10,8 @@ import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText, useDurationText } from "@/features/workouts/history";
-import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
+import { formatDayWithWeekday, localDateTimeToInstant, toLocalDate } from "@/shared/time";
+import { FUTURE_TIME_MESSAGE } from "@/shared/workouts";
 import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, NumberField, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
@@ -153,14 +154,6 @@ function SessionInfo({ session }: { session: WorkoutSession }) {
 type PatchOf = (values: Record<string, unknown>) => { method: "PATCH"; path: string; body: Record<string, unknown> };
 
 /** "! message": a field error with its mark (DESIGN-7: state never by color alone). */
-function ErrorText({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <span aria-hidden="true">!</span> {children}
-    </>
-  );
-}
-
 /**
  * 開始 (WK-6, DESIGN-7 2.3): a date and a time input, one value in the user's
  * time-zone setting (never the device's), saved when focus leaves the pair
@@ -168,6 +161,8 @@ function ErrorText({ children }: { children: ReactNode }) {
  */
 function StartField({ session, patch }: { session: WorkoutSession; patch: PatchOf }) {
   const t = useTranslations("workouts.session");
+  const format = useFormatter();
+  const locale = useLocale();
   const timeZone = useUserTimeZone();
   const slots = sessionSlots(session.id);
   const groupId = useId();
@@ -187,13 +182,21 @@ function StartField({ session, patch }: { session: WorkoutSession; patch: PatchO
       return patch({ startedAt: parsed.ok ? parsed.value : session.startedAt });
     },
     fromCurrent: (current) => startDraftOf((current as WorkoutSession).startedAt, timeZone),
-    fieldError: (fields) => (fields.startedAt === FUTURE_MESSAGE ? t("errors.startFuture") : t("errors.server")),
+    fieldError: (fields) => (fields.startedAt === FUTURE_TIME_MESSAGE ? t("errors.startFuture") : t("errors.server")),
     invalidates: SESSION_INVALIDATES,
   });
   useGateField(slots.startedAt, start.state, start.submit);
   const parsed = start.error ? parseStart(start.draft, timeZone) : null;
   // The parts the error is about (an empty one), else both.
   const invalid = new Set(parsed && !parsed.ok ? parsed.parts : start.error ? ["date", "time"] : []);
+  // As the summary's 開始 row: the day with its weekday, then the short time (the conflict notice's two values).
+  const startText = (draft: StartDraft) => {
+    try {
+      return `${formatDayWithWeekday(draft.date, locale)} ${format.dateTime(localDateTimeToInstant(draft.date, draft.time, timeZone), { timeStyle: "short" })}`;
+    } catch {
+      return `${draft.date} ${draft.time}`.trim() || "—";
+    }
+  };
   const set = (part: keyof StartDraft) => (event: ChangeEvent<HTMLInputElement>) => start.setDraft({ ...start.draft, [part]: event.target.value });
   return (
     <div className="ui-field">
@@ -231,15 +234,15 @@ function StartField({ session, patch }: { session: WorkoutSession; patch: PatchO
       </div>
       {start.error ? (
         <p className="ui-field__error" id={errorId}>
-          <ErrorText>{start.error}</ErrorText>
+          {start.error}
         </p>
       ) : null}
       <SaveStatus state={start.state} label={t("info.started")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} />
       {start.conflict ? (
         <ConflictNotice
           label={t("info.started")}
-          latest={start.conflict.latest ? `${start.conflict.latest.date} ${start.conflict.latest.time}` : "—"}
-          mine={`${start.conflict.mine.date} ${start.conflict.mine.time}`}
+          latest={start.conflict.latest ? startText(start.conflict.latest) : "—"}
+          mine={startText(start.conflict.mine)}
           onUseLatest={start.conflict.useLatest}
           onKeepMine={start.conflict.keepMine}
         />
@@ -247,9 +250,6 @@ function StartField({ session, patch }: { session: WorkoutSession; patch: PatchO
     </div>
   );
 }
-
-/** The API's message for a start after now (server/workouts/service.ts `futureTimes`). */
-const FUTURE_MESSAGE = "Must not be in the future.";
 
 /**
  * 所要時間(分) (WK-6, DESIGN-7 2.3): optional whole minutes 1–1440, autosaved
@@ -289,7 +289,7 @@ function DurationField({ session, patch }: { session: WorkoutSession; patch: Pat
         inputMode="numeric"
         hint={fromCardio ? t("info.durationFromCardio") : undefined}
         value={fromCardio ? minutesText(shown.seconds) : duration.draft}
-        error={duration.error ? <ErrorText>{duration.error}</ErrorText> : undefined}
+        error={duration.error ?? undefined}
         onChange={(event) => {
           setTyping(true);
           duration.setDraft(event.target.value);

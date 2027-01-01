@@ -9,7 +9,7 @@
 import type { ApiErrorInfo } from "@/client/api";
 import type { SaveState } from "@/client/save-state";
 import type { Equipment, RecordMode, SideMultiplier } from "@/shared/exercises";
-import { localDateTimeToInstant, localTimeOf, toLocalDate } from "@/shared/time";
+import { compareDate, localDateTimeToInstant, localTimeOf, todayIn, toLocalDate } from "@/shared/time";
 import { effectiveDuration, hasResult, SESSION_DURATION_MAX_SECONDS, SESSION_DURATION_MIN_SECONDS, setVolume, type DurationSource, type SetKind } from "@/shared/workouts";
 
 export type WorkoutSet = {
@@ -475,6 +475,7 @@ export function parseStart(draft: StartDraft, timeZone: string, now: number = Da
   } catch {
     return { ok: false, problem: "startRequired", parts: ["date", "time"] };
   }
-  if (instant.getTime() > now + START_SKEW_MS) return { ok: false, problem: "startFuture", parts: ["date", "time"] };
+  // The part that makes it future: the day when it is after today, else the time (DESIGN review WK-6).
+  if (instant.getTime() > now + START_SKEW_MS) return { ok: false, problem: "startFuture", parts: compareDate(draft.date, todayIn(timeZone, new Date(now))) > 0 ? ["date"] : ["time"] };
   return { ok: true, value: instant.toISOString() };
 }

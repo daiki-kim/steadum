@@ -9,6 +9,9 @@ import type { RecordMode, SideMultiplier } from "@/shared/exercises";
 export const SET_KINDS = ["warmup", "working"] as const;
 
 /** Bounds of a session's entered duration (WK-6): whole minutes 1–1440, stored as seconds. */
+/** The API's field error for a `startedAt` / `endedAt` after now (422); the session screen maps it to its own copy (WK-6). */
+export const FUTURE_TIME_MESSAGE = "Must not be in the future.";
+
 export const SESSION_DURATION_MIN_SECONDS = 60;
 export const SESSION_DURATION_MAX_SECONDS = 86_400;
 

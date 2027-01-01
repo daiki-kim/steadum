@@ -22,7 +22,7 @@ import {
 } from "@/server/http";
 import type { RecordMode, SideMultiplier } from "@/shared/exercises";
 import { compareDate, localDateTimeToInstant, localDayRange, localTimeOf, normalizeTimeZone, todayIn } from "@/shared/time";
-import { effectiveDuration, hasResult } from "@/shared/workouts";
+import { effectiveDuration, FUTURE_TIME_MESSAGE, hasResult } from "@/shared/workouts";
 
 import {
   SESSION_EXERCISES_MAX,
@@ -434,7 +434,7 @@ export const CLOCK_SKEW_MS = 60_000;
 function futureTimes(times: { startedAt?: string; endedAt?: string }, now: number = Date.now()): FieldErrors {
   const fields: FieldErrors = {};
   for (const [field, value] of Object.entries(times)) {
-    if (value !== undefined && Date.parse(value) > now + CLOCK_SKEW_MS) fields[field] = "Must not be in the future.";
+    if (value !== undefined && Date.parse(value) > now + CLOCK_SKEW_MS) fields[field] = FUTURE_TIME_MESSAGE;
   }
   return fields;
 }

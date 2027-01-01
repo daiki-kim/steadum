@@ -462,7 +462,8 @@ describe("the session's start (WK-6, DESIGN-7 2.3)", () => {
   it("refuses a start later than now plus a minute, and accepts now", () => {
     const now = Date.parse("2026-12-19T14:30:00Z"); // 23:30 Tokyo
     expect(parseStart({ date: "2026-12-19", time: "23:31" }, "Asia/Tokyo", now)).toEqual({ ok: true, value: "2026-12-19T14:31:00.000Z" });
-    expect(parseStart({ date: "2026-12-19", time: "23:32" }, "Asia/Tokyo", now)).toMatchObject({ ok: false, problem: "startFuture" });
-    expect(parseStart({ date: "2026-12-20", time: "00:00" }, "Asia/Tokyo", now)).toMatchObject({ ok: false, problem: "startFuture" });
+    // Only the part that makes it future is named: the time on today, the day after today.
+    expect(parseStart({ date: "2026-12-19", time: "23:32" }, "Asia/Tokyo", now)).toEqual({ ok: false, problem: "startFuture", parts: ["time"] });
+    expect(parseStart({ date: "2026-12-20", time: "00:00" }, "Asia/Tokyo", now)).toEqual({ ok: false, problem: "startFuture", parts: ["date"] });
   });
 });
