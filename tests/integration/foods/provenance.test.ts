@@ -4,7 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { deleteAccount } from "@/server/account";
 import { closeAllDbClients } from "@/server/db/client";
 import { foodServings, foodSources, foods, ownedTables } from "@/server/db/schema";
-import { catalogFoodRows } from "@/server/db/seed";
+import { typicalCatalogFoodRows } from "@/server/db/seed";
+import { MEXT_TWINS } from "@/server/db/seed-data/twins";
 import {
   FOOD_ORIGINS as DB_FOOD_ORIGINS,
   FOOD_SOURCE_KINDS,
@@ -478,14 +479,18 @@ describe("export and withdrawal", () => {
 });
 
 describe("the seeded catalog", () => {
-  it("holds the 76 seed foods as typical, each value sourced typical and each candidate an estimate", async () => {
+  it("holds the 76 seed foods: table twins as table foods (FOOD-11), the rest typical, each candidate an estimate", async () => {
     const rows = await db.select().from(foods).where(isNull(foods.ownerId));
-    const slugs = new Set(catalogFoodRows().map((row) => row.catalogSlug));
+    const slugs = new Set(typicalCatalogFoodRows().map((row) => row.catalogSlug));
     const seeded = rows.filter((row) => slugs.has(row.catalogSlug));
     expect(seeded).toHaveLength(76);
     for (const row of seeded) {
-      expect(row.origin).toBe("typical");
-      for (const [value, src] of PAIRS) expect(row[src]).toBe(row[value] === null ? null : "typical");
+      const twin = MEXT_TWINS[row.catalogSlug!] !== undefined;
+      expect(row.origin, row.catalogSlug!).toBe(twin ? "table" : "typical");
+      for (const [value, src] of PAIRS) {
+        const expected = twin ? (src === "sugarSrc" ? "derived" : "table") : "typical";
+        expect(row[src], `${row.catalogSlug} ${src}`).toBe(row[value] === null ? null : expected);
+      }
     }
     const servings = await db.select().from(foodServings).where(isNull(foodServings.ownerId));
     const seededIds = new Set(seeded.map((row) => row.id));

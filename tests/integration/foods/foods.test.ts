@@ -122,10 +122,12 @@ describe("GET /api/v1/foods", () => {
   it("lists common foods and the caller's own, never another owner's", async () => {
     const owner = await createOwner();
     const other = await createOwner();
-    const mine = await createFood(owner);
-    const theirs = await createFood(other);
+    // Both named like a common food, so only the owner condition can keep theirs out; the query keeps the
+    // list under its limit now that the catalog holds the MEXT tables (FOOD-11).
+    const mine = await createFood(owner, { name: `ごはん-${crypto.randomUUID()}` });
+    const theirs = await createFood(other, { name: `ごはん-${crypto.randomUUID()}` });
 
-    const { status, items } = await list(owner);
+    const { status, items } = await list(owner, "?q=ごはん");
     expect(status).toBe(200);
     const ids = items.map((f) => f.id);
     expect(ids).toContain(mine.id);
