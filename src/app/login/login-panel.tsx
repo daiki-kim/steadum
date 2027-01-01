@@ -232,7 +232,7 @@ export function LoginPanel({ googleClientId, devLogin, reason, loadGoogle = load
           >
             {!googleReady && !failure ? <span className="login-google__loading">{t("googleLoading")}</span> : null}
             {/* GIS owns this node's children; React never renders into it. */}
-            <div ref={host} className="login-google__button" />
+            <div ref={host} className="login-google__button ui-google-frame-host" />
           </div>
         ) : null}
         {devLogin ? (

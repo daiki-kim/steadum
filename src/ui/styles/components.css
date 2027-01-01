@@ -2359,3 +2359,10 @@ html:has(.ui-action-bar) {
     animation-delay: calc(4 * var(--motion-stagger));
   }
 }
+
+/* Google's button frame (FIX-43): its document (accounts.google.com/gsi/button) declares no colour scheme, so it
+   is light. A frame whose element is dark (the page's :root scheme) gets an opaque canvas painted behind it, a
+   white box around the pill. Every host of the button asks for the light scheme; the button keeps its own theme. */
+.ui-google-frame-host {
+  color-scheme: light;
+}
