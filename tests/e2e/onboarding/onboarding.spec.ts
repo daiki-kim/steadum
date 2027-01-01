@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { Page, Request, Route } from "@playwright/test";
 import postgres from "postgres";
 
@@ -436,6 +438,217 @@ test("the replay preselects the stored answer, and its order follows it", async 
   expect(await mapsShown(page)).toEqual([{ kind: "meals", ring: await colorOf(page, "--color-meal") }]);
   await buttons(page, "ja").start.click();
   await expect(heading(page)).toHaveText(COPY.ja.titles.tryMeal);
+});
+
+/**
+ * Step 1 shows the owner's own maps (spec 4.5-3, GAP-17): a new account's are empty, and a replay for an account
+ * with records shows those days at the levels the contributions API returns, in the map(s) the answer selects.
+ */
+test.describe("step 1: the owner's own maps", () => {
+  type ApiDay = { date: string; level: number };
+  type ApiContributions = { today: string; workouts: ApiDay[]; meals: ApiDay[] };
+
+  /** Every square of the step's map of `kind` as date → level (the fitted grid, today the last cell). */
+  async function levelsShown(page: Page, kind: "workouts" | "meals"): Promise<Record<string, string>> {
+    const map = preview(page).locator(`.onb-map[data-kind="${kind}"]`);
+    await expect(map.locator(".ui-grid__mark[data-today]")).toBeVisible();
+    return map.locator(".ui-grid__mark[data-date]").evaluateAll((marks) =>
+      Object.fromEntries(marks.map((mark) => [mark.getAttribute("data-date")!, mark.getAttribute("data-level")!])),
+    );
+  }
+
+  /** The levels the API gives for the shown days (a day it does not list is 0). */
+  const expected = (shown: Record<string, string>, days: ApiDay[]) => {
+    const levels = new Map(days.map((day) => [day.date, String(day.level)]));
+    return Object.fromEntries(Object.keys(shown).map((date) => [date, levels.get(date) ?? "0"]));
+  };
+
+  const shift = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  /**
+   * A completed session started on `day` (noon UTC, or a minute ago for today so it is never in the future) with
+   * `sets` working sets, written as another device leaves it.
+   */
+  async function completedSession(ownerId: string, day: string, sets: number, { now = false } = {}) {
+    const start = now ? new Date(Date.now() - 120_000).toISOString() : `${day}T03:00:00Z`;
+    const end = now ? new Date(Date.now() - 60_000).toISOString() : `${day}T04:00:00Z`;
+    const [exercise] = await sql<{ id: string }[]>`
+      INSERT INTO exercises (owner_id, name, category, equipment, record_mode) VALUES (${ownerId}, ${`GAP17 ${day}`}, 'chest', 'barbell', 'weighted') RETURNING id`;
+    const [session] = await sql<{ id: string }[]>`
+      INSERT INTO workout_sessions (owner_id, name, status, started_at, ended_at)
+      VALUES (${ownerId}, 'GAP17', 'completed', ${start}, ${end}) RETURNING id`;
+    const [entry] = await sql<{ id: string }[]>`
+      INSERT INTO workout_session_exercises (owner_id, session_id, exercise_id, position, name_snapshot, record_mode_snapshot, side_multiplier_snapshot)
+      VALUES (${ownerId}, ${session!.id}, ${exercise!.id}, 0, 'GAP17', 'weighted', 1) RETURNING id`;
+    for (let position = 0; position < sets; position += 1) {
+      await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps) VALUES (${ownerId}, ${entry!.id}, ${position}, 60, 8)`;
+    }
+  }
+
+  /** One food entry per meal slot on `day`, through the real API. */
+  async function logMeals(page: Page, day: string, meals: string[]) {
+    const foods = await (await page.request.get("/api/v1/foods")).json();
+    for (const meal of meals) {
+      const response = await page.request.post("/api/v1/food-entries", {
+        headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() },
+        data: { foodId: foods.items[0].id, localDate: day, meal, quantity: 100 },
+      });
+      expect(response.ok(), `food entry: ${response.status()}`).toBe(true);
+    }
+  }
+
+  const contributions = async (page: Page): Promise<ApiContributions> => {
+    const response = await page.request.get("/api/v1/contributions");
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: a new account's maps are empty (every square level 0) whatever the answer`, async ({ page, context }) => {
+      await signUp(context, { locale });
+      await page.goto("/today");
+      await expect(heading(page)).toHaveText(COPY[locale].titles.welcome);
+      const radio = (focus: Focus) => page.getByRole("radio", { name: COPY[locale].focus[focus], exact: true });
+      for (const [focus, kinds] of [
+        [null, ["workouts", "meals"]],
+        ["workouts", ["workouts"]],
+        ["meals", ["meals"]],
+        ["both", ["workouts", "meals"]],
+      ] as const) {
+        if (focus) await radio(focus).check();
+        await expect(preview(page).locator(".onb-map")).toHaveCount(kinds.length);
+        for (const kind of kinds) {
+          const shown = await levelsShown(page, kind);
+          // The fitted map holds whole weeks: a phone's is still more than a month of squares.
+          expect(Object.keys(shown).length, kind).toBeGreaterThan(30);
+          expect(new Set(Object.values(shown)), `${focus} ${kind}`).toEqual(new Set(["0"]));
+        }
+      }
+    });
+  }
+
+  for (const width of [390, 1280]) {
+    test(`${width}px: a replay shows the seeded days at the API's levels, in the map(s) the answer selects`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const me = await signUp(context, { introSkipped: true });
+      const day = (await contributions(page)).today;
+      // Different days and levels per kind, so a map drawn from the other kind's data (or a sample) differs.
+      await completedSession(me.userId, shift(day, -3), 5);
+      await completedSession(me.userId, shift(day, -10), 1);
+      await completedSession(me.userId, day, 13, { now: true });
+      await logMeals(page, day, ["breakfast", "lunch"]);
+      await logMeals(page, shift(day, -5), ["dinner"]);
+      await logMeals(page, shift(day, -3), ["breakfast", "lunch", "dinner", "snack"]);
+      const api = await contributions(page);
+      expect(api.workouts.map(({ date, level }) => [date, level]).sort()).toEqual([[shift(day, -10), 1], [shift(day, -3), 2], [day, 4]].sort());
+      expect(api.meals.map(({ date, level }) => [date, level]).sort()).toEqual([[shift(day, -5), 1], [shift(day, -3), 4], [day, 2]].sort());
+
+      await page.goto("/settings");
+      await page.getByRole("button", { name: COPY.ja.replay }).click();
+      await expect(heading(page)).toHaveText(COPY.ja.titles.welcome);
+      const radio = (focus: Focus) => page.getByRole("radio", { name: COPY.ja.focus[focus], exact: true });
+      for (const [focus, kinds] of [
+        [null, ["workouts", "meals"]],
+        ["workouts", ["workouts"]],
+        ["meals", ["meals"]],
+        ["both", ["workouts", "meals"]],
+      ] as const) {
+        if (focus) await radio(focus).check();
+        await expect(preview(page).locator(".onb-map")).toHaveCount(kinds.length);
+        for (const kind of kinds) {
+          const shown = await levelsShown(page, kind);
+          // Every seeded day is in view, so each one is compared.
+          for (const seeded of api[kind]) expect(shown, `${kind} ${seeded.date}`).toHaveProperty([seeded.date]);
+          expect(shown, `${focus} ${kind}`).toEqual(expected(shown, api[kind]));
+        }
+      }
+    });
+  }
+});
+
+/**
+ * The intro never asks for height, birth date, BMR sex or activity factor (spec 4.5-11, GAP-17): no step renders
+ * a field for them, and after either ending they are still unset in the database.
+ */
+test.describe("no profile fields in the intro", () => {
+  const FIELDS = ["heightCm", "birthDate", "bmrSex", "activityFactor"] as const;
+  const LABELS = {
+    ja: { heightCm: "身長", birthDate: "生年月日", bmrSex: "BMR 計算用の性別", activityFactor: "活動係数" },
+    en: { heightCm: "Height", birthDate: "Date of birth", bmrSex: "Sex for BMR", activityFactor: "Activity factor" },
+  } as const;
+
+  /**
+   * Per profile field, how many controls on the page are for it: a field or group labelled with its Settings
+   * label, or an input, select or textarea whose name or id names it (the Settings ids included).
+   */
+  async function profileControls(page: Page, locale: Locale): Promise<Record<(typeof FIELDS)[number], number>> {
+    const names: Record<(typeof FIELDS)[number], RegExp> = {
+      heightCm: /height/i,
+      birthDate: /birth/i,
+      bmrSex: /bmr|sex/i,
+      activityFactor: /activity/i,
+    };
+    const counts = {} as Record<(typeof FIELDS)[number], number>;
+    for (const field of FIELDS) {
+      const label = LABELS[locale][field];
+      const labelled =
+        (await page.getByLabel(label).count()) +
+        (await page.getByRole("group", { name: label }).count()) +
+        (await page.getByRole("radiogroup", { name: label }).count());
+      const named = await page.locator("input, select, textarea").evaluateAll(
+        (controls, source) => controls.filter((control) => new RegExp(source, "i").test(`${control.getAttribute("name") ?? ""} ${control.id}`)).length,
+        names[field].source,
+      );
+      counts[field] = labelled + named;
+    }
+    return counts;
+  }
+
+  const none = Object.fromEntries(FIELDS.map((field) => [field, 0]));
+
+  type ProfileRow = { height_cm: string | null; birth_date: string | null; bmr_sex: string | null; activity_factor: string | null };
+  const profileOf = async (owner: string) =>
+    (await sql<ProfileRow[]>`SELECT height_cm::text, birth_date::text, bmr_sex, activity_factor::text FROM profiles WHERE owner_id = ${owner}`)[0];
+
+  for (const locale of ["ja", "en"] as const) {
+    for (const ending of ["completed", "skipped"] as const) {
+      test(`${locale}, ${ending}: no step renders a profile field, and the four stay unset`, async ({ page, context }) => {
+        const me = await signUp(context, { locale });
+        // The detector finds each field where it is: Settings (checked first, so a zero below means absent).
+        await sql`UPDATE onboarding_states SET intro = 'skipped' WHERE owner_id = ${me.userId}`;
+        await page.goto("/settings");
+        await expect(page.locator(`#settings-activity-factor`)).toBeVisible();
+        const inSettings = await profileControls(page, locale);
+        for (const field of FIELDS) expect(inSettings[field], `Settings ${field}`).toBeGreaterThan(0);
+        await sql`UPDATE onboarding_states SET intro = 'pending' WHERE owner_id = ${me.userId}`;
+
+        await page.goto("/today");
+        const b = buttons(page, locale);
+        const order = orderFor(null);
+        for (const [index, step] of order.entries()) {
+          if (index > 0) await (index === 1 ? b.start : b.next).click();
+          await expect(heading(page)).toHaveText(COPY[locale].titles[step]);
+          // Each step's own content is in before the absence is read.
+          if (step === "welcome" || step === "finish") await expect(preview(page).locator(".ui-grid__mark[data-today]").first()).toBeVisible();
+          if (step === "tryWorkout" || step === "tryMeal") await expect(preview(page).locator(".onb-try__add")).toBeVisible();
+          if (step === "timeZone") {
+            await expect(page.locator(".onb-tz__row")).toBeVisible();
+            expect(await profileControls(page, locale), step).toEqual(none);
+            // Change opens the Settings time-zone field in place: still none of the four.
+            await b.change.click();
+            await expect(page.locator("#settings-time-zone")).toBeVisible();
+          }
+          expect(await profileControls(page, locale), step).toEqual(none);
+        }
+
+        const done = introEnding(page);
+        await (ending === "completed" ? b.later : b.skip).click();
+        expect((await done).postDataJSON()).toMatchObject({ outcome: ending });
+        await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe(ending);
+        expect(await profileOf(me.userId)).toEqual({ height_cm: null, birth_date: null, bmr_sex: null, activity_factor: null });
+      });
+    }
+  }
 });
 
 test.describe("Skip", () => {
