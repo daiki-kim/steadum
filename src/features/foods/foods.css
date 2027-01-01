@@ -56,6 +56,23 @@
   font-size: 0.75rem;
 }
 
+/* A common food page's source lines (FOOD-15): the citation, what Steadum added, typical values. */
+.fd-sources {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+/* 「算出」 under a value computed in code from other values (DESIGN-8 3.4, 4): muted words, no accent. */
+.fd-derived {
+  display: block;
+  color: var(--color-text-muted);
+  font-family: var(--font-body-stack);
+  font-size: 0.75rem;
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+}
+
 .fd-actions {
   display: flex;
   flex-wrap: wrap;
@@ -221,6 +238,8 @@
 
 .fd-nutrients__item {
   display: grid;
+  /* A tile taller than its row's figure (a 「算出」 tag beside it) keeps every figure at the top (FOOD-15). */
+  align-content: start;
   gap: 2px;
   padding: 10px 12px;
   border-radius: var(--radius-control);

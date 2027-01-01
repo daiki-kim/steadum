@@ -123,6 +123,13 @@
           "export": "Export important records from Settings regularly."
         }
       },
+      "foodData": {
+        "title": "Food data sources",
+        "items": {
+          "mext": "Food values are cited from the Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT.",
+          "estimates": "Dish values and portions are Steadum's estimates."
+        }
+      },
       "prohibited": {
         "title": "Not allowed",
         "items": {

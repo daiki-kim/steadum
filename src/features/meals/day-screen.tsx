@@ -10,12 +10,13 @@ import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges } from "@/client/use-save-field";
+import { citesTables } from "@/shared/foods";
 import { defaultMealFor, type FoodDay, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
 import { Button, DayNav, EmptyState, FrameNotices, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence, useListPresence, type PresenceRow } from "@/ui";
 import { PageError } from "@/ui/save";
 
-import { withoutResumeAdd } from "../foods";
+import { TableSource, withoutResumeAdd } from "../foods";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "../menus";
 import { ADD_SLOT_PREFIX, AddDialog, PendingAddRow, useOtherDayPendingAdds, usePendingAdds, type AddDraft } from "./add";
 import { deletedEntryOf } from "./entry-slots";
@@ -276,6 +277,8 @@ export function MealDayScreen({
             ))}
           </div>
         </LogLayout>
+        {/* One citation for the day's entries and totals when any entry's values rest on the tables (FOOD-15). */}
+        {data.meals.some((section) => section.entries.some((entry) => citesTables(entry.sources))) ? <TableSource /> : null}
         <p className="ml-disclaimer" role="note">
           {t("disclaimerNote")}
         </p>

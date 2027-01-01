@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { deleteAccount } from "@/server/account";
 import { closeAllDbClients } from "@/server/db/client";
 import { foodServings, foodSources, foods, ownedTables } from "@/server/db/schema";
-import { typicalCatalogFoodRows } from "@/server/db/seed";
+import { catalogId, typicalCatalogFoodRows } from "@/server/db/seed";
 import { MEXT_TWINS } from "@/server/db/seed-data/twins";
 import {
   FOOD_ORIGINS as DB_FOOD_ORIGINS,
@@ -13,7 +13,8 @@ import {
   SERVING_PROVENANCES as DB_SERVING_PROVENANCES,
 } from "@/server/db/tables/enums";
 import { buildExport } from "@/server/export";
-import { foodRoutes } from "@/server/foods";
+import { foodRoutes, getFood } from "@/server/foods";
+import { createFoodEntry } from "@/server/meals";
 import { FOOD_ORIGINS, NUTRIENT_SOURCES, SERVING_PROVENANCES } from "@/shared/foods";
 
 import { closeTestDb, getTestDb, testDatabaseUrl, uniqueTestId } from "../../support/db";
@@ -287,6 +288,50 @@ async function stored(id: string) {
 
 const sources = (row: Record<string, unknown>) => Object.fromEntries(PAIRS.map(([, src]) => [src, row[src]]));
 
+describe("value sources in the API (FOOD-15)", () => {
+  const get = (owner: string, id: string) => call(routes.get, `${PATH}/${id}`, { owner, params: { id } });
+
+  it("answers each value's source beside it: a table food's derived sugar, a typical food's missing values", async () => {
+    const owner = await createOwner();
+    const rice = await get(owner, catalogId("food", "rice-cooked"));
+    expect(rice.status).toBe(200);
+    expect(rice.json).toMatchObject({
+      origin: "table",
+      sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" },
+    });
+    const onigiri = await get(owner, catalogId("food", "onigiri-salmon"));
+    expect(onigiri.json).toMatchObject({
+      origin: "typical",
+      sugarG: null,
+      sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
+    });
+  });
+
+  it("answers the stored source, whatever the origin (a recipe value, a derived one on a common row)", async () => {
+    const owner = await createOwner();
+    // Rolled back: catalog-wide checks of other files share this database.
+    const food = await rolledBack(async (tx) => {
+      const [row] = await tx.insert(foods).values(commonFood({ origin: "recipe", caloriesSrc: "recipe", sugarSrc: "derived", saltG: null, saltSrc: null })).returning();
+      return getFood(tx, owner, row!.id);
+    });
+    expect(food).toMatchObject({ sources: { calories: "recipe", proteinG: "typical", sugarG: "derived", saltG: null } });
+  });
+
+  it("answers an own food's values as user, in lists too", async () => {
+    const owner = await createOwner();
+    const created = await call(routes.create, PATH, {
+      method: "POST",
+      owner,
+      key: crypto.randomUUID(),
+      body: { name: `出所-${crypto.randomUUID().slice(0, 8)}`, baseUnit: "g", calories: 420, proteinG: 9, fatG: 14, carbG: 64, fiberG: null },
+    });
+    expect(created.json).toMatchObject({ sources: { calories: "user", proteinG: "user", fatG: "user", carbG: "user", sugarG: null, fiberG: null, saltG: null } });
+    const list = await call(routes.list, `${PATH}?q=${encodeURIComponent(created.json!.name as string)}`, { owner });
+    const items = (list.json as unknown as { items: { id: string; sources: unknown }[] }).items;
+    expect(items.find((item) => item.id === created.json!.id)!.sources).toEqual(created.json!.sources);
+  });
+});
+
 describe("own foods through the API", () => {
   it("creates with origin user and source user on every given value, none on an omitted one", async () => {
     const owner = await createOwner();
@@ -453,6 +498,14 @@ describe("export and withdrawal", () => {
     // Every stored column is in the file (the export is the row minus its owner).
     const columns = Object.keys(getTableColumns(foods)).filter((key) => key !== "ownerId");
     expect(Object.keys(food!).sort()).toEqual([...columns, "servings"].sort());
+  });
+
+  it("exports an entry's value sources as logged (FOOD-15)", async () => {
+    const owner = await createOwner();
+    const logged = await createFoodEntry(db, owner, { localDate: "2026-06-01", meal: "lunch", foodId: catalogId("food", "rice-cooked"), quantity: 150 });
+    const { document } = await db.transaction((tx) => buildExport(tx, owner, new Date("2026-12-01T00:00:00Z"), null));
+    const [entry] = document.foodEntries as unknown as Record<string, unknown>[];
+    expect(entry).toMatchObject({ id: logged.id, caloriesSrc: "table", sugarSrc: "derived", saltSrc: "table" });
   });
 
   it("leaves no owned row after the account is deleted, and the catalog as it was", async () => {

@@ -147,7 +147,10 @@ The common catalog holds the MEXT Standard Tables (8th rev., 2023 supplement), c
 
 - A result row (FoodBrowser) is the name; a muted line with the food's first portion and its kcal (「茶碗1杯 150 g 234 kcal」), only when the food has a portion; the muted line 「100g あたり n kcal」 (the existing per-100 string, spacing as elsewhere in the app until a later copy pass); then the badges. With no search text the list starts with own foods, then recent ones, then the everyday (typical) foods, then the table's, each by name.
 - Badges name the origin in words: 「成分表」 (a table food), 「料理」 with 「目安」 in the outline tone (a dish computed from a recipe), 「自作」 (own). Nothing else is badged; no badge takes an accent.
-- One muted source line (0.75rem) follows the list whenever a shown row, or the chosen food, uses table values: 「出典: 日本食品標準成分表(八訂)増補2023年」. Never a link, never a box.
+- One muted source line (0.75rem) follows the list whenever a shown row, or the chosen food, uses table values: 「出典: 日本食品標準成分表(八訂)増補2023年」. Never a link, never a box. It shows iff a value on screen rests on the tables (a table value, one computed from table values, a dish computed from table foods); a row that shows only a missing kcal cites nothing.
+- A table food's page adds 「糖質・表示名・目安量は Steadum が追加」 under the source line; a food with typical label values says 「代表的な表示値」 instead; an own food's page has no source line. The meals day screen has one source line after the meal cards when any entry of the day was logged from values resting on the tables (entries keep the sources they were logged with).
+- A value computed in code from other values (糖質 = 炭水化物 − 食物繊維) carries the muted tag 「算出」 (0.75rem) under it in the nutrient tiles and lines; no other value is tagged. A taller tile keeps its row's other figures at the top.
+- `/terms` has the section 「食品データの出典」: the MEXT citation (「日本食品標準成分表（八訂）増補2023年から引用」) and 「料理の値と目安量は Steadum の推計です。」
 - Search ignores width, case, katakana/hiragana, long-vowel marks, brackets and punctuation, and always searches both languages' names (「rice」 finds ごはん in the Japanese UI). Own foods come first, then exact, prefix and substring matches, then the foods the user logged in the last 90 days, then shorter names; 50 rows a page.
 
 ## States

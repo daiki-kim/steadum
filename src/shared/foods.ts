@@ -34,6 +34,26 @@ export type ServingProvenance = (typeof SERVING_PROVENANCES)[number];
 export const NUTRIENT_KEYS = ["calories", "proteinG", "fatG", "carbG", "sugarG", "fiberG", "saltG"] as const;
 export type NutrientKey = (typeof NUTRIENT_KEYS)[number];
 
+/** Where each nutrient value comes from; `null` beside a missing value (and on entries logged before FOOD-15). */
+export type NutrientSources = Record<NutrientKey, NutrientSource | null>;
+
+/**
+ * Sources resting on the MEXT tables (DESIGN-8 3.4, 3.7): the tables' own values, values computed from them
+ * (糖質) and dishes computed from table foods. A value with one of these is cited wherever it is shown.
+ */
+const TABLE_BASED_SOURCES: readonly NutrientSource[] = ["table", "derived", "recipe"];
+
+/**
+ * Whether any of the `shown` values rests on the tables, so the source line must follow them (FOOD-15: the
+ * line shows iff a table value is shown). A missing value has no source and cites nothing.
+ */
+export function citesTables(sources: NutrientSources, shown: readonly NutrientKey[] = NUTRIENT_KEYS): boolean {
+  return shown.some((key) => {
+    const source = sources[key];
+    return source !== null && TABLE_BASED_SOURCES.includes(source);
+  });
+}
+
 /** Required on a food the user creates (spec 7.2). */
 export const REQUIRED_NUTRIENT_KEYS = ["calories", "proteinG", "fatG", "carbG"] as const satisfies readonly NutrientKey[];
 /** Optional on a food the user creates: left out or `null` means "No data", never 0. */
@@ -141,8 +161,10 @@ export type Food = Nutrients & {
   nameEn: string | null;
   /** Common foods only; `null` on the user's own. */
   kind: FoodKind | null;
-  /** Where the food comes from (DESIGN-8 3.4): the badges and the source line follow it. */
+  /** Where the food comes from (DESIGN-8 3.4): the badges follow it. */
   origin: FoodOrigin;
+  /** Where each value comes from (FOOD-15): the 算出 tag and the source lines follow it. */
+  sources: NutrientSources;
   baseUnit: FoodBaseUnit;
   /** In display order. */
   servings: FoodServing[];

@@ -54,6 +54,8 @@ export function entryAsFood(entry: FoodEntry, live: (Pick<Food, "servings" | "co
     kind: null,
     // Like `common`, known only from the live food; a food no longer readable reads as the user's.
     origin: live?.origin ?? "user",
+    // The snapshot's sources, so the preview's 算出 tag and citation follow the values shown (FOOD-15).
+    sources: entry.sources,
     baseUnit: entry.unit,
     servings: live?.servings ?? [],
     // Whether it is a common food is known only from the live food (an entry does not record it).
