@@ -198,7 +198,7 @@ describe("seed idempotency", () => {
       const [before] = await own.select().from(exercises).where(eq(exercises.catalogSlug, slug));
       await own.update(exercises).set({ name: "古い名前", sideMultiplier: 2 }).where(eq(exercises.catalogSlug, slug));
       const [food] = await own.select().from(foods).where(eq(foods.catalogSlug, "rice-cooked"));
-      await own.update(foods).set({ calories: 999, sugarG: null }).where(eq(foods.id, food!.id));
+      await own.update(foods).set({ calories: 999, sugarG: null, sugarSrc: null }).where(eq(foods.id, food!.id));
 
       await runSeed(dedicated.url);
 

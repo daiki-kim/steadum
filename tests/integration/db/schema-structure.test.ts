@@ -17,6 +17,7 @@ const EXPECTED_TABLES = [
   "workout_session_exercises",
   "workout_sets",
   "foods",
+  "food_sources",
   "food_servings",
   "food_entries",
   "custom_menus",
@@ -29,8 +30,12 @@ const EXPECTED_TABLES = [
   "allowed_accounts",
 ].sort();
 
-/** Tables with no owner: the users themselves, and invites (the admin's, not the invited account's; INV-2). */
-const UNOWNED_TABLES = ["users", "invites"];
+/**
+ * Tables with no owner: the users themselves, invites (the admin's, not the
+ * invited account's; INV-2), and the cited sources of the common catalog
+ * (FOOD-10; no user row points at one).
+ */
+const UNOWNED_TABLES = ["users", "invites", "food_sources"];
 
 /** Tables whose rows can be edited through the API and therefore carry an optimistic-lock version. */
 const VERSIONED_TABLES = [
@@ -115,7 +120,7 @@ describe("ownership", () => {
   it("ownedTables lists exactly the tables with an owner_id column", async () => {
     const listed = ownedTables.map((table) => getTableName(table)).sort();
     expect(listed).toEqual(await tablesWithColumn("owner_id"));
-    // Everything except the users table itself and the admin's invites is owned.
+    // Everything except the users table itself, the admin's invites and the catalog's sources is owned.
     expect(listed).toEqual(EXPECTED_TABLES.filter((name) => !UNOWNED_TABLES.includes(name)));
   });
 

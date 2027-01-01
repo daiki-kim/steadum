@@ -18,6 +18,18 @@ export type FoodKind = (typeof FOOD_KINDS)[number];
 export const SERVING_KINDS = ["package", "serving"] as const;
 export type ServingKind = (typeof SERVING_KINDS)[number];
 
+/** Where a food comes from (DESIGN-8 3.4). Same values as the `foods.origin` CHECK; only `user` is an own food. */
+export const FOOD_ORIGINS = ["table", "recipe", "typical", "user"] as const;
+export type FoodOrigin = (typeof FOOD_ORIGINS)[number];
+
+/** Where one nutrient value comes from (DESIGN-8 3.4). Same values as the `foods.*_src` CHECKs. */
+export const NUTRIENT_SOURCES = ["table", "derived", "recipe", "user", "typical"] as const;
+export type NutrientSource = (typeof NUTRIENT_SOURCES)[number];
+
+/** Where a conversion candidate comes from. Same values as the `food_servings.provenance` CHECK. */
+export const SERVING_PROVENANCES = ["estimate", "user"] as const;
+export type ServingProvenance = (typeof SERVING_PROVENANCES)[number];
+
 /** The seven nutrients in display order (spec 7.2). */
 export const NUTRIENT_KEYS = ["calories", "proteinG", "fatG", "carbG", "sugarG", "fiberG", "saltG"] as const;
 export type NutrientKey = (typeof NUTRIENT_KEYS)[number];

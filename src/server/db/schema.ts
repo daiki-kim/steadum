@@ -10,6 +10,7 @@ import {
   customMenus,
   foodEntries,
   foodServings,
+  foodSources,
   foods,
   nutritionTargets,
 } from "./tables/meals";
@@ -35,6 +36,7 @@ export {
   exercises,
   foodEntries,
   foodServings,
+  foodSources,
   foods,
   idempotencyRecords,
   invites,

@@ -340,8 +340,8 @@ test.describe("9.2-7 no plan generation on the workout and meal screens", () => 
       }
     }
     const [food] = await sql<{ id: string }[]>`
-      INSERT INTO foods (owner_id, name, base_unit, calories, protein_g, fat_g, carb_g)
-      VALUES (${userId}, '自作グラノーラ GAP13', 'g', 420, 9, 14, 64) RETURNING id`;
+      INSERT INTO foods (owner_id, name, base_unit, origin, calories, calories_src, protein_g, protein_src, fat_g, fat_src, carb_g, carb_src)
+      VALUES (${userId}, '自作グラノーラ GAP13', 'g', 'user', 420, 'user', 9, 'user', 14, 'user', 64, 'user') RETURNING id`;
     const sessionDays: string[] = [];
     for (let week = 6; week >= 1; week--) {
       for (const [i, name] of TEMPLATES.entries()) {
@@ -803,7 +803,7 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
     const [template] = await sql<{ id: string }[]>`INSERT INTO workout_templates (owner_id, name) VALUES (${ownerId}, 'GAP15 template') RETURNING id`;
     await sql`INSERT INTO workout_template_exercises (owner_id, template_id, exercise_id, position) VALUES (${ownerId}, ${template!.id}, ${exercise!.id}, 0)`;
     const [food] = await sql<{ id: string }[]>`
-      INSERT INTO foods (owner_id, name, base_unit, calories, protein_g, fat_g, carb_g) VALUES (${ownerId}, 'GAP15 granola', 'g', 420, 9, 14, 64) RETURNING id`;
+      INSERT INTO foods (owner_id, name, base_unit, origin, calories, calories_src, protein_g, protein_src, fat_g, fat_src, carb_g, carb_src) VALUES (${ownerId}, 'GAP15 granola', 'g', 'user', 420, 'user', 9, 'user', 14, 'user', 64, 'user') RETURNING id`;
     const [menu] = await sql<{ id: string }[]>`INSERT INTO custom_menus (owner_id, name) VALUES (${ownerId}, 'GAP15 menu') RETURNING id`;
     await sql`INSERT INTO custom_menu_items (owner_id, menu_id, food_id, quantity, position) VALUES (${ownerId}, ${menu!.id}, ${food!.id}, 50, 0)`;
     const [done] = await sql<{ id: string }[]>`
