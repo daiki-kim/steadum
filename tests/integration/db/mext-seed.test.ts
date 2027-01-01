@@ -62,7 +62,9 @@ describe("MEXT table foods in the common catalog (FOOD-11)", () => {
     }
   });
 
-  it("include the errata corrections (values confirmed against the errata workbook)", async () => {
+  // The main table of 2026-03-27 already carries these corrections, so this pins the data, not the errata
+  // logic; applying the errata is pinned by tests/unit/foods/import-mext.test.ts.
+  it("holds the corrected values", async () => {
     const byRef = new Map((await tableFoods()).map((row) => [row.sourceRef, row]));
     // 正誤表 (2026-03-27): bacon kcal 244 → 241, ketchup 104 → 116, fried squid carbohydrate 1.1 → 12.2, frozen spinach 3.8 → 4.3.
     expect(byRef.get("11183")!.calories).toBe(241);

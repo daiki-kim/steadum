@@ -156,9 +156,16 @@ type ErrataCounts = MextData["errata"];
 /** Aliases come only from 備考's 別名 lines, so a 備考 correction without 別名 changes nothing imported. */
 const touchesAliases = (...values: Cell[]) => values.some((value) => text(value).includes("別名"));
 
+/**
+ * Replaces `wrong` with `right` in `current`, unless `current` already holds the correction. Either text
+ * can contain the other (「ゆで」 → 「ゆで汁」, 「油： 4.1 g」 → 「油」), so the one that contains the other decides.
+ */
 function applyTextCorrection(current: string, wrong: string, right: string, where: string): { value: string; applied: boolean } {
-  if (wrong !== "" && wrong !== right && current.includes(wrong)) return { value: current.replace(wrong, right), applied: true };
-  if (right === "" || current.includes(right)) return { value: current, applied: false };
+  const hasRight = right === "" ? !current.includes(wrong) : current.includes(right);
+  const hasWrong = wrong !== "" && wrong !== right && current.includes(wrong);
+  // Holding the wrong text inside the corrected one is not a sign of the error.
+  if (hasRight && (!hasWrong || right.includes(wrong))) return { value: current, applied: false };
+  if (hasWrong) return { value: current.replace(wrong, right), applied: true };
   throw new Error(where + ": the main table holds neither the wrong nor the corrected text");
 }
 

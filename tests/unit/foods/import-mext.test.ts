@@ -56,12 +56,13 @@ const FOODS: Food[] = [
   { group: "01", ref: "01901", name: "てすと穀　精白粒", remarks: "別名： テスト穀、ためし穀\r\n歩留り： 70～80 %", ...base, REFUSE: 0, ENERC_KCAL: 343, "PROT-": 12.7, "FAT-": "5.0", "CHOCDF-": 64.9, "FIB-": 7.4, NACL_EQ: 0 },
   // (Tr) and Tr are trace amounts: 0. A parenthesised (estimated) value is kept as the value.
   { group: "01", ref: "01902", name: "てすと麦　乾", remarks: null, ...base, REFUSE: 0, ENERC_KCAL: 346, "PROT-": "(11.3)", "FAT-": 4.1, "CHOCDF-": 69.7, "FIB-": "(Tr)", NACL_EQ: "Tr" },
-  // (0): an estimated zero is data, 0.
-  { group: "02", ref: "02901", name: "＜いも類＞　てすといも　塊根　生", remarks: null, ...base, REFUSE: 20, ENERC_KCAL: 146, "PROT-": 3.5, "FAT-": 0.2, "CHOCDF-": 35.6, "FIB-": "(0)", NACL_EQ: "(0)" },
+  // (0): an estimated zero is data, 0. Its name is corrected by dropping a word (the corrected text is part of the wrong one).
+  { group: "02", ref: "02901", name: "＜いも類＞　てすといも　塊根　生　皮つき", remarks: null, ...base, REFUSE: 20, ENERC_KCAL: 146, "PROT-": 3.5, "FAT-": 0.2, "CHOCDF-": 35.6, "FIB-": "(0)", NACL_EQ: "(0)" },
   // -: not measured, no data (NULL); sugar then has no data either.
   { group: "06", ref: "06901", name: "てすと菜　葉　生", remarks: null, ...base, REFUSE: 10, ENERC_KCAL: 18, "PROT-": 2.2, "FAT-": 0.4, "CHOCDF-": 3.1, "FIB-": "-", NACL_EQ: 0 },
-  // 炭水化物 − 食物繊維 below zero: sugar is NULL, never clamped to 0.
-  { group: "06", ref: "06902", name: "てすと菜　葉　ゆで", remarks: null, ...base, REFUSE: 5, ENERC_KCAL: 23, "PROT-": 2.5, "FAT-": "Tr", "CHOCDF-": 0.5, "FIB-": 1.2, NACL_EQ: 0 },
+  // 炭水化物 − 食物繊維 below zero: sugar is NULL, never clamped to 0. Its name already carries a correction
+  // whose wrong text is part of the corrected one (ゆで → ゆで汁), so it must not be corrected again.
+  { group: "06", ref: "06902", name: "てすと菜　葉　ゆで汁", remarks: null, ...base, REFUSE: 5, ENERC_KCAL: 23, "PROT-": 2.5, "FAT-": "Tr", "CHOCDF-": 0.5, "FIB-": 1.2, NACL_EQ: 0 },
   // The errata correct its kcal (244 → 241).
   { group: "11", ref: "11901", name: "＜畜肉類＞　てすとぶた　ばら　生", remarks: null, ...base, REFUSE: 0, ENERC_KCAL: 244, "PROT-": 15.4, "FAT-": 19.4, "CHOCDF-": 3.2, "FIB-": "(0)", NACL_EQ: 2.6 },
   // The errata list a correction the main table already carries.
@@ -110,6 +111,8 @@ const ERRATA_ITEMS: FixtureCell[][] = [
   [target, null, "17901", "9003", "＜調味料類＞　てすとドレッシング", "各成分", "シート「本表」参照", null, null],
   [target, null, "07901", "9004", "てすとかんきつ　生", "備考", "別名： ひとつめ", "別名： ひとつめ、ふたつめ", null],
   [target, null, "07901", "9004", "てすとかんきつ　生", "ビタミンC", 30, 32, null],
+  [target, null, "06902", "9005", "てすと菜　葉　ゆで", "食品名", "ゆで", "ゆで汁", null],
+  [target, null, "02901", "9006", "＜いも類＞　てすといも", "食品名", "生　皮つき", "生", null],
 ];
 
 function files(name: string, main: Uint8Array, errata: Uint8Array) {
@@ -146,7 +149,7 @@ describe("the MEXT importer on the synthetic fixture (FOOD-11)", () => {
     expect(byRef.get("02901")!.refuse).toBe(20);
   });
 
-  it("applies the errata: a value, a whole row with its name, an alias; keeps what is already corrected", async () => {
+  it("applies the errata: a value, a whole row with its name, an alias, a name shortened; keeps what is already corrected", async () => {
     const data = await importMext(input);
     const byRef = new Map(data.foods.map((food) => [food.ref, food]));
     expect(byRef.get("11901")!.nutrients.calories).toBe(241);
@@ -154,7 +157,9 @@ describe("the MEXT importer on the synthetic fixture (FOOD-11)", () => {
     expect(byRef.get("17901")!.officialName).toBe("＜調味料類＞　てすとドレッシング　半固体状　全卵型");
     expect(byRef.get("17901")!.nutrients).toMatchObject({ calories: 116, carbG: 27.6, sugarG: 25.9 });
     expect(byRef.get("07901")!.aliases).toEqual(["ひとつめ", "ふたつめ"]);
-    expect(data.errata).toEqual({ applied: 3, alreadyInMain: 1, notImported: 1 });
+    expect(byRef.get("06902")!.officialName).toBe("てすと菜　葉　ゆで汁");
+    expect(byRef.get("02901")!.officialName).toBe("＜いも類＞　てすといも　塊根　生");
+    expect(data.errata).toEqual({ applied: 4, alreadyInMain: 2, notImported: 1 });
   });
 
   it("reads 別名 from 備考 and nothing else of it", async () => {
