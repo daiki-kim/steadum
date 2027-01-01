@@ -205,6 +205,8 @@ function TargetForm({ history }: { history: TargetHistory }) {
     field.setDraft({ ...draft, [key]: value });
   };
 
+  const shareInvalid = PFC_PCT_KEYS.some((key) => message(key, errors[key]) !== undefined);
+
   const toSummary = (value: TargetDraft) => {
     const values = draftValues(value);
     return values ? summary(values) : "—";
@@ -240,7 +242,8 @@ function TargetForm({ history }: { history: TargetHistory }) {
               grams={grams[key]}
               error={message(key, errors[key])}
               invalid={totalRefused}
-              describedBy={`${totalId} ${alertId}`}
+              // While refused, only the error describes the inputs (the neutral line is hidden then).
+              describedBy={totalRefused ? alertId : `${totalId} ${alertId}`}
               onChange={(value) => edit(key, value)}
             />
           ))}
@@ -254,7 +257,10 @@ function TargetForm({ history }: { history: TargetHistory }) {
               ) : (
                 <>
                   <span className="ml-pfc__sum">{t("targets.total", { total })}</span>
-                  <span className="ml-pfc__diff">{total < PFC_TOTAL ? t("targets.under", { diff: PFC_TOTAL - total }) : t("targets.over", { diff: total - PFC_TOTAL })}</span>
+                  {/* A share with its own error counts as 0, so a difference would mislead: only the row errors then. */}
+                  {shareInvalid ? null : (
+                  <span className="ml-pfc__diff" data-testid="pfc-total-diff">{total < PFC_TOTAL ? t("targets.under", { diff: PFC_TOTAL - total }) : t("targets.over", { diff: total - PFC_TOTAL })}</span>
+                  )}
                 </>
               )}
             </p>

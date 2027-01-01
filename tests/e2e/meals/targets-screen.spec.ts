@@ -131,6 +131,10 @@ test.describe("nutrition targets", () => {
       await expect(form(page).getByLabel("カロリー")).not.toHaveAttribute("aria-invalid", "true");
       await expect(form(page).getByLabel("たんぱく質")).toBeFocused();
       await expect(saveStatus(page)).toContainText("入力内容を確認してください");
+      // Only the error describes the inputs while the total is refused (the neutral line is hidden).
+      const describedBy = (await form(page).getByLabel("たんぱく質").getAttribute("aria-describedby"))!.split(" ");
+      expect(describedBy).toContain((await totalError(page).getAttribute("id"))!);
+      expect(describedBy).not.toContain((await totalLine(page).getAttribute("id"))!);
       await expect(save(page)).toBeEnabled();
       // The draft is kept.
       await expect(form(page).getByLabel("炭水化物")).toHaveValue(carb);
@@ -156,8 +160,13 @@ test.describe("nutrition targets", () => {
 
     await fillSplit(page, { calories: "2000", protein: "20.5", fat: "101" });
     await expect(grams(page, "proteinG")).toHaveText("— g");
+    // Before the save the invalid shares count as 0 and the line is neutral.
+    await expect(totalLine(page)).toHaveText("合計 55 %あと 45 %");
     await save(page).click();
     await expect(form(page).getByText("0〜100 の整数で入力してください。")).toHaveCount(2);
+    // With a row error shown, the difference is dropped (it would count the invalid shares as 0); the row errors stay.
+    await expect(totalLine(page)).toHaveText("合計 55 %");
+    await expect(form(page).getByTestId("pfc-total-diff")).toHaveCount(0);
     await expect(form(page).getByLabel("たんぱく質")).toBeFocused();
     // The total is not also refused while a share itself is invalid.
     await expect(totalError(page)).toBeEmpty();
@@ -285,7 +294,7 @@ test.describe("nutrition targets", () => {
 });
 
 test.describe("nutrition targets layout (DESIGN-7)", () => {
-  for (const width of [320, 390, 1280] as const) {
+  for (const width of [320, 344, 360, 390, 1280] as const) {
     for (const locale of ["ja", "en"] as const) {
       test(`${locale} at ${width}px: no sideways scroll, 44px inputs, the grams at the row end`, async ({ page, context }) => {
         const { userId } = await signIn(context);
