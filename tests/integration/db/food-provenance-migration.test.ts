@@ -2,7 +2,9 @@ import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/server/db/migrate";
-import { catalogFoodRows, catalogServingRows, runSeed } from "@/server/db/seed";
+import { catalogServingRows, runSeed, typicalCatalogFoodRows } from "@/server/db/seed";
+import { catalogFoods } from "@/server/db/seed-data/foods";
+import { MEXT_TWINS } from "@/server/db/seed-data/twins";
 
 import type { TestDatabase } from "../../support/test-database";
 import { createEmptyDatabase, migrationsUpTo } from "./migration-support";
@@ -57,7 +59,7 @@ describe("the food provenance migration (FOOD-10)", () => {
       before.remove();
     }
 
-    const catalog = catalogFoodRows();
+    const catalog = typicalCatalogFoodRows();
     expect(catalog).toHaveLength(76);
     const own = await withClient(db.url, async (sql) => {
       // The catalog as the 0006-era seed stored it (its columns only).
@@ -83,7 +85,12 @@ describe("the food provenance migration (FOOD-10)", () => {
         INSERT INTO foods (owner_id, name, base_unit, calories, protein_g, fat_g, carb_g)
         VALUES (${owner}, 'core', 'ml', 60, 3, 2, 5) RETURNING id`;
       await sql`INSERT INTO food_servings (owner_id, food_id, kind, label, quantity) VALUES (${owner}, ${full!.id}, 'serving', '1杯', 40)`;
-      return { full: full!.id, core: core!.id };
+      // An entry of a seed food that FOOD-11 turns into its table twin.
+      const rice = catalog.find((row) => row.catalogSlug === "rice-cooked")!;
+      const [entry] = await sql<{ id: string }[]>`
+        INSERT INTO food_entries (owner_id, local_date, meal, food_id, name_snapshot, unit_snapshot, quantity, calories)
+        VALUES (${owner}, '2026-12-01', 'lunch', ${rice.id!}, ${rice.name}, 'g', 150, 252) RETURNING id`;
+      return { full: full!.id, core: core!.id, entry: entry!.id };
     });
 
     await runMigrations(db.url);
@@ -116,10 +123,25 @@ describe("the food provenance migration (FOOD-10)", () => {
     expect(servings.filter((row) => row.owner_id === null)).toHaveLength(catalogServingRows().length);
     expect(servings.filter((row) => row.owner_id !== null).map((row) => row.provenance)).toEqual(["user"]);
 
-    // The seed runs on the migrated database (every start does) and keeps the backfill.
+    // The seed runs on the migrated database (every start does): it keeps the backfill of the seed foods
+    // without a table twin and turns each twin into its table food in place (FOOD-11): same id, entries untouched.
+    const entryBefore = await withClient(db.url, (sql) => sql`SELECT * FROM food_entries WHERE id = ${own.entry}`);
     await runSeed(db.url);
-    const reseeded = await withClient(db.url, (sql) => sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM foods WHERE owner_id IS NULL AND origin = 'typical' AND calories_src = 'typical'`);
-    expect(reseeded[0]!.n).toBe(common.filter((row) => row.calories !== null).length);
+    const seeded = await withClient(db.url, (sql) => sql<FoodRow[]>`SELECT * FROM foods WHERE owner_id IS NULL`);
+    const seededBySlug = new Map(seeded.map((row) => [row.catalog_slug as string, row]));
+    const typicalSlugs = catalogFoods.filter((food) => MEXT_TWINS[food.slug] === undefined).map((food) => food.slug);
+    expect(typicalSlugs.length).toBeGreaterThan(0);
+    for (const row of common) {
+      const slug = row.catalog_slug as string;
+      const after = seededBySlug.get(slug)!;
+      expect(after.id, slug).toBe(row.id);
+      if (MEXT_TWINS[slug]) {
+        expect([after.origin, after.source_ref, after.calories_src], slug).toEqual(["table", MEXT_TWINS[slug], "table"]);
+      } else {
+        expect([after.origin, after.source_ref], slug).toEqual(["typical", null]);
+        for (const [value, src] of NUTRIENTS) expect(after[src], `${slug} ${src}`).toBe(after[value] === null ? null : "typical");
+      }
+    }
+    expect(await withClient(db.url, (sql) => sql`SELECT * FROM food_entries WHERE id = ${own.entry}`)).toEqual(entryBefore);
   });
 });
