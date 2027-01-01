@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { FOOD_SEARCH_MAX, type Food } from "@/shared/foods";
 
 import {
+  activeBasis,
+  convertedCalories,
   draftFromFood,
   EMPTY_DRAFT,
   filtersFromSearchParams,
@@ -169,6 +171,75 @@ describe("the food form", () => {
     const body = toUpdateBody({ ...draft, nutrients: { ...draft.nutrients, sugarG: "" } }, own);
     expect(body).toEqual({ version: 4, name: own.name, calories: 105, proteinG: 23.8, fatG: 1.2, carbG: 0.3, sugarG: null, fiberG: null, saltG: 1.2 });
     expect(body).not.toHaveProperty("baseUnit");
+  });
+});
+
+describe("the per-serving basis (FOOD-17)", () => {
+  const chips: FoodDraft = {
+    ...EMPTY_DRAFT,
+    name: "ポテトチップス",
+    nutrients: { calories: "336", proteinG: "2.8", fatG: "21.6", carbG: "32.4", sugarG: "", fiberG: "", saltG: "0.3" },
+    basis: { mode: "serving", label: "1袋", quantity: "60", asServing: true },
+  };
+
+  it("starts per 100 and sends no basis then (the per-100 path is unchanged)", () => {
+    expect(EMPTY_DRAFT.basis).toMatchObject({ mode: "per100" });
+    expect(toCreateBody({ ...chips, basis: { ...chips.basis!, mode: "per100" } })).not.toHaveProperty("basis");
+    // A draft stored before FOOD-17 has no basis at all.
+    const old: FoodDraft = { ...chips };
+    delete old.basis;
+    expect(toCreateBody(old)).not.toHaveProperty("basis");
+    expect(validateDraft(old)).toEqual({});
+  });
+
+  it("sends the label's values as typed with the basis; the server converts", () => {
+    const body = toCreateBody({ ...chips, basis: { ...chips.basis!, label: " 1袋 " } });
+    expect(body).toMatchObject({ calories: 336, proteinG: 2.8, fatG: 21.6, saltG: 0.3, sugarG: null, basis: { label: "1袋", quantity: 60, asServing: true } });
+    expect(toCreateBody({ ...chips, basis: { ...chips.basis!, asServing: false } })).toMatchObject({ basis: { asServing: false } });
+  });
+
+  it("previews the saved kcal per 100 with the API's rounding, only when it can be computed", () => {
+    expect(convertedCalories(chips)).toBe(560);
+    expect(convertedCalories({ ...chips, nutrients: { ...chips.nutrients, calories: "100" }, basis: { ...chips.basis!, quantity: "30" } })).toBe(333.33);
+    expect(convertedCalories({ ...chips, basis: { ...chips.basis!, quantity: "" } })).toBeNull();
+    expect(convertedCalories({ ...chips, nutrients: { ...chips.nutrients, calories: "" } })).toBeNull();
+    expect(convertedCalories({ ...chips, basis: { ...chips.basis!, mode: "per100" } })).toBeNull();
+  });
+
+  it("names the basis as a candidate only while it is chosen, valid and kept", () => {
+    expect(activeBasis(chips)).toEqual({ label: "1袋", quantity: 60 });
+    expect(activeBasis({ ...chips, basis: { ...chips.basis!, asServing: false } })).toBeNull();
+    expect(activeBasis({ ...chips, basis: { ...chips.basis!, quantity: "0" } })).toBeNull();
+    expect(activeBasis({ ...chips, basis: { ...chips.basis!, mode: "per100" } })).toBeNull();
+  });
+
+  it("requires the amount and the serving name, with the candidate rules", () => {
+    expect(validateDraft({ ...chips, basis: { ...chips.basis!, quantity: "" } })).toEqual({ basis: { quantity: "required" } });
+    expect(validateDraft({ ...chips, basis: { ...chips.basis!, label: " ", quantity: "0" } })).toEqual({ basis: { label: "required", quantity: "positive" } });
+    expect(validateDraft({ ...chips, basis: { ...chips.basis!, label: "x".repeat(65), quantity: "1.0005" } })).toEqual({ basis: { label: "tooLong", quantity: "decimals" } });
+  });
+
+  it("counts the basis against the 12 candidates before sending, unless it was removed", () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => ({ key: `s${index}`, kind: "serving" as const, label: `${index + 1}個`, quantity: String(index + 1) }));
+    expect(validateDraft({ ...chips, servings: twelve })).toEqual({ servingsLimit: true });
+    expect(validateDraft({ ...chips, servings: twelve.slice(1) })).toEqual({});
+    expect(validateDraft({ ...chips, servings: twelve, basis: { ...chips.basis!, asServing: false } })).toEqual({});
+    expect(validateDraft({ ...chips, servings: twelve, basis: { ...chips.basis!, mode: "per100" } })).toEqual({});
+  });
+
+  it("checks the bounds on the converted values, not on the typed ones", () => {
+    // 700 kcal per 60 g is 1166.67 per 100 g; 1500 kcal per 300 g is 500.
+    expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, calories: "700" } })).toEqual({ calories: "tooLarge" });
+    expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, calories: "1500" }, basis: { ...chips.basis!, quantity: "300" } })).toEqual({});
+    expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, calories: "600", carbG: "60" } })).toEqual({});
+    // ml: 200 g per 100 ml.
+    const drink: FoodDraft = { ...chips, baseUnit: "ml", nutrients: { ...chips.nutrients, carbG: "120" }, basis: { ...chips.basis!, quantity: "60" } };
+    expect(validateDraft(drink)).toEqual({});
+    expect(validateDraft({ ...drink, nutrients: { ...drink.nutrients, carbG: "121" } })).toEqual({ carbG: "tooLarge" });
+    // Typed values still must be numbers; decimals are rounded by the conversion, so they are free.
+    expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, fatG: "abc", proteinG: "2.8888" } })).toEqual({ fatG: "invalid" });
+    // Without a valid amount only the amount is reported.
+    expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, calories: "5000" }, basis: { ...chips.basis!, quantity: "" } })).toEqual({ basis: { quantity: "required" } });
   });
 });
 

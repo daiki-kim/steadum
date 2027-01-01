@@ -21,7 +21,10 @@ const servingParams = z.object({ id: idParam, servingId: idParam });
  *
  * - `GET ?q=&includeArchived=true&limit=` → `{ items, hasMore }`: common + own;
  *   `hasMore` is true when more foods matched than `limit` returned.
- * - `POST` → 201, a food of the owner's own (with optional `servings`).
+ * - `POST` → 201, a food of the owner's own (with optional `servings`). With
+ *   `basis: { label, quantity, asServing? }` the values are per that amount and
+ *   stored converted to per 100; the basis is the first candidate unless
+ *   `asServing: false` (FOOD-17).
  * - `GET /[id]` → a common or own food (archived included); else 404.
  * - `PATCH /[id]` → edit / archive / restore an own food. Common, foreign and
  *   unknown ids are the same 404; a stale `version` is 409. A body with only

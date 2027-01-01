@@ -1,0 +1,21 @@
+{
+  "basis": "表示の基準",
+  "perServing": {
+    "g": "1食分・1袋あたり",
+    "ml": "1食分・1本あたり"
+  },
+  "label": "呼び名",
+  "labelDefault": "1食分",
+  "quantity": "その量",
+  "nutrients": "栄養値({label} {quantity} {unit} あたり)",
+  "nutrientsNoQuantity": "栄養値({label}あたり)",
+  "convert": "保存時に 100{unit} あたりへ換算します({calories} kcal)",
+  "candidate": "表示の基準から",
+  "candidateText": "{label} {quantity} {unit}",
+  "errors": {
+    "quantityRequired": "量を入力してください。",
+    "labelRequired": "呼び名を入力してください。",
+    "labelTooLong": "呼び名は {max} 文字以内で入力してください。",
+    "tooLarge": "換算すると上限を超えます。"
+  }
+}

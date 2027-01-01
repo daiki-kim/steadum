@@ -14,11 +14,13 @@ import {
   hasAtMostDecimals,
   NUTRIENT_KEYS,
   parseAmount,
+  perHundred,
   OPTIONAL_NUTRIENT_KEYS,
   REQUIRED_NUTRIENT_KEYS,
   SERVING_LABEL_MAX,
   SERVING_QUANTITY_DECIMALS,
   SERVING_QUANTITY_MAX,
+  SERVINGS_PER_FOOD_MAX,
   type Food,
   type FoodBaseUnit,
   type FoodServing,
@@ -102,19 +104,31 @@ export function quantityError(text: string): AmountError | null {
 export type ServingDraft = { key: string; kind: ServingKind; label: string; quantity: string };
 
 /**
- * What the create/edit form holds: text as typed. `servings` is used by the
- * create form only; an existing food's candidates are changed one by one.
+ * What the label's values are given per (FOOD-17, create only): per 100 of
+ * the base unit, or per `quantity` of it (a serving, a bag, a bottle), named
+ * `label`. `asServing` is false once the user removed the basis from the
+ * candidates.
+ */
+export type BasisDraft = { mode: "per100" | "serving"; label: string; quantity: string; asServing: boolean };
+
+export const PER_100_BASIS: BasisDraft = { mode: "per100", label: "", quantity: "", asServing: true };
+
+/**
+ * What the create/edit form holds: text as typed. `servings` and `basis` are
+ * used by the create form only; an existing food's candidates are changed one
+ * by one. `basis` is missing on a draft stored before FOOD-17 (per 100).
  */
 export type FoodDraft = {
   name: string;
   baseUnit: FoodBaseUnit;
   nutrients: Record<NutrientKey, string>;
   servings: ServingDraft[];
+  basis?: BasisDraft;
 };
 
 const EMPTY_NUTRIENTS = Object.fromEntries(NUTRIENT_KEYS.map((key) => [key, ""])) as Record<NutrientKey, string>;
 
-export const EMPTY_DRAFT: FoodDraft = { name: "", baseUnit: "g", nutrients: EMPTY_NUTRIENTS, servings: [] };
+export const EMPTY_DRAFT: FoodDraft = { name: "", baseUnit: "g", nutrients: EMPTY_NUTRIENTS, servings: [], basis: PER_100_BASIS };
 
 export const EMPTY_SERVING: Omit<ServingDraft, "key"> = { kind: "serving", label: "", quantity: "" };
 
@@ -126,19 +140,29 @@ export function draftFromFood(food: Food): FoodDraft {
 
 export type NameError = "required" | "tooLong";
 export type ServingErrors = Partial<{ label: NameError; quantity: AmountError }>;
-export type DraftErrors = Partial<Record<NutrientKey, AmountError>> & {
+/** `tooLarge`: a per-serving value that is past the per-100 bound once converted (FOOD-17). */
+export type NutrientError = AmountError | "tooLarge";
+export type DraftErrors = Partial<Record<NutrientKey, NutrientError>> & {
   name?: NameError;
+  /** The per-serving basis would be a 13th candidate (FOOD-17): remove it or another candidate. */
+  servingsLimit?: true;
+  /** The per-serving basis' name and amount. */
+  basis?: Partial<{ label: NameError; quantity: AmountError }>;
   /** By `ServingDraft.key`. */
   servings?: Record<string, ServingErrors>;
 };
 
 const REQUIRED: ReadonlySet<NutrientKey> = new Set(REQUIRED_NUTRIENT_KEYS);
 
-function nutrientError(key: NutrientKey, text: string, unit: FoodBaseUnit): AmountError | null {
+function nutrientError(key: NutrientKey, text: string, unit: FoodBaseUnit, perQuantity: number | null): NutrientError | null {
   if (text.trim() === "") return REQUIRED.has(key) ? "required" : null;
   const value = parseAmount(text);
   if (value === null) return "invalid";
   const isCalories = key === "calories";
+  if (perQuantity !== null) {
+    // Typed per serving: the bound applies to what gets saved (the API's rounding); decimals are rounded away.
+    return perHundred(value, perQuantity, nutrientDecimals(key)) > nutrientMax(key, unit) ? "tooLarge" : null;
+  }
   if (value > (isCalories ? FOOD_CALORIES_MAX : FOOD_GRAMS_MAX[unit])) return "max";
   if (!hasAtMostDecimals(value, isCalories ? CALORIES_DECIMALS : GRAMS_DECIMALS)) return "decimals";
   return null;
@@ -163,14 +187,55 @@ export function validateServing(serving: ServingDraft): ServingErrors {
   return errors;
 }
 
+/** Whether the draft's values are typed per serving (FOOD-17). */
+export function isPerServing(draft: FoodDraft): boolean {
+  return draft.basis?.mode === "serving";
+}
+
+/** The basis amount when the values are typed per serving and it is valid, else `null`. */
+function basisQuantity(draft: FoodDraft): number | null {
+  if (!draft.basis || draft.basis.mode !== "serving" || quantityError(draft.basis.quantity) !== null) return null;
+  return parseAmount(draft.basis.quantity);
+}
+
+/** The basis as it will become the first candidate: chosen, valid and not removed; else `null`. */
+export function activeBasis(draft: FoodDraft): { label: string; quantity: number } | null {
+  const quantity = basisQuantity(draft);
+  const label = draft.basis?.label.trim() ?? "";
+  if (quantity === null || !draft.basis!.asServing || label === "" || label.length > SERVING_LABEL_MAX) return null;
+  return { label, quantity };
+}
+
+/** The kcal per 100 that saving would store for per-serving values (the preview line), or `null`. */
+export function convertedCalories(draft: FoodDraft): number | null {
+  const quantity = basisQuantity(draft);
+  const calories = parseAmount(draft.nutrients.calories);
+  return quantity === null || calories === null ? null : perHundred(calories, quantity, CALORIES_DECIMALS);
+}
+
 /** The same rules as the API (src/server/foods/schema.ts), checked before sending. */
 export function validateDraft(draft: FoodDraft): DraftErrors {
   const errors: DraftErrors = {};
   const name = draft.name.trim();
   if (name === "") errors.name = "required";
   else if (name.length > FOOD_NAME_MAX) errors.name = "tooLong";
+  const perServing = isPerServing(draft);
+  if (perServing) {
+    const basis: NonNullable<DraftErrors["basis"]> = {};
+    const label = draft.basis!.label.trim();
+    if (label === "") basis.label = "required";
+    else if (label.length > SERVING_LABEL_MAX) basis.label = "tooLong";
+    const quantity = quantityError(draft.basis!.quantity);
+    if (quantity) basis.quantity = quantity;
+    if (Object.keys(basis).length > 0) errors.basis = basis;
+    // The basis is saved as a candidate too (unless removed), so it counts against the limit like the API.
+    if (draft.basis!.asServing && draft.servings.length + 1 > SERVINGS_PER_FOOD_MAX) errors.servingsLimit = true;
+  }
+  const quantity = basisQuantity(draft);
   for (const key of NUTRIENT_KEYS) {
-    const error = nutrientError(key, draft.nutrients[key], draft.baseUnit);
+    // Per serving without a valid amount, the values cannot be checked yet: the amount's error says what to do.
+    if (perServing && quantity === null && draft.nutrients[key].trim() !== "") continue;
+    const error = nutrientError(key, draft.nutrients[key], draft.baseUnit, perServing ? quantity : null);
     if (error) errors[key] = error;
   }
   for (const serving of draft.servings) {
@@ -194,7 +259,11 @@ export function servingBody(serving: ServingDraft): { kind: ServingKind; label: 
 
 /** `POST /api/v1/foods`. Call after `validateDraft` found nothing. */
 export function toCreateBody(draft: FoodDraft) {
-  return { name: draft.name.trim(), baseUnit: draft.baseUnit, ...nutrientValues(draft), servings: draft.servings.map(servingBody) };
+  const body = { name: draft.name.trim(), baseUnit: draft.baseUnit, ...nutrientValues(draft), servings: draft.servings.map(servingBody) };
+  if (!isPerServing(draft)) return body;
+  // Values as printed per serving; the API converts them to per 100 (FOOD-17).
+  const basis = { label: draft.basis!.label.trim(), quantity: parseAmount(draft.basis!.quantity) ?? 0, asServing: draft.basis!.asServing };
+  return { ...body, basis };
 }
 
 /**
