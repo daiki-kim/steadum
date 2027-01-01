@@ -59,7 +59,11 @@ async function fakeGoogleWithFrame(page: Page) {
 async function expectTransparentFrame(page: Page, hostSelector: string) {
   const frame = page.locator(`${hostSelector} iframe`);
   await expect(frame).toBeVisible();
-  await expect.poll(() => frame.evaluate((f) => (f as HTMLIFrameElement).contentWindow !== null)).toBe(true);
+  // Google's document must be in before any pixel is read: an unloaded frame paints no canvas yet.
+  const content = await (await frame.elementHandle())!.contentFrame();
+  expect(content, "the fake frame has a document").not.toBeNull();
+  await content!.waitForLoadState("load");
+  expect(content!.url()).toContain("accounts.google.com/gsi/button");
   await page.waitForLoadState("load");
   await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
   await frame.scrollIntoViewIfNeeded();
