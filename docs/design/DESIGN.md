@@ -59,6 +59,7 @@ Translucency shows that content continues under a layer that stays put; it is ne
 - `backdrop-filter` takes `blur()` only — no `saturate()`, `brightness()` or tint — and is never animated. Blur is at most 16px. No light "glass edge" (a white top line or inner highlight); a layer keeps its usual 1px `--color-line` border.
 - Contrast: every text color drawn on a layer (body, muted, the area accents, gold, error) reads at least 4.5:1 against the layer composited over `#f9f9fd` (the brightest content that can pass beneath), computed without credit for the blur. Chrome at 85%: body 12.36, muted 5.66, green 5.40, sky 5.78, gold 7.23, error 4.84. Bar at 90%: body 11.60, muted 5.31, green 5.06, sky 5.43, gold 6.79, error 4.54. A lower alpha needs a new calculation (bar at 88% fails for error, 4.25).
 - Fallback: without `backdrop-filter` support (`@supports not`), and under `prefers-reduced-transparency: reduce` or `prefers-contrast: more`, each layer uses its `-solid` token and no filter.
+- Third-party frames (Google's sign-in button) sit straight on the surface, with no box of their own: their host takes `.ui-google-frame-host` (`color-scheme: light`, the scheme Google's document uses), because a frame whose scheme differs from the page's gets an opaque canvas behind it (FIX-43). The button keeps its own `filled_black` theme.
 
 ## Motion
 
