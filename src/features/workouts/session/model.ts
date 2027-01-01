@@ -9,7 +9,8 @@
 import type { ApiErrorInfo } from "@/client/api";
 import type { SaveState } from "@/client/save-state";
 import type { Equipment, RecordMode, SideMultiplier } from "@/shared/exercises";
-import { hasResult, setVolume, type SetKind } from "@/shared/workouts";
+import { localDateTimeToInstant, localTimeOf, toLocalDate } from "@/shared/time";
+import { effectiveDuration, hasResult, SESSION_DURATION_MAX_SECONDS, SESSION_DURATION_MIN_SECONDS, setVolume, type DurationSource, type SetKind } from "@/shared/workouts";
 
 export type WorkoutSet = {
   id: string;
@@ -42,7 +43,9 @@ export type WorkoutSession = {
   status: "active" | "completed";
   startedAt: string;
   endedAt: string | null;
+  /** The effective duration as the server last computed it (WK-6); the screen recomputes it with `sessionDuration`. */
   durationSeconds: number | null;
+  durationSource: DurationSource | null;
   exercises: SessionExercise[];
   version: number;
 };
@@ -405,4 +408,73 @@ export function setRowState(states: readonly SaveState[]): SaveState {
   if (states.some((state) => state !== "idle" && !ROW_STATES.includes(state))) return "idle";
   for (const state of ["saving", "editing", "saved"] as const) if (states.includes(state)) return state;
   return "idle";
+}
+
+// ---------------------------------------------------------------------------
+// Start and duration (WK-6, DESIGN-7 2.3)
+
+/** The duration the user entered, in seconds, or `null` (not entered). */
+export function enteredDuration(session: Pick<WorkoutSession, "durationSeconds" | "durationSource">): number | null {
+  return session.durationSource === "entered" ? session.durationSeconds : null;
+}
+
+/**
+ * The duration to show: the entered one, else a cardio-only session's cardio
+ * total, else `null` (`effectiveDuration`, the API's definition), from the
+ * session's current exercises, so it follows cardio edits at once.
+ */
+export function sessionDuration(session: WorkoutSession): { seconds: number; source: DurationSource } | null {
+  return effectiveDuration(enteredDuration(session), session.exercises);
+}
+
+/** Whole minutes 1–1440 (the API's 60–86,400 seconds). */
+export const DURATION_MIN_MINUTES = SESSION_DURATION_MIN_SECONDS / 60;
+export const DURATION_MAX_MINUTES = SESSION_DURATION_MAX_SECONDS / 60;
+
+/** Minutes as the duration field shows them: seconds floored to whole minutes (40:15 → "40"). */
+export const minutesText = (seconds: number | null): string => (seconds === null ? "" : String(Math.floor(seconds / 60)));
+
+/**
+ * The duration field in seconds: empty is "not entered" (`null`); otherwise a
+ * whole number of minutes 1–1440 (full-width digits read as ASCII). Anything
+ * else is refused, never rounded.
+ */
+export function parseDurationMinutes(text: string): { ok: true; value: number | null } | { ok: false } {
+  const normalized = normalizeNumber(text);
+  if (normalized === "") return { ok: true, value: null };
+  if (!/^\d+$/.test(normalized)) return { ok: false };
+  const minutes = Number(normalized);
+  if (minutes < DURATION_MIN_MINUTES || minutes > DURATION_MAX_MINUTES) return { ok: false };
+  return { ok: true, value: minutes * 60 };
+}
+
+/** The 開始 pair as typed: a local date (YYYY-MM-DD) and time (HH:MM) in the user's time-zone setting. */
+export type StartDraft = { date: string; time: string };
+
+/** A start as the pair shows it, in `timeZone` (the profile's, never the device's). */
+export function startDraftOf(startedAt: string, timeZone: string): StartDraft {
+  const instant = new Date(startedAt);
+  return { date: toLocalDate(instant, timeZone), time: localTimeOf(instant, timeZone) };
+}
+
+/** How far ahead of this device's clock a start may be (the API's `CLOCK_SKEW_MS`). */
+const START_SKEW_MS = 60_000;
+
+export type StartProblem = "startRequired" | "startFuture";
+
+/**
+ * The instant of a typed start (seconds 0) in `timeZone`: both parts are
+ * needed, and it may not be later than now (with the API's skew).
+ */
+export function parseStart(draft: StartDraft, timeZone: string, now: number = Date.now()): { ok: true; value: string } | { ok: false; problem: StartProblem; parts: Array<keyof StartDraft> } {
+  const missing = (["date", "time"] as const).filter((part) => draft[part].trim() === "");
+  if (missing.length > 0) return { ok: false, problem: "startRequired", parts: missing };
+  let instant: Date;
+  try {
+    instant = localDateTimeToInstant(draft.date, draft.time, timeZone);
+  } catch {
+    return { ok: false, problem: "startRequired", parts: ["date", "time"] };
+  }
+  if (instant.getTime() > now + START_SKEW_MS) return { ok: false, problem: "startFuture", parts: ["date", "time"] };
+  return { ok: true, value: instant.toISOString() };
 }

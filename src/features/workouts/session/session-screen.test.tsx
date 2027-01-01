@@ -41,6 +41,7 @@ function sessionOf(overrides: Partial<WorkoutSession> = {}, sets: Partial<Workou
     startedAt: "2026-11-28T01:00:00.000Z",
     endedAt: null,
     durationSeconds: null,
+    durationSource: null,
     version: 3,
     exercises: [
       {

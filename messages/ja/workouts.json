@@ -37,7 +37,12 @@
     },
     "discardLabel": "進行中のセッションの破棄",
     "discardMine": "破棄する",
-    "createTemplate": "テンプレートを作成"
+    "createTemplate": "テンプレートを作成",
+    "pastPrimary": "この日のセッションを記録",
+    "pastTitle": "この日に記録",
+    "pastTemplatesTitle": "テンプレートから記録",
+    "pastFromTemplateShort": "記録",
+    "pastFromTemplate": "テンプレート「{name}」でこの日に記録"
   },
   "session": {
     "title": "セッション",
@@ -53,6 +58,12 @@
     "info": {
       "title": "セッションの情報",
       "name": "名称",
+      "started": "開始",
+      "startDate": "開始日",
+      "startTime": "開始時刻",
+      "duration": "所要時間(分)",
+      "minutes": "分",
+      "durationFromCardio": "有酸素の合計",
       "note": "メモ"
     },
     "summary": {
@@ -79,7 +90,10 @@
       "noteMax": "{max} 文字以内で入力してください",
       "seconds": "秒は 0〜59 で入力してください",
       "duration": "24 時間以内で入力してください",
-      "distancePrecision": "小数は 2 桁までです。"
+      "distancePrecision": "小数は 2 桁までです。",
+      "startRequired": "日付と時刻を入力してください",
+      "startFuture": "未来の日時は入力できません",
+      "durationRange": "1〜1440 の整数で入力してください"
     },
     "set": {
       "fieldLabel": "{exercise} セット{number}の{field}",

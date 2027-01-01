@@ -71,13 +71,14 @@ export function useStart() {
     }),
     [],
   );
-  const run = (templateId: string | null) => {
+  /** `startedOn`: a past local date to log the session on (WK-6); omitted, it starts now. */
+  const run = (templateId: string | null, startedOn?: string) => {
     const focused = document.activeElement;
     // A start sent again from inside the dialog (discard and start) keeps the button that opened it.
     if (!(focused instanceof HTMLElement && focused.closest("dialog"))) {
       opener.current = { element: focused instanceof HTMLElement && focused !== document.body ? focused : null, trigger: startTrigger(templateId) };
     }
-    body.current = templateId ? { templateId } : {};
+    body.current = { ...(templateId ? { templateId } : {}), ...(startedOn ? { startedOn } : {}) };
     start.run();
   };
   return { start, run, returnFocus };
@@ -197,9 +198,20 @@ export function StartConflict({
 /**
  * The templates to start a session from: one shared row each (UI-9), the start as the row's action.
  * `headingLevel` is its read failure's title level, one below the subtitle above the list (h4 on the
- * Workouts day under its h3, h5 on Today under its h4).
+ * Workouts day under its h3, h5 on Today under its h4). `pastDay`: the row's action logs the
+ * session on the screen's past day (「記録」, WK-6).
  */
-export function TemplateList({ onStart, busy, headingLevel }: { onStart: (template: Template) => void; busy: boolean; headingLevel: 4 | 5 }) {
+export function TemplateList({
+  onStart,
+  busy,
+  headingLevel,
+  pastDay = false,
+}: {
+  onStart: (template: Template) => void;
+  busy: boolean;
+  headingLevel: 4 | 5;
+  pastDay?: boolean;
+}) {
   const t = useTranslations("workouts.start");
   const templates = useTemplates();
   const summary = useTemplateExercisesSummary();
@@ -210,7 +222,7 @@ export function TemplateList({ onStart, busy, headingLevel }: { onStart: (templa
     return <EmptyState headingLevel={headingLevel} title={t("noTemplates")} action={{ label: t("createTemplate"), href: NEW_TEMPLATE_HREF }} />;
   }
   return (
-    <List aria-label={t("templatesTitle")}>
+    <List aria-label={pastDay ? t("pastTemplatesTitle") : t("templatesTitle")}>
       {live.map((template) => (
         <ListRow
           key={template.id}
@@ -219,12 +231,12 @@ export function TemplateList({ onStart, busy, headingLevel }: { onStart: (templa
           actions={
             <Button
               variant="secondary"
-              aria-label={t("fromTemplate", { name: template.name })}
+              aria-label={pastDay ? t("pastFromTemplate", { name: template.name }) : t("fromTemplate", { name: template.name })}
               disabled={busy}
               data-start-trigger={startTrigger(template.id)}
               onClick={() => onStart(template)}
             >
-              {t("fromTemplateShort")}
+              {pastDay ? t("pastFromTemplateShort") : t("fromTemplateShort")}
             </Button>
           }
         />

@@ -170,12 +170,13 @@ for (const width of [390, 1024, 1280]) {
         }
       });
 
-      test("a past workout day without the start card gives the records the whole width", async ({ page, context }) => {
+      test("a future workout day without the start card gives the records the whole width", async ({ page, context }) => {
         await signIn(context);
         await useLocale(page, locale);
         const today = ((await (await page.request.get("/api/v1/contributions")).json()) as { today: string }).today;
-        const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-        await page.goto(`/workouts/${yesterday}`);
+        // A past day has its own start card since WK-6 (DESIGN-7 2.5); a future day offers no start.
+        const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        await page.goto(`/workouts/${tomorrow}`);
         const layout = page.locator("#main .ui-layout--log");
         await expect(layout.locator(".wk-day__list")).toBeVisible();
         await expect(layout.locator("> .ui-layout__side")).toHaveCount(0);

@@ -25,6 +25,11 @@ import {
   type SessionExercise,
   type WorkoutSession,
   type WorkoutSet,
+  minutesText,
+  parseDurationMinutes,
+  parseStart,
+  sessionDuration,
+  startDraftOf,
 } from "./model";
 
 const set = (values: Partial<WorkoutSet> = {}): WorkoutSet => ({
@@ -60,6 +65,7 @@ const session = (exercises: SessionExercise[]): WorkoutSession => ({
   startedAt: "2026-11-28T01:00:00.000Z",
   endedAt: null,
   durationSeconds: null,
+  durationSource: null,
   exercises,
   version: 1,
 });
@@ -403,5 +409,60 @@ describe("recordedCounts and recordKind (WK-5: a cardio entry is counted as 記�
     expect(recordKind(session([entry({ recordMode: "cardio" })]))).toBe("entries");
     expect(recordKind(session([entry({ recordMode: "cardio" }), entry()]))).toBe("sets");
     expect(recordKind(session([]))).toBe("sets");
+  });
+});
+
+describe("the session's duration (WK-6, DESIGN-7 2.3)", () => {
+  const walk = (seconds: number) => entry({ recordMode: "cardio", sets: [set({ durationSeconds: seconds })] });
+
+  it("shows the cardio total of a cardio-only session with nothing entered, from the current entries", () => {
+    // The server's copy says 60 s (stale); the screen follows the entries.
+    expect(sessionDuration({ ...session([walk(3600)]), durationSeconds: 60, durationSource: "cardio" })).toEqual({ seconds: 3600, source: "cardio" });
+  });
+
+  it("keeps an entered value whatever the exercises, and shows nothing for a strength session without one", () => {
+    expect(sessionDuration({ ...session([walk(3600), entry()]), durationSeconds: 2700, durationSource: "entered" })).toEqual({ seconds: 2700, source: "entered" });
+    expect(sessionDuration(session([walk(3600), entry()]))).toBeNull();
+  });
+
+  it("writes seconds as floored whole minutes (40:15 → 40)", () => {
+    expect(minutesText(2415)).toBe("40");
+    expect(minutesText(null)).toBe("");
+  });
+
+  it("accepts whole minutes 1–1440 (full-width digits too) and refuses 0, 1441 and 1.5", () => {
+    expect(parseDurationMinutes("")).toEqual({ ok: true, value: null });
+    expect(parseDurationMinutes(" 45 ")).toEqual({ ok: true, value: 2700 });
+    expect(parseDurationMinutes("１")).toEqual({ ok: true, value: 60 });
+    expect(parseDurationMinutes("1440")).toEqual({ ok: true, value: 86_400 });
+    for (const text of ["0", "1441", "1.5", "-5", "abc", "1e2"]) expect(parseDurationMinutes(text), text).toEqual({ ok: false });
+  });
+});
+
+describe("the session's start (WK-6, DESIGN-7 2.3)", () => {
+  // 2026-12-19T15:30Z is 12-20 00:30 in Tokyo and 12-19 10:30 in New York.
+  const STARTED = "2026-12-19T15:30:00.000Z";
+  const NOW = Date.parse("2026-12-25T00:00:00Z");
+
+  it("shows the start in the profile's zone, not the device's", () => {
+    expect(startDraftOf(STARTED, "Asia/Tokyo")).toEqual({ date: "2026-12-20", time: "00:30" });
+    expect(startDraftOf(STARTED, "America/New_York")).toEqual({ date: "2026-12-19", time: "10:30" });
+  });
+
+  it("reads a typed start in the profile's zone, seconds 0", () => {
+    expect(parseStart({ date: "2026-12-19", time: "23:30" }, "Asia/Tokyo", NOW)).toEqual({ ok: true, value: "2026-12-19T14:30:00.000Z" });
+    expect(parseStart({ date: "2026-12-19", time: "23:30" }, "America/New_York", NOW)).toEqual({ ok: true, value: "2026-12-20T04:30:00.000Z" });
+  });
+
+  it("needs both parts and names the empty one", () => {
+    expect(parseStart({ date: "", time: "10:00" }, "Asia/Tokyo", NOW)).toEqual({ ok: false, problem: "startRequired", parts: ["date"] });
+    expect(parseStart({ date: "2026-12-19", time: "" }, "Asia/Tokyo", NOW)).toEqual({ ok: false, problem: "startRequired", parts: ["time"] });
+  });
+
+  it("refuses a start later than now plus a minute, and accepts now", () => {
+    const now = Date.parse("2026-12-19T14:30:00Z"); // 23:30 Tokyo
+    expect(parseStart({ date: "2026-12-19", time: "23:31" }, "Asia/Tokyo", now)).toEqual({ ok: true, value: "2026-12-19T14:31:00.000Z" });
+    expect(parseStart({ date: "2026-12-19", time: "23:32" }, "Asia/Tokyo", now)).toMatchObject({ ok: false, problem: "startFuture" });
+    expect(parseStart({ date: "2026-12-20", time: "00:00" }, "Asia/Tokyo", now)).toMatchObject({ ok: false, problem: "startFuture" });
   });
 });

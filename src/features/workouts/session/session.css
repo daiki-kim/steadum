@@ -247,12 +247,26 @@
 .wk-info {
   display: grid;
   gap: 16px;
+  /* Each field from its own top: 所要時間 beside the taller メモ keeps its label over its input (WK-6). */
+  align-items: start;
 }
 
 @media (min-width: 1024px) {
   .wk-info {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* 開始 (WK-6): the date and the time side by side, 1.25 : 1. */
+.wk-start-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* 所要時間(分): a short figure, not a full-width line (DESIGN-7: at most 12rem). */
+.wk-duration-field {
+  max-width: 12rem;
 }
 
 .wk-note-field {

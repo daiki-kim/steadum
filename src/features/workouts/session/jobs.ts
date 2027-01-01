@@ -39,6 +39,8 @@ export const sessionSlots = (sessionId: string) => {
     prefix,
     name: `${prefix}name`,
     note: `${prefix}note`,
+    startedAt: `${prefix}started-at`,
+    duration: `${prefix}duration`,
     complete: `${prefix}complete`,
     remove: `${prefix}delete`,
     exerciseOrder: `${prefix}exercise-order`,
