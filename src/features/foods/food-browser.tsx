@@ -8,7 +8,7 @@ import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/s
 import { Button, Checkbox, Chip, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable, type EmptyStateAction } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
-import { FoodBadges, NutrientList, usePer100 } from "./parts";
+import { FoodBadges, NutrientList, TableSource, usePer100, usesTableValues } from "./parts";
 import { useFoodSearch } from "./queries";
 
 import "./foods.css";
@@ -32,16 +32,30 @@ export type FoodBrowserProps = {
   headingLevel?: 2 | 3;
 };
 
+/** The row's line for the food's first portion and its kcal (「茶碗1杯 150 g 234 kcal」, DESIGN-8 4), or `null` without one. */
+function usePortionLine(food: Food): string | null {
+  const t = useTranslations("foods");
+  const search = useTranslations("foodSearch");
+  const locale = useLocale();
+  const [first] = food.servings;
+  if (!first) return null;
+  const values = { label: servingLabel(first, locale), quantity: first.quantity, unit: t(`unit.${food.baseUnit}`) };
+  const calories = formatNutrient(food.calories === null ? null : (food.calories * first.quantity) / 100, "calories", locale);
+  return calories === null ? search("rowPortionNoData", values) : search("rowPortion", { ...values, calories });
+}
+
 function FoodRow({ food, action }: { food: Food; action: FoodRowAction }) {
   const t = useTranslations("foods");
   const locale = useLocale();
   const per100 = usePer100();
+  const portion = usePortionLine(food);
   const name = foodName(food, locale);
   const calories = formatNutrient(food.calories, "calories", locale, { exact: true });
+  const perHundred = calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories });
   return (
     <ListRow
       title={name}
-      meta={calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories })}
+      meta={[portion, perHundred]}
       badges={<FoodBadges food={food} />}
       {...(action.kind === "link" ? { href: action.href(food) } : { onSelect: () => action.onSelect(food), targetLabel: t("browser.select", { name }) })}
     />
@@ -93,6 +107,7 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
             ))}
           </List>
         )}
+        {items.some(usesTableValues) ? <TableSource /> : null}
       </>
     );
   }

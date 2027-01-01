@@ -291,7 +291,7 @@ describe("foods and meals", () => {
       db.transaction(async (tx) => {
         [common] = await tx
           .insert(foods)
-          .values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "欠損食品", nameEn: "Missing", baseUnit: "g", kind: "product", origin: "typical" })
+          .values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "欠損食品", nameEn: "Missing", searchKey: "欠損食品", baseUnit: "g", kind: "product", origin: "typical" })
           .returning();
         throw rollback;
       }),
@@ -382,12 +382,12 @@ describe("foods and meals", () => {
   it("requires an English name and a kind on common foods, and no kind on own foods", async () => {
     const user = await createUser(db);
     await expectConstraintViolation(
-      () => db.insert(foods).values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "英名なし", baseUnit: "g", kind: "ingredient", origin: "typical" }),
+      () => db.insert(foods).values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "英名なし", searchKey: "英名なし", baseUnit: "g", kind: "ingredient", origin: "typical" }),
       "food_common_requires_name_en",
       "23514",
     );
     await expectConstraintViolation(
-      () => db.insert(foods).values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "区分なし", nameEn: "No kind", baseUnit: "g", origin: "typical" }),
+      () => db.insert(foods).values({ ownerId: null, catalogSlug: uniqueTestId("food"), name: "区分なし", nameEn: "No kind", searchKey: "区分なし", baseUnit: "g", origin: "typical" }),
       "food_kind_only_common",
       "23514",
     );

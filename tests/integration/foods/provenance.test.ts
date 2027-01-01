@@ -68,6 +68,7 @@ function commonFood(overrides: Partial<FoodInsert> = {}): FoodInsert {
     catalogSlug: slug,
     name: slug,
     nameEn: slug,
+    searchKey: slug,
     kind: "ingredient",
     baseUnit: "g",
     origin: "typical",
@@ -80,6 +81,7 @@ async function ownFood(ownerId: string, overrides: Partial<FoodInsert> = {}): Pr
   return {
     ownerId,
     name: uniqueTestId("own"),
+    searchKey: "own",
     baseUnit: "g",
     origin: "user",
     ...Object.fromEntries(PAIRS.flatMap(([value, src]) => [[value, VALUES[value]], [src, "user"]])),

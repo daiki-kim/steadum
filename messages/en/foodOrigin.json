@@ -1,0 +1,10 @@
+{
+  "badge": {
+    "table": "Food tables",
+    "dish": "Dish",
+    "estimate": "Estimate"
+  },
+  "source": {
+    "mext": "Source: Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT"
+  }
+}

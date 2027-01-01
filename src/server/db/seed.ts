@@ -1,17 +1,20 @@
 import { createHash } from "node:crypto";
 
-import { and, getTableColumns, getTableName, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, getTableColumns, getTableName, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { PgTable } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 
 import * as schema from "./schema";
-import { exercises, foodServings, foodSources, foods } from "./schema";
+import { normalizeSearch } from "@/shared/search";
+
+import { exercises, foodSearchTerms, foodServings, foodSources, foods } from "./schema";
 import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
-import type { NutrientSource } from "./tables/enums";
+import type { FoodSearchTermKind, NutrientSource } from "./tables/enums";
 import { catalogExercises } from "./seed-data/exercises";
 import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
 import { mextData, type MextData, type MextFood } from "./seed-data/mext";
+import { aliasTerms } from "./seed-data/search-terms";
 import { MEXT_TWINS } from "./seed-data/twins";
 
 /** Fixed namespace for Steadum catalog ids (a random v4 UUID, chosen once; never change it). */
@@ -141,6 +144,7 @@ export function typicalCatalogFoodRows(): (typeof foods.$inferInsert)[] {
     catalogSlug: food.slug,
     name: food.name,
     nameEn: food.nameEn,
+    searchKey: normalizeSearch(food.name),
     kind: food.kind,
     baseUnit: food.baseUnit,
     ...typicalColumns(food),
@@ -168,6 +172,7 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
       catalogSlug: food.slug,
       name: food.name,
       nameEn: food.nameEn,
+      searchKey: normalizeSearch(food.name),
       kind: food.kind,
       baseUnit: food.baseUnit,
       ...(twin ? tableColumns(twin, sourceId) : typicalColumns(food)),
@@ -186,6 +191,7 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
         name,
         // No English name yet (FOOD-13); a common food needs one, so the table name stands in.
         nameEn: name,
+        searchKey: normalizeSearch(name),
         // Group 18 (調理済み流通食品類) holds prepared, distributed dishes; every other group is an ingredient.
         kind: food.group === "18" ? ("product" as const) : ("ingredient" as const),
         baseUnit: "g" as const,
@@ -193,6 +199,34 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
       };
     });
   return [...seeded, ...table];
+}
+
+/**
+ * What each common food is found by (DESIGN-8 3.5): its name, English name,
+ * the table's name and the names in its 別名 (`aliasTerms`), each once per
+ * normalized form; the first kind in that order names a shared form.
+ */
+export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof foodSearchTerms.$inferInsert)[] {
+  const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
+  return catalogFoodRows(data).flatMap((row) => {
+    const table = row.sourceRef ? byRef.get(row.sourceRef) : undefined;
+    const candidates: [FoodSearchTermKind, string | null | undefined][] = [
+      ["name", row.name],
+      ["en", row.nameEn],
+      ["official", row.officialName],
+      ...(table?.aliases ?? []).flatMap(aliasTerms).map((term): [FoodSearchTermKind, string] => ["official_alias", term]),
+    ];
+    const seen = new Set<string>();
+    const terms: (typeof foodSearchTerms.$inferInsert)[] = [];
+    for (const [kind, term] of candidates) {
+      if (!term) continue;
+      const normalized = normalizeSearch(term);
+      if (normalized === "" || seen.has(normalized)) continue;
+      seen.add(normalized);
+      terms.push({ foodId: row.id!, term: term.trim(), normalized, kind });
+    }
+    return terms;
+  });
 }
 
 export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
@@ -209,6 +243,33 @@ export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
       provenance: "estimate" as const,
     })),
   );
+}
+
+type SeedTx = Parameters<Parameters<ReturnType<typeof drizzle<typeof schema>>["transaction"]>[0]>[0];
+
+/** Upserts the common foods' terms and deletes the ones the data no longer gives (FOOD-12). */
+async function seedSearchTerms(tx: SeedTx, rows: (typeof foodSearchTerms.$inferInsert)[]): Promise<void> {
+  for (const chunk of chunks(rows)) {
+    await tx
+      .insert(foodSearchTerms)
+      .values(chunk)
+      .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "kind"]) });
+  }
+  const keep = rows.map((row) => `${row.foodId} ${row.normalized}`);
+  await tx.delete(foodSearchTerms).where(notInArray(sql`${foodSearchTerms.foodId}::text || ' ' || ${foodSearchTerms.normalized}`, keep));
+}
+
+/**
+ * Rewrites an own food's `search_key` that is not `normalizeSearch(name)`:
+ * the migration's SQL backfill only approximates it, and a later change of
+ * the normalization makes stored keys stale. Names and versions are untouched.
+ */
+async function refreshOwnSearchKeys(tx: SeedTx): Promise<void> {
+  const own = await tx.select({ id: foods.id, name: foods.name, searchKey: foods.searchKey }).from(foods).where(isNotNull(foods.ownerId));
+  for (const row of own) {
+    const searchKey = normalizeSearch(row.name);
+    if (row.searchKey !== searchKey) await tx.update(foods).set({ searchKey }).where(eq(foods.id, row.id));
+  }
 }
 
 /**
@@ -252,6 +313,7 @@ export async function runSeed(url: string, data: SeedData = defaultSeedData): Pr
             ...upsertSet(foods, [
               "name",
               "nameEn",
+              "searchKey",
               "kind",
               "baseUnit",
               "calories",
@@ -291,6 +353,8 @@ export async function runSeed(url: string, data: SeedData = defaultSeedData): Pr
           target: foodServings.id,
           ...upsertSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
         });
+      await seedSearchTerms(tx, catalogSearchTermRows(data));
+      await refreshOwnSearchKeys(tx);
     });
   } finally {
     await client.end();

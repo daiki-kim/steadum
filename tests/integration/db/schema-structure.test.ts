@@ -18,6 +18,7 @@ const EXPECTED_TABLES = [
   "workout_sets",
   "foods",
   "food_sources",
+  "food_search_terms",
   "food_servings",
   "food_entries",
   "custom_menus",
@@ -32,10 +33,11 @@ const EXPECTED_TABLES = [
 
 /**
  * Tables with no owner: the users themselves, invites (the admin's, not the
- * invited account's; INV-2), and the cited sources of the common catalog
- * (FOOD-10; no user row points at one).
+ * invited account's; INV-2), the cited sources of the common catalog
+ * (FOOD-10; no user row points at one) and the common foods' search terms
+ * (FOOD-12; own foods are searched by `foods.search_key`).
  */
-const UNOWNED_TABLES = ["users", "invites", "food_sources"];
+const UNOWNED_TABLES = ["users", "invites", "food_sources", "food_search_terms"];
 
 /** Tables whose rows can be edited through the API and therefore carry an optimistic-lock version. */
 const VERSIONED_TABLES = [

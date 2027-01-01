@@ -45,13 +45,15 @@ export function progressOf(value: number | null, target: number): { percent: num
  * the server recomputes the correction (spec 7.4: later catalog changes do not
  * apply). The live food's candidates (and common flag) are used when it is still readable.
  */
-export function entryAsFood(entry: FoodEntry, live: Pick<Food, "servings" | "common"> | null = null): Food {
+export function entryAsFood(entry: FoodEntry, live: (Pick<Food, "servings" | "common"> & Partial<Pick<Food, "origin">>) | null = null): Food {
   return {
     ...entry.basis,
     id: entry.foodId ?? entry.id,
     name: entry.name,
     nameEn: entry.nameEn,
     kind: null,
+    // Like `common`, known only from the live food; a food no longer readable reads as the user's.
+    origin: live?.origin ?? "user",
     baseUnit: entry.unit,
     servings: live?.servings ?? [],
     // Whether it is a common food is known only from the live food (an entry does not record it).

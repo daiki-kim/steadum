@@ -75,6 +75,14 @@ export type ServingProvenance = (typeof SERVING_PROVENANCES)[number];
 export const FOOD_SOURCE_KINDS = ["table", "steadum"] as const;
 export type FoodSourceKind = (typeof FOOD_SOURCE_KINDS)[number];
 
+/**
+ * What a common food's search term is (DESIGN-8 3.5): its display name, the
+ * table's name, a reading, a reviewed everyday alias, a 別名 from the table,
+ * or its English name.
+ */
+export const FOOD_SEARCH_TERM_KINDS = ["name", "official", "reading", "alias", "official_alias", "en"] as const;
+export type FoodSearchTermKind = (typeof FOOD_SEARCH_TERM_KINDS)[number];
+
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type Meal = (typeof MEALS)[number];
 

@@ -1,0 +1,231 @@
+import { and, isNull } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { closeAllDbClients } from "@/server/db/client";
+import { foodEntries, foods } from "@/server/db/schema";
+import { catalogId, mextSlug } from "@/server/db/seed";
+import { foodRoutes, listFoods } from "@/server/foods";
+import { FOOD_LIST_LIMIT_MAX } from "@/shared/foods";
+
+import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
+import { call, createOwner, testAuth } from "../http/support";
+
+/**
+ * FOOD-12 (DESIGN-8 3.5): the catalog search over the seeded MEXT tables.
+ * Normalized terms of both languages, exact > prefix > substring, own foods
+ * first, the owner's recent use, shorter names, 50 rows a page.
+ */
+
+const db = getTestDb();
+const routes = foodRoutes(testAuth);
+const PATH = "/api/v1/foods";
+
+const RICE = catalogId("food", "rice-cooked");
+const BROWN_RICE = catalogId("food", "brown-rice-cooked");
+const BROCCOLI = catalogId("food", "broccoli");
+const COLA = catalogId("food", "cola");
+const TABLE_COLA = catalogId("food", mextSlug("16053"));
+const DEKOPON = catalogId("food", mextSlug("07165"));
+const KINAKO_GREEN = catalogId("food", mextSlug("04096"));
+
+const CORE = { calories: 120, proteinG: 10, fatG: 5, carbG: 8 };
+
+beforeAll(() => {
+  vi.stubEnv("DATABASE_URL", testDatabaseUrl());
+});
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await closeAllDbClients();
+  await closeTestDb();
+});
+
+type Item = { id: string; name: string; origin: string; common: boolean };
+
+async function search(owner: string, q: string, extra = "") {
+  const res = await call(routes.list, `${PATH}?q=${encodeURIComponent(q)}${extra}`, { owner });
+  expect(res.status).toBe(200);
+  return (res.json!.items as Item[]).map((item) => item.id);
+}
+
+async function createFood(owner: string, name: string) {
+  const res = await call(routes.create, PATH, { method: "POST", owner, key: crypto.randomUUID(), body: { name, baseUnit: "g", ...CORE } });
+  expect(res.status).toBe(201);
+  return res.json as unknown as { id: string; version: number };
+}
+
+/** A lower-case token no catalog term contains, so a search by it sees only this test's foods. */
+const token = () => `q${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+async function logEntry(ownerId: string, foodId: string, localDate: string) {
+  await db.insert(foodEntries).values({ ownerId, foodId, localDate, meal: "lunch", nameSnapshot: "x", unitSnapshot: "g", quantity: 100 });
+}
+
+describe("GET /api/v1/foods?q= (FOOD-12)", () => {
+  it("finds the same foods for ブロッコリー, ぶろっこり and ﾌﾞﾛｯｺﾘｰ", async () => {
+    const owner = await createOwner();
+    const katakana = await search(owner, "ブロッコリー");
+    expect(katakana).toContain(BROCCOLI);
+    expect(katakana.length).toBeGreaterThan(3);
+    expect(await search(owner, "ぶろっこり")).toEqual(katakana);
+    expect(await search(owner, "ﾌﾞﾛｯｺﾘｰ")).toEqual(katakana);
+  });
+
+  it("finds ごはん for 「rice」 (both languages are always searched)", async () => {
+    const owner = await createOwner();
+    const rice = await search(owner, "rice");
+    expect(rice).toContain(RICE);
+    expect(rice).toContain(BROWN_RICE);
+    expect(await search(owner, "RICE")).toEqual(rice);
+    expect(await search(owner, "ｒｉｃｅ")).toEqual(rice);
+  });
+
+  it("ranks an exact term before a prefix before a substring, over the name's length", async () => {
+    const owner = await createOwner();
+    const tok = token();
+    // Raw lengths run the other way (substring shortest), so only the rank can give this order.
+    const substring = await createFood(owner, `x${tok}`);
+    const prefix = await createFood(owner, `${tok}xx`);
+    const exact = await createFood(owner, `「${tok.toUpperCase()}」・・・・`);
+    expect(await search(owner, tok)).toEqual([exact.id, prefix.id, substring.id]);
+
+    // Among common foods too: the seed's コーラ is the term, the table's cola only contains it.
+    const other = await createOwner();
+    const cola = await search(other, "コーラ");
+    expect(cola[0]).toBe(COLA);
+    expect(cola).toContain(TABLE_COLA);
+  });
+
+  it("lists own foods first, a substring of theirs before a common exact match", async () => {
+    const owner = await createOwner();
+    const mine = await createFood(owner, `ダイエットコーラ ${token()}`);
+    const results = await search(owner, "コーラ");
+    expect(results[0]).toBe(mine.id);
+    expect(results[1]).toBe(COLA);
+  });
+
+  it("puts the shorter name first within one rank", async () => {
+    const owner = await createOwner();
+    const tok = token();
+    const long = await createFood(owner, `${tok}aaaa`);
+    const short = await createFood(owner, `${tok}zz`);
+    expect(await search(owner, tok)).toEqual([short.id, long.id]);
+  });
+
+  it("finds a table food by the names in its 別名, never by the notes beside them", async () => {
+    const owner = await createOwner();
+    expect((await search(owner, "デコポン"))[0]).toBe(DEKOPON);
+    expect(await search(owner, "全国糖酸度")).toEqual([]);
+    expect(await search(owner, "うぐいすきな粉")).toContain(KINAKO_GREEN);
+    expect(await search(owner, "うぐいす色きな粉")).toContain(KINAKO_GREEN);
+  });
+
+  it("matches nothing for a text of marks only", async () => {
+    const owner = await createOwner();
+    await createFood(owner, `・ー ${token()}`);
+    expect(await search(owner, "・ー")).toEqual([]);
+    expect(await search(owner, "（）")).toEqual([]);
+  });
+
+  it("searches an own food by its normalized name, and a rename moves it", async () => {
+    const owner = await createOwner();
+    const other = await createOwner();
+    const tok = token();
+    const food = await createFood(owner, `ブロッコリーサラダ ${tok}`);
+    expect(await search(owner, `ぶろっこりさらだ${tok}`)).toEqual([food.id]);
+    expect(await search(other, `ぶろっこりさらだ${tok}`)).toEqual([]);
+
+    const res = await call(routes.update, `${PATH}/${food.id}`, {
+      method: "PATCH",
+      owner,
+      key: crypto.randomUUID(),
+      params: { id: food.id },
+      body: { version: food.version, name: `カリフラワー ${tok}` },
+    });
+    expect(res.status).toBe(200);
+    expect(await search(owner, `ぶろっこり${tok}`)).toEqual([]);
+    expect(await search(owner, `かりふらわ${tok}`)).toEqual([food.id]);
+  });
+
+  it("returns 50 foods a page by default, says there are more, and refuses a larger limit", async () => {
+    const owner = await createOwner();
+    expect(FOOD_LIST_LIMIT_MAX).toBe(50);
+    const all = await call(routes.list, PATH, { owner });
+    expect(all.json!.items).toHaveLength(50);
+    expect(all.json!.hasMore).toBe(true);
+    expect((await call(routes.list, `${PATH}?limit=50`, { owner })).status).toBe(200);
+    expect((await call(routes.list, `${PATH}?limit=51`, { owner })).status).toBe(422);
+  });
+});
+
+describe("recent use in the list (FOOD-12)", () => {
+  // 15:30 UTC on 2026-06-10 is already 2026-06-11 in the owner's zone (Asia/Tokyo, the default).
+  const NOW = new Date("2026-06-10T15:30:00Z");
+  const FIRST_DAY = "2026-03-14"; // 2026-06-11 and the 89 days before it
+  const DAY_BEFORE = "2026-03-13";
+
+  it("lifts the foods the owner logged in their last 90 days", async () => {
+    const owner = await createOwner();
+    const other = await createOwner();
+    const ids = async () => (await listFoods(db, owner, { q: "ごはん" }, NOW)).items.map((food) => food.id);
+    // Unused, the shorter name comes first: ごはん(玄米) before ごはん(精白米).
+    expect((await ids()).slice(0, 2)).toEqual([BROWN_RICE, RICE]);
+
+    // The day before the window, however often, and another owner's use do not count.
+    for (let i = 0; i < 3; i += 1) await logEntry(owner, BROWN_RICE, DAY_BEFORE);
+    await logEntry(owner, RICE, FIRST_DAY);
+    for (let i = 0; i < 5; i += 1) await logEntry(other, BROWN_RICE, "2026-06-11");
+    expect((await ids()).slice(0, 2)).toEqual([RICE, BROWN_RICE]);
+
+    // More uses in the window win.
+    await logEntry(owner, BROWN_RICE, "2026-06-11");
+    await logEntry(owner, BROWN_RICE, "2026-06-01");
+    expect((await ids()).slice(0, 2)).toEqual([BROWN_RICE, RICE]);
+  });
+
+  it("lifts recent foods with no search text too, after own foods", async () => {
+    const owner = await createOwner();
+    const own = await createFood(owner, `自作 ${token()}`);
+    await logEntry(owner, DEKOPON, "2026-06-11");
+    const items = (await listFoods(db, owner, {}, NOW)).items.map((food) => food.id);
+    expect(items.slice(0, 2)).toEqual([own.id, DEKOPON]);
+  });
+
+  it("does not lift a food only another owner logged", async () => {
+    const owner = await createOwner();
+    const other = await createOwner();
+    await logEntry(other, DEKOPON, "2026-06-11");
+    const items = (await listFoods(db, owner, {}, NOW)).items.map((food) => food.id);
+    expect(items).not.toContain(DEKOPON);
+  });
+});
+
+describe("search speed (FOOD-12, DESIGN-8 11)", () => {
+  it("answers in under 50 ms at the 95th percentile over the seeded catalog", async () => {
+    const owner = await createOwner();
+    const common = await db.select({ id: foods.id }).from(foods).where(and(isNull(foods.ownerId), isNull(foods.archivedAt)));
+    expect(common.length).toBeGreaterThan(2500);
+    // An owner with history: 200 entries over 60 foods, and a few own foods.
+    for (let i = 0; i < 200; i += 1) await logEntry(owner, common[(i * 37) % 60]!.id, "2026-06-01");
+    for (let i = 0; i < 5; i += 1) await createFood(owner, `自作ごはん ${i}`);
+    const queries = ["", "ご", "ごはん", "ブロッコリー", "rice", "卵", "た", "a", "牛乳", "こめ", "しょうゆ", "チーズ", "さけ", "とり", "豆腐", "みそ", "パン", "zzzz", "コーラ", "ぶた"];
+    const NOW = new Date("2026-06-10T03:00:00Z");
+    for (const q of queries.slice(0, 5)) await listFoods(db, owner, { q }, NOW); // warm up
+    const times: number[] = [];
+    for (let round = 0; round < 5; round += 1) {
+      for (const q of queries) {
+        const start = performance.now();
+        await listFoods(db, owner, { q }, NOW);
+        times.push(performance.now() - start);
+      }
+    }
+    times.sort((a, b) => a - b);
+    const p95 = times[Math.ceil(times.length * 0.95) - 1]!;
+    console.info(`food search p95 ${p95.toFixed(1)} ms over ${times.length} queries`);
+    expect(p95).toBeLessThan(50);
+  });
+});
