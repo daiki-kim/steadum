@@ -190,20 +190,22 @@ test.describe("edit forms send the version their draft started from (FIX-1)", ()
   for (const start of ["no set today", "today's set"] as const) {
     test(`nutrition targets (${start}): values typed before another device saved today's set are a conflict`, async ({ page, context }) => {
       await signIn(context);
-      const values = { calories: 2000, proteinG: 100, fatG: 60, carbG: 250 };
+      // 2,000 kcal at 20 / 30 / 50: P 100 g, F 67 g (66.7), C 250 g.
+      const values = { calories: 2000, proteinPct: 20, fatPct: 30, carbPct: 50 };
       const first = start === "today's set" ? await post<{ version: number }>(page, "/api/v1/nutrition-targets", { ...values, version: null }) : null;
       const posts = sent(page, "POST", "/api/v1/nutrition-targets");
       await page.goto("/meals/targets");
       const form = page.getByRole("form", { name: "栄養目標" });
-      await expect(form.getByTestId("current-target")).toHaveText(first ? "現在の目標: 2,000 kcal・P 100 g・F 60 g・C 250 g" : "現在の目標: 未設定");
+      await expect(form.getByTestId("current-target")).toHaveText(first ? "現在の目標: 2,000 kcal・P 100 g・F 67 g・C 250 g" : "現在の目標: 未設定");
 
       await form.getByLabel("カロリー").fill("1800");
-      await form.getByLabel("たんぱく質").fill("120");
-      await form.getByLabel("脂質").fill("50");
-      await form.getByLabel("炭水化物").fill("200");
-      await post(page, "/api/v1/nutrition-targets", { calories: 2500, proteinG: 150, fatG: 70, carbG: 300, version: first?.version ?? null });
+      await form.getByLabel("たんぱく質").fill("25");
+      await form.getByLabel("脂質").fill("25");
+      await form.getByLabel("炭水化物").fill("50");
+      // 2,500 kcal at 24 / 25 / 51: P 150 g, F 69 g (69.4), C 319 g (318.75).
+      await post(page, "/api/v1/nutrition-targets", { calories: 2500, proteinPct: 24, fatPct: 25, carbPct: 51, version: first?.version ?? null });
       await reconnect(page, context, "/api/v1/nutrition-targets/history");
-      await expect(form.getByTestId("current-target")).toHaveText("現在の目標: 2,500 kcal・P 150 g・F 70 g・C 300 g");
+      await expect(form.getByTestId("current-target")).toHaveText("現在の目標: 2,500 kcal・P 150 g・F 69 g・C 319 g");
       await expect(form.getByLabel("カロリー")).toHaveValue("1800");
 
       await form.getByRole("button", { name: "目標を保存" }).click();
@@ -222,13 +224,13 @@ test.describe("edit forms send the version their draft started from (FIX-1)", ()
     const form = page.getByRole("form", { name: "栄養目標" });
     await expect(form.getByTestId("current-target")).toHaveText("現在の目標: 未設定");
     await page.route("**/api/v1/nutrition-targets/history", (route) => route.abort());
-    for (const [label, value] of [["カロリー", "2000"], ["たんぱく質", "100"], ["脂質", "60"], ["炭水化物", "250"]] as const) await form.getByLabel(label).fill(value);
+    for (const [label, value] of [["カロリー", "2000"], ["たんぱく質", "20"], ["脂質", "30"], ["炭水化物", "50"]] as const) await form.getByLabel(label).fill(value);
     await form.getByRole("button", { name: "目標を保存" }).click();
-    await expect(form.getByRole("status").first()).toHaveAttribute("data-state", "saved");
+    await expect(form.locator('[role="status"][data-state]').first()).toHaveAttribute("data-state", "saved");
     await form.getByLabel("カロリー").fill("2100");
     await form.getByRole("button", { name: "目標を保存" }).click();
     await expect.poll(() => posts.length).toBe(2);
-    await expect(form.getByRole("status").first()).toHaveAttribute("data-state", "saved");
+    await expect(form.locator('[role="status"][data-state]').first()).toHaveAttribute("data-state", "saved");
     await expect(conflictNotice(page)).toHaveCount(0);
     expect(posts).toEqual([expect.objectContaining({ calories: 2000, version: null }), expect.objectContaining({ calories: 2100, version: 1 })]);
   });

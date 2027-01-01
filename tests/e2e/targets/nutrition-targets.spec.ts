@@ -22,15 +22,22 @@ test.describe("nutrition targets API (production build, real session)", () => {
     expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(await empty.json()).toEqual({ date, target: null });
 
-    const created = await post({ calories: 2200, proteinG: 150, fatG: 60, carbG: 260, version: null });
+    const created = await post({ calories: 2200, proteinPct: 25, fatPct: 25, carbPct: 50, version: null });
     expect(created.status()).toBe(201);
-    expect(await created.json()).toMatchObject({ effectiveFrom: date, calories: 2200, version: 1 });
+    expect(await created.json()).toMatchObject({ effectiveFrom: date, calories: 2200, proteinG: 138, fatG: 61, carbG: 275, proteinPct: 25, version: 1 });
 
-    const replaced = await post({ calories: 2000, proteinG: 150.5, fatG: 60, carbG: 230, version: 1 });
+    const replaced = await post({ calories: 2000, proteinPct: 20, fatPct: 25, carbPct: 55, version: 1 });
     expect(replaced.status()).toBe(200);
-    expect(await replaced.json()).toMatchObject({ effectiveFrom: date, calories: 2000, proteinG: 150.5, version: 2 });
+    expect(await replaced.json()).toMatchObject({ effectiveFrom: date, calories: 2000, proteinG: 100, fatG: 56, carbG: 275, version: 2 });
 
-    const stale = await post({ calories: 1800, proteinG: 150, fatG: 60, carbG: 200, version: 1 });
+    // The grams are derived, never sent; a split that does not total 100 is refused on `pfcTotal`.
+    const grams = await post({ calories: 2000, proteinG: 100, fatG: 56, carbG: 275, version: 2 });
+    expect(grams.status()).toBe(422);
+    const off = await post({ calories: 2000, proteinPct: 20, fatPct: 25, carbPct: 56, version: 2 });
+    expect(off.status()).toBe(422);
+    expect(await off.json()).toMatchObject({ error: { code: "validation_failed", fields: { pfcTotal: expect.any(String) } } });
+
+    const stale = await post({ calories: 1800, proteinPct: 20, fatPct: 25, carbPct: 55, version: 1 });
     expect(stale.status()).toBe(409);
     expect(await stale.json()).toMatchObject({ error: { code: "version_conflict", current: { version: 2 } } });
 

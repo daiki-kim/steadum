@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
-import { addDays, headers, logFood, ownerToday } from "../meals/support";
+import { addDays, headers, insertTargetSet, logFood, ownerToday } from "../meals/support";
 import { spec15Note } from "../support/disclaimers";
 import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { scrollToBottom, waitForTodayLoaded } from "../support/layout";
@@ -62,10 +62,11 @@ async function expectTapTarget(locator: Locator) {
 
 test.describe("spec 5.1 contents", () => {
   test("today's calories and PFC against the target (words, %, bar; over 100% stops the bar), intake-only nutrients with 「判明分のみ」, and the four meals' state", async ({ page, context }) => {
-    await signIn(context);
+    const { userId } = await signIn(context);
     await page.goto("/today");
     const today = await ownerToday(page);
-    await post(page, "/api/v1/nutrition-targets", { calories: 2000, proteinG: 20, fatG: 50, carbG: 250, version: null });
+    // Grams a split cannot give (20 g at 2,000 kcal): a set saved in grams only, as stored before DESIGN-7.
+    await insertTargetSet(userId, today, { calories: 2000, proteinG: 20, fatG: 50, carbG: 250 });
     await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
     // No sugar / fiber values: those totals are partial (spec 5.2).
     await logFood(page, { name: "サラダチキン(プレーン)", localDate: today, meal: "lunch", quantity: 110 });
@@ -428,9 +429,10 @@ test.describe("across midnight (page.clock, a day other than the run's)", () => 
     await page.goto("/meals/targets");
     await page.route("**/api/v1/nutrition-targets", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
     const targets = page.getByRole("form", { name: "栄養目標" });
-    for (const [label, value] of [["カロリー", "2000"], ["たんぱく質", "100"], ["脂質", "50"], ["炭水化物", "250"]] as const) await targets.getByLabel(label).fill(value);
+    // The split starts at P 20 / F 25 / C 55: the kcal is enough for a save.
+    await targets.getByLabel("カロリー").fill("2000");
     await targets.getByRole("button", { name: "目標を保存" }).click();
-    await expect(targets.getByRole("status").first()).toHaveAttribute("data-state", "networkError");
+    await expect(targets.locator('[role="status"][data-state]').first()).toHaveAttribute("data-state", "networkError");
 
     await page.getByRole("navigation", { name: "メインナビゲーション" }).getByRole("link", { name: "今日" }).click();
     await expect(headerDate(page)).toHaveAttribute("datetime", day);

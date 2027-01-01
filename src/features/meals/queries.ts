@@ -25,7 +25,8 @@ export function useFoodDay(date: string, enabled = true) {
   });
 }
 
-export type TargetHistory = { today: string; items: DayTarget[] };
+/** `ageYears`: the age on the owner's today (the editor's DRIs band, DESIGN-7), `null` without a birth date. */
+export type TargetHistory = { today: string; ageYears: number | null; items: DayTarget[] };
 
 /** Every target set, newest first, with the owner's today (the day a save starts on). */
 export function useTargetHistory() {

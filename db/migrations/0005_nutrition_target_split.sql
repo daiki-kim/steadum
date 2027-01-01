@@ -1,0 +1,4 @@
+ALTER TABLE "nutrition_targets" ADD COLUMN "protein_pct" smallint;--> statement-breakpoint
+ALTER TABLE "nutrition_targets" ADD COLUMN "fat_pct" smallint;--> statement-breakpoint
+ALTER TABLE "nutrition_targets" ADD COLUMN "carb_pct" smallint;--> statement-breakpoint
+ALTER TABLE "nutrition_targets" ADD CONSTRAINT "nutrition_target_pfc_split" CHECK (("nutrition_targets"."protein_pct" IS NULL AND "nutrition_targets"."fat_pct" IS NULL AND "nutrition_targets"."carb_pct" IS NULL) OR ("nutrition_targets"."protein_pct" IS NOT NULL AND "nutrition_targets"."fat_pct" IS NOT NULL AND "nutrition_targets"."carb_pct" IS NOT NULL AND "nutrition_targets"."protein_pct" BETWEEN 0 AND 100 AND "nutrition_targets"."fat_pct" BETWEEN 0 AND 100 AND "nutrition_targets"."carb_pct" BETWEEN 0 AND 100 AND "nutrition_targets"."protein_pct" + "nutrition_targets"."fat_pct" + "nutrition_targets"."carb_pct" = 100));

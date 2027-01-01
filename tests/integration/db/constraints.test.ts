@@ -416,6 +416,30 @@ describe("foods and meals", () => {
       "23505",
     );
   });
+
+  // DESIGN-7: a set carries either no split (saved in grams only) or three whole percents totalling 100.
+  it.each([
+    ["a total of 99", { proteinPct: 20, fatPct: 25, carbPct: 54 }],
+    ["a total of 101", { proteinPct: 20, fatPct: 25, carbPct: 56 }],
+    ["a share over 100", { proteinPct: 101, fatPct: -1, carbPct: 0 }],
+    ["only some shares", { proteinPct: 20, fatPct: 80, carbPct: null }],
+  ])("refuses a split with %s", async (_label, split) => {
+    const user = await createUser(db);
+    await expectConstraintViolation(
+      () => db.insert(nutritionTargets).values({ ownerId: user.id, effectiveFrom: "2026-11-01", calories: 2000, proteinG: 100, fatG: 56, carbG: 275, ...split }),
+      "nutrition_target_pfc_split",
+      "23514",
+    );
+  });
+
+  it("keeps a set with no split and one whose split totals 100", async () => {
+    const user = await createUser(db);
+    const base = { ownerId: user.id, calories: 2000, proteinG: 100, fatG: 56, carbG: 275 };
+    await db.insert(nutritionTargets).values({ ...base, effectiveFrom: "2026-11-01" });
+    await db.insert(nutritionTargets).values({ ...base, effectiveFrom: "2026-11-02", proteinPct: 0, fatPct: 0, carbPct: 100 });
+    const rows = await db.select().from(nutritionTargets).where(eq(nutritionTargets.ownerId, user.id));
+    expect(rows.map((row) => [row.proteinPct, row.fatPct, row.carbPct])).toEqual(expect.arrayContaining([[null, null, null], [0, 0, 100]]));
+  });
 });
 
 describe("body records and goals", () => {

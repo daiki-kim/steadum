@@ -148,6 +148,10 @@ export type DayTarget = {
   proteinG: number;
   fatG: number;
   carbG: number;
+  /** The split the grams were derived from (DESIGN-7); `null` for a set saved in grams only. */
+  proteinPct: number | null;
+  fatPct: number | null;
+  carbPct: number | null;
   version: number;
 };
 

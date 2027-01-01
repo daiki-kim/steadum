@@ -161,7 +161,7 @@ test("体組成の入力: weight and body fat recorded with Tab, typing and Ente
   expect(record).toMatchObject({ weightKg: 69.9, version: 2 });
 });
 
-test("栄養目標の設定: four targets typed, then saved from the button with Enter — keyboard only", async ({ page }) => {
+test("栄養目標の設定: the kcal and the three percentages typed, then saved from the button with Enter — keyboard only", async ({ page }) => {
   await signIn(page.context());
   await page.goto("/meals/targets");
   const form = page.getByRole("form", { name: "栄養目標" });
@@ -170,19 +170,21 @@ test("栄養目標の設定: four targets typed, then saved from the button with
   await fromTop(page);
   for (const [label, value] of [
     ["カロリー", "2150"],
-    ["たんぱく質", "140.5"],
-    ["脂質", "65"],
-    ["炭水化物", "250"],
+    ["たんぱく質", "25"],
+    ["脂質", "25"],
+    ["炭水化物", "50"],
   ] as const) {
     await tabTo(page, form.getByLabel(label));
+    // The percent inputs start at P 20 / F 25 / C 55: replace, do not append.
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type(value);
   }
   await tabTo(page, form.getByRole("button", { name: "目標を保存" }));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("list", { name: "栄養目標の履歴" }).getByRole("listitem").first()).toContainText("2,150 kcal・P 140.5 g・F 65 g・C 250 g");
+  await expect(page.getByRole("list", { name: "栄養目標の履歴" }).getByRole("listitem").first()).toContainText("2,150 kcal・P 134 g・F 60 g・C 269 g");
 
   const response = await page.request.get("/api/v1/nutrition-targets");
   expect(await response.json()).toMatchObject({
-    target: { calories: 2150, proteinG: 140.5, fatG: 65, carbG: 250 },
+    target: { calories: 2150, proteinG: 134, fatG: 60, carbG: 269, proteinPct: 25, fatPct: 25, carbPct: 50 },
   });
 });

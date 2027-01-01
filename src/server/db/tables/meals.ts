@@ -6,6 +6,7 @@ import {
   index,
   integer,
   pgTable,
+  smallint,
   text,
   unique,
   uniqueIndex,
@@ -224,12 +225,21 @@ export const nutritionTargets = pgTable(
     proteinG: grams("protein_g").notNull(),
     fatG: grams("fat_g").notNull(),
     carbG: grams("carb_g").notNull(),
+    // The split the grams were derived from (DESIGN-7); NULL for a set saved in grams only.
+    proteinPct: smallint("protein_pct"),
+    fatPct: smallint("fat_pct"),
+    carbPct: smallint("carb_pct"),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check("nutrition_target_calories_positive", sql`${t.calories} > 0`),
+    // IS NOT NULL on each share: with only one NULL the second branch would be NULL, which a CHECK lets through.
+    check(
+      "nutrition_target_pfc_split",
+      sql`(${t.proteinPct} IS NULL AND ${t.fatPct} IS NULL AND ${t.carbPct} IS NULL) OR (${t.proteinPct} IS NOT NULL AND ${t.fatPct} IS NOT NULL AND ${t.carbPct} IS NOT NULL AND ${t.proteinPct} BETWEEN 0 AND 100 AND ${t.fatPct} BETWEEN 0 AND 100 AND ${t.carbPct} BETWEEN 0 AND 100 AND ${t.proteinPct} + ${t.fatPct} + ${t.carbPct} = 100)`,
+    ),
     check("nutrition_target_protein_non_negative", sql`${t.proteinG} >= 0`),
     check("nutrition_target_fat_non_negative", sql`${t.fatG} >= 0`),
     check("nutrition_target_carb_non_negative", sql`${t.carbG} >= 0`),

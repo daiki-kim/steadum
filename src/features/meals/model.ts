@@ -6,6 +6,19 @@
  */
 import { parseAmount, type Food } from "@/shared/foods";
 import type { DayTarget, FoodEntry, Meal } from "@/shared/nutrition";
+import {
+  DEFAULT_PFC_SPLIT,
+  GRAMS_KEY_OF,
+  gramsFromSplit,
+  PFC_PCT_KEYS,
+  PFC_PCT_MAX,
+  PFC_PCT_MIN,
+  PFC_TOTAL,
+  pfcTotal,
+  splitFromGrams,
+  type PfcPctKey,
+  type PfcSplit,
+} from "@/shared/nutrition-targets";
 
 
 export const MEALS_HREF = "/meals";
@@ -64,58 +77,117 @@ export function correctionBody(entry: FoodEntry, correction: Correction): ({ ver
   return Object.keys(changes).length === 0 ? null : { version: entry.version, ...changes };
 }
 
-// --- daily target (spec 7.6, B-024 bounds) ---
+// --- daily target (spec 7.6, B-024 bounds, DESIGN-7 split) ---
 
+/** The values a target shows (kcal and grams, as stored). */
 export const TARGET_KEYS = ["calories", "proteinG", "fatG", "carbG"] as const;
 export type TargetKey = (typeof TARGET_KEYS)[number];
-export type TargetDraft = Record<TargetKey, string>;
-export type TargetError = "required" | "invalid" | "min" | "max" | "decimals";
+
+/** What the editor takes: the kcal and the three whole-percent shares (the grams are derived). */
+export const TARGET_DRAFT_KEYS = ["calories", ...PFC_PCT_KEYS] as const;
+export type TargetDraftKey = (typeof TARGET_DRAFT_KEYS)[number];
+export type TargetDraft = Record<TargetDraftKey, string>;
+export type TargetError = "required" | "invalid" | "min" | "max" | "decimals" | "percent";
+/** Field errors, plus `pfcTotal` when every share is valid but they do not total 100. */
+export type TargetDraftErrors = Partial<Record<TargetDraftKey, TargetError>> & { pfcTotal?: "total" };
 
 /** Same as `src/server/targets/schema.ts` (decisions B-024). */
 export const TARGET_CALORIES_MIN = 1;
 export const TARGET_CALORIES_MAX = 20_000;
-export const TARGET_GRAMS_MAX = 2_000;
 
-export const EMPTY_TARGET_DRAFT: TargetDraft = { calories: "", proteinG: "", fatG: "", carbG: "" };
+const splitDraft = (split: PfcSplit) => ({ proteinPct: String(split.proteinPct), fatPct: String(split.fatPct), carbPct: String(split.carbPct) });
 
-export function targetDraftOf(target: DayTarget | Pick<DayTarget, TargetKey> | null): TargetDraft {
-  if (!target) return EMPTY_TARGET_DRAFT;
-  return { calories: String(target.calories), proteinG: String(target.proteinG), fatG: String(target.fatG), carbG: String(target.carbG) };
+/**
+ * Where the editor starts (DESIGN-7): no set → empty kcal and P 20 / F 25 / C 55;
+ * a set saved with percentages → its kcal and percents; a set saved in grams
+ * only → its kcal and the energy shares of its grams (the set is not changed
+ * until the user saves).
+ */
+export function targetDraftOf(target: DayTarget | null): TargetDraft {
+  if (!target) return { calories: "", ...splitDraft(DEFAULT_PFC_SPLIT) };
+  const { proteinPct, fatPct, carbPct } = target;
+  const split = proteinPct !== null && fatPct !== null && carbPct !== null ? { proteinPct, fatPct, carbPct } : splitFromGrams(target);
+  return { calories: String(target.calories), ...splitDraft(split) };
 }
 
-function targetError(key: TargetKey, text: string): TargetError | null {
+function caloriesError(text: string): TargetError | null {
   if (text.trim() === "") return "required";
   const value = parseAmount(text);
   if (value === null) return "invalid";
-  if (key === "calories") {
-    if (!Number.isInteger(value)) return "decimals";
-    if (value < TARGET_CALORIES_MIN) return "min";
-    if (value > TARGET_CALORIES_MAX) return "max";
-    return null;
-  }
-  if (value > TARGET_GRAMS_MAX) return "max";
-  if (!/^\d+(\.\d)?$/.test(String(value))) return "decimals";
+  if (!Number.isInteger(value)) return "decimals";
+  if (value < TARGET_CALORIES_MIN) return "min";
+  if (value > TARGET_CALORIES_MAX) return "max";
   return null;
 }
 
-export function validateTargetDraft(draft: TargetDraft): Partial<Record<TargetKey, TargetError>> {
-  const errors: Partial<Record<TargetKey, TargetError>> = {};
-  for (const key of TARGET_KEYS) {
-    const error = targetError(key, draft[key]);
+/** A whole percent 0–100, or `null` when the text is not one. */
+function percentOf(text: string): number | null {
+  const value = parseAmount(text);
+  return value !== null && Number.isInteger(value) && value >= PFC_PCT_MIN && value <= PFC_PCT_MAX ? value : null;
+}
+
+function percentError(text: string): TargetError | null {
+  if (text.trim() === "") return "required";
+  return percentOf(text) === null ? "percent" : null;
+}
+
+/** The kcal when it is a valid target, else `null`. */
+function caloriesOf(draft: TargetDraft): number | null {
+  return caloriesError(draft.calories) === null ? parseAmount(draft.calories) : null;
+}
+
+export function validateTargetDraft(draft: TargetDraft): TargetDraftErrors {
+  const errors: TargetDraftErrors = {};
+  const calories = caloriesError(draft.calories);
+  if (calories) errors.calories = calories;
+  for (const key of PFC_PCT_KEYS) {
+    const error = percentError(draft[key]);
     if (error) errors[key] = error;
   }
+  const split = draftSplit(draft);
+  if (split && pfcTotal(split) !== PFC_TOTAL) errors.pfcTotal = "total";
   return errors;
+}
+
+/** The three shares when each is a valid whole percent, else `null`. */
+export function draftSplit(draft: TargetDraft): PfcSplit | null {
+  const [proteinPct, fatPct, carbPct] = PFC_PCT_KEYS.map((key) => percentOf(draft[key]));
+  return proteinPct != null && fatPct != null && carbPct != null ? { proteinPct, fatPct, carbPct } : null;
+}
+
+/** The total the editor shows while typing: the valid shares added (an invalid or empty one counts 0). */
+export function draftTotal(draft: TargetDraft): number {
+  return PFC_PCT_KEYS.reduce((sum, key) => sum + (percentOf(draft[key]) ?? 0), 0);
+}
+
+/** The grams each row shows (`gramsFromSplit`, the server's rule); `null` while the kcal or that share is not valid. */
+export function previewGrams(draft: TargetDraft): Record<PfcPctKey, number | null> {
+  const calories = caloriesOf(draft);
+  const preview = {} as Record<PfcPctKey, number | null>;
+  for (const key of PFC_PCT_KEYS) {
+    const pct = percentOf(draft[key]);
+    preview[key] = calories === null || pct === null ? null : gramsFromSplit(calories, { proteinPct: 0, fatPct: 0, carbPct: 0, [key]: pct })[GRAMS_KEY_OF[key]];
+  }
+  return preview;
 }
 
 /** `POST /api/v1/nutrition-targets`. Call after `validateTargetDraft` found nothing. */
 export function targetBody(draft: TargetDraft, version: number | null) {
   return {
     calories: parseAmount(draft.calories) ?? 0,
-    proteinG: parseAmount(draft.proteinG) ?? 0,
-    fatG: parseAmount(draft.fatG) ?? 0,
-    carbG: parseAmount(draft.carbG) ?? 0,
+    proteinPct: percentOf(draft.proteinPct) ?? 0,
+    fatPct: percentOf(draft.fatPct) ?? 0,
+    carbPct: percentOf(draft.carbPct) ?? 0,
     version,
   };
+}
+
+/** The kcal and grams a draft would save, for the conflict choice's summary; `null` when it cannot be saved. */
+export function draftValues(draft: TargetDraft): Pick<DayTarget, TargetKey> | null {
+  const calories = caloriesOf(draft);
+  const split = draftSplit(draft);
+  if (calories === null || split === null) return null;
+  return { calories, ...gramsFromSplit(calories, split) };
 }
 
 /** The version of the set that starts today (what a save replaces), or `null` (a save starts a new set). */

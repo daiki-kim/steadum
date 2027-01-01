@@ -88,24 +88,40 @@
     "saved": "栄養目標を保存しました",
     "field": {
       "calories": "カロリー",
-      "proteinG": "たんぱく質",
-      "fatG": "脂質",
-      "carbG": "炭水化物"
+      "proteinPct": "たんぱく質",
+      "fatPct": "脂質",
+      "carbPct": "炭水化物"
+    },
+    "pfcLegend": "PFC の割合(カロリー比)",
+    "grams": "{grams} g",
+    "gramsUnknown": "— g",
+    "totalOk": "合計 100 %",
+    "total": "合計 {total} %",
+    "under": "あと {diff} %",
+    "over": "{diff} % 多い",
+    "sourceName": "参考: 食事摂取基準(2025年版){band}",
+    "sourceRanges": "P {pMin}〜{pMax}・F {fMin}〜{fMax}・C {cMin}〜{cMax} %",
+    "band": {
+      "young": "49 歳以下",
+      "mid": "50〜64 歳",
+      "old": "65 歳以上"
     },
     "hint": {
       "calories": "1〜20000 の整数",
-      "grams": "0〜2000、小数 1 桁まで"
+      "percent": "0〜100 の整数"
     },
     "errors": {
       "required": "値を入力してください。",
       "invalid": "0 以上の数値で入力してください。",
       "min": "{min} 以上で入力してください。",
       "max": "{max} 以下で入力してください。",
-      "decimals": "小数は {places} 桁までです。",
       "decimalsNone": "整数で入力してください。",
-      "server": "保存できない値があります(入力を見直してください)。"
+      "server": "保存できない値があります(入力を見直してください)。",
+      "percent": "0〜100 の整数で入力してください。",
+      "pfcTotal": "合計を 100 % にしてください(いま {total} %)"
     },
     "summary": "{calories} kcal・P {proteinG} g・F {fatG} g・C {carbG} g",
+    "percentLine": "P {p} %・F {f} %・C {c} %",
     "historyTitle": "履歴",
     "historyLabel": "栄養目標の履歴",
     "historyEmpty": "設定した目標はまだありません",

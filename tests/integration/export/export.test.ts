@@ -8,6 +8,7 @@ import {
   exportExcludedTables,
   foodEntries,
   foods,
+  nutritionTargets,
   ownedTables,
   profiles,
 } from "@/server/db/schema";
@@ -315,5 +316,30 @@ describe("GET /api/v1/account/export", () => {
       .from(bodyRecords)
       .where(and(eq(bodyRecords.ownerId, me.id), eq(bodyRecords.localDate, "2026-11-20")));
     expect(stored?.n).toBe(1);
+  });
+});
+
+describe("nutrition targets in the export (DESIGN-7)", () => {
+  it("carries each set's percents (null for a set saved in grams only) and keeps the schema version", async () => {
+    const me = await createUserWithEverything(db);
+    await db.insert(nutritionTargets).values({
+      ownerId: me.id,
+      effectiveFrom: "2026-11-20",
+      calories: 2000,
+      proteinG: 100,
+      fatG: 56,
+      carbG: 275,
+      proteinPct: 20,
+      fatPct: 25,
+      carbPct: 55,
+    });
+    const { data } = await exportOf(me.id);
+    // Adding keys keeps the version (service.ts rule).
+    expect(data.schemaVersion).toBe(5);
+    const sets = data.nutritionTargets as Record<string, unknown>[];
+    expect(sets.map((set) => [set.effectiveFrom, set.proteinG, set.proteinPct, set.fatPct, set.carbPct])).toEqual([
+      ["2026-11-01", 140, null, null, null],
+      ["2026-11-20", 100, 20, 25, 55],
+    ]);
   });
 });

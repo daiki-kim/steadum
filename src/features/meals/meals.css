@@ -323,16 +323,132 @@
   container: ml-form / inline-size;
 }
 
-.ml-target-grid {
+/* DESIGN-7: the current set, its split and the day a save starts on, as one block. */
+.ml-target-current {
   display: grid;
-  gap: 16px;
+  gap: 2px;
 }
 
-/* Two fields a row only where the form is wide enough for them (UI-7): not in the log's left column from 1024px. */
-@container ml-form (min-width: 480px) {
-  .ml-target-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.ml-target-current p {
+  margin: 0;
+}
+
+.ml-target-kcal {
+  max-width: 14rem;
+}
+
+/* The split of a set saved with percentages (history and current line only). */
+.ml-target-split {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-pfc {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ml-pfc__legend {
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.ml-pfc__rows {
+  display: grid;
+  gap: 8px;
+  container: ml-pfc / inline-size;
+}
+
+/* Label | percent input with its unit | derived grams. */
+.ml-pfc__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem 4.5rem;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.ml-pfc__label {
+  font-size: 0.9375rem;
+}
+
+.ml-pfc__grams {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ml-pfc__grams--none {
+  color: var(--color-text-muted);
+}
+
+.ml-pfc__error {
+  grid-column: 1 / -1;
+}
+
+/* A 320px phone: the label takes its own line above the input and the grams. */
+@container ml-pfc (max-width: 19rem) {
+  .ml-pfc__row {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
   }
+
+  .ml-pfc__label {
+    grid-column: 1 / -1;
+  }
+}
+
+.ml-pfc__total-area {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+
+.ml-pfc__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-pfc__total[hidden] {
+  display: none;
+}
+
+.ml-pfc__sum {
+  font-weight: var(--weight-medium);
+}
+
+.ml-pfc__total--ok .ml-pfc__sum {
+  color: var(--color-accent);
+}
+
+.ml-pfc__diff {
+  color: var(--color-text-muted);
+}
+
+.ml-pfc__total--error {
+  display: block;
+  color: var(--color-error);
+  font-weight: var(--weight-medium);
+}
+
+.ml-pfc__total--error:empty {
+  display: none;
+}
+
+.ml-pfc-source {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ml-pfc-source__ranges {
+  white-space: nowrap;
 }
 
 .ml-history {

@@ -91,7 +91,7 @@ test("Japanese and English show the same calculated values for the same data (sp
   const goal = await page.request.post("/api/v1/body-goals", { headers: headers(), data: { targetWeightKg: 65, targetBodyFatPercent: 15 } });
   expect(goal.status()).toBe(201);
   await putBody(today, 70.5, 19.3);
-  const target = await page.request.post("/api/v1/nutrition-targets", { headers: headers(), data: { calories: 2150, proteinG: 120, fatG: 60, carbG: 250, version: null } });
+  const target = await page.request.post("/api/v1/nutrition-targets", { headers: headers(), data: { calories: 2150, proteinPct: 20, fatPct: 25, carbPct: 55, version: null } });
   expect(target.status()).toBe(201);
   await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 155 });
   // No sugar / fiber values: those totals are "Known values only" in both languages.

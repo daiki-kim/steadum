@@ -36,6 +36,13 @@
       "when": 1798700047477,
       "tag": "0004_onboarding_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798797650985,
+      "tag": "0005_nutrition_target_split",
+      "breakpoints": true
     }
   ]
 }
