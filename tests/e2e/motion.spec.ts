@@ -774,9 +774,10 @@ test.describe("Moments parts (MOTION-2)", () => {
       }
     });
 
-    // GAP-19: this map is fed only by local state (the fixture's press), so every change is the user's own (the grid's
-    // default); the server-read maps fade only after the user's own save (tests/e2e/heatmap/today-change.spec.ts).
-    test(`${viewport.width}px: today's square fades to its new level after the user's own press, and not on the first render`, async ({ page }) => {
+    // GAP-19: this map is fed only by local state (the fixture's press), so every change since mount is the user's own
+    // (the grid's default); the server-read maps fade only after the user's own save (tests/e2e/heatmap/today-change.spec.ts).
+    // The title stays as spec-coverage cites it.
+    test(`${viewport.width}px: today's square fades to its new level only after a change since mount`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto("/ui-fixtures");
       const today = page.getByTestId("moments-grid").locator(".ui-grid__mark[data-today]");
