@@ -1,5 +1,6 @@
 import type { CatalogNutrients } from "./foods";
-import data from "./mext-2023.json";
+// The import attribute is what Node's own ESM loader requires (Playwright's global setup seeds through it).
+import data from "./mext-2023.json" with { type: "json" };
 
 /**
  * The Standard Tables of Food Composition in Japan (8th rev., 2023
