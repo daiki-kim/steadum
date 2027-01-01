@@ -28,6 +28,8 @@ export type ContributionMapsProps = {
 export function ContributionMaps({ kinds = CONTRIBUTION_KINDS, headingLevel = 2 }: ContributionMapsProps) {
   const t = useTranslations("heatmap");
   const query = useQuery({ queryKey: CONTRIBUTIONS_QUERY_KEY, queryFn: fetchContributions });
+  // One flag for both kinds (one read carries both): the read after a meals save may also fade a workout square
+  // another device changed in between. Rare, and accepted (GAP-19).
   const ownChange = useOwnChange();
 
   if (query.isPending) return <Loading label={t("loading")} />;

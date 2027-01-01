@@ -42,10 +42,10 @@ describe("ContributionGrid", () => {
 
   it("marks no change on today's square when it mounts at level 2, and marks one after a later change", () => {
     motion(false);
-    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(2)} />);
+    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(2)} ownChange />);
     expect(todayMark(container).dataset.level).toBe("2");
     expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
-    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} />);
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} ownChange />);
     expect(todayMark(container).dataset.level).toBe("3");
     expect(todayMark(container).hasAttribute("data-changed")).toBe(true);
     // Only today's square changes; the others never carry the marker.
@@ -71,17 +71,25 @@ describe("ContributionGrid", () => {
     expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
   });
 
+  it("without ownChange (the default), a level change shows no marker: a new caller never fades on a re-fetch", () => {
+    motion(false);
+    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(1)} />);
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(2)} />);
+    expect(todayMark(container).dataset.level).toBe("2");
+    expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
+  });
+
   it("does not count a new day as a change of today's square", () => {
     motion(false);
-    const { container, rerender } = render(<ContributionGrid today="2026-12-30" levelOf={() => 2} />);
-    rerender(<ContributionGrid today={TODAY} levelOf={levels(0)} />);
+    const { container, rerender } = render(<ContributionGrid today="2026-12-30" levelOf={() => 2} ownChange />);
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(0)} ownChange />);
     expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
   });
 
   it("marks no change under reduced motion: nothing moves", () => {
     motion(true);
-    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(2)} />);
-    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} />);
+    const { container, rerender } = render(<ContributionGrid today={TODAY} levelOf={levels(2)} ownChange />);
+    rerender(<ContributionGrid today={TODAY} levelOf={levels(3)} ownChange />);
     expect(todayMark(container).dataset.level).toBe("3");
     expect(todayMark(container).hasAttribute("data-changed")).toBe(false);
   });

@@ -82,13 +82,13 @@ function MomentsFixture() {
           <p>操作</p>
           <p>見本</p>
         </Reveal>
-        <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} play={play} pulse aria-hidden="true" data-testid="moments-grid" />
+        <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange play={play} pulse aria-hidden="true" data-testid="moments-grid" />
         {/* A meal map: in a meal area, and with its tone set directly, as a map outside an area would. */}
         <div className="ui-area--meal">
-          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-area" />
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange pulse aria-hidden="true" data-testid="moments-grid-meal-area" />
         </div>
         <div style={{ "--ui-grid-tone": "var(--color-meal)" } as CSSProperties}>
-          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-tone" />
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange pulse aria-hidden="true" data-testid="moments-grid-meal-tone" />
         </div>
         <div data-testid="moments-pulse">
           <PulseLine play={play} />

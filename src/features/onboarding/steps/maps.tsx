@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { CONTRIBUTIONS_QUERY_KEY, fetchContributions } from "@/features/heatmap";
+import { CONTRIBUTIONS_QUERY_KEY, fetchContributions, useOwnChange } from "@/features/heatmap";
 import { contributionLevel, type ContributionKind } from "@/shared/contributions";
 import { ContributionGrid, Loading, Unavailable } from "@/ui";
 
@@ -28,6 +28,8 @@ export function OwnMaps({ kinds, today, caption }: { kinds: readonly Contributio
   const t = useTranslations("heatmap");
   const title = useMapTitle();
   const query = useQuery({ queryKey: CONTRIBUTIONS_QUERY_KEY, queryFn: fetchContributions });
+  // The same server read as the real maps: today's square fades only on the first read after the user's own save (GAP-19).
+  const ownChange = useOwnChange();
   if (query.isPending) return <Loading label={t("loading")} />;
   if (query.isError && !query.data) return <Unavailable headingLevel={2} onRetry={() => void query.refetch()} />;
   const data = query.data!;
@@ -38,7 +40,7 @@ export function OwnMaps({ kinds, today, caption }: { kinds: readonly Contributio
         return (
           <div key={kind} className={`onb-map ${mapArea(kind)}`} data-kind={kind}>
             <p className="onb-map__title">{title(kind)}</p>
-            <ContributionGrid weeks="fit" today={today} levelOf={(date) => contributionLevel(kind, counts.get(date) ?? 0)} pulse={index === kinds.length - 1} />
+            <ContributionGrid weeks="fit" today={today} levelOf={(date) => contributionLevel(kind, counts.get(date) ?? 0)} ownChange={ownChange} pulse={index === kinds.length - 1} />
           </div>
         );
       })}

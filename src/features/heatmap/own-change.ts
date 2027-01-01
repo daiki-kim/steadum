@@ -39,6 +39,9 @@ export function useOwnChange(): boolean {
       if (recountsMaps(job)) own.after = readCount(client);
     });
   }, [queue, client]);
+  // Read during render from plain module state, not React state: safe because the answer only changes with the
+  // contributions read itself (a new dataUpdateCount), and that update is what re-renders the maps. A save success
+  // alone changes `after` but not what is shown until its read lands, so no render is missed.
   const after = owned.get(queue)?.after ?? null;
   return after !== null && readCount(client) === after + 1;
 }

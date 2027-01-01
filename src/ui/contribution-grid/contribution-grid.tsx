@@ -17,7 +17,8 @@ type GridBase = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
    * Whether a change of today's level in this render is the user's own (spec 11.1-5, M6; GAP-19): only then does
    * today's square fade to it. A map read from the server passes false except for the first read after the user's
    * own save in this tab, so a re-fetch (another device) switches the shade at once. A map fed only by local state
-   * (the onboarding samples, /ui-fixtures) changes only by the user's press and keeps the default, true.
+   * (the onboarding samples, /ui-fixtures) changes only by the user's press and passes true. Off by default, so a
+   * new caller never fades on a re-fetch by accident (M6).
    */
   ownChange?: boolean;
   /** Cascades the columns in once (Moments E2, a moment's trigger only); without it the map is at rest. */
@@ -111,7 +112,7 @@ function FitGrid({ pulse = false, play = false, ...rest }: Extract<ContributionG
 function Grid({
   today,
   levelOf,
-  ownChange = true,
+  ownChange = false,
   play = false,
   renderCell,
   rowClassName,

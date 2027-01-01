@@ -77,7 +77,7 @@ export function TryMealStep({ today }: { today: string }) {
       <p className="onb-try__disclaimer" role="note">
         {meals("disclaimerNote")}
       </p>
-      <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => (date === ownerToday ? level : 0)} />
+      <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => (date === ownerToday ? level : 0)} ownChange />
       <p className="onb-caption" role="status">
         <strong>{day("title")}</strong> {heatmap(`meals.legend.level${level}`)}
       </p>
