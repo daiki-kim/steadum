@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { exercises, foodServings, foods } from "@/server/db/schema";
+import { exercises, foodServings, foodSources, foods } from "@/server/db/schema";
 import * as schema from "@/server/db/schema";
 import { catalogExerciseRows, catalogFoodRows, catalogServingRows, runSeed } from "@/server/db/seed";
 import { closeTestDb, getTestDb } from "../../support/db";
@@ -129,8 +129,12 @@ describe("common food catalog", () => {
     }
   });
 
-  it("keeps calories roughly consistent with Atwater factors where PFC is known", async () => {
+  it("keeps calories roughly consistent with Atwater factors where PFC is known (hand-typed typical values)", async () => {
+    // A typo check for the seed's hand-typed values. Table foods carry MEXT's
+    // energies, computed from other components (alcohol, organic acids), so
+    // they are checked against the data file instead (mext-seed.test.ts).
     for (const row of await commonFoods()) {
+      if (row.origin !== "typical") continue;
       if (row.calories == null || row.proteinG == null || row.fatG == null || row.carbG == null) continue;
       const estimate = 4 * row.proteinG + 9 * row.fatG + 4 * row.carbG;
       // Alcohol and fibre make real labels deviate; this only catches typos like a misplaced digit.
@@ -173,6 +177,7 @@ describe("seed idempotency", () => {
       exercises: await own.select().from(exercises).orderBy(exercises.id),
       foods: await own.select().from(foods).orderBy(foods.id),
       servings: await own.select().from(foodServings).orderBy(foodServings.id),
+      sources: await own.select().from(foodSources).orderBy(foodSources.id),
     });
     try {
       const before = await snapshot();

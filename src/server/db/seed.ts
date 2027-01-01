@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
 
-import { getTableColumns, sql, type SQL } from "drizzle-orm";
+import { and, getTableColumns, getTableName, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { PgTable } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 
 import * as schema from "./schema";
-import { exercises, foodServings, foods } from "./schema";
+import { exercises, foodServings, foodSources, foods } from "./schema";
 import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
+import type { NutrientSource } from "./tables/enums";
 import { catalogExercises } from "./seed-data/exercises";
-import { catalogFoods } from "./seed-data/foods";
+import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
+import { mextData, type MextData, type MextFood } from "./seed-data/mext";
+import { MEXT_TWINS } from "./seed-data/twins";
 
 /** Fixed namespace for Steadum catalog ids (a random v4 UUID, chosen once; never change it). */
 export const CATALOG_UUID_NAMESPACE = "6f1c2b8e-4d5a-4e3b-9c7d-2a8f0e1b3c4d";
@@ -33,13 +36,38 @@ export function catalogId(namespace: string, slug: string): string {
   return uuidV5(`${namespace}:${slug}`);
 }
 
-/** `SET col = excluded.col` for the given columns, for an upsert. */
-function excludedSet<T extends PgTable>(table: T, keys: (keyof T["_"]["columns"] & string)[]): Record<string, SQL> {
+/**
+ * The ON CONFLICT DO UPDATE part of an upsert: `SET col = excluded.col` for
+ * the given columns, only where one of them differs, so a re-run over
+ * unchanged data rewrites no row.
+ */
+function upsertSet<T extends PgTable>(
+  table: T,
+  keys: (keyof T["_"]["columns"] & string)[],
+): { set: Record<string, SQL>; setWhere: SQL } {
   const columns = getTableColumns(table);
-  return Object.fromEntries(
-    keys.map((key) => [key, sql.raw(`excluded."${columns[key]!.name}"`)]),
-  );
+  const names = keys.map((key) => `"${columns[key]!.name}"`);
+  const current = names.map((name) => `"${getTableName(table)}".${name}`).join(", ");
+  const incoming = names.map((name) => `excluded.${name}`).join(", ");
+  return {
+    set: Object.fromEntries(keys.map((key, index) => [key, sql.raw(`excluded.${names[index]}`)])),
+    setWhere: sql.raw(`ROW(${current}) IS DISTINCT FROM ROW(${incoming})`),
+  };
 }
+
+/** Rows per INSERT, well under Postgres' 65,535 bind parameters for the widest table (foods). */
+const INSERT_CHUNK = 500;
+
+function chunks<T>(rows: T[]): T[][] {
+  const result: T[][] = [];
+  for (let start = 0; start < rows.length; start += INSERT_CHUNK) result.push(rows.slice(start, start + INSERT_CHUNK));
+  return result;
+}
+
+/** What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11). */
+export type SeedData = { mext: MextData };
+
+export const defaultSeedData: SeedData = { mext: mextData };
 
 export function catalogExerciseRows(): (typeof exercises.$inferInsert)[] {
   return catalogExercises.map((exercise) => ({
@@ -55,7 +83,58 @@ export function catalogExerciseRows(): (typeof exercises.$inferInsert)[] {
   }));
 }
 
-export function catalogFoodRows(): (typeof foods.$inferInsert)[] {
+/** The cited edition the table foods come from (DESIGN-8 3.7). */
+export function foodSourceRow(data: SeedData = defaultSeedData): typeof foodSources.$inferInsert {
+  const { source } = data.mext;
+  return {
+    id: catalogId("food-source", source.slug),
+    slug: source.slug,
+    kind: source.kind,
+    titleJa: source.titleJa,
+    titleEn: source.titleEn,
+    edition: source.edition,
+    url: source.url,
+    retrievedOn: source.retrievedOn,
+  };
+}
+
+/** The slug of a table food that is not a seed twin (DESIGN-8 3.1). */
+export const mextSlug = (ref: string) => `mext-${ref}`;
+
+/** The display name of a table food until FOOD-13 drafts everyday names: the table's name, spaces collapsed. */
+const mextDisplayName = (officialName: string) => officialName.replace(/\s+/g, " ").trim();
+
+/** Each value's source: the table's own values `table`, sugar (carbohydrate − fibre) `derived`. */
+function tableSources(nutrients: CatalogNutrients) {
+  const { sugarG, ...read } = nutrients;
+  return { ...nutrientSources(read, "table"), ...nutrientSources({ sugarG }, "derived" satisfies NutrientSource) };
+}
+
+function tableColumns(food: MextFood, sourceId: string) {
+  return {
+    ...food.nutrients,
+    origin: "table" as const,
+    sourceId,
+    sourceRef: food.ref,
+    officialName: food.officialName,
+    ...tableSources(food.nutrients),
+  };
+}
+
+function typicalColumns(food: CatalogFood) {
+  return {
+    ...food.nutrients,
+    // The first seed's typical label values (B-002), for seed foods without a table twin.
+    origin: "typical" as const,
+    sourceId: null,
+    sourceRef: null,
+    officialName: null,
+    ...nutrientSources(food.nutrients, "typical"),
+  };
+}
+
+/** The 76 hand-written seed foods as the first seed stored them: typical label values (B-002). */
+export function typicalCatalogFoodRows(): (typeof foods.$inferInsert)[] {
   return catalogFoods.map((food) => ({
     id: catalogId("food", food.slug),
     ownerId: null,
@@ -64,11 +143,56 @@ export function catalogFoodRows(): (typeof foods.$inferInsert)[] {
     nameEn: food.nameEn,
     kind: food.kind,
     baseUnit: food.baseUnit,
-    ...food.nutrients,
-    // The first seed holds typical label values (B-002); FOOD-11 turns table twins into table foods.
-    origin: "typical" as const,
-    ...nutrientSources(food.nutrients, "typical"),
+    ...typicalColumns(food),
   }));
+}
+
+/**
+ * The common food catalog (DESIGN-8 3.1): the seed foods, each twin updated
+ * in place from its table row (same slug and id; the seed's names, kind and
+ * portions), then every other table food as `mext-<食品番号>`.
+ */
+export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods.$inferInsert)[] {
+  const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
+  const sourceId = foodSourceRow(data).id!;
+  const twinRefs = new Set<string>();
+  const seeded = catalogFoods.map((food) => {
+    const ref = MEXT_TWINS[food.slug];
+    const twin = ref === undefined ? undefined : byRef.get(ref);
+    if (ref !== undefined && !twin) throw new Error(`seed twin ${food.slug}: 食品番号 ${ref} is not in the MEXT data`);
+    if (twin && food.baseUnit !== "g") throw new Error(`seed twin ${food.slug}: the tables are per 100 g, the food is per 100 ${food.baseUnit}`);
+    if (ref !== undefined) twinRefs.add(ref);
+    return {
+      id: catalogId("food", food.slug),
+      ownerId: null,
+      catalogSlug: food.slug,
+      name: food.name,
+      nameEn: food.nameEn,
+      kind: food.kind,
+      baseUnit: food.baseUnit,
+      ...(twin ? tableColumns(twin, sourceId) : typicalColumns(food)),
+    };
+  });
+  const unknownTwin = Object.keys(MEXT_TWINS).find((slug) => !catalogFoods.some((food) => food.slug === slug));
+  if (unknownTwin) throw new Error(`seed twin ${unknownTwin} is not a seed food`);
+  const table = data.mext.foods
+    .filter((food) => !twinRefs.has(food.ref))
+    .map((food) => {
+      const name = mextDisplayName(food.officialName);
+      return {
+        id: catalogId("food", mextSlug(food.ref)),
+        ownerId: null,
+        catalogSlug: mextSlug(food.ref),
+        name,
+        // No English name yet (FOOD-13); a common food needs one, so the table name stands in.
+        nameEn: name,
+        // Group 18 (調理済み流通食品類) holds prepared, distributed dishes; every other group is an ingredient.
+        kind: food.group === "18" ? ("product" as const) : ("ingredient" as const),
+        baseUnit: "g" as const,
+        ...tableColumns(food, sourceId),
+      };
+    });
+  return [...seeded, ...table];
 }
 
 export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
@@ -88,17 +212,21 @@ export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
 }
 
 /**
- * Seeds the shared reference data (common exercises and foods) into `url`.
+ * Seeds the shared reference data (common exercises and foods, and the
+ * food sources they cite) into `url`.
  *
- * Idempotent: it runs on every `make up` and on every per-run test database
- * (tests/support/test-database.ts). Rows are upserted by their slug-derived
- * id, so a re-run is a no-op and an edited seed value updates the catalog row
- * in place. Past records are unaffected because they hold snapshots. Rows
- * removed from the seed data are not deleted.
+ * Idempotent: it runs on every `make up`, every container start and on every
+ * per-run test database (tests/support/test-database.ts). Rows are upserted
+ * by their slug-derived id and rewritten only when a value differs, so a
+ * re-run is a no-op and an edited seed value updates the catalog row in
+ * place. A common food no longer in the data is archived, never deleted, and
+ * comes back if it returns. Past records are unaffected because they hold
+ * snapshots.
  */
-export async function runSeed(url: string): Promise<void> {
+export async function runSeed(url: string, data: SeedData = defaultSeedData): Promise<void> {
   const client = postgres(url, { max: 1, onnotice: () => undefined });
   const db = drizzle(client, { schema });
+  const foodRows = catalogFoodRows(data);
   try {
     await db.transaction(async (tx) => {
       await tx
@@ -106,42 +234,62 @@ export async function runSeed(url: string): Promise<void> {
         .values(catalogExerciseRows())
         .onConflictDoUpdate({
           target: exercises.id,
-          set: excludedSet(exercises, [
-            "name",
-            "category",
-            "muscleTags",
-            "equipment",
-            "recordMode",
-            "sideMultiplier",
-          ]),
+          ...upsertSet(exercises, ["name", "category", "muscleTags", "equipment", "recordMode", "sideMultiplier"]),
         });
       await tx
-        .insert(foods)
-        .values(catalogFoodRows())
+        .insert(foodSources)
+        .values(foodSourceRow(data))
         .onConflictDoUpdate({
-          target: foods.id,
-          set: excludedSet(foods, [
-            "name",
-            "nameEn",
-            "kind",
-            "baseUnit",
-            "calories",
-            "proteinG",
-            "fatG",
-            "carbG",
-            "sugarG",
-            "fiberG",
-            "saltG",
-            "origin",
-            ...Object.values(NUTRIENT_SOURCE_KEYS),
-          ]),
+          target: foodSources.id,
+          ...upsertSet(foodSources, ["slug", "kind", "titleJa", "titleEn", "edition", "url", "retrievedOn"]),
         });
+      for (const rows of chunks(foodRows)) {
+        await tx
+          .insert(foods)
+          .values(rows.map((row) => ({ ...row, archivedAt: null })))
+          .onConflictDoUpdate({
+            target: foods.id,
+            ...upsertSet(foods, [
+              "name",
+              "nameEn",
+              "kind",
+              "baseUnit",
+              "calories",
+              "proteinG",
+              "fatG",
+              "carbG",
+              "sugarG",
+              "fiberG",
+              "saltG",
+              "origin",
+              "sourceId",
+              "sourceRef",
+              "officialName",
+              ...Object.values(NUTRIENT_SOURCE_KEYS),
+              "archivedAt",
+            ]),
+          });
+      }
+      // A common food the data no longer has (a new edition dropped it) is archived: entries and menus keep it.
+      await tx
+        .update(foods)
+        .set({ archivedAt: sql`now()`, updatedAt: sql`now()` })
+        .where(
+          and(
+            isNull(foods.ownerId),
+            isNull(foods.archivedAt),
+            notInArray(
+              foods.catalogSlug,
+              foodRows.map((row) => row.catalogSlug!),
+            ),
+          ),
+        );
       await tx
         .insert(foodServings)
         .values(catalogServingRows())
         .onConflictDoUpdate({
           target: foodServings.id,
-          set: excludedSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
+          ...upsertSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
         });
     });
   } finally {

@@ -486,7 +486,8 @@ test.describe("dialog exit on the real screens", () => {
       await page.getByRole("button", { name: "朝食に追加", exact: true }).first().click();
       const dialog = page.getByRole("dialog", { name: "食品を追加" });
       await expect(dialog).toBeVisible();
-      await untilAtRest(dialog, dialog.getByRole("button", { name: "ごはん(精白米)を選ぶ" }));
+      // Any food of the unsearched list marks the list as loaded (which foods come first is the catalog's, FOOD-11).
+      await untilAtRest(dialog, dialog.getByRole("button", { name: /を選ぶ$/ }).first());
       expectExitRan(await closeAndCatchExit(page));
       await expect(page.locator("dialog")).toHaveCount(0);
     });

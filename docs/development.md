@@ -132,6 +132,16 @@ UI text lives in `messages/` and is merged per locale by `src/i18n/messages.ts`:
 
 `npm run i18n:generate` writes `src/i18n/namespaces.generated.ts` (git-ignored), which imports the namespace files. It runs on `npm ci` and before `dev`, `build`, `typecheck`, `test` and `test:int`. If you create a namespace file while `npm run dev` is running, run it by hand. The unit tests check that `ja` and `en` have the same keys and no empty strings, and the message types come from the merged catalog, so a missing key is a type error.
 
+## Food tables (MEXT)
+
+The common food catalog holds the Standard Tables of Food Composition in Japan (8th rev., 2023 supplement) from MEXT, as the committed data file `src/server/db/seed-data/mext-2023.json`; the seed writes it as common foods of origin `table` and cites the edition in `food_sources`. `src/server/db/seed-data/twins.ts` pairs seed foods with their table rows, which the seed updates in place (same id). The Excel files are not committed.
+
+To rebuild the data file from a new MEXT release:
+
+1. Download the main-table Excel (「第2章（データ）」) and the errata Excel (「正誤表（データ）」) from https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html into a new, empty folder outside the repository, and update `MEXT_FILE_URLS` in `scripts/foods/import-mext.ts` if the addresses changed.
+2. `npx tsx scripts/foods/import-mext.ts --main <main.xlsx> --errata <errata.xlsx> --retrieved-on <YYYY-MM-DD>`. It finds the columns by their Tagname, applies the errata and stops without writing on a missing column, an unreadable cell or an errata item the table matches neither before nor after. It prints counts (foods, missing values, negative sugar set to no data, errata applied or already in the table).
+3. Review the diff of `mext-2023.json` (one food per line), update the tests that pin the edition (`tests/unit/foods/mext-data.test.ts`), and run `make verify`. Reseeding updates changed values in place and archives foods the new file dropped; entries keep their snapshots.
+
 ## Project layout
 
 ```
