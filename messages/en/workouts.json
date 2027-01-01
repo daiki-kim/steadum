@@ -37,7 +37,12 @@
     },
     "discardLabel": "Discarding the session in progress",
     "discardMine": "Discard",
-    "createTemplate": "Create template"
+    "createTemplate": "Create template",
+    "pastPrimary": "Log a session for this day",
+    "pastTitle": "Log for this day",
+    "pastTemplatesTitle": "Log from a template",
+    "pastFromTemplateShort": "Log",
+    "pastFromTemplate": "Log with template \"{name}\" for this day"
   },
   "session": {
     "title": "Session",
@@ -53,6 +58,12 @@
     "info": {
       "title": "Session details",
       "name": "Name",
+      "started": "Started",
+      "startDate": "Start date",
+      "startTime": "Start time",
+      "duration": "Duration (min)",
+      "minutes": "min",
+      "durationFromCardio": "Cardio total",
       "note": "Note"
     },
     "summary": {
@@ -79,7 +90,10 @@
       "noteMax": "Use at most {max} characters",
       "seconds": "Enter seconds from 0 to 59",
       "duration": "Enter 24 hours or less",
-      "distancePrecision": "Use at most 2 decimal places."
+      "distancePrecision": "Use at most 2 decimal places.",
+      "startRequired": "Enter a date and a time",
+      "startFuture": "A start can't be in the future",
+      "durationRange": "Enter a whole number, 1–1440"
     },
     "set": {
       "fieldLabel": "{exercise} set {number} {field}",

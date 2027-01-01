@@ -66,7 +66,7 @@ async function insertSession(
   owner: string,
   startedAt: Date,
   entries: EntrySpec[],
-  options: { status?: "active" | "completed"; name?: string; minutes?: number } = {},
+  options: { status?: "active" | "completed"; name?: string; minutes?: number; durationSeconds?: number } = {},
 ) {
   const status = options.status ?? "completed";
   const [session] = await db
@@ -77,6 +77,7 @@ async function insertSession(
       status,
       startedAt,
       endedAt: status === "completed" ? new Date(startedAt.getTime() + (options.minutes ?? 60) * 60_000) : null,
+      durationSeconds: options.durationSeconds ?? null,
     })
     .returning();
   for (const [position, entry] of entries.entries()) {
@@ -396,7 +397,8 @@ describe("GET /api/v1/workout-history (spec 6.6)", () => {
         { exerciseId: PULL_UP, mode: "bodyweight", name: "Pull-Up", sets: [{ reps: 8 }, { reps: 6, addedWeightKg: 5 }] },
         { exerciseId: null, name: "消えた種目", sets: [] },
       ],
-      { name: "胸の日", minutes: 75 },
+      // The entered duration (45 min) is the one shown, not end − start (75 min, WK-6).
+      { name: "胸の日", minutes: 75, durationSeconds: 45 * 60 },
     );
     const newer = await insertSession(owner, new Date("2026-11-20T15:30:00Z"), [{ exerciseId: SQUAT, sets: [{ weightKg: 100, reps: 5 }] }]);
     await insertSession(owner, new Date("2026-11-21T03:00:00Z"), [{ exerciseId: SQUAT, sets: [{}] }], { status: "active" });
@@ -411,7 +413,7 @@ describe("GET /api/v1/workout-history (spec 6.6)", () => {
       date: "2026-11-20",
       startedAt: "2026-11-20T14:30:00.000Z",
       endedAt: "2026-11-20T15:45:00.000Z",
-      durationSeconds: 75 * 60,
+      durationSeconds: 45 * 60,
       exercises: [
         { exerciseId: BENCH, name: "ベンチ", recordMode: "weighted", workingSets: 1, totalVolumeKg: 400, totalReps: null, totalDurationSeconds: null, totalDistanceM: null },
         { exerciseId: PULL_UP, name: "Pull-Up", recordMode: "bodyweight", workingSets: 2, totalVolumeKg: null, totalReps: 14, totalDurationSeconds: null, totalDistanceM: null },

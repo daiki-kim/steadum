@@ -526,18 +526,26 @@ test.describe("finishing, history and corrections (spec 6.6)", () => {
     const { session } = await sessionWith(page, "Barbell Bench Press", [{ weightKg: 70, reps: 3 }], { name: "過去の記録" });
     const done = await patch<Session>(page, `${API}/${session.id}`, { version: session.version, status: "completed" });
     // 12:00 in Tokyo on 2026-01-05 (the profile's default zone).
-    await patch(page, `${API}/${session.id}`, { version: done.version, startedAt: "2026-01-05T03:00:00Z", endedAt: "2026-01-05T04:00:00Z" });
+    await patch(page, `${API}/${session.id}`, { version: done.version, startedAt: "2026-01-05T03:00:00Z", endedAt: "2026-01-05T04:00:00Z", durationSeconds: 3600 });
 
     await page.goto("/workouts/2026-01-05");
     await expect(page.getByRole("heading", { level: 1, name: "ワークアウト" })).toBeVisible();
     await expect(page.getByText("2026/01/05(月)")).toBeVisible();
-    // No start on a past day.
+    // A past day logs a session dated that day (WK-6), not today's empty start.
     await expect(page.getByRole("button", { name: "空のセッションを開始" })).toHaveCount(0);
+    const logDay = page.getByRole("button", { name: "この日のセッションを記録" });
     const link = page.getByRole("list", { name: "この日のセッション" }).getByRole("link");
     await expect(link).toContainText("過去の記録");
-    // The day navigation, then "Go to today", then the day's sessions (UX-11).
+    // The day navigation, then "Go to today", then the day's primary and its start card (as on today, WK-6),
+    // then the day's sessions (UX-11).
     await page.getByRole("link", { name: "今日へ", exact: true }).focus();
     await page.keyboard.press("Tab");
+    await expect(logDay).toBeFocused();
+    for (let stop = 0; stop < 10 && !(await link.evaluate((el) => el === document.activeElement)); stop++) {
+      await page.keyboard.press("Tab");
+      const inCard = await page.evaluate(() => document.activeElement?.closest(".wk-day__start") !== null || document.activeElement?.closest(".wk-day__list") !== null);
+      expect(inCard, "a stop between the primary and the sessions is in the day's start card").toBe(true);
+    }
     await expect(link).toBeFocused();
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
     await expect(link).toContainText("1 時間 0 分");

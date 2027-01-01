@@ -29,7 +29,7 @@ import {
 import { getSessionTargets } from "./targets";
 
 const constraints: ConstraintMap = {
-  workout_session_end_after_start: { field: "endedAt", message: "Must not be before the start." },
+  workout_session_duration_range: { field: "durationSeconds", message: "Must be between 60 and 86400." },
   workout_session_ended_iff_completed: { field: "endedAt", message: "Only a completed session has an end." },
   workout_set_added_xor_assistance: { field: "assistanceWeightKg", message: "Added and assistance weight cannot both be set." },
 };

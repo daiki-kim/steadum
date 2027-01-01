@@ -96,6 +96,52 @@ const WIDE_SCREENS = (f: Fixture) => [
   "/progress/body",
 ];
 
+/** One log screen at `width`: the left part's cards in the left column in reading order, the records right, 2:3 from 1024px. */
+async function expectLogLayout(page: Page, width: number, { path, side, main }: (typeof LOG_SCREENS)[number]) {
+  await page.goto(path);
+  const layout = page.locator("#main .ui-layout--log");
+  await expect(layout, path).toHaveCount(1);
+  const sideParts = side(page);
+  for (const part of sideParts) await expect(part, path).toBeVisible();
+  await expect(main(page), path).toBeVisible();
+  await waitForLayoutSettled(page);
+
+  // The left part's cards sit in the left column, in reading order; the records in the right one.
+  const leftColumn = layout.locator("> .ui-layout__side");
+  const rightColumn = layout.locator("> .ui-layout__main");
+  for (const part of sideParts) await expect(leftColumn.locator(part), path).toHaveCount(1);
+  await expect(rightColumn.locator(main(page)), path).toHaveCount(1);
+  const slots = await layout.evaluate((el) => [...el.children].map((child) => child.className));
+  expect(slots, path).toEqual(["ui-layout__side", "ui-layout__main"]);
+
+  const all = await box(layout);
+  const left = await box(leftColumn);
+  const right = await box(rightColumn);
+  const content = await contentBox(page);
+  expect(Math.abs(all.width - content.width), path).toBeLessThanOrEqual(1);
+  if (width >= 1024) {
+    // Two columns, 24px apart, 2:3, tops level.
+    expect(Math.abs(left.x - all.x), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(right.right - all.right), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(right.x - left.right - 24), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(left.width - ((all.width - 24) * 2) / 5), `${path} left ${left.width} of ${all.width}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(right.width - ((all.width - 24) * 3) / 5), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(left.top - right.top), path).toBeLessThanOrEqual(1);
+  } else {
+    // One column, the left part first, full width, 16px apart.
+    expect(Math.abs(left.width - all.width), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(right.width - all.width), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(right.top - left.bottom - 16), path).toBeLessThanOrEqual(1);
+  }
+  // Cards stacked in the left column keep their order and the column's gap.
+  for (let i = 1; i < sideParts.length; i += 1) {
+    const above = await box(sideParts[i - 1]!);
+    const below = await box(sideParts[i]!);
+    expect(Math.abs(below.top - above.bottom - (width >= 1024 ? 24 : 16)), path).toBeLessThanOrEqual(1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+}
+
 for (const width of [390, 1024, 1280]) {
   for (const locale of ["ja", "en"] as const) {
     test.describe(`${width}px ${locale}`, () => {
@@ -104,50 +150,7 @@ for (const width of [390, 1024, 1280]) {
       test("the log screens put the summary, input or start left and the records right, 2:3", async ({ page, context }) => {
         await signIn(context);
         await useLocale(page, locale);
-        for (const { path, side, main } of LOG_SCREENS) {
-          await page.goto(path);
-          const layout = page.locator("#main .ui-layout--log");
-          await expect(layout, path).toHaveCount(1);
-          const sideParts = side(page);
-          for (const part of sideParts) await expect(part, path).toBeVisible();
-          await expect(main(page), path).toBeVisible();
-          await waitForLayoutSettled(page);
-
-          // The left part's cards sit in the left column, in reading order; the records in the right one.
-          const leftColumn = layout.locator("> .ui-layout__side");
-          const rightColumn = layout.locator("> .ui-layout__main");
-          for (const part of sideParts) await expect(leftColumn.locator(part), path).toHaveCount(1);
-          await expect(rightColumn.locator(main(page)), path).toHaveCount(1);
-          const slots = await layout.evaluate((el) => [...el.children].map((child) => child.className));
-          expect(slots, path).toEqual(["ui-layout__side", "ui-layout__main"]);
-
-          const all = await box(layout);
-          const left = await box(leftColumn);
-          const right = await box(rightColumn);
-          const content = await contentBox(page);
-          expect(Math.abs(all.width - content.width), path).toBeLessThanOrEqual(1);
-          if (width >= 1024) {
-            // Two columns, 24px apart, 2:3, tops level.
-            expect(Math.abs(left.x - all.x), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(right.right - all.right), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(right.x - left.right - 24), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(left.width - ((all.width - 24) * 2) / 5), `${path} left ${left.width} of ${all.width}`).toBeLessThanOrEqual(1);
-            expect(Math.abs(right.width - ((all.width - 24) * 3) / 5), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(left.top - right.top), path).toBeLessThanOrEqual(1);
-          } else {
-            // One column, the left part first, full width, 16px apart.
-            expect(Math.abs(left.width - all.width), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(right.width - all.width), path).toBeLessThanOrEqual(1);
-            expect(Math.abs(right.top - left.bottom - 16), path).toBeLessThanOrEqual(1);
-          }
-          // Cards stacked in the left column keep their order and the column's gap.
-          for (let i = 1; i < sideParts.length; i += 1) {
-            const above = await box(sideParts[i - 1]!);
-            const below = await box(sideParts[i]!);
-            expect(Math.abs(below.top - above.bottom - (width >= 1024 ? 24 : 16)), path).toBeLessThanOrEqual(1);
-          }
-          expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
-        }
+        for (const screen of LOG_SCREENS) await expectLogLayout(page, width, screen);
       });
 
       test("the forms in the log's narrow left column keep their inputs wide enough to read", async ({ page, context }) => {
@@ -170,12 +173,21 @@ for (const width of [390, 1024, 1280]) {
         }
       });
 
-      test("a past workout day without the start card gives the records the whole width", async ({ page, context }) => {
+      test("a past workout day puts its 「この日に記録」 card left and the day's sessions right, 2:3 (WK-6)", async ({ page, context }) => {
         await signIn(context);
         await useLocale(page, locale);
         const today = ((await (await page.request.get("/api/v1/contributions")).json()) as { today: string }).today;
         const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-        await page.goto(`/workouts/${yesterday}`);
+        await expectLogLayout(page, width, { path: `/workouts/${yesterday}`, side: (p) => [p.locator(".wk-day__start")], main: (p) => p.locator(".wk-day__list") });
+      });
+
+      test("a future workout day without the start card gives the records the whole width", async ({ page, context }) => {
+        await signIn(context);
+        await useLocale(page, locale);
+        const today = ((await (await page.request.get("/api/v1/contributions")).json()) as { today: string }).today;
+        // A past day has its own start card since WK-6 (DESIGN-7 2.5); a future day offers no start.
+        const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        await page.goto(`/workouts/${tomorrow}`);
         const layout = page.locator("#main .ui-layout--log");
         await expect(layout.locator(".wk-day__list")).toBeVisible();
         await expect(layout.locator("> .ui-layout__side")).toHaveCount(0);

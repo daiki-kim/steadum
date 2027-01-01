@@ -3,7 +3,7 @@ import { z } from "zod";
 import { idParam, int4Field, versionField } from "@/server/http";
 import type { RecordMode, SideMultiplier } from "@/shared/exercises";
 import { isValidLocalDate } from "@/shared/time";
-import { SET_KINDS, type SetKind } from "@/shared/workouts";
+import { SESSION_DURATION_MAX_SECONDS, SESSION_DURATION_MIN_SECONDS, SET_KINDS, type DurationSource, type SetKind } from "@/shared/workouts";
 
 /** Limits of a session (B-012). */
 export const SESSION_NAME_MAX = 100;
@@ -92,17 +92,31 @@ const order = z
 export const startSessionSchema = z.strictObject({
   templateId: idParam.optional(),
   name: name.optional(),
+  /**
+   * The owner's local date to log the session on (WK-6): that date at the
+   * current local clock time. Today is the same as omitting it; a later date is 422.
+   */
+  startedOn: z.string({ error: "Must be a date (YYYY-MM-DD)." }).refine(isValidLocalDate, { error: "Must be a date (YYYY-MM-DD)." }).optional(),
 });
+
+/** An entered duration: whole seconds, 60 to 86,400 (the screen sends minutes × 60); `null` clears it. */
+const sessionDuration = z
+  .int({ error: "Must be a whole number of seconds." })
+  .min(SESSION_DURATION_MIN_SECONDS, { error: `Must be at least ${SESSION_DURATION_MIN_SECONDS}.` })
+  .max(SESSION_DURATION_MAX_SECONDS, { error: `Must be at most ${SESSION_DURATION_MAX_SECONDS}.` })
+  .nullable();
 
 /**
  * `PATCH /api/v1/workout-sessions/[id]`. Omitted keys keep their value.
  * `status: "completed"` completes the session (spec 6.6); `exerciseOrder`
- * reorders its exercises; `startedAt` / `endedAt` correct the times.
+ * reorders its exercises; `startedAt` / `endedAt` correct the times;
+ * `durationSeconds` is the entered duration (`null`: not entered, WK-6).
  */
 export const updateSessionSchema = z.strictObject({
   version: versionField,
   name: name.optional(),
   note: note.optional(),
+  durationSeconds: sessionDuration.optional(),
   status: z.literal("completed").optional(),
   startedAt: isoInstant.optional(),
   endedAt: isoInstant.optional(),
@@ -199,9 +213,15 @@ export type WorkoutSession = {
   note: string;
   status: "active" | "completed";
   startedAt: string;
+  /** The completion time; not a duration (WK-6: the start may be edited past it). */
   endedAt: string | null;
-  /** `endedAt - startedAt` in whole seconds; `null` while active (not stored: B-002). */
+  /**
+   * The effective duration in seconds (WK-6, `effectiveDuration`): the entered
+   * one, else a cardio-only session's cardio total, else `null`.
+   */
   durationSeconds: number | null;
+  /** Where `durationSeconds` comes from; `null` with it. */
+  durationSource: DurationSource | null;
   /** In display order. */
   exercises: SessionExercise[];
   version: number;

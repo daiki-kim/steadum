@@ -119,7 +119,7 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
   const latest = (await (await page.request.get(`/api/v1/workout-sessions/${previous.id}`)).json()) as Session;
   await send(page, "patch", `/api/v1/workout-sessions/${previous.id}`, { version: latest.version, status: "completed" });
   await db()`
-    UPDATE workout_sessions SET started_at = ${at(addDays(DAY, -3), "18:00")}, ended_at = ${at(addDays(DAY, -3), "19:05")}
+    UPDATE workout_sessions SET started_at = ${at(addDays(DAY, -3), "18:00")}, ended_at = ${at(addDays(DAY, -3), "19:05")}, duration_seconds = 3900
     WHERE id = ${previous.id}`;
 
   const current = await send<Session>(page, "post", "/api/v1/workout-sessions", { templateId: template.id });

@@ -3,22 +3,43 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 
 import { useMutationQueue } from "@/client/provider";
 import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
 import { clockText, useDurationText } from "@/features/workouts/history";
-import { formatDayWithWeekday, toLocalDate } from "@/shared/time";
-import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, ResourceView, TextField, useListPresence, useToast } from "@/ui";
+import { formatDayWithWeekday, localDateTimeToInstant, toLocalDate } from "@/shared/time";
+import { FUTURE_TIME_MESSAGE } from "@/shared/workouts";
+import { ActionBar, ActionBarState, BackLink, Button, Card, Dialog, EmptyState, FrameNotices, Notice, NumberField, ResourceView, TextField, useListPresence, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, PageError, SaveStatus } from "@/ui/save";
 
 import { ExerciseCard } from "./exercise-card";
 import { FieldStore, FieldStoreContext, useGateField } from "./gate";
 import { isUnsettled, sessionSlots, useJobs } from "./jobs";
 import { useCountRows } from "./counts";
-import { completionGate, isCardioOnly, moveId, recordedCounts, recordedWorkingSets, recordKind, SESSION_EXERCISES_MAX, SESSION_NAME_MAX, SESSION_NOTE_MAX, sessionStats, type SessionExercise, type WorkoutSession } from "./model";
+import {
+  completionGate,
+  enteredDuration,
+  isCardioOnly,
+  minutesText,
+  moveId,
+  parseDurationMinutes,
+  parseStart,
+  recordedCounts,
+  recordedWorkingSets,
+  recordKind,
+  SESSION_EXERCISES_MAX,
+  SESSION_NAME_MAX,
+  SESSION_NOTE_MAX,
+  sessionDuration,
+  sessionStats,
+  startDraftOf,
+  type SessionExercise,
+  type StartDraft,
+  type WorkoutSession,
+} from "./model";
 import { EXERCISES_INVALIDATES, SESSION_DELETE_INVALIDATES, SESSION_INVALIDATES, sessionKey, sessionPath, useSession, useTargets } from "./queries";
 import { WORKOUTS_HREF, workoutDayHref } from "./routes";
 import { useUserTimeZone } from "./time";
@@ -102,6 +123,8 @@ function SessionInfo({ session }: { session: WorkoutSession }) {
           <ConflictNotice label={t("info.name")} latest={name.conflict.latest || t("untitled")} mine={name.conflict.mine || t("untitled")} onUseLatest={name.conflict.useLatest} onKeepMine={name.conflict.keepMine} />
         ) : null}
       </div>
+      <StartField session={session} patch={patch} />
+      <DurationField session={session} patch={patch} />
       <div className="ui-field">
         <label className="ui-field__label" htmlFor={noteId}>
           {t("info.note")}
@@ -128,6 +151,169 @@ function SessionInfo({ session }: { session: WorkoutSession }) {
   );
 }
 
+type PatchOf = (values: Record<string, unknown>) => { method: "PATCH"; path: string; body: Record<string, unknown> };
+
+/** "! message": a field error with its mark (DESIGN-7: state never by color alone). */
+/**
+ * 開始 (WK-6, DESIGN-7 2.3): a date and a time input, one value in the user's
+ * time-zone setting (never the device's), saved when focus leaves the pair
+ * or after the rest the name and note use. Editing sets the seconds to 0.
+ */
+function StartField({ session, patch }: { session: WorkoutSession; patch: PatchOf }) {
+  const t = useTranslations("workouts.session");
+  const format = useFormatter();
+  const locale = useLocale();
+  const timeZone = useUserTimeZone();
+  const slots = sessionSlots(session.id);
+  const groupId = useId();
+  const errorId = `${groupId}-error`;
+  const start = useSaveField<StartDraft>({
+    slot: slots.startedAt,
+    label: t("info.started"),
+    value: startDraftOf(session.startedAt, timeZone),
+    autosaveMs: TEXT_AUTOSAVE_MS,
+    validate: (draft) => {
+      const parsed = parseStart(draft, timeZone);
+      return parsed.ok ? null : t(`errors.${parsed.problem}`);
+    },
+    toRequest: (draft) => {
+      const parsed = parseStart(draft, timeZone);
+      // `validate` ran first: only a valid start is sent.
+      return patch({ startedAt: parsed.ok ? parsed.value : session.startedAt });
+    },
+    fromCurrent: (current) => startDraftOf((current as WorkoutSession).startedAt, timeZone),
+    fieldError: (fields) => (fields.startedAt === FUTURE_TIME_MESSAGE ? t("errors.startFuture") : t("errors.server")),
+    invalidates: SESSION_INVALIDATES,
+  });
+  useGateField(slots.startedAt, start.state, start.submit);
+  const parsed = start.error ? parseStart(start.draft, timeZone) : null;
+  // The parts the error is about (an empty one), else both.
+  const invalid = new Set(parsed && !parsed.ok ? parsed.parts : start.error ? ["date", "time"] : []);
+  // As the summary's 開始 row: the day with its weekday, then the short time (the conflict notice's two values).
+  const startText = (draft: StartDraft) => {
+    try {
+      return `${formatDayWithWeekday(draft.date, locale)} ${format.dateTime(localDateTimeToInstant(draft.date, draft.time, timeZone), { timeStyle: "short" })}`;
+    } catch {
+      return `${draft.date} ${draft.time}`.trim() || "—";
+    }
+  };
+  const set = (part: keyof StartDraft) => (event: ChangeEvent<HTMLInputElement>) => start.setDraft({ ...start.draft, [part]: event.target.value });
+  return (
+    <div className="ui-field">
+      <span className="ui-field__label" id={`${groupId}-label`}>
+        {t("info.started")}
+      </span>
+      <div
+        className="wk-start-pair"
+        role="group"
+        aria-labelledby={`${groupId}-label`}
+        data-testid="session-start"
+        // One value: leaving one input for the other is not leaving the pair.
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) start.submit();
+        }}
+      >
+        <input
+          type="date"
+          className="ui-field__input wk-start-pair__date"
+          aria-label={t("info.startDate")}
+          value={start.draft.date}
+          aria-invalid={invalid.has("date") ? true : undefined}
+          aria-describedby={start.error ? errorId : undefined}
+          onChange={set("date")}
+        />
+        <input
+          type="time"
+          className="ui-field__input wk-start-pair__time"
+          aria-label={t("info.startTime")}
+          value={start.draft.time}
+          aria-invalid={invalid.has("time") ? true : undefined}
+          aria-describedby={start.error ? errorId : undefined}
+          onChange={set("time")}
+        />
+      </div>
+      {start.error ? (
+        <p className="ui-field__error" id={errorId}>
+          {start.error}
+        </p>
+      ) : null}
+      <SaveStatus state={start.state} label={t("info.started")} reason={start.reason} onRetry={start.retry} onDiscard={start.discard} />
+      {start.conflict ? (
+        <ConflictNotice
+          label={t("info.started")}
+          latest={start.conflict.latest ? startText(start.conflict.latest) : "—"}
+          mine={startText(start.conflict.mine)}
+          onUseLatest={start.conflict.useLatest}
+          onKeepMine={start.conflict.keepMine}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 所要時間(分) (WK-6, DESIGN-7 2.3): optional whole minutes 1–1440, autosaved
+ * like the name. With nothing entered, a cardio-only session shows its cardio
+ * total in the field with the muted 「有酸素の合計」, following the entries;
+ * clearing the field and saving goes back to it.
+ */
+function DurationField({ session, patch }: { session: WorkoutSession; patch: PatchOf }) {
+  const t = useTranslations("workouts.session");
+  const slots = sessionSlots(session.id);
+  const duration = useSaveField<string>({
+    slot: slots.duration,
+    label: t("info.duration"),
+    value: minutesText(enteredDuration(session)),
+    autosaveMs: TEXT_AUTOSAVE_MS,
+    validate: (draft) => (parseDurationMinutes(draft).ok ? null : t("errors.durationRange")),
+    toRequest: (draft) => {
+      const parsed = parseDurationMinutes(draft);
+      return patch({ durationSeconds: parsed.ok ? parsed.value : null });
+    },
+    fromCurrent: (current) => minutesText(enteredDuration(current as WorkoutSession)),
+    fieldError: () => t("errors.durationRange"),
+    invalidates: SESSION_INVALIDATES,
+    equals: (a, b) => a.trim() === b.trim(),
+  });
+  useGateField(slots.duration, duration.state, duration.submit);
+  // Typed into since it last showed the cardio total: an emptied field stays empty while it is being edited.
+  const [typing, setTyping] = useState(false);
+  const shown = sessionDuration(session);
+  const fromCardio = duration.draft.trim() === "" && !typing && shown?.source === "cardio";
+  return (
+    <div>
+      <NumberField
+        className="wk-duration-field"
+        label={t("info.duration")}
+        unit={t("info.minutes")}
+        inputMode="numeric"
+        hint={fromCardio ? t("info.durationFromCardio") : undefined}
+        value={fromCardio ? minutesText(shown.seconds) : duration.draft}
+        error={duration.error ?? undefined}
+        onChange={(event) => {
+          setTyping(true);
+          duration.setDraft(event.target.value);
+        }}
+        onBlur={() => {
+          duration.submit();
+          setTyping(false);
+        }}
+        data-testid="session-duration"
+      />
+      <SaveStatus state={duration.state} label={t("info.duration")} reason={duration.reason} onRetry={duration.retry} onDiscard={duration.discard} />
+      {duration.conflict ? (
+        <ConflictNotice
+          label={t("info.duration")}
+          latest={duration.conflict.latest || "—"}
+          mine={duration.conflict.mine || "—"}
+          onUseLatest={duration.conflict.useLatest}
+          onKeepMine={duration.conflict.keepMine}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function Summary({ session }: { session: WorkoutSession }) {
   const t = useTranslations("workouts.session");
   const format = useFormatter();
@@ -137,6 +323,7 @@ function Summary({ session }: { session: WorkoutSession }) {
   const countRows = useCountRows();
   const duration = useDurationText();
   const cardioOnly = isCardioOnly(session);
+  const shownDuration = sessionDuration(session);
   const started = new Date(session.startedAt);
   const items: Array<[string, ReactNode]> = [
     [
@@ -148,7 +335,8 @@ function Summary({ session }: { session: WorkoutSession }) {
         <span className="wk-summary__part">{format.dateTime(started, { timeStyle: "short" })}</span>
       </time>,
     ],
-    ...(session.durationSeconds !== null ? ([[t("summary.duration"), duration(session.durationSeconds)]] as Array<[string, ReactNode]>) : []),
+    // Entered, else a cardio-only session's cardio total; none otherwise (WK-6: never start to completion).
+    ...(shownDuration !== null ? ([[t("summary.duration"), duration(shownDuration.seconds)]] as Array<[string, ReactNode]>) : []),
     // Working sets and cardio entries apart: an entry is not a 本番セット in the copy (WK-5).
     ...countRows(session),
     // A session of cardio alone has no volume to show (not "0 kg").

@@ -247,12 +247,39 @@
 .wk-info {
   display: grid;
   gap: 16px;
+  /* Each field from its own top: 所要時間 beside the taller メモ keeps its label over its input (WK-6). */
+  align-items: start;
 }
 
 @media (min-width: 1024px) {
   .wk-info {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* 開始 (WK-6): the date and the time side by side, 1.25 : 1, each from the width its whole value
+   needs (the date with its calendar icon about 10.5rem, the time about 6.75rem); below that the
+   time wraps under the date, so the date is never cut ("2026/12/3" at 320px). */
+.wk-start-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wk-start-pair__date {
+  flex: 1.25 1 10.5rem;
+  min-width: 0;
+}
+
+.wk-start-pair__time {
+  flex: 1 1 6.75rem;
+  min-width: 0;
+}
+
+/* 所要時間(分): a short figure, not a full-width line (DESIGN-7: at most 12rem); only the input row
+   is capped, so its error keeps the card's width and its figures stay whole. */
+.wk-duration-field .ui-field__control {
+  max-width: 12rem;
 }
 
 .wk-note-field {

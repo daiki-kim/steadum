@@ -99,8 +99,10 @@ export const workoutTemplateExercises = pgTable(
 );
 
 /**
- * One training session (spec 6.4). Duration is `ended_at - started_at` and is
- * not stored.
+ * One training session (spec 6.4). `started_at` is editable (it may end up
+ * after `ended_at`, the completion time, which no figure reads); the
+ * duration is the user's entry in `duration_seconds` (NULL = not entered),
+ * never end − start (WK-6).
  */
 export const workoutSessions = pgTable(
   "workout_sessions",
@@ -113,6 +115,8 @@ export const workoutSessions = pgTable(
     status: text("status", { enum: WORKOUT_SESSION_STATUSES }).notNull(),
     startedAt: timestamptz("started_at").notNull(),
     endedAt: timestamptz("ended_at"),
+    /** Entered duration in seconds (whole minutes from the screen), 60–86,400; NULL = not entered (WK-6). */
+    durationSeconds: integer("duration_seconds"),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -120,7 +124,7 @@ export const workoutSessions = pgTable(
   (t) => [
     check("workout_session_status_valid", oneOf(t.status, WORKOUT_SESSION_STATUSES)),
     check("workout_session_ended_iff_completed", sql`(${t.status} = 'completed') = (${t.endedAt} IS NOT NULL)`),
-    check("workout_session_end_after_start", sql`${t.endedAt} IS NULL OR ${t.endedAt} >= ${t.startedAt}`),
+    check("workout_session_duration_range", sql`${t.durationSeconds} IS NULL OR ${t.durationSeconds} BETWEEN 60 AND 86400`),
     uniqueIndex("workout_one_active_per_owner").on(t.ownerId).where(sql`${t.status} = 'active'`),
     unique("workout_session_id_owner_unique").on(t.id, t.ownerId),
     index("workout_sessions_owner_started_idx").on(t.ownerId, t.startedAt),

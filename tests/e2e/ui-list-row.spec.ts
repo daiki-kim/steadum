@@ -43,7 +43,8 @@ async function seed(page: Page) {
   const session = await send<{ id: string; version: number }>(page, "post", "/api/v1/workout-sessions", { name: "胸トレ" });
   const entry = await send<{ id: string }>(page, "post", `/api/v1/workout-sessions/${session.id}/exercises`, { exerciseId: bench });
   await send(page, "post", `/api/v1/workout-sessions/${session.id}/exercises/${entry.id}/sets`, { weightKg: 60, reps: 8 });
-  await send(page, "patch", `/api/v1/workout-sessions/${session.id}`, { version: session.version, status: "completed" });
+  // An entered duration (WK-6) gives the history row its figure.
+  await send(page, "patch", `/api/v1/workout-sessions/${session.id}`, { version: session.version, status: "completed", durationSeconds: 45 * 60 });
   await send(page, "post", "/api/v1/food-entries", { foodId: food.id, localDate: today, meal: "breakfast", quantity: 50 });
   await send(page, "put", `/api/v1/body-records/${today}`, { weightKg: 70.5, bodyFatPercent: 18.2, version: null });
 }

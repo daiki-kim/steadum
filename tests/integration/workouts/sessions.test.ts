@@ -66,6 +66,7 @@ describe("POST /api/v1/workout-sessions (start)", () => {
       status: "active",
       endedAt: null,
       durationSeconds: null,
+      durationSource: null,
       exercises: [],
       version: 1,
     });
@@ -229,7 +230,8 @@ describe("GET /api/v1/workout-sessions?date= (owner's time zone)", () => {
     expect(response.status).toBe(200);
     const items = (response.json as unknown as { items: WorkoutSession[] }).items;
     expect(items.map((s) => s.id)).toEqual([early.id, late.id]);
-    expect(items[0]).toMatchObject({ status: "completed", durationSeconds: 3600 });
+    // No duration entered and no cardio: none, whatever end − start is (WK-6).
+    expect(items[0]).toMatchObject({ status: "completed", durationSeconds: null });
     expect(items[1]).toMatchObject({ status: "active", durationSeconds: null });
   });
 
@@ -684,7 +686,7 @@ describe("PATCH /api/v1/workout-sessions/[id]", () => {
   });
 
   describe("completion (spec 6.6)", () => {
-    it("completes with an end time; duration = end - start", async () => {
+    it("completes with an end time and sets no duration (WK-6: never end - start)", async () => {
       const owner = await createOwner();
       const { session } = await sessionWithSet(owner);
       await db
@@ -696,9 +698,8 @@ describe("PATCH /api/v1/workout-sessions/[id]", () => {
       const completed = asSession(response);
       expect(completed.status).toBe("completed");
       expect(completed.endedAt).not.toBeNull();
-      expect(completed.durationSeconds).toBe(Math.floor((Date.parse(completed.endedAt!) - Date.parse(completed.startedAt)) / 1000));
-      expect(completed.durationSeconds).toBeGreaterThanOrEqual(75 * 60);
-      expect(completed.durationSeconds).toBeLessThan(80 * 60);
+      expect(completed).toMatchObject({ durationSeconds: null, durationSource: null });
+      expect((await sessionRow(session.id))?.durationSeconds).toBeNull();
     });
 
     it("is 422 no_recorded_sets with no working set that has a result, and keeps the session active", async () => {
@@ -772,12 +773,12 @@ describe("PATCH /api/v1/workout-sessions/[id]", () => {
         name: "訂正",
         startedAt: "2026-03-10T00:00:00.000Z",
         endedAt: "2026-03-10T01:30:00.000Z",
-        durationSeconds: 5400,
+        durationSeconds: null,
       });
       expect(asSession(times).exercises.map((e) => e.id)).toEqual([entry.id, added.id]);
     });
 
-    it("refuses an end before the start, and an end on a session in progress (422 on endedAt)", async () => {
+    it("refuses an end on a session in progress (422 on endedAt); a start after the end is allowed (WK-6)", async () => {
       const owner = await createOwner();
       const { session } = await sessionWithSet(owner);
       const active = await api.patch(owner, session.id, { version: 1, endedAt: "2026-03-10T10:00:00Z" });
@@ -790,10 +791,9 @@ describe("PATCH /api/v1/workout-sessions/[id]", () => {
         startedAt: "2026-03-10T10:00:00Z",
         endedAt: "2026-03-10T09:59:59Z",
       });
-      expect(backwards.status).toBe(422);
-      expect(Object.keys(backwards.json?.error.fields ?? {})).toEqual(["endedAt"]);
+      expect(backwards.status, backwards.text).toBe(200);
       for (const startedAt of ["2026-03-10", "2026-03-10T10:00:00", "yesterday"]) {
-        expect((await api.patch(owner, session.id, { version: completed.version, startedAt })).status).toBe(422);
+        expect((await api.patch(owner, session.id, { version: asSession(backwards).version, startedAt })).status).toBe(422);
       }
     });
 
@@ -802,7 +802,7 @@ describe("PATCH /api/v1/workout-sessions/[id]", () => {
       const { session } = await sessionWithSet(owner);
       await api.patch(owner, session.id, { version: 1, startedAt: "2026-03-10T09:00:00Z" });
       const response = await api.patch(owner, session.id, { version: 2, status: "completed", endedAt: "2026-03-10T09:45:00Z" });
-      expect(asSession(response)).toMatchObject({ endedAt: "2026-03-10T09:45:00.000Z", durationSeconds: 2700 });
+      expect(asSession(response)).toMatchObject({ endedAt: "2026-03-10T09:45:00.000Z", durationSeconds: null });
     });
   });
 });
@@ -944,7 +944,7 @@ describe("corrected times are never in the future", () => {
       endedAt: "2030-01-01T09:01:00+09:00",
     });
     expect(edge.status).toBe(200);
-    expect(asSession(edge)).toMatchObject({ endedAt: "2030-01-01T00:01:00.000Z", durationSeconds: 60 });
+    expect(asSession(edge)).toMatchObject({ startedAt: "2030-01-01T00:00:00.000Z", endedAt: "2030-01-01T00:01:00.000Z" });
   });
 });
 

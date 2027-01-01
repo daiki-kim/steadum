@@ -40,8 +40,12 @@ import { normalizeTimeZone, todayIn } from "@/shared/time";
  * misread a cardio entry as an empty strength set.
  * 5 (ONB-3): the onboarding row gained `focus` ("workouts" | "meals" |
  * "both" | null), the intro's answer to what the user logs most.
+ * 6 (WK-6): sessions gained `durationSeconds`, the duration the user entered
+ * (null = not entered; a cardio-only session then counts its cardio time),
+ * and `endedAt - startedAt` no longer means the duration: the start is
+ * editable and may even be after `endedAt` (the completion time).
  */
-export const EXPORT_SCHEMA_VERSION = 5;
+export const EXPORT_SCHEMA_VERSION = 6;
 
 /**
  * The owned tables the export reads. Together with `exportExcludedTables`

@@ -98,7 +98,8 @@ export type HistorySession = {
   date: string;
   startedAt: string;
   endedAt: string;
-  durationSeconds: number;
+  /** The effective duration (WK-6, `effectiveDuration`): entered, else a cardio-only session's total, else `null`. */
+  durationSeconds: number | null;
   exercises: HistoryExercise[];
 };
 

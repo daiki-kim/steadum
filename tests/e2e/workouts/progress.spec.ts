@@ -49,6 +49,8 @@ async function recordSession(page: Page, date: string, exercise: string, sets: S
     status: "completed",
     startedAt: start.toISOString(),
     endedAt: new Date(start.getTime() + 75 * 60_000).toISOString(),
+    // WK-6: the duration is entered, never end - start.
+    durationSeconds: 75 * 60,
   });
   return { id: done.id as string, version: done.version as number };
 }

@@ -48,7 +48,8 @@ test.describe("workout session API (production build, real session)", () => {
     expect(completed.status()).toBe(200);
     const done = (await completed.json()) as Session;
     expect(done.status).toBe("completed");
-    expect(done.durationSeconds).not.toBeNull();
+    // WK-6: completing never computes a duration from the start and the end.
+    expect(done).toMatchObject({ durationSeconds: null, durationSource: null });
 
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(done.startedAt));
     const listed = (await (await api.get(`${baseURL}${PATH}?date=${date}`)).json()) as { items: Session[] };
