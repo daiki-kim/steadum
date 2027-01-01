@@ -4,13 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { apiFetch } from "@/client/api";
 import { PolicyLinks } from "@/features/legal";
 import { Card, List, ListRow, Page } from "@/ui";
 
-import { SESSION_QUERY } from "./account-section";
 import { fetchLatestBody, latestBodyKey, metabolismOf } from "./metabolism-section";
 import { useProfileQuery } from "./profile-query";
+import { useSessionQuery } from "./session-query";
 
 import "./settings.css";
 
@@ -34,10 +33,7 @@ export function SettingsIndex({ adminRow = null }: SettingsIndexProps) {
   const format = useFormatter();
   const profile = useProfileQuery();
   const latest = useQuery({ queryKey: latestBodyKey, queryFn: fetchLatestBody });
-  const session = useQuery({
-    queryKey: SESSION_QUERY,
-    queryFn: async () => (await apiFetch<{ user: { id: string; email: string } }>({ method: "GET", path: "/api/v1/auth/session" })).data.user,
-  });
+  const session = useSessionQuery();
 
   const locale = profile.data ? t("settings.categories.localeValue", { language: t(`languages.${profile.data.locale}`), zone: profile.data.timezone }) : null;
   let metabolism: string | null = null;

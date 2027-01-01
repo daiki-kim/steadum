@@ -115,7 +115,10 @@ describe("MetabolismSection (spec 10, 15, DESIGN-6)", () => {
     fetchMock.mockImplementation(async () => json(list(70)));
     renderSection({ ...PROFILE, heightCm: null, birthDate: null, bmrSex: null, activityFactor: null });
     const missing = await screen.findByTestId("metabolism-missing");
-    expect(within(missing).getByRole("heading")).toHaveTextContent(/^あと 身長・生年月日・BMR 計算用の性別・活動係数 で計算できます$/);
+    const heading = within(missing).getByRole("heading");
+    expect(heading).toHaveTextContent(/^あと 身長・生年月日・BMR 計算用の性別・活動係数 で計算できます$/);
+    // Each item is its own unbreakable piece; the separators and the words around them are not.
+    expect([...heading.querySelectorAll(".settings-metabolism__item")].map((item) => item.textContent)).toEqual(["身長", "生年月日", "BMR 計算用の性別", "活動係数"]);
     expect(within(section()).queryAllByRole("link")).toEqual([]);
   });
 

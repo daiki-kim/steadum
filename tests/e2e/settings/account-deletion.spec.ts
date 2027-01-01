@@ -221,26 +221,42 @@ test.describe("account deletion", () => {
     expect((await counts(me.userId)).users).toBe(1);
   });
 
-  test("fits a 390px screen with 44px tap targets, in English too", async ({ page, context }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await fakeGoogle(page);
-    const me = await signIn(context);
-    await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
-    await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
-    await acceptReauth(page, me.userId, me.token);
-    await page.goto("/settings/delete-account");
-    const card = page.getByTestId("account-deletion");
-    await card.getByRole("button", { name: "Start account deletion" }).click();
-    await card.getByRole("button", { name: "Fake Google" }).click();
-    await expect(card.getByRole("heading", { name: "What will be deleted" })).toBeVisible();
-    await card.getByLabel('Type "DELETE" to confirm').fill("DELETE");
-    for (const name of ["Delete account", "Cancel"]) {
-      const box = await card.getByRole("button", { name, exact: true }).boundingBox();
-      expect(box?.height, name).toBeGreaterThanOrEqual(44);
+  for (const width of [320, 390]) {
+    test(`fits a ${width}px screen with 44px tap targets, in English too`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await fakeGoogle(page);
+      const me = await signIn(context);
+      await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
+      await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
+      await acceptReauth(page, me.userId, me.token);
+      await page.goto("/settings/delete-account");
+      const card = page.getByTestId("account-deletion");
+      await card.getByRole("button", { name: "Start account deletion" }).click();
+      await card.getByRole("button", { name: "Fake Google" }).click();
+      await expect(card.getByRole("heading", { name: "What will be deleted" })).toBeVisible();
+      await card.getByLabel('Type "DELETE" to confirm').fill("DELETE");
+      for (const name of ["Delete account", "Cancel"]) {
+        const box = await card.getByRole("button", { name, exact: true }).boundingBox();
+        expect(box?.height, name).toBeGreaterThanOrEqual(44);
+      }
+      await expect(card.getByRole("button", { name: "Delete account", exact: true })).toBeEnabled();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(overflow).toBe(false);
+    });
+  }
+
+  test("the first step keeps the description and both buttons 8px apart, 44px tall, with no sideways scroll at 320px and 390px", async ({ page, context }) => {
+    await signIn(context);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/settings/delete-account");
+      const card = page.getByTestId("account-deletion");
+      const parts = [card.locator(".ui-field__hint").first(), card.getByRole("link", { name: "先にデータをエクスポート" }), card.getByRole("button", { name: "退会の手続きを始める" })];
+      const boxes = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+      expect([Math.round(boxes[1]!.y - (boxes[0]!.y + boxes[0]!.height)), Math.round(boxes[2]!.y - (boxes[1]!.y + boxes[1]!.height))], `${width}px`).toEqual([8, 8]);
+      for (const box of boxes.slice(1)) expect(box.height, `${width}px`).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${width}px`).toBe(false);
     }
-    await expect(card.getByRole("button", { name: "Delete account", exact: true })).toBeEnabled();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    expect(overflow).toBe(false);
   });
   test("a resend after the 5-minute validity, of a deletion whose reply was lost, is still answered as deleted", async ({ page, context }) => {
     await fakeGoogle(page);

@@ -253,6 +253,7 @@ test("the sex hint is the group's description, read but not drawn", async ({ pag
 test("the BMR・TDEE controls are 44px tap targets with a visible focus outline", async ({ page, context }) => {
   await signIn(context);
   for (const viewport of [
+    { width: 320, height: 700 },
     { width: 390, height: 844 },
     { width: 1280, height: 900 },
   ]) {
@@ -316,4 +317,43 @@ test("correcting the latest 体組成 record changes BMR and TDEE (client naviga
   await expect(section(page).getByTestId("metabolism-bmr")).toHaveText("1,363 kcal/日");
   await expect(section(page).getByTestId("metabolism-tdee")).toHaveText("1,635 kcal/日");
   await expect(section(page).getByTestId("metabolism-basis")).toContainText("体重 58 kg");
+});
+
+test.describe("spacing (DESIGN-6)", () => {
+  /** The vertical distance from the bottom of `upper` to the top of `lower`. */
+  async function gap(upper: Locator, lower: Locator): Promise<number> {
+    const [a, b] = [(await upper.boundingBox())!, (await lower.boundingBox())!];
+    return Math.round(b.y - (a.y + a.height));
+  }
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`at 320px (${locale}) every missing input is named on one line`, async ({ page, context }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await signIn(context);
+      if (locale === "en") await patchProfile(page, { locale: "en" });
+      await page.goto("/settings/metabolism");
+      const items = page.getByTestId("metabolism-missing").locator(".settings-metabolism__item");
+      await expect(items).toHaveCount(5);
+      const lines = await items.evaluateAll((list) => list.map((item) => [item.textContent, item.getClientRects().length]));
+      expect(lines.filter(([, rects]) => rects !== 1)).toEqual([]);
+    });
+  }
+
+  test("the basis line sits 12px under the tiles, and the first input 16px under the 身体情報 title", async ({ page, context }) => {
+    await signIn(context);
+    await patchProfile(page, { heightCm: 172, birthDate: "1992-04-01", bmrSex: "male", activityFactor: 1.55 });
+    expect((await putBodyRecord(page, await ownerToday(page), { weightKg: 70, bodyFatPercent: null, version: null })).status()).toBe(201);
+    for (const viewport of [
+      { width: 320, height: 700 },
+      { width: 1280, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/settings/metabolism");
+      const figures = section(page).locator(".settings-metabolism__figures");
+      await expect(page.getByTestId("metabolism-tdee")).toBeVisible();
+      expect(await gap(figures, page.getByTestId("metabolism-basis")), `${viewport.width}px`).toBe(12);
+      const body = page.getByRole("region", { name: "身体情報" });
+      expect(await gap(body.getByRole("heading", { name: "身体情報" }), body.locator(".settings-field").first()), `${viewport.width}px`).toBe(16);
+    }
+  });
 });

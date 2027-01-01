@@ -42,6 +42,16 @@
   font-size: 0.875rem;
 }
 
+/* The basis line is apart from the tiles it explains. */
+.settings-metabolism__figures + .settings-metabolism__basis {
+  margin-top: 12px;
+}
+
+/* A missing input is named on one line: 「BMR 計算用の性別」 never breaks inside. */
+.settings-metabolism__item {
+  white-space: nowrap;
+}
+
 /* With BMR only, the empty heading for TDEE is apart from the formula line it follows. */
 .settings-metabolism__formula + .ui-empty {
   margin-top: 8px;

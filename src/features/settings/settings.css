@@ -4,6 +4,11 @@
   gap: 20px;
 }
 
+/* A titled card's first field is 16px under the title, as the card title's own margin (the grid's gap adds none). */
+.settings-card > .ui-card__title {
+  margin-bottom: -4px;
+}
+
 /*
  * The parts of a field are 8px apart as margins, so a part with nothing to say (an idle save state, an
  * empty live region) takes no room and no gap: every field ends at its last visible part and the fields

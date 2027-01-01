@@ -157,6 +157,7 @@ test("the time zone is chosen from a searchable list and re-evaluates today's da
 test("the locale controls are 44px tap targets with a visible focus outline", async ({ page, context }) => {
   await signIn(context);
   for (const viewport of [
+    { width: 320, height: 700 },
     { width: 390, height: 844 },
     { width: 1280, height: 900 },
   ]) {

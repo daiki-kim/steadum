@@ -82,6 +82,7 @@ test("the account page shows this session's Google account", async ({ page, cont
 test("the account controls are 44px tap targets with a visible focus outline", async ({ page, context }) => {
   await signIn(context);
   for (const viewport of [
+    { width: 320, height: 700 },
     { width: 390, height: 844 },
     { width: 1280, height: 900 },
   ]) {

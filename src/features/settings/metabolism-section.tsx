@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { apiFetch } from "@/client/api";
 import { BODY_QUERY_KEY } from "@/features/body";
@@ -38,14 +38,35 @@ export function metabolismOf(profile: Profile, latest: BodyRecordList): Metaboli
   });
 }
 
-/** The missing inputs in field order, one phrase: ja 「身長・体重」, en "height and weight". */
+/**
+ * The missing inputs in field order, one phrase: ja 「身長・体重」, en "height and weight". Each item is kept on
+ * one line (「BMR 計算用の性別」 never breaks inside); the text read is the plain phrase.
+ */
 function useItemList() {
   const t = useTranslations("metabolism");
-  return (items: readonly MetabolismInputKey[]) => {
-    const names = items.map((item) => t(`item_${item}`));
-    if (names.length < 2) return names.join("");
-    return `${names.slice(0, -1).join(t("itemSeparator"))}${t("itemLastSeparator")}${names.at(-1)}`;
-  };
+  return (items: readonly MetabolismInputKey[]): ReactNode[] =>
+    items.flatMap((item, index) => {
+      const name = (
+        <span key={item} className="settings-metabolism__item">
+          {t(`item_${item}`)}
+        </span>
+      );
+      if (index === 0) return [name];
+      return [index === items.length - 1 ? t("itemLastSeparator") : t("itemSeparator"), name];
+    });
+}
+
+/** A message around one placeholder filled with nodes: the text before and after it, with the nodes between. */
+function around(message: (values: { items: string }) => string, nodes: ReactNode[]): ReactNode {
+  const mark = "\u{e000}";
+  const [before = "", after = ""] = message({ items: mark }).split(mark);
+  return (
+    <>
+      {before}
+      {nodes}
+      {after}
+    </>
+  );
 }
 
 /**
@@ -130,7 +151,7 @@ export function MetabolismSection({ profile }: { profile: Profile }) {
           </p>
         ) : result.missing.length > 0 ? (
           <div className="ui-empty" data-testid="metabolism-missing">
-            <h2 className="ui-empty__title">{t(result.bmr === null ? "missing" : "missingTdee", { items: itemList(result.missing) })}</h2>
+            <h2 className="ui-empty__title">{around((values) => t(result.bmr === null ? "missing" : "missingTdee", values), itemList(result.missing))}</h2>
             {result.bmr === null && result.missing.includes("weightKg") ? (
               <div className="ui-empty__action">
                 {/* Another screen (Body): a move, so a button-shaped link (copy guidelines 4). */}
