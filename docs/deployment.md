@@ -234,7 +234,7 @@ host$ bash /opt/steadum/releases/rollback-production.sh
 
 A rollback stops all services and recreates the networks (volumes are kept), so the site is down for a few minutes.
 
-A rollback does **not** revert the database or its migrations. A release whose migrations drop or rename columns cannot be rolled back to an image older than those migrations; check `db/migrations` before rolling back. To go further back, or when the older code cannot run on the newer schema, release a fixed commit instead (`git switch --detach <sha>`, then `make release`). To bring back data, restore a backup.
+A rollback does **not** revert the database or its migrations. A release whose migrations drop or rename columns cannot be rolled back to an image older than those migrations; check `db/migrations` before rolling back. The same holds for a migration that adds a NOT NULL column without a default (for example `foods.origin` in 0007 and `foods.search_key` in 0008): the older image does not write that column, so after the rollback creating an own food fails. To go further back, or when the older code cannot run on the newer schema, release a fixed commit instead (`git switch --detach <sha>`, then `make release`). To bring back data, restore a backup.
 
 If a rollback fails, inspect `docker compose ps -a` and `docker compose logs --tail 100 caddy app db` in `/opt/steadum`. Never use `docker compose down -v`: it deletes the database volume.
 

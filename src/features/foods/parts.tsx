@@ -60,17 +60,36 @@ export function usePer100() {
 }
 
 /**
- * Badges in words, so kind and state never rest on color (spec 14). Only what sets a food apart is marked: an
- * own food, not the common catalog's, which is the default (audit C, FIX-32).
+ * Badges in words, so origin and state never rest on color (spec 14). The origin is named (DESIGN-8 4): 成分表
+ * (a table food), 料理 with 目安 in the outline tone (a dish computed from a recipe), 自作 (own); the typical
+ * seed values carry none. No badge takes an accent.
  */
-export function FoodBadges({ food }: { food: Food }) {
+export function FoodBadges({ food }: { food: Pick<Food, "origin" | "archived"> }) {
   const t = useTranslations("foods");
-  if (food.common && !food.kind && !food.archived) return null;
+  const origin = useTranslations("foodOrigin");
+  if (food.origin === "typical" && !food.archived) return null;
   return (
     <span className="ui-badges">
-      {food.common ? null : <Badge tone="own">{t("badge.own")}</Badge>}
-      {food.kind ? <Badge>{t(`badge.${food.kind}`)}</Badge> : null}
+      {food.origin === "user" ? <Badge tone="own">{t("badge.own")}</Badge> : null}
+      {food.origin === "table" ? <Badge>{origin("badge.table")}</Badge> : null}
+      {food.origin === "recipe" ? (
+        <>
+          <Badge>{origin("badge.dish")}</Badge>
+          <Badge tone="outline">{origin("badge.estimate")}</Badge>
+        </>
+      ) : null}
       {food.archived ? <Badge tone="archived">{t("badge.archived")}</Badge> : null}
     </span>
   );
+}
+
+/** Whether `food`'s values come from the MEXT tables (directly, or through a recipe's components). */
+export function usesTableValues(food: Pick<Food, "origin">): boolean {
+  return food.origin === "table" || food.origin === "recipe";
+}
+
+/** The citation line the tables require wherever their values are shown (DESIGN-8 3.7): muted, never a link. */
+export function TableSource() {
+  const t = useTranslations("foodOrigin");
+  return <p className="fd-source">{t("source.mext")}</p>;
 }

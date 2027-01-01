@@ -141,6 +141,15 @@ The daily target is set as kcal and a P/F/C split in whole percents that totals 
 - One muted source line follows: the 目標量 of the Dietary Reference Intakes for Japanese (2025) for the user's age band (49 歳以下 without a date of birth). It cites; it never marks a value as inside or outside a range.
 - A new set starts at P 20 / F 25 / C 55; a set saved in grams only starts from the energy shares of its grams. Everywhere a target is shown, kcal and grams are shown as stored; a set saved with percentages adds a muted 「P 20 %・F 25 %・C 55 %」 line in the history and the current-target line only.
 
+## Food catalog
+
+The common catalog holds the MEXT Standard Tables (8th rev., 2023 supplement), common dishes computed from them, and the user's own foods; every value says where it came from (DESIGN-8, PO 2027-01-01).
+
+- A result row (FoodBrowser) is the name; a muted line with the food's first portion and its kcal (「茶碗1杯 150 g 234 kcal」), only when the food has a portion; the muted line 「100g あたり n kcal」 (the existing per-100 string, spacing as elsewhere in the app until a later copy pass); then the badges. With no search text the list starts with own foods, then recent ones, then the everyday (typical) foods, then the table's, each by name.
+- Badges name the origin in words: 「成分表」 (a table food), 「料理」 with 「目安」 in the outline tone (a dish computed from a recipe), 「自作」 (own). Nothing else is badged; no badge takes an accent.
+- One muted source line (0.75rem) follows the list whenever a shown row, or the chosen food, uses table values: 「出典: 日本食品標準成分表(八訂)増補2023年」. Never a link, never a box.
+- Search ignores width, case, katakana/hiragana, long-vowel marks, brackets and punctuation, and always searches both languages' names (「rice」 finds ごはん in the Japanese UI). Own foods come first, then exact, prefix and substring matches, then the foods the user logged in the last 90 days, then shorter names; 50 rows a page.
+
 ## States
 
 Every data-changing surface implements idle, editing, saving, saved, validation error, network error with retained input, retrying, conflict, and destructive confirmation. Every read surface implements loading, populated, empty with next action, partial/unknown nutrition data, and unavailable.

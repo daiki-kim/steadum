@@ -6,6 +6,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   smallint,
   text,
   unique,
@@ -19,6 +20,7 @@ import {
   BASE_UNITS,
   FOOD_KINDS,
   FOOD_ORIGINS,
+  FOOD_SEARCH_TERM_KINDS,
   FOOD_SOURCE_KINDS,
   MEALS,
   NUTRIENT_SOURCES,
@@ -167,6 +169,11 @@ export const foods = pgTable(
     sourceRef: text("source_ref"),
     /** A table food's name as printed in the table; searchable, not shown as the name. */
     officialName: text("official_name"),
+    /**
+     * `normalizeSearch(name)` (src/shared/search.ts): what an own food is searched by. Written with the
+     * name by the API and on common rows by the seed, which also rewrites any stale key (FOOD-12).
+     */
+    searchKey: text("search_key").notNull(),
     /** Where each nutrient value comes from; NULL exactly when the value is missing. */
     ...nutrientSourceColumns(),
     archivedAt: timestamptz("archived_at"),
@@ -197,6 +204,29 @@ export const foods = pgTable(
     uniqueIndex("food_catalog_slug_unique").on(t.catalogSlug).where(sql`${t.ownerId} IS NULL`),
     unique("food_id_owner_unique").on(t.id, t.ownerId),
     index("foods_owner_idx").on(t.ownerId),
+  ],
+);
+
+/**
+ * What a common food is found by (DESIGN-8 3.5, FOOD-12): its names, the
+ * table's name and 別名, each stored as typed (`term`) and normalized
+ * (`normalizeSearch`). Written by the seed only; own foods are searched by
+ * `foods.search_key` instead.
+ */
+export const foodSearchTerms = pgTable(
+  "food_search_terms",
+  {
+    foodId: uuid("food_id")
+      .notNull()
+      .references(() => foods.id, { onDelete: "cascade" }),
+    term: text("term").notNull(),
+    normalized: text("normalized").notNull(),
+    kind: text("kind", { enum: FOOD_SEARCH_TERM_KINDS }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "food_search_term_pk", columns: [t.foodId, t.normalized] }),
+    check("food_search_term_kind_valid", oneOf(t.kind, FOOD_SEARCH_TERM_KINDS)),
+    check("food_search_term_normalized_not_blank", sql`length(${t.normalized}) > 0`),
   ],
 );
 

@@ -165,21 +165,22 @@ describe("GET /api/v1/foods", () => {
     ]);
   });
 
-  it("treats % and _ in the search text literally", async () => {
+  it("ignores symbols in the search text and never reads them as wildcards (FOOD-12)", async () => {
     const owner = await createOwner();
-    const token = crypto.randomUUID().slice(0, 8);
-    const percent = await createFood(owner, { name: `${token} 100%ジュース` });
-    await createFood(owner, { name: `${token} 1000ジュース` });
+    const token = `t${crypto.randomUUID().slice(0, 8)}`;
     const underscore = await createFood(owner, { name: `${token} a_b` });
+    const plain = await createFood(owner, { name: `${token} ab` });
     await createFood(owner, { name: `${token} axb` });
-    const backslash = await createFood(owner, { name: `${token} c\\d` });
-    await createFood(owner, { name: `${token} cd` });
+    const percent = await createFood(owner, { name: `${token} 100%ジュース` });
+    await createFood(owner, { name: `${token} 10xジュース` });
 
     const search = async (q: string) => (await list(owner, `?q=${encodeURIComponent(q)}`)).items.map((f) => f.id);
+    // "_" is dropped like every symbol: a_b and ab are the same text, and axb is not matched by a wildcard.
+    expect(new Set(await search(`${token} a_b`))).toEqual(new Set([underscore.id, plain.id]));
     expect(await search(`${token} 100%`)).toEqual([percent.id]);
-    expect(await search(`${token} a_b`)).toEqual([underscore.id]);
-    expect(await search(`${token} c\\d`)).toEqual([backslash.id]);
-    expect(await search("%ジュース")).toEqual([percent.id]);
+    expect(await search(`${token}%`)).toHaveLength(5);
+    // A % between letters is no wildcard either: axb stays out.
+    expect(new Set(await search(`${token} a%b`))).toEqual(new Set([underscore.id, plain.id]));
   });
 
   it("leaves archived own foods out unless includeArchived=true", async () => {

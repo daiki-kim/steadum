@@ -102,8 +102,8 @@ export function perHundred(value: number, quantity: number, places: number): num
 
 /** Longest search text (`GET /api/v1/foods?q=`). */
 export const FOOD_SEARCH_MAX = 100;
-/** Most foods one list response holds (`?limit=`, default this). */
-export const FOOD_LIST_LIMIT_MAX = 200;
+/** Most foods one list response holds (`?limit=`, default this; DESIGN-8 3.5). */
+export const FOOD_LIST_LIMIT_MAX = 50;
 
 /**
  * A non-negative decimal typed by the user, or `null`. Full-width digits and
@@ -141,6 +141,8 @@ export type Food = Nutrients & {
   nameEn: string | null;
   /** Common foods only; `null` on the user's own. */
   kind: FoodKind | null;
+  /** Where the food comes from (DESIGN-8 3.4): the badges and the source line follow it. */
+  origin: FoodOrigin;
   baseUnit: FoodBaseUnit;
   /** In display order. */
   servings: FoodServing[];

@@ -197,6 +197,8 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
       const byName = (text: string) => rows.find((row) => row.textContent!.includes(text))!;
       const short = byName("プロテインバー");
       const long = byName("ゆず胡椒");
+      // A common row of its own height: the lowest one after the two own foods (the list shows 50, FOOD-12).
+      const natural = rows.slice(2).reduce((low, row) => (row.getBoundingClientRect().height < low.getBoundingClientRect().height ? row : low));
       return {
         columns: getComputedStyle(element).gridTemplateColumns.split(" ").length,
         sameRow: Math.round(short.getBoundingClientRect().top) === Math.round(long.getBoundingClientRect().top),
@@ -204,7 +206,7 @@ test.describe("lists in a sheet and list columns (FIX-26)", () => {
         badge: short.querySelector(".ui-badge")!.getBoundingClientRect().height,
         badgeBeside: long.querySelector(".ui-badge")!.getBoundingClientRect().height,
         // How far the meta line sits below the title, in the stretched row and in a row of its own height.
-        titleToMeta: [short, byName("うどん(ゆで)")].map((row) => row.querySelector(".ui-list-row__meta")!.getBoundingClientRect().top - row.querySelector(".ui-list-row__title")!.getBoundingClientRect().bottom),
+        titleToMeta: [short, natural].map((row) => row.querySelector(".ui-list-row__meta")!.getBoundingClientRect().top - row.querySelector(".ui-list-row__title")!.getBoundingClientRect().bottom),
       };
     });
     expect(layout.columns).toBe(2);

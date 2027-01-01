@@ -1,10 +1,13 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import type { Database } from "@/server/db/client";
-import { foods, foodServings } from "@/server/db/schema";
+import { foodEntries, foodSearchTerms, foods, foodServings } from "@/server/db/schema";
 import { nutrientSources } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
+import { ownerToday } from "@/server/targets";
 import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
+import { normalizeSearch } from "@/shared/search";
+import { addDays } from "@/shared/time";
 
 import { gramLimitErrors, type CreateFood, type ListFoodsQuery, type ServingInput, type UpdateFood } from "./schema";
 
@@ -41,6 +44,7 @@ function present(row: FoodRow, servings: ServingRow[]): Food {
     name: row.name,
     nameEn: row.nameEn,
     kind: row.kind,
+    origin: row.origin,
     baseUnit: row.baseUnit,
     calories: row.calories,
     proteinG: row.proteinG,
@@ -77,43 +81,84 @@ async function withServings(db: Executor, rows: FoodRow[]): Promise<Food[]> {
   return rows.map((row) => present(row, byFood.get(row.id) ?? []));
 }
 
-/** `%`, `_` and the escape character itself match literally (spec 7.1 search is plain substring). */
-function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** Days of the owner's own use that lift a food in the list, today included (DESIGN-8 3.5). */
+export const RECENT_USE_DAYS = 90;
+
+/** 1 when `column` is the query, 2 when it starts with it, 3 when it only contains it (the caller filters on that). */
+function matchRank(column: SQL | typeof foods.searchKey, q: string): SQL<number> {
+  return sql<number>`CASE WHEN ${column} = ${q} THEN 1 WHEN starts_with(${column}, ${q}) THEN 2 ELSE 3 END`;
 }
 
 /**
- * The catalog as `ownerId` sees it, optionally narrowed by `q`: a
- * case-insensitive substring of the Japanese or English name. The owner's own
- * foods come first, then names starting with `q`, then by name. Archived
- * foods are left out unless `includeArchived` (they stay readable by id).
+ * The catalog as `ownerId` sees it, optionally narrowed by `q` (DESIGN-8 3.5, FOOD-12).
+ *
+ * `q` is normalized (`normalizeSearch`) and matched against the common
+ * foods' terms (names in both languages, the table's name and 別名) and own
+ * foods' `search_key`, so the UI language never limits what is found. A
+ * text that normalizes to nothing (only marks) matches nothing.
+ *
+ * Order: own foods first; then the best match of any term (exact, then
+ * prefix, then substring); then the owner's entries of the food in the last
+ * `RECENT_USE_DAYS` days of their calendar, most first; then the shorter
+ * name; then name and id. With no `q`: own foods, recent use, the typical
+ * (everyday) foods, then the rest, each by name. Archived foods are left out unless
+ * `includeArchived` (they stay readable by id).
  */
 export async function listFoods(
   db: Executor,
   ownerId: string,
   query: ListFoodsQuery = {},
+  now: Date = new Date(),
 ): Promise<{ items: Food[]; hasMore: boolean }> {
   const limit = query.limit ?? FOOD_LIST_LIMIT_MAX;
   const conditions: SQL[] = [visibleTo(ownerId)];
   if (query.includeArchived !== "true") conditions.push(isNull(foods.archivedAt));
-  const q = query.q?.trim() ?? "";
-  const order: SQL[] = [sql`${isNotNull(foods.ownerId)} DESC`];
-  if (q) {
-    const pattern = likePattern(q);
-    conditions.push(
-      or(sql`${foods.name} ILIKE ${pattern} ESCAPE '\\'`, sql`${foods.nameEn} ILIKE ${pattern} ESCAPE '\\'`)!,
-    );
-    const prefix = likePattern(q).slice(1);
-    order.push(
-      sql`(${foods.name} ILIKE ${prefix} ESCAPE '\\' OR coalesce(${foods.nameEn}, '') ILIKE ${prefix} ESCAPE '\\') DESC`,
-    );
+  const text = query.q?.trim() ?? "";
+  const q = normalizeSearch(text);
+  if (text !== "" && q === "") return { items: [], hasMore: false };
+
+  const since = addDays(await ownerToday(db, ownerId, now), 1 - RECENT_USE_DAYS);
+  const uses = db
+    .select({ foodId: foodEntries.foodId, count: sql<number>`count(*)`.as("use_count") })
+    .from(foodEntries)
+    .where(and(eq(foodEntries.ownerId, ownerId), gte(foodEntries.localDate, since), isNotNull(foodEntries.foodId)))
+    .groupBy(foodEntries.foodId)
+    .as("uses");
+  const order: SQL[] = [desc(isNotNull(foods.ownerId))];
+
+  let rows: FoodRow[];
+  if (q === "") {
+    rows = (
+      await db
+        .select({ food: foods })
+        .from(foods)
+        .leftJoin(uses, eq(uses.foodId, foods.id))
+        .where(and(...conditions))
+        // The everyday (typical) foods before the table's thousands, so the first page is not あおさ, あかがい, …
+        .orderBy(...order, sql`coalesce(${uses.count}, 0) DESC`, sql`(${foods.origin} = 'typical') DESC`, asc(foods.name), asc(foods.id))
+        .limit(limit + 1)
+    ).map((row) => row.food);
+  } else {
+    // Common foods match through their terms (written by the seed), own foods through their key.
+    const terms = db
+      .select({ foodId: foodSearchTerms.foodId, rank: sql<number>`min(${matchRank(sql`${foodSearchTerms.normalized}`, q)})`.as("term_rank") })
+      .from(foodSearchTerms)
+      .where(sql`strpos(${foodSearchTerms.normalized}, ${q}) > 0`)
+      .groupBy(foodSearchTerms.foodId)
+      .as("terms");
+    const ownRank = sql`CASE WHEN ${foods.ownerId} IS NOT NULL AND strpos(${foods.searchKey}, ${q}) > 0 THEN ${matchRank(foods.searchKey, q)} END`;
+    const rank = sql`coalesce(${terms.rank}, ${ownRank})`;
+    rows = (
+      await db
+        .select({ food: foods })
+        .from(foods)
+        .leftJoin(terms, eq(terms.foodId, foods.id))
+        .leftJoin(uses, eq(uses.foodId, foods.id))
+        .where(and(...conditions, sql`${rank} IS NOT NULL`))
+        .orderBy(...order, sql`${rank} ASC`, sql`coalesce(${uses.count}, 0) DESC`, sql`length(${foods.name}) ASC`, asc(foods.name), asc(foods.id))
+        .limit(limit + 1)
+    ).map((row) => row.food);
   }
-  const rows = await db
-    .select()
-    .from(foods)
-    .where(and(...conditions))
-    .orderBy(...order, asc(foods.name), asc(foods.id))
-    .limit(limit + 1);
   // One row past the limit tells whether the result was cut off.
   return { items: await withServings(db, rows.slice(0, limit)), hasMore: rows.length > limit };
 }
@@ -143,7 +188,7 @@ export async function createFood(db: Executor, ownerId: string, values: CreateFo
   const [row] = await db
     .insert(foods)
     // Every value the user gives is theirs (DESIGN-8 3.4); an omitted one has no value and no source.
-    .values({ ownerId, ...food, origin: "user", ...nutrientSources(food, "user") })
+    .values({ ownerId, ...food, searchKey: normalizeSearch(food.name), origin: "user", ...nutrientSources(food, "user") })
     .returning();
   if (!row) throw new Error("food insert returned nothing");
   const servingRows =
@@ -204,6 +249,7 @@ export async function updateFood(db: Executor, ownerId: string, id: string, chan
         .update(foods)
         .set({
           ...values,
+          ...(values.name === undefined ? {} : { searchKey: normalizeSearch(values.name) }),
           // A changed value is the user's; a cleared one loses its source; an omitted one keeps both.
           ...nutrientSources(values, "user"),
           archivedAt,

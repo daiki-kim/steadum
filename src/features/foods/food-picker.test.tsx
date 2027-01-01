@@ -16,7 +16,7 @@ import { FoodPicker } from "./food-browser";
  * scaled to the amount (missing ones as "No data"), and hand it over.
  */
 
-const base = { kind: "product", baseUnit: "g", common: true, archived: false, version: 1 } as const;
+const base = { kind: "product", origin: "typical", baseUnit: "g", common: true, archived: false, version: 1 } as const;
 const chicken: Food = {
   ...base,
   id: "chicken",
@@ -78,6 +78,71 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("FoodBrowser rows (FOOD-12)", () => {
+  const table: Food = { ...chicken, id: "rice", origin: "table", kind: "ingredient", name: "ごはん(精白米)", calories: 156, servings: [{ id: "bowl", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 }] };
+  const dish: Food = { ...chicken, id: "dish", origin: "recipe", name: "鮭おにぎり", calories: 168, servings: [] };
+  const own: Food = { ...chicken, id: "own", origin: "user", kind: null, common: false, name: "パックごはん 200g", calories: null, servings: [{ id: "pack", kind: "package", label: "1パック", labelEn: null, quantity: 200 }] };
+  const rowOf = (list: HTMLElement, name: string) => within(list).getByRole("button", { name: `${name}を選ぶ` });
+  const badges = (row: HTMLElement) => [...row.querySelectorAll(".ui-badge")].map((node) => node.textContent);
+
+  it("names the origin in badges: 成分表, 料理 with 目安 in the outline tone, 自作; typical values carry none", async () => {
+    vi.stubGlobal("fetch", respond({ items: [own, table, dish, chicken], hasMore: false }));
+    renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    expect(badges(rowOf(list, "ごはん(精白米)"))).toEqual(["成分表"]);
+    expect(badges(rowOf(list, "鮭おにぎり"))).toEqual(["料理", "目安"]);
+    expect(rowOf(list, "鮭おにぎり").querySelector(".ui-badge--outline")).toHaveTextContent("目安");
+    expect(badges(rowOf(list, "パックごはん 200g"))).toEqual(["自作"]);
+    expect(badges(rowOf(list, "サラダチキン(プレーン)"))).toEqual([]);
+    // The old kind badges are gone.
+    expect(within(list).queryByText("市販品")).toBeNull();
+    expect(within(list).queryByText("一般食材")).toBeNull();
+  });
+
+  it("shows the first portion with its kcal above the per-100 line, and only the portion when kcal is missing", async () => {
+    vi.stubGlobal("fetch", respond({ items: [own, table, dish], hasMore: false }));
+    renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    const meta = (name: string) => [...rowOf(list, name).querySelectorAll(".ui-list-row__meta")].map((node) => node.textContent);
+    expect(meta("ごはん(精白米)")).toEqual(["茶碗1杯 150 g 234 kcal", "100g あたり 156 kcal"]);
+    expect(meta("鮭おにぎり")).toEqual(["100g あたり 168 kcal"]);
+    expect(meta("パックごはん 200g")).toEqual(["1パック 200 g", "100g あたり カロリー データなし"]);
+  });
+
+  it("cites the tables under the list iff a shown row uses table values", async () => {
+    vi.stubGlobal("fetch", respond({ items: [own, chicken], hasMore: false }));
+    renderPicker();
+    await screen.findByRole("list", { name: "食品一覧" });
+    expect(screen.queryByText("出典: 日本食品標準成分表(八訂)増補2023年")).toBeNull();
+  });
+
+  it.each([
+    ["a table food", "table"],
+    ["a recipe dish", "recipe"],
+  ] as const)("cites the tables for %s", async (_, origin) => {
+    vi.stubGlobal("fetch", respond({ items: [own, { ...table, origin }], hasMore: false }));
+    renderPicker();
+    await screen.findByRole("list", { name: "食品一覧" });
+    expect(screen.getByText("出典: 日本食品標準成分表(八訂)増補2023年")).toHaveClass("fd-source");
+  });
+
+  it.each([
+    ["a table food", table, true],
+    ["a recipe dish", dish, true],
+    ["an own food", own, false],
+    ["a typical food", chicken, false],
+  ] as const)("cites the tables in the amount step iff the chosen food uses them: %s", async (_, food, cited) => {
+    vi.stubGlobal("fetch", respond({ items: [food], hasMore: false }));
+    renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    await userEvent.click(rowOf(list, food.name));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    const source = within(panel).queryByText("出典: 日本食品標準成分表(八訂)増補2023年");
+    if (cited) expect(source).toHaveClass("fd-source");
+    else expect(source).toBeNull();
+  });
 });
 
 describe("FoodPicker", () => {

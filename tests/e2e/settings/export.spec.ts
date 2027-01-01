@@ -46,8 +46,8 @@ async function seedEverything(owner: string) {
   await sql`INSERT INTO workout_sets (owner_id, session_exercise_id, position, weight_kg, reps)
     VALUES (${owner}, ${sessionExercise!.id}, 0, 62.5, 8)`;
   const [food] = await sql<{ id: string }[]>`
-    INSERT INTO foods (owner_id, name, base_unit, origin, calories, calories_src, protein_g, protein_src, fat_g, fat_src, carb_g, carb_src)
-    VALUES (${owner}, '自作グラノーラ', 'g', 'user', 420, 'user', 9, 'user', 14, 'user', 64, 'user') RETURNING id`;
+    INSERT INTO foods (owner_id, name, search_key, base_unit, origin, calories, calories_src, protein_g, protein_src, fat_g, fat_src, carb_g, carb_src)
+    VALUES (${owner}, '自作グラノーラ', '自作ぐらのら', 'g', 'user', 420, 'user', 9, 'user', 14, 'user', 64, 'user') RETURNING id`;
   await sql`INSERT INTO food_servings (owner_id, food_id, kind, label, quantity) VALUES (${owner}, ${food!.id}, 'serving', '1杯', 40)`;
   await sql`INSERT INTO food_entries (owner_id, local_date, meal, food_id, name_snapshot, unit_snapshot, quantity, calories)
     VALUES (${owner}, '2026-11-20', 'breakfast', ${food!.id}, '自作グラノーラ', 'g', 40, 168)`;

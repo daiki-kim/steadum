@@ -24,6 +24,8 @@ import {
   workoutTemplates,
 } from "@/server/db/schema";
 import { nutrientSources } from "@/server/db/tables/meals";
+import { normalizeSearch } from "@/shared/search";
+
 import { uniqueTestEmail, uniqueTestId } from "../../support/db";
 
 /** Postgres error fields, whether the driver error is thrown directly or wrapped by drizzle. */
@@ -112,7 +114,7 @@ export async function createFood(db: Database, ownerId: string, overrides: Parti
   const values = { ownerId, name: "自作食品", baseUnit: "g" as const, calories: 100, proteinG: 10, fatG: 5, carbG: 3, ...overrides };
   const [row] = await db
     .insert(foods)
-    .values({ origin: "user", ...nutrientSources(values, "user"), ...values })
+    .values({ origin: "user", searchKey: normalizeSearch(values.name), ...nutrientSources(values, "user"), ...values })
     .returning();
   if (!row) throw new Error("food insert returned nothing");
   return row;

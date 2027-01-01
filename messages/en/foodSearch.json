@@ -1,0 +1,4 @@
+{
+  "rowPortion": "{label} {quantity} {unit} {calories} kcal",
+  "rowPortionNoData": "{label} {quantity} {unit}"
+}

@@ -28,6 +28,7 @@ const food: Food = {
   name: "サラダチキン(プレーン)",
   nameEn: "Ready-to-eat chicken breast, plain",
   kind: "product",
+  origin: "typical",
   baseUnit: "g",
   calories: 105,
   proteinG: 23.8,
