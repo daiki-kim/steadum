@@ -94,7 +94,8 @@ function toPer100<T extends Partial<Record<(typeof NUTRIENT_KEYS)[number], unkno
   const converted = { ...food };
   for (const key of NUTRIENT_KEYS) {
     const value = food[key];
-    if (typeof value === "number") (converted as Record<string, unknown>)[key] = perHundred(value, basis.quantity, key === "calories" ? CALORIES_DECIMALS : GRAMS_DECIMALS);
+    // A negative or non-finite value is left as sent: its own field check reports it (JSON 1e400 is Infinity).
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) (converted as Record<string, unknown>)[key] = perHundred(value, basis.quantity, key === "calories" ? CALORIES_DECIMALS : GRAMS_DECIMALS);
   }
   return converted;
 }

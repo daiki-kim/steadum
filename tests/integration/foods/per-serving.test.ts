@@ -153,6 +153,19 @@ describe("creating an own food per serving (FOOD-17)", () => {
     expect(await db.select().from(foods).where(eq(foods.ownerId, owner))).toHaveLength(0);
   });
 
+  it("refuses a non-finite value as that field's 422, not a 500 (JSON 1e400 is Infinity)", async () => {
+    const owner = await createOwner();
+    const raw = (values: string) =>
+      `{"name":"x","baseUnit":"g",${values},"basis":{"label":"1袋","quantity":60}}`;
+    const huge = await create(owner, raw(`"calories":1e400,"proteinG":1,"fatG":1,"carbG":1`));
+    expect(huge.status).toBe(422);
+    expect(Object.keys((huge.json as Json).error.fields)).toEqual(["calories"]);
+    const negative = await create(owner, raw(`"calories":100,"proteinG":1,"fatG":1,"carbG":1,"saltG":-1e400`));
+    expect(negative.status).toBe(422);
+    expect(Object.keys((negative.json as Json).error.fields)).toEqual(["saltG"]);
+    expect(await db.select().from(foods).where(eq(foods.ownerId, owner))).toHaveLength(0);
+  });
+
   it("reports every field error together when the basis itself is invalid", async () => {
     const owner = await createOwner();
     const servings = Array.from({ length: SERVINGS_PER_FOOD_MAX }, (_, index) => ({ kind: "serving", label: `${index + 1}個`, quantity: index + 1 }));

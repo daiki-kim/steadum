@@ -44,6 +44,18 @@ describe("perHundred", () => {
     expect(perHundred(12.34567, 7, CALORIES_DECIMALS)).toBe(176.37);
   });
 
+  it("refuses inputs outside its precondition instead of returning a wrong number", () => {
+    // BigInt division truncates toward zero, so a negative value would round the wrong way (-8.32 for -8.333…).
+    expect(() => perHundred(-5, 60, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(Infinity, 60, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(Number.NaN, 60, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(1, 0, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(1, -1, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(1, Infinity, CALORIES_DECIMALS)).toThrow(RangeError);
+    expect(() => perHundred(1, 60, -1)).toThrow(RangeError);
+    expect(perHundred(0, 60, CALORIES_DECIMALS)).toBe(0);
+  });
+
   it("stays exact for huge values (they are past every bound, but never wrongly rounded)", () => {
     expect(perHundred(1e12, 1, CALORIES_DECIMALS)).toBe(1e14);
     expect(perHundred(123456789.123, 3, GRAMS_DECIMALS)).toBe(4115226304.1);

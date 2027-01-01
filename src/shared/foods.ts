@@ -83,9 +83,14 @@ function exactDecimal(value: number): { digits: bigint; scale: number } {
  *
  * Exact decimal arithmetic on the numbers as written, rounded once: 0.125
  * rounds to 0.13 (not 0.12) and 0.0015 per 1 g is 0.15 (not 0.2).
- * `value` is finite and ≥ 0, `quantity` finite and > 0.
+ * `value` must be finite and ≥ 0, `quantity` finite and > 0, `places` a
+ * non-negative integer; anything else is a RangeError (BigInt division
+ * truncates toward zero, so a negative value would also round the wrong way).
  */
 export function perHundred(value: number, quantity: number, places: number): number {
+  if (!Number.isFinite(value) || value < 0) throw new RangeError(`perHundred: value must be finite and >= 0, got ${value}`);
+  if (!Number.isFinite(quantity) || quantity <= 0) throw new RangeError(`perHundred: quantity must be finite and > 0, got ${quantity}`);
+  if (!Number.isInteger(places) || places < 0) throw new RangeError(`perHundred: places must be a non-negative integer, got ${places}`);
   const v = exactDecimal(value);
   const q = exactDecimal(quantity);
   // value × 100 / quantity × 10^places = (v.digits × 100 × 10^places × 10^q.scale) / (q.digits × 10^v.scale)
