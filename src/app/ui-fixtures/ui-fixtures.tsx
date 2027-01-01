@@ -56,7 +56,9 @@ const MOMENTS_TODAY = "2026-06-18";
 
 /**
  * DESIGN.md Motion > Moments (MOTION-2): the Moments parts at rest on the first render; 「瞬間を再生」 mounts them
- * again asked to play (a moment's trigger), and 「今日を記録」 raises today's square a level (its change since mount).
+ * again asked to play (a moment's trigger), and 「今日を記録」 raises today's square a level. Only that press changes
+ * these local maps, so they pass `ownChange` and every change fades (GAP-19); server-read maps fade only on the
+ * first read after the user's own save.
  */
 function MomentsFixture() {
   const [round, setRound] = useState(0);
