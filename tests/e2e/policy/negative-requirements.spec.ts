@@ -473,8 +473,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     en: [/^←?Back to Settings$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
   } as const;
   const COPY = {
-    ja: { admin: "管理", entry: "招待リンクと許可リスト", allowlist: "許可リスト", planted: { suspend: "利用停止", add: "管理者を追加" } },
-    en: { admin: "Admin", entry: "Invites and allowlist", allowlist: "Allowlist", planted: { suspend: "Suspend", add: "Add admin" } },
+    ja: { admin: "管理", allowlist: "許可リスト", planted: { suspend: "利用停止", add: "管理者を追加" } },
+    en: { admin: "Admin", allowlist: "Allowlist", planted: { suspend: "Suspend", add: "Add admin" } },
   } as const;
 
   /** Every control of the create-invite dialog, before and after the link is created. Anything else is reported. */
@@ -504,8 +504,9 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
   async function auditScreen(page: Page, locale: "ja" | "en", member: string, inviteId: string, plant?: () => Promise<void>): Promise<ScreenAudit> {
     const copy = COPY[locale];
     await page.goto("/settings");
-    const card = page.locator("#main").getByRole("region", { name: copy.admin, exact: true });
-    await expect(card.getByRole("link", { name: copy.entry })).toBeVisible();
+    // The 管理 row's card, the last of the list (DESIGN-6).
+    const card = page.locator("#main .ui-card").last();
+    await expect(card.getByRole("link", { name: copy.admin, exact: true })).toBeVisible();
     const settingsCard = await controlsIn(card);
     await page.goto("/admin");
     const row = page.getByRole("region", { name: copy.allowlist, exact: true }).getByRole("listitem").filter({ hasText: member });
@@ -557,7 +558,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
       await setLocale(admin.userId, locale);
       await page.setViewportSize({ width, height: 844 });
       const found = await auditScreen(page, locale, email, invite.id);
-      expect(found, `${locale} ${width}px`).toEqual({ unexpected: [], allowlistRow: [], settingsCard: [COPY[locale].entry] });
+      expect(found, `${locale} ${width}px`).toEqual({ unexpected: [], allowlistRow: [], settingsCard: [COPY[locale].admin] });
 
       // The check is not blind: a suspend button in the account's row and an add-admin link are both reported.
       const planted = COPY[locale].planted;
@@ -571,7 +572,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
           { email, planted },
         ),
       );
-      expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], settingsCard: [COPY[locale].entry] });
+      expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], settingsCard: [COPY[locale].admin] });
 
       // The create-invite dialog, before and after the link is made, offers only its own controls; a planted
       // make-admin button in the created state is reported.
@@ -770,10 +771,10 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
   } as const;
   const AREAS = ["today", "workouts", "meals", "progress"];
   /**
-   * The screens of the app shell that are not in an area: Settings has no hint and carries the replay button;
-   * the save fixture is served only to the E2E suite (UI_FIXTURES=1).
+   * The screens of the app shell that are not in an area: Settings (the list and its category pages, DESIGN-6) has
+   * no hint and carries the replay button; the save fixture is served only to the E2E suite (UI_FIXTURES=1).
    */
-  const NOT_AREAS = ["/save-fixture", "/settings"];
+  const NOT_AREAS = ["/save-fixture", "/settings", "/settings/account", "/settings/delete-account", "/settings/export", "/settings/guide", "/settings/locale", "/settings/metabolism"];
   /** Every screen of the four areas, as the app's routes write them: each page.tsx under src/app/(app)/<area>. */
   function areaRoutes(): string[] {
     return servedRoutes("(app)", "page.tsx").filter((route) => AREAS.includes(route.split("/")[1]!));

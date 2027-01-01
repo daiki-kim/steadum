@@ -98,7 +98,7 @@ test.describe("Content-Security-Policy", () => {
     expect(violations.consoleErrors).toEqual([]);
   });
 
-  for (const path of ["/today", "/workouts", "/meals", "/progress", "/settings", "/admin"]) {
+  for (const path of ["/today", "/workouts", "/meals", "/progress", "/settings", "/settings/locale", "/settings/metabolism", "/settings/guide", "/settings/account", "/settings/export", "/settings/delete-account", "/admin"]) {
     test(`${path} runs without violations`, async ({ page, context }) => {
       await fakeGoogle(page);
       await signIn(context);
@@ -131,8 +131,8 @@ test.describe("Content-Security-Policy", () => {
     await fakeGoogle(page);
     await signIn(context);
     const violations = await watchViolations(page);
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "退会" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "退会の手続きを始める" }).click();
     await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
     expect(await violations.events()).toEqual([]);

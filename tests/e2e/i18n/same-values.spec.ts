@@ -42,7 +42,7 @@ const screens: { path: (today: string) => string; figures: (page: Page) => Locat
   },
   // Settings: BMR / TDEE.
   {
-    path: () => "/settings",
+    path: () => "/settings/metabolism",
     figures: (page) => page.getByTestId("metabolism-section").locator('[data-testid="metabolism-bmr"], [data-testid="metabolism-tdee"]'),
     ready: (page) => page.getByTestId("metabolism-tdee"),
   },
@@ -124,6 +124,6 @@ test("Japanese and English show the same calculated values for the same data (sp
     await expect.poll(() => figures(screen.figures(page)), { message: screen.path(today) }).toEqual(japanese[index]);
   }
   // The words around them are English (the comparison was not of the Japanese screen again).
-  await page.goto("/settings");
+  await page.goto("/settings/metabolism");
   await expect(page.getByTestId("metabolism-bmr")).not.toContainText("日");
 });

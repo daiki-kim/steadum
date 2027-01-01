@@ -294,16 +294,86 @@ for (const size of WIDTHS) {
         await snapshot(page, `progress-${size.name}-${locale}.png`);
       });
 
-      test("settings", async ({ page, context }) => {
+      /**
+       * Settings (DESIGN-6) at rest under reduced motion: the list, the BMR・TDEE page complete, with BMR only and
+       * with inputs missing, and the other category pages. The newest weight's read is answered with the fixed day
+       * as "today", so the age in the basis line does not follow the real date.
+       */
+      const fixLatestWeightDay = (page: Page) =>
+        page.route("**/api/v1/body-records?limit=1", async (route) => {
+          const response = await route.fetch();
+          const body = (await response.json()) as { today: string };
+          await route.fulfill({ response, json: { ...body, today: DAY } });
+        });
+      const profile = (page: Page, body: Record<string, unknown>) =>
+        page.request.get("/api/v1/profile").then(async (current) => {
+          const { version } = (await current.json()) as { version: number };
+          const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { ...body, version } });
+          expect(res.ok()).toBe(true);
+        });
+      const heading = (page: Page, name: string) => expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+
+      test("settings list", async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await fixLatestWeightDay(page);
         await seedOwner(page, context, locale);
+        await profile(page, { heightCm: 172, birthDate: "1992-04-01", bmrSex: "male", activityFactor: 1.55 });
         await page.goto("/settings");
-        await expect(page.getByTestId("time-zone-today")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        // The link to the export is not split mid-word (FIX-7: the Japanese label broke inside "export" at 390px).
-        const exportLink = page.locator(".settings-delete__link");
-        await expectOneLineInside(exportLink, exportLink.locator("xpath=.."));
-        await snapshot(page, `settings-${size.name}-${locale}.png`);
+        await heading(page, locale === "en" ? "Settings" : "設定");
+        await expect(page.locator("#main .ui-list-row__meta").nth(1)).toHaveText(/^TDEE [\d,]+ kcal\//);
+        await expect(page.locator("#main .ui-list-row__meta").nth(2)).toHaveText(/@/);
+        await snapshot(page, `settings-list-${size.name}-${locale}.png`);
       });
+
+      for (const state of ["complete", "bmr-only", "missing"] as const) {
+        test(`settings metabolism ${state}`, async ({ page, context }) => {
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await fixLatestWeightDay(page);
+          if (state === "missing") {
+            await signIn(context);
+            if (locale === "en") await profile(page, { locale: "en" });
+          } else {
+            await seedOwner(page, context, locale);
+            await profile(page, { heightCm: 172, birthDate: "1992-04-01", bmrSex: "male", activityFactor: state === "complete" ? 1.55 : null });
+          }
+          await page.goto("/settings/metabolism");
+          await heading(page, locale === "en" ? "BMR & TDEE" : "BMR・TDEE");
+          if (state === "missing") await expect(page.getByTestId("metabolism-missing")).toBeVisible();
+          else await expect(page.getByTestId("metabolism-basis")).toBeVisible();
+          if (state === "complete") await expect(page.getByTestId("metabolism-tdee")).toBeVisible();
+          await snapshot(page, `settings-metabolism-${state}-${size.name}-${locale}.png`);
+        });
+      }
+
+      test("settings locale", async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await seedOwner(page, context, locale);
+        await page.goto("/settings/locale");
+        await expect(page.getByTestId("time-zone-today")).toContainText(locale === "en" ? "2026/06/15 (Mon)" : "2026/06/15(月)");
+        await snapshot(page, `settings-locale-${size.name}-${locale}.png`);
+      });
+
+      for (const [slug, name] of [
+        ["guide", { ja: "はじめのガイド", en: "Getting started" }],
+        ["account", { ja: "アカウント", en: "Account" }],
+        ["export", { ja: "データのエクスポート", en: "Data export" }],
+        ["delete-account", { ja: "退会", en: "Delete account" }],
+      ] as const) {
+        test(`settings ${slug}`, async ({ page, context }) => {
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await seedOwner(page, context, locale);
+          await page.goto(`/settings/${slug}`);
+          await heading(page, name[locale]);
+          await expect(page.locator("#main .ui-card").first()).toBeVisible();
+          if (slug === "account") await expect(page.getByTestId("google-account")).toBeVisible();
+          if (slug === "delete-account") {
+            // The link to the export is not split mid-word (FIX-7: the Japanese label broke inside "export" at 390px).
+            const exportLink = page.locator(".settings-delete__link");
+            await expectOneLineInside(exportLink, exportLink.locator("xpath=.."));
+          }
+          await snapshot(page, `settings-${slug}-${size.name}-${locale}.png`);
+        });
+      }
 
       test.describe("onboarding", () => {
       // The browser's zone is the owner's default (the intro's own shots are in ./onboarding.spec.ts).

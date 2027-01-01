@@ -115,7 +115,7 @@ export function ExportSection() {
 
   const pending = state.status === "pending";
   return (
-    <Card title={t("title")} region id="data-export">
+    <Card className="settings-card" data-testid="data-export">
       <div className="settings-field">
         <p className="ui-field__hint">{t("description")}</p>
         <div className="settings-export__actions" ref={actions}>

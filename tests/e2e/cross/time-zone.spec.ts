@@ -74,7 +74,7 @@ test("changing the time zone in 設定 moves a session's map cell to its date in
   await expect(cell(page, day)).not.toHaveAttribute("data-level", "0");
   await expect(cell(page, before)).toHaveAttribute("data-level", "0");
 
-  await page.goto("/settings");
+  await page.goto("/settings/locale");
   const select = page.getByLabel("タイムゾーン", { exact: true });
   await page.getByLabel("タイムゾーンを検索").fill("pago");
   await select.focus();

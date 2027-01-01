@@ -26,7 +26,7 @@ export function OnboardingReplay() {
     onSaved: () => router.refresh(),
   });
   return (
-    <Card title={t("title")} region>
+    <Card>
       <div className="onb-replay">
         <Button variant="secondary" busy={replay.state === "saving"} onClick={replay.run}>
           {t("action")}

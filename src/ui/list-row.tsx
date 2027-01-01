@@ -50,6 +50,11 @@ export type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "title"> & {
   aside?: ReactNode;
   /** The aside is the word for what the row opens (「開く」), not a figure: drawn quieter, with a trailing chevron. */
   asideAction?: boolean;
+  /**
+   * A row that opens a page and needs no word for it (the Settings categories, DESIGN-6): the chevron alone at the end
+   * of the name line, drawn as the action aside's (same icon and class), hidden from the accessible name.
+   */
+  chevron?: boolean;
   /** Muted lines under the name (category · equipment, amount · PFC); several lines as an array. */
   meta?: ReactNode | ReactNode[];
   /** Status chips in words (`Badge`s), under the meta. */
@@ -104,6 +109,7 @@ export function ListRow({
   titleAs = "span",
   aside,
   asideAction = false,
+  chevron = false,
   meta,
   badges,
   href,
@@ -145,6 +151,10 @@ export function ListRow({
           <span className={asideAction ? "ui-list-row__aside ui-list-row__aside--action" : "ui-list-row__aside"}>
             {aside}
             {asideAction ? <Icon name="chevron" className="ui-list-row__chevron" width={16} height={16} /> : null}
+          </span>
+        ) : chevron ? (
+          <span className="ui-list-row__aside ui-list-row__aside--action">
+            <Icon name="chevron" className="ui-list-row__chevron" width={16} height={16} />
           </span>
         ) : null}
       </Inline>

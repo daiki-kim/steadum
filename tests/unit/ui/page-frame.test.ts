@@ -32,11 +32,19 @@ const FRAMED = [
   "WorkoutHistoryScreen",
   "ExerciseProgressScreen",
   "NutritionTargetsScreen",
+  // DESIGN-6: the Settings list and its category pages.
+  "SettingsIndex",
+  "SettingsCategoryPage",
 ];
-/** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards), Settings. */
-const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen", "SettingsScreen"];
-/** Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 card; ONB-2: the intro's replay card). */
-const SLOTS = ["AdminEntry", "OnboardingReplay"];
+/** Screens drawn in a framed screen of their feature (DESIGN-6: a Settings category in SettingsCategoryPage). */
+const FRAMED_IN: Record<string, string> = { LocaleSettings: "SettingsCategoryPage", MetabolismSettings: "SettingsCategoryPage" };
+/** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards). */
+const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen"];
+/**
+ * Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 row; ONB-2: the intro's
+ * replay; DESIGN-6: the account, export and withdrawal cards of their Settings pages).
+ */
+const SLOTS = ["AdminRow", "OnboardingReplay", "AccountSection", "ExportSection", "DeleteAccountSection"];
 /** Routes of the signed-in app that draw no feature screen. */
 const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
 /** The screens whose read states come from ResourceView (P5). */
@@ -52,6 +60,8 @@ const RESOURCE_VIEWS = [
   "GoalsScreen",
   "BodyRecordsScreen",
   "NutritionTargetsScreen",
+  "LocaleSettings",
+  "MetabolismSettings",
 ];
 /** The detail screens whose archive card is the shared ArchiveSection (G3). */
 const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/screens.tsx"];
@@ -101,7 +111,7 @@ describe("the page frame (UI-4)", () => {
   it("places every route's screen on one side: framed or with its own layout", () => {
     const all = routes();
     expect(all.length).toBeGreaterThan(20);
-    const listed = new Set([...FRAMED, ...OWN_LAYOUT, ...SLOTS]);
+    const listed = new Set([...FRAMED, ...Object.keys(FRAMED_IN), ...OWN_LAYOUT, ...SLOTS]);
     for (const { page, screens } of all) {
       if (NOT_SCREENS.includes(page)) {
         expect(screens, page).toEqual([]);
@@ -136,6 +146,17 @@ describe("the page frame (UI-4)", () => {
     }
   });
 
+  it("draws every screen framed in another in exactly one of that framed screen, with no title or back link of its own", () => {
+    for (const [screen, frame] of Object.entries(FRAMED_IN)) {
+      expect(FRAMED, frame).toContain(frame);
+      const file = definitionOf(screen);
+      const body = functionBody(read(file), screen);
+      expect(count(body, new RegExp(`<${frame}\\b`, "g")), `${file} ${screen}`).toBe(1);
+      expect(count(body, /<Page\b/g), `${file} ${screen}`).toBe(0);
+      for (const pattern of [/<h1\b/g, /ui-page-title/g, /<BackLink\b/g]) expect(count(read(file), pattern), `${file}: ${pattern}`).toBe(0);
+    }
+  });
+
   it("leaves the frame out of the screens with their own layout", () => {
     for (const screen of OWN_LAYOUT) {
       const file = definitionOf(screen);
@@ -143,9 +164,9 @@ describe("the page frame (UI-4)", () => {
     }
   });
 
-  it("places the frame's notices (the area hint, ONB-2) under the title of every screen with its own layout but Settings", () => {
-    // Page places them in its notices slot; a screen with its own layout places them itself. Settings has no area hint.
-    for (const screen of OWN_LAYOUT.filter((name) => name !== "SettingsScreen")) {
+  it("places the frame's notices (the area hint, ONB-2) under the title of every screen with its own layout", () => {
+    // Page places them in its notices slot; a screen with its own layout places them itself.
+    for (const screen of OWN_LAYOUT) {
       const file = definitionOf(screen);
       expect(count(read(file), /<FrameNotices\b/g), `${file} ${screen}`).toBe(1);
     }

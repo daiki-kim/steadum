@@ -422,7 +422,7 @@ for (const locale of ["ja", "en"] as const) {
     test("Today, the session, Meals, Progress and Settings with records", async ({ page, context }) => {
       const { sessionId } = await seedOwner(page, context, locale);
       await page.clock.setFixedTime(NOW);
-      for (const path of ["/today", `/workouts/sessions/${sessionId}`, "/meals", "/progress", "/settings"]) {
+      for (const path of ["/today", `/workouts/sessions/${sessionId}`, "/meals", "/progress", "/settings/account", "/settings/export"]) {
         await page.goto(path);
         await expect(page.locator("#main .ui-button").first()).toBeVisible();
         await expect(page.locator("#main .ui-loading")).toHaveCount(0);

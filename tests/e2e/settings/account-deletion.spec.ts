@@ -86,8 +86,8 @@ async function counts(owner: string) {
 }
 
 async function openConfirmation(page: Page) {
-  await page.goto("/settings");
-  const card = page.getByRole("region", { name: "退会" });
+  await page.goto("/settings/delete-account");
+  const card = page.getByTestId("account-deletion");
   await card.getByRole("button", { name: "退会の手続きを始める" }).click();
   await expect(card.getByRole("heading", { name: "本人確認" })).toBeFocused();
   await card.getByRole("button", { name: "Fake Google" }).click();
@@ -121,7 +121,7 @@ test.describe("account deletion", () => {
     }
     await expect(card.getByText("この操作は取り消せません。")).toBeVisible();
     await expect(card.getByText("バックアップには削除後も最長 5 週間ほど残ります。")).toBeVisible();
-    await expect(card.getByRole("link", { name: "先にデータをエクスポート" })).toHaveAttribute("href", "#data-export");
+    await expect(card.getByRole("link", { name: "先にデータをエクスポート" })).toHaveAttribute("href", "/settings/export");
 
     const remove = card.getByRole("button", { name: "アカウントを削除する" });
     await expect(remove).toBeDisabled();
@@ -145,7 +145,7 @@ test.describe("account deletion", () => {
       const res = await ctx.request.get("/api/v1/auth/session");
       expect(res.status()).toBe(401);
     }
-    await page.goto("/settings");
+    await page.goto("/settings/delete-account");
     await expect(page).toHaveURL(/\/login\?reason=expired$/);
     expect((await someoneContext.request.get("/api/v1/auth/session")).status()).toBe(200);
     await otherDevice.close();
@@ -176,7 +176,7 @@ test.describe("account deletion", () => {
     await expect(card.getByText("退会できませんでした(データは削除されていません)。")).toBeVisible();
     // The pressed Retry is gone; the focus is on the delete button again.
     await expect(card.getByRole("button", { name: "アカウントを削除する" })).toBeFocused();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\/delete-account$/);
     expect(await counts(me.userId)).toEqual(before);
 
     await page.unroute("**/api/v1/account/deletion");
@@ -210,8 +210,8 @@ test.describe("account deletion", () => {
   test("cancel returns to the start without deleting; a different Google account is refused", async ({ page, context }) => {
     await fakeGoogle(page);
     const me = await signIn(context);
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "退会" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "退会の手続きを始める" }).click();
     // The real reauth route: the fake credential is not a Google-signed token → the common rejection.
     await card.getByRole("button", { name: "Fake Google" }).click();
@@ -228,8 +228,8 @@ test.describe("account deletion", () => {
     await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
     await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
     await acceptReauth(page, me.userId, me.token);
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "Delete account" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "Start account deletion" }).click();
     await card.getByRole("button", { name: "Fake Google" }).click();
     await expect(card.getByRole("heading", { name: "What will be deleted" })).toBeVisible();
@@ -326,8 +326,8 @@ test.describe("account deletion", () => {
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/auth/reauth-nonce")) nonces += 1;
     });
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "退会" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "退会の手続きを始める" }).click();
     await card.getByRole("button", { name: "Fake Google" }).click();
     await expect(card.getByText("通信できず、本人確認できたか確かめられませんでした(もう一度 Google でログインしてください)。")).toBeVisible();
@@ -356,8 +356,8 @@ test.describe("account deletion", () => {
       if (request.url().endsWith("/api/v1/auth/reauth-nonce")) nonces += 1;
     });
     const gisNonce = () => page.evaluate(() => (window as unknown as { __gisNonce?: string }).__gisNonce);
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "退会" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "退会の手続きを始める" }).click();
     await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
     const firstNonce = await gisNonce();
@@ -385,8 +385,8 @@ test.describe("account deletion", () => {
   test("Google sign-in that cannot be loaded can be loaded again", async ({ page, context }) => {
     await page.route(GIS, (route) => route.abort("internetdisconnected"));
     const me = await signIn(context);
-    await page.goto("/settings");
-    const card = page.getByRole("region", { name: "退会" });
+    await page.goto("/settings/delete-account");
+    const card = page.getByTestId("account-deletion");
     await card.getByRole("button", { name: "退会の手続きを始める" }).click();
     await expect(card.getByText("Google ログインを読み込めませんでした(通信を確認して再試行してください)。")).toBeVisible();
 

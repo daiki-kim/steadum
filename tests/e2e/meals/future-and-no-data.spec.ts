@@ -81,7 +81,7 @@ test.describe("records on a day a time zone change made the future (spec 7.4, B-
     const logged = await ownerToday(page);
     await logFood(page, { name: "ごはん(精白米)", localDate: logged, meal: "lunch", quantity: 150 });
     // On the settings screen: search, choose, confirm by leaving the select (settings screen).
-    await page.goto("/settings");
+    await page.goto("/settings/locale");
     await page.getByLabel("タイムゾーンを検索").fill("pago");
     const select = page.getByLabel("タイムゾーン", { exact: true });
     await select.focus();

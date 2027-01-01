@@ -88,8 +88,8 @@ for (const locale of ["ja", "en"] as const) {
         await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
         await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
       }
-      await page.goto("/settings");
-      const card = page.getByRole("region", { name: locale === "ja" ? "退会" : "Delete account" });
+      await page.goto("/settings/delete-account");
+      const card = page.getByTestId("account-deletion");
       await card.getByRole("button", { name: locale === "ja" ? "退会の手続きを始める" : "Start account deletion" }).click();
       const group = card.getByRole("group", { name: locale === "ja" ? "Google で本人確認" : "Confirm with Google" });
       await expect(group).not.toHaveAttribute("aria-busy", "true");
@@ -141,8 +141,8 @@ for (const locale of ["ja", "en"] as const) {
 test("a Google sign-in that cannot be loaded leaves no empty button space", async ({ page, context }) => {
   await page.route(GIS, (route) => route.abort("internetdisconnected"));
   await signIn(context);
-  await page.goto("/settings");
-  const card = page.getByRole("region", { name: "退会" });
+  await page.goto("/settings/delete-account");
+  const card = page.getByTestId("account-deletion");
   await card.getByRole("button", { name: "退会の手続きを始める" }).click();
   await expect(card.getByText("Google ログインを読み込めませんでした(通信を確認して再試行してください)。")).toBeVisible();
   const box = await card.locator(".settings-delete__google").boundingBox();
@@ -152,8 +152,8 @@ test("a Google sign-in that cannot be loaded leaves no empty button space", asyn
 test("while Google's button is set up again after a refused attempt, the group says it is loading instead of an empty box", async ({ page, context }) => {
   await fakeGoogleFrame(page);
   await signIn(context);
-  await page.goto("/settings");
-  const card = page.getByRole("region", { name: "退会" });
+  await page.goto("/settings/delete-account");
+  const card = page.getByTestId("account-deletion");
   await card.getByRole("button", { name: "退会の手続きを始める" }).click();
   await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
   // The next nonce (for the button set up again) is held until the checks below are done.

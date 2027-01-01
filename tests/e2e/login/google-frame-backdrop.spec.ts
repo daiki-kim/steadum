@@ -96,8 +96,8 @@ for (const locale of ["ja", "en"] as const) {
         await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
         await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
       }
-      await page.goto("/settings");
-      const card = page.getByRole("region", { name: locale === "ja" ? "退会" : "Delete account" });
+      await page.goto("/settings/delete-account");
+      const card = page.getByTestId("account-deletion");
       await card.getByRole("button", { name: locale === "ja" ? "退会の手続きを始める" : "Start account deletion" }).click();
       await expectTransparentFrame(page, ".settings-delete__google-button");
     });

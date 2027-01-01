@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -237,9 +238,10 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
 
   const exportPrompt = (
     <p className="settings-delete__export">
-      <a className="ui-button ui-button--secondary settings-delete__link" href="#data-export">
+      {/* The export is its own page (DESIGN-6): a move, so a button-shaped link. */}
+      <Link className="ui-button ui-button--secondary settings-delete__link" href="/settings/export">
         {t("exportLink")}
-      </a>
+      </Link>
     </p>
   );
 
@@ -270,9 +272,9 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
     const googleLoading = !googleReady && state.failure !== "googleUnavailable" && state.failure !== "expired";
     body = (
       <div className="settings-field">
-        <h3 className="settings-delete__step" ref={stepHeading} tabIndex={-1}>
+        <h2 className="settings-delete__step" ref={stepHeading} tabIndex={-1}>
           {t("reauthTitle")}
-        </h3>
+        </h2>
         {state.notice === "tokenExpired" ? (
           <p className="settings-delete__notice" role="status">
             {t("reauthExpired")}
@@ -344,9 +346,9 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
     const matches = typed.trim() === phrase;
     body = (
       <div className="settings-field">
-        <h3 className="settings-delete__step" ref={stepHeading} tabIndex={-1}>
+        <h2 className="settings-delete__step" ref={stepHeading} tabIndex={-1}>
           {t("confirmTitle")}
-        </h3>
+        </h2>
         <ul className="settings-delete__items">
           <li>{t("itemProfile")}</li>
           <li>{t("itemWorkouts")}</li>
@@ -406,7 +408,7 @@ export function DeleteAccountSection({ googleClientId, devLogin, loadGoogle = lo
   }
 
   return (
-    <Card title={t("title")} region data-testid="account-deletion" data-step={state.step}>
+    <Card className="settings-card" data-testid="account-deletion" data-step={state.step}>
       {body}
     </Card>
   );

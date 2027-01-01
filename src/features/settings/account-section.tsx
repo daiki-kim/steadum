@@ -57,7 +57,7 @@ export function AccountSection() {
   };
 
   return (
-    <Card title={t("account")} region>
+    <Card className="settings-card">
       <div className="settings-field">
         <p className="ui-field__label">{t("googleAccount")}</p>
         {session.isPending ? (

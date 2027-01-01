@@ -3,17 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
-import type { MouseEvent } from "react";
+import { useState } from "react";
 
 import { apiFetch } from "@/client/api";
 import { BODY_QUERY_KEY } from "@/features/body";
 import type { BodyRecordList } from "@/shared/body";
-import { computeMetabolism, type MetabolismInputKey } from "@/shared/metabolism";
+import { computeMetabolism, type Metabolism, type MetabolismInputKey } from "@/shared/metabolism";
 import type { Profile } from "@/shared/profile";
 import { formatDay } from "@/shared/time";
-import { Card, Loading, Unavailable } from "@/ui";
-
-import { BODY_FIELD_IDS } from "./profile-fields";
+import { Card, ChangedFigure, Loading, Unavailable } from "@/ui";
 
 import "./metabolism.css";
 
@@ -24,141 +22,142 @@ import "./metabolism.css";
  */
 export const latestBodyKey = [...BODY_QUERY_KEY, "latest"] as const;
 
-async function fetchLatestBody(): Promise<BodyRecordList> {
+export async function fetchLatestBody(): Promise<BodyRecordList> {
   return (await apiFetch<BodyRecordList>({ method: "GET", path: "/api/v1/body-records?limit=1" })).data;
 }
 
-/**
- * Moves focus to the settings input a missing item names (the checked radio
- * of a segmented control), so keyboard and screen-reader users land on it, not
- * just scroll past it. The `href` stays for opening in a new tab.
- */
-function focusField(event: MouseEvent<HTMLAnchorElement>, id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  const focusable = target.matches("input, select, textarea, button") ? target : target.querySelector<HTMLElement>('[role="radio"][tabindex="0"], input');
-  if (!focusable) return;
-  event.preventDefault();
-  focusable.focus();
-  focusable.scrollIntoView({ block: "center" });
+/** BMR/TDEE of a profile and the newest body record (the Settings list's value line reads it too). */
+export function metabolismOf(profile: Profile, latest: BodyRecordList): Metabolism {
+  return computeMetabolism({
+    weightKg: latest.items[0]?.weightKg ?? null,
+    heightCm: profile.heightCm,
+    birthDate: profile.birthDate,
+    bmrSex: profile.bmrSex,
+    activityFactor: profile.activityFactor,
+    today: latest.today,
+  });
 }
 
-function MissingLink({ item }: { item: MetabolismInputKey }) {
+/** The missing inputs in field order, one phrase: ja 「身長・体重」, en "height and weight". */
+function useItemList() {
   const t = useTranslations("metabolism");
-  const label = t(`missing_${item}`);
-  if (item === "weightKg") {
-    // Another screen (Body): a move, so a button-shaped link (copy guidelines 4, UX-4).
-    return (
-      <Link className="ui-button ui-button--secondary" href="/progress/body">
-        {label}
-      </Link>
-    );
-  }
-  const id = BODY_FIELD_IDS[item];
+  return (items: readonly MetabolismInputKey[]) => {
+    const names = items.map((item) => t(`item_${item}`));
+    if (names.length < 2) return names.join("");
+    return `${names.slice(0, -1).join(t("itemSeparator"))}${t("itemLastSeparator")}${names.at(-1)}`;
+  };
+}
+
+/**
+ * One figure as a tile, label over figure (DESIGN-6): the number fades in when the user's own save changes it
+ * (ChangedFigure), the unit is muted.
+ */
+function Figure({ label, value, testId }: { label: string; value: number; testId: string }) {
+  const t = useTranslations("metabolism");
+  const format = useFormatter();
+  const figure = format.number(value, { maximumFractionDigits: 0 });
+  const whole = t("kcalPerDay", { value: figure });
+  const at = whole.indexOf(figure);
   return (
-    <a className="settings-metabolism__link" href={`#${id}`} onClick={(event) => focusField(event, id)}>
-      {label}
-    </a>
+    <div className="settings-metabolism__figure">
+      <dt>{label}</dt>
+      <dd data-testid={testId}>
+        {whole.slice(0, at)}
+        <ChangedFigure value={value}>{figure}</ChangedFigure>
+        <span className="settings-metabolism__unit">{whole.slice(at + figure.length)}</span>
+      </dd>
+    </div>
   );
 }
 
 /**
- * BMR & TDEE reference values (spec 10): computed here from the profile and the newest
- * body record, never written anywhere (not to the daily nutrition targets).
- * Missing inputs are listed with a way to each (spec 17.3); the spec 15
- * disclaimer is always shown.
+ * The new figures for a polite live region, once per change: empty for the figures the card opened with
+ * (a load, a re-fetch into the same values), so only the user's own change is announced.
+ */
+function useAnnouncement(line: string | null, ready: boolean): string {
+  // `undefined` until the first answer: the figures the card opens with are not the user's change.
+  const [first, setFirst] = useState<string | null | undefined>(undefined);
+  if (ready && first === undefined) setFirst(line);
+  return first !== undefined && line !== null && line !== first ? line : "";
+}
+
+/**
+ * The BMR・TDEE result card (spec 10, DESIGN-6): computed from the profile and the newest body
+ * record, never written anywhere (not to the daily nutrition targets). While inputs are missing it is
+ * the empty state: a heading naming them, and one button only for the weight, which is recorded on
+ * another screen (the other inputs are the fields under this card). The spec 15 disclaimer and
+ * 「栄養目標には自動で反映しません」 close the card in every state.
  */
 export function MetabolismSection({ profile }: { profile: Profile }) {
   const t = useTranslations("metabolism");
-  const tSettings = useTranslations("settings");
   const format = useFormatter();
+  const itemList = useItemList();
   const latest = useQuery({ queryKey: latestBodyKey, queryFn: fetchLatestBody });
 
-  const kcal = (value: number) => t("kcalPerDay", { value: format.number(value, { maximumFractionDigits: 0 }) });
   const number = (value: number) => format.number(value, { maximumFractionDigits: 2 });
+  const kcal = (value: number) => format.number(value, { maximumFractionDigits: 0 });
+
+  const result = latest.data ? metabolismOf(profile, latest.data) : null;
+  const announcement = useAnnouncement(
+    result?.bmr == null ? null : result.tdee === null ? t("changedBmr", { bmr: kcal(result.bmr) }) : t("changed", { bmr: kcal(result.bmr), tdee: kcal(result.tdee) }),
+    result !== null,
+  );
 
   let content;
   if (latest.isPending) {
     content = <Loading />;
-  } else if (!latest.data) {
-    content = <Unavailable description={t("weightUnavailable")} onRetry={() => void latest.refetch()} />;
+  } else if (!latest.data || !result) {
+    content = <Unavailable description={t("weightUnavailable")} onRetry={() => void latest.refetch()} headingLevel={2} />;
   } else {
     const record = latest.data.items[0] ?? null;
-    const result = computeMetabolism({
-      weightKg: record?.weightKg ?? null,
-      heightCm: profile.heightCm,
-      birthDate: profile.birthDate,
-      bmrSex: profile.bmrSex,
-      activityFactor: profile.activityFactor,
-      today: latest.data.today,
-    });
     content = (
       <>
-        {result.bmr !== null && record && profile.heightCm !== null && profile.bmrSex !== null && result.ageYears !== null ? (
+        {result.bmr !== null && record && result.ageYears !== null ? (
           <>
             <dl className="settings-metabolism__figures">
-              <div className="settings-metabolism__figure">
-                <dt>{t("bmr")}</dt>
-                <dd data-testid="metabolism-bmr">{kcal(result.bmr)}</dd>
-              </div>
-              {result.tdee !== null ? (
-                <div className="settings-metabolism__figure">
-                  <dt>{t("tdee")}</dt>
-                  <dd data-testid="metabolism-tdee">{kcal(result.tdee)}</dd>
-                </div>
-              ) : null}
+              <Figure label={t("bmr")} value={result.bmr} testId="metabolism-bmr" />
+              {result.tdee !== null ? <Figure label={t("tdee")} value={result.tdee} testId="metabolism-tdee" /> : null}
             </dl>
             <p className="settings-metabolism__basis" data-testid="metabolism-basis">
-              {t(profile.activityFactor === null ? "basisNoFactor" : "basis", {
-                weight: number(record.weightKg),
-                date: formatDay(record.date),
-                height: number(profile.heightCm),
-                age: result.ageYears,
-                sex: tSettings(`sex_${profile.bmrSex}`),
-                factor: profile.activityFactor === null ? "" : number(profile.activityFactor),
-              })}
+              {t("basis", { weight: number(record.weightKg), date: formatDay(record.date), age: result.ageYears })}
             </p>
-            <p className="ui-field__hint">{t("formula")}</p>
+            <p className="ui-field__hint settings-metabolism__formula">{t("formula")}</p>
           </>
         ) : null}
         {result.implausible ? (
           <p className="settings-metabolism__notice" role="status">
             {t("implausible")}
           </p>
-        ) : null}
-        {result.missing.length > 0 ? (
-          <div className="settings-metabolism__missing" data-testid="metabolism-missing">
-            <p className="settings-metabolism__notice">{t(result.bmr === null ? "missingLead" : "missingTdeeLead")}</p>
-            {/* The inputs on this screen as a list of jumps; the weight, recorded elsewhere, as a button after it. */}
-            {result.missing.some((item) => item !== "weightKg") ? (
-              <ul>
-                {result.missing
-                  .filter((item) => item !== "weightKg")
-                  .map((item) => (
-                    <li key={item}>
-                      <MissingLink item={item} />
-                    </li>
-                  ))}
-              </ul>
-            ) : null}
-            {result.missing.includes("weightKg") ? (
-              <p className="settings-metabolism__record">
-                <MissingLink item="weightKg" />
-              </p>
+        ) : result.missing.length > 0 ? (
+          <div className="ui-empty" data-testid="metabolism-missing">
+            <h2 className="ui-empty__title">{t(result.bmr === null ? "missing" : "missingTdee", { items: itemList(result.missing) })}</h2>
+            {result.bmr === null && result.missing.includes("weightKg") ? (
+              <div className="ui-empty__action">
+                {/* Another screen (Body): a move, so a button-shaped link (copy guidelines 4). */}
+                <Link className="ui-button ui-button--secondary" href="/progress/body">
+                  {t("recordWeight")}
+                </Link>
+              </div>
             ) : null}
           </div>
         ) : null}
         {/* A failed refetch keeps the last figures but says they may be out of date. */}
-        {latest.isError ? <Unavailable description={t("weightUnavailable")} onRetry={() => void latest.refetch()} /> : null}
+        {latest.isError ? <Unavailable description={t("weightUnavailable")} onRetry={() => void latest.refetch()} headingLevel={2} /> : null}
       </>
     );
   }
 
   return (
-    <Card title={t("title")} region data-testid="metabolism-section">
+    <Card data-testid="metabolism-section">
+      {/* Mounted before any text goes in (lessons: live regions). */}
+      <p className="sr-only" role="status" data-testid="metabolism-announce">
+        {announcement}
+      </p>
       {content}
-      <p className="ui-field__hint">{t("notApplied")}</p>
-      <p className="settings-metabolism__disclaimer">{t("disclaimer")}</p>
+      <div className="settings-metabolism__foot">
+        <p className="ui-field__hint">{t("notApplied")}</p>
+        <p className="settings-metabolism__disclaimer">{t("disclaimer")}</p>
+      </div>
     </Card>
   );
 }

@@ -1,7 +1,6 @@
 {
   "title": "Admin",
   "backToSettings": "Back to Settings",
-  "entry": "Invites and allowlist",
   "invites": {
     "title": "Invite links",
     "listLabel": "Invite links",

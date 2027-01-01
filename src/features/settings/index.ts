@@ -3,4 +3,3 @@
  * profile step (ONB-2), which saves through the same fields.
  */
 export { ActivityFactorField, BirthDateField, BmrSexField, HeightField, PROFILE_QUERY, TimeZoneField } from "./profile-fields";
-export { SettingsScreen, type SettingsScreenProps } from "./settings-screen";
