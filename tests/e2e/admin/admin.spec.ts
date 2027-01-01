@@ -86,7 +86,7 @@ async function whatLoads(page: Page, path: string, ready: Locator) {
 
 /** What of the admin screen a loaded page carries: its address, its API, its words. */
 function leaks({ html, scripts }: { html: string; scripts: { url: string; body: string }[] }): string[] {
-  const needles = ["/api/v1/admin", "/admin", "招待リンクと許可リスト", "招待リンクを発行"];
+  const needles = ["/api/v1/admin", "/admin", "招待リンクを発行"];
   const found: string[] = [];
   for (const needle of needles) {
     if (html.includes(needle)) found.push(`html: ${needle}`);
@@ -96,11 +96,13 @@ function leaks({ html, scripts }: { html: string; scripts: { url: string; body: 
 }
 
 test.describe("who can reach the admin screen (spec 4.4)", () => {
-  test("the admin opens it from the 管理 card in Settings", async ({ page, context }) => {
+  test("the admin opens it from the 管理 row in Settings", async ({ page, context }) => {
     await signIn(context);
     await page.goto("/settings");
-    const card = page.getByRole("region", { name: "管理" });
-    const entry = card.getByRole("link", { name: "招待リンクと許可リスト" });
+    // The last card of the list, one row that is the whole link (DESIGN-6).
+    const card = page.locator("#main .ui-card").last();
+    const entry = card.getByRole("link", { name: "管理", exact: true });
+    await expect(card.locator(".ui-list-row")).toHaveCount(1);
     await expect(entry).toBeVisible();
     await entry.click();
     await expect(page).toHaveURL(/\/admin$/);
@@ -115,20 +117,27 @@ test.describe("who can reach the admin screen (spec 4.4)", () => {
     await expect(page).toHaveURL(/\/settings$/);
   });
 
-  test("Settings shows a signed-in account that is not the admin no admin entry, in the page, its HTML or any script it loads", async ({ page, context }) => {
+  test("Settings shows a signed-in account that is not the admin no admin entry, in the list or any Settings page, its HTML or any script it loads", async ({ page, context }) => {
     await signInMember(context);
-    const loaded = await whatLoads(page, "/settings", page.getByTestId("google-account"));
-    await expect(page.locator("#main").getByRole("region", { name: "管理" })).toHaveCount(0);
+    // The list (six rows, two cards) and every category page (DESIGN-6).
+    const loaded = await whatLoads(page, "/settings", page.locator("#main .ui-list-row").nth(5));
+    await expect(page.locator("#main .ui-list-row")).toHaveCount(6);
+    await expect(page.locator("#main .ui-card")).toHaveCount(2);
+    await expect(page.locator("#main").getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
     await expect(page.locator('#main a[href="/admin"]')).toHaveCount(0);
     expect(loaded.scripts.length).toBeGreaterThan(3);
     expect(leaks(loaded)).toEqual([]);
+    for (const path of ["/settings/locale", "/settings/metabolism", "/settings/guide", "/settings/account", "/settings/export", "/settings/delete-account"]) {
+      const page_ = await whatLoads(page, path, page.getByRole("heading", { level: 1 }));
+      await expect(page.locator('#main a[href="/admin"]'), path).toHaveCount(0);
+      expect(leaks(page_), path).toEqual([]);
+    }
   });
 
   test("the leak check finds the admin screen where it is: the admin's own /admin and Settings", async ({ page, context }) => {
     await signIn(context);
-    const settings = await whatLoads(page, "/settings", page.getByRole("region", { name: "管理" }));
+    const settings = await whatLoads(page, "/settings", page.locator("#main").getByRole("link", { name: "管理", exact: true }));
     expect(leaks(settings)).toContain("html: /admin");
-    expect(leaks(settings)).toContain("html: 招待リンクと許可リスト");
     const admin = await whatLoads(page, "/admin", page.getByRole("region", { name: "許可リスト" }));
     expect(leaks(admin).some((found) => found.startsWith("script") && found.endsWith("/api/v1/admin"))).toBe(true);
   });
@@ -531,7 +540,7 @@ test.describe("English", () => {
     const email = uniqueEmail("en");
     const invite = await issueInvite(page, email);
     await page.goto("/settings");
-    await page.getByRole("region", { name: "Admin" }).getByRole("link", { name: "Invites and allowlist" }).click();
+    await page.locator("#main").getByRole("link", { name: "Admin", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
     await expect(page).toHaveTitle("Admin | Steadum");
     await expect(page.getByRole("region", { name: "Invite links" })).toBeVisible();

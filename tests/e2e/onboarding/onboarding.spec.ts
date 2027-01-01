@@ -431,7 +431,7 @@ test("step 1: the options are one tab stop; the arrow keys move and select; the 
 test("the replay preselects the stored answer, and its order follows it", async ({ page, context }) => {
   const me = await signUp(context);
   await sql`UPDATE onboarding_states SET intro = 'completed', focus = 'meals' WHERE owner_id = ${me.userId}`;
-  await page.goto("/settings");
+  await page.goto("/settings/guide");
   await page.getByRole("button", { name: COPY.ja.replay }).click();
   await expect(heading(page)).toHaveText(COPY.ja.titles.welcome);
   await expect(page.getByRole("radio", { name: COPY.ja.focus.meals, exact: true })).toBeChecked();
@@ -543,7 +543,7 @@ test.describe("step 1: the owner's own maps", () => {
       expect(api.workouts.map(({ date, level }) => [date, level]).sort()).toEqual([[shift(day, -10), 1], [shift(day, -3), 2], [day, 4]].sort());
       expect(api.meals.map(({ date, level }) => [date, level]).sort()).toEqual([[shift(day, -5), 1], [shift(day, -3), 4], [day, 2]].sort());
 
-      await page.goto("/settings");
+      await page.goto("/settings/guide");
       await page.getByRole("button", { name: COPY.ja.replay }).click();
       await expect(heading(page)).toHaveText(COPY.ja.titles.welcome);
       const radio = (focus: Focus) => page.getByRole("radio", { name: COPY.ja.focus[focus], exact: true });
@@ -616,8 +616,8 @@ test.describe("no profile fields in the intro", () => {
         const me = await signUp(context, { locale });
         // The detector finds each field where it is: Settings (checked first, so a zero below means absent).
         await sql`UPDATE onboarding_states SET intro = 'skipped' WHERE owner_id = ${me.userId}`;
-        await page.goto("/settings");
-        await expect(page.locator(`#settings-activity-factor`)).toBeVisible();
+        await page.goto("/settings/metabolism");
+        await expect(page.getByLabel(locale === "ja" ? "活動係数(任意)" : "Activity factor (optional)", { exact: true })).toBeVisible();
         const inSettings = await profileControls(page, locale);
         for (const field of FIELDS) expect(inSettings[field], `Settings ${field}`).toBeGreaterThan(0);
         await sql`UPDATE onboarding_states SET intro = 'pending' WHERE owner_id = ${me.userId}`;
@@ -1067,7 +1067,7 @@ test.describe("motion", () => {
     // The replay: step 1 again at rest.
     await b.later.click();
     await sql`UPDATE onboarding_states SET intro = 'completed' WHERE owner_id = ${me.userId}`;
-    await page.goto("/settings");
+    await page.goto("/settings/guide");
     await page.getByRole("button", { name: COPY.ja.replay }).click();
     await expect(heading(page)).toHaveText(COPY.ja.titles.welcome);
     await expect(page.locator(".onb-preview .ui-grid__mark[data-today]").first()).toBeVisible();
@@ -1255,7 +1255,7 @@ test.describe("replay from Settings", () => {
     test(`${locale}: shows the intro again and every hint again`, async ({ page, context }) => {
       const me = await signUp(context, { locale });
       await sql`UPDATE onboarding_states SET intro = 'completed', dismissed_hints = ARRAY['today', 'workouts', 'meals', 'progress'] WHERE owner_id = ${me.userId}`;
-      await page.goto("/settings");
+      await page.goto("/settings/guide");
       await page.getByRole("button", { name: COPY[locale].replay }).click();
 
       await expect(heading(page)).toHaveText(COPY[locale].titles.welcome);
@@ -1265,7 +1265,7 @@ test.describe("replay from Settings", () => {
       await buttons(page, locale).later.click();
 
       // Back where it was replayed from; every hint shows again in its area.
-      await expect(page).toHaveURL(/\/settings$/);
+      await expect(page).toHaveURL(/\/settings\/guide$/);
       await expect(page.getByRole("button", { name: COPY[locale].replay })).toBeVisible();
       await expect.poll(async () => (await stateOf(me.userId))?.intro).toBe("completed");
       await page.goto("/today");
@@ -1276,7 +1276,7 @@ test.describe("replay from Settings", () => {
   test("a replay that cannot be sent says so and is sent again with Retry", async ({ page, context }) => {
     const me = await signUp(context);
     await sql`UPDATE onboarding_states SET intro = 'completed' WHERE owner_id = ${me.userId}`;
-    await page.goto("/settings");
+    await page.goto("/settings/guide");
     const replay = page.getByRole("button", { name: COPY.ja.replay });
     await expect(replay).toBeVisible();
     await context.setOffline(true);

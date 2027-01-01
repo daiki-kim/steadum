@@ -157,6 +157,25 @@ describe("ListRow", () => {
   });
 });
 
+describe("a chevron alone (DESIGN-6)", () => {
+  it("draws the chevron with no word, with the action aside's icon and class, hidden from the accessible name", () => {
+    renderWithIntl(
+      <List>
+        <ListRow data-testid="row" title="言語とタイムゾーン" meta="日本語 · Asia/Tokyo" chevron href="/settings/locale" />
+        <ListRow data-testid="plain" title="昼食" href="/meals" />
+      </List>,
+    );
+    const aside = screen.getByTestId("row").querySelector(".ui-list-row__aside")!;
+    expect(aside).toHaveClass("ui-list-row__aside", "ui-list-row__aside--action");
+    expect(aside).toHaveTextContent(/^$/);
+    const chevron = aside.querySelector("svg.ui-list-row__chevron")!;
+    expect(chevron.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("link", { name: /^言語とタイムゾーン\s*日本語 · Asia\/Tokyo$/ })).toHaveAttribute("href", "/settings/locale");
+    // Without the option a row draws no chevron.
+    expect(screen.getByTestId("plain").querySelector("svg")).toBeNull();
+  });
+});
+
 describe("a leaving row (DESIGN-4)", () => {
   it("is inert while it fades out, so its controls leave the tab order and the accessibility tree", () => {
     renderWithIntl(

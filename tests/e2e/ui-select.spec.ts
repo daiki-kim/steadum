@@ -113,7 +113,7 @@ for (const viewport of [
         await expectOneArrow(filter, "catalog equipment filter");
 
         // Settings' time zone, with today's date in that zone as its description.
-        await page.goto("/settings");
+        await page.goto("/settings/locale");
         const zone = page.locator("#settings-time-zone");
         await expectOneArrow(zone, "settings time zone");
         await expect(zone).toHaveAccessibleDescription(/2\d{3}/);

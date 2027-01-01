@@ -117,7 +117,7 @@ for (const width of [390, 1280]) {
         await expect(active.getByTestId("goal-current-date").first()).toContainText("2026/03/14");
         await expectOnlyTheOneForm(page, width);
 
-        await page.goto("/settings");
+        await page.goto("/settings/metabolism");
         await expect(page.getByTestId("metabolism-basis")).toContainText(en ? "recorded 2026/03/14" : "2026/03/14 の記録");
         await expect(page.getByTestId("metabolism-basis")).toBeVisible();
         await expectOnlyTheOneForm(page, width);

@@ -1,4 +1,4 @@
-/* BMR & TDEE reference values (B-032): two large figures, then what they came from. */
+/* The BMR・TDEE result card (B-032, DESIGN-6): two label-over-figure tiles, what they came from, and the notes at its foot. */
 .settings-metabolism__figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -20,9 +20,15 @@
 .settings-metabolism__figure dd {
   margin: 0;
   font-family: var(--font-display-stack);
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
+}
+
+.settings-metabolism__unit {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: var(--weight-regular);
 }
 
 .settings-metabolism__basis,
@@ -36,29 +42,32 @@
   font-size: 0.875rem;
 }
 
-.settings-metabolism__missing ul {
+/* The basis line is apart from the tiles it explains. */
+.settings-metabolism__figures + .settings-metabolism__basis {
+  margin-top: 12px;
+}
+
+/* A missing input is named on one line: 「BMR 計算用の性別」 never breaks inside. */
+.settings-metabolism__item {
+  white-space: nowrap;
+}
+
+/* With BMR only, the empty heading for TDEE is apart from the formula line it follows. */
+.settings-metabolism__formula + .ui-empty {
+  margin-top: 8px;
+}
+
+/* The notes belong to the result: under a 1px line at the card's foot, in every state. */
+.settings-metabolism__foot {
   display: grid;
   gap: 4px;
-  margin: 8px 0 0;
-  padding-left: 1.25rem;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
 }
 
-.settings-metabolism__record {
-  margin: 8px 0 0;
-}
-
-.settings-metabolism__link {
-  display: inline-block;
-  min-height: var(--tap-target);
-  padding: 10px 0;
-  color: var(--color-link);
-  text-decoration: underline;
-  text-decoration-color: var(--color-link-underline);
-  text-underline-offset: 3px;
-}
-
-.settings-metabolism__link:hover {
-  text-decoration-color: currentColor;
+.settings-metabolism__foot p {
+  margin: 0;
 }
 
 .settings-metabolism__disclaimer {

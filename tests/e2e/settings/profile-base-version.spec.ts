@@ -77,15 +77,21 @@ function sentPatches(page: Page) {
 /** The field's wrapper (input, save status and conflict choice). */
 const fieldWith = (page: Page, control: Locator) => page.locator(".settings-field").filter({ has: control });
 
-async function openSettings(page: Page) {
-  await page.goto("/settings");
-  await expect(page.getByLabel(/^(身長\(任意\)|Height \(optional\))$/)).toBeVisible();
+type SettingsPath = "/settings/metabolism" | "/settings/locale";
+
+/** Opens the Settings page that holds the field (DESIGN-6): the BMR・TDEE inputs, or the language and the time zone. */
+async function openSettings(page: Page, path: SettingsPath = "/settings/metabolism") {
+  await page.goto(path);
+  const first = path === "/settings/metabolism" ? /^(身長\(任意\)|Height \(optional\))$/ : /^(タイムゾーン|Time zone)$/;
+  await expect(page.getByLabel(first)).toBeVisible();
 }
 
 type Value = { ui: string; api: unknown };
 
 type Case = {
   name: string;
+  /** The Settings page the field is on (the BMR・TDEE page when left out). */
+  path?: SettingsPath;
   key: keyof Profile;
   /** The field's input (or radio group). */
   control: (page: Page) => Locator;
@@ -171,6 +177,7 @@ const CASES: Case[] = [
   {
     name: "time zone",
     key: "timezone",
+    path: "/settings/locale",
     control: zone,
     set: async (page, ui) => {
       await zone(page).focus();
@@ -194,7 +201,7 @@ const settled = (page: Page, version: number) => expect.poll(async () => (await 
 /** Signs in, opens Settings and saves the field's first value (version 1 → 2). */
 async function savedOnce(page: Page, context: BrowserContext, field: Case) {
   await signIn(context);
-  await openSettings(page);
+  await openSettings(page, field.path);
   const patches = sentPatches(page);
   await field.set(page, field.first.ui);
   await expect(statusIn(page, field.control(page))).toHaveAttribute("data-state", "saved");
@@ -271,21 +278,21 @@ test.describe("Settings profile fields never overwrite a change to them the user
   }
 
   for (const reread of ["read again", "not read yet"] as const) {
-    test(`language (en): another device changed the height (${reread}); switching the language again saves, with no conflict`, async ({ page, context }) => {
+    test(`language (en): another device changed the time zone (${reread}); switching the language again saves, with no conflict`, async ({ page, context }) => {
       await signIn(context);
-      await openSettings(page);
+      await openSettings(page, "/settings/locale");
       const patches = sentPatches(page);
       await page.getByRole("radiogroup", { name: "言語" }).getByRole("radio", { name: "English" }).click();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Language and time zone");
       const language = page.getByRole("radiogroup", { name: "Language" });
       await expect(statusIn(page, language)).toHaveAttribute("data-state", "saved");
       await settled(page, 2);
 
       if (reread === "not read yet") await blockReads(page);
-      await otherDevice(page, { heightCm: 180 });
+      await otherDevice(page, { timezone: "Europe/London" });
       if (reread === "read again") {
         await reconnect(page, context, 3);
-        await expect(page.getByLabel("Height (optional)", { exact: true })).toHaveValue("180");
+        await expect(page.getByLabel("Time zone", { exact: true })).toHaveValue("Europe/London");
       }
 
       await language.getByRole("radio", { name: "日本語" }).click();
@@ -293,7 +300,7 @@ test.describe("Settings profile fields never overwrite a change to them the user
       await expect(page.locator("html")).toHaveAttribute("lang", "ja");
       await expect(page.getByRole("group", { name: /changed elsewhere|ほかの操作で更新されました/ })).toHaveCount(0);
       expect(patches.at(-1)).toEqual({ locale: "ja", version: 3 });
-      expect(await readProfile(page)).toMatchObject({ locale: "ja", heightCm: 180, version: 4 });
+      expect(await readProfile(page)).toMatchObject({ locale: "ja", timezone: "Europe/London", version: 4 });
     });
   }
 

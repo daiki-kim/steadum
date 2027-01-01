@@ -27,7 +27,7 @@ Locations are paths relative to `tests/e2e/` with line numbers as of B-062. If a
 | Progress | single point | `states/states.spec.ts:151` (a single point of body and nutrition) |
 | Progress | period switch | `progress/values.spec.ts:147`, `progress/progress.spec.ts:76` (kept in the URL) |
 | Progress | accessible tabular alternative | `progress/progress.spec.ts:76`・`:135` (show as numbers), `heatmap/heatmap.spec.ts:101` (keyboard on the map), `workouts/progress.spec.ts:59` |
-| Settings | incomplete metabolism inputs | `settings/metabolism.spec.ts:39` |
+| Settings | incomplete metabolism inputs | `settings/metabolism.spec.ts:164` |
 | Settings | export progress | `settings/export.spec.ts:107` (in progress → failure → retry), `:153` (401) |
 | Settings | reauthentication | `settings/account-deletion.spec.ts:103`, `:273` (reauthentication expired), `:316` (no response → retry) |
 | Settings | destructive confirmation | `settings/account-deletion.spec.ts:103` (typing the confirmation text), `:209` (cancel) |
@@ -41,7 +41,7 @@ Locations are paths relative to `tests/e2e/` with line numbers as of B-062. If a
 | Workout | catalog / templates / active session / history / exercise progress | `exercises/catalog-screen.spec.ts`, `templates/screens.spec.ts`, `workouts/session-screen.spec.ts`, `workouts/progress.spec.ts:197`・`:59`, `visual/screens.spec.ts` (session) |
 | Meals | day log / food search・editor / menus / nutrition targets | `meals/day-screen.spec.ts`, `foods/catalog-screen.spec.ts`, `menus/menus.spec.ts`, `meals/targets-screen.spec.ts`, `visual/screens.spec.ts` (meals) |
 | Progress | body chart / body goal / contributions | `progress/progress.spec.ts:135`, `goals/body-goals.spec.ts:65`, `heatmap/heatmap.spec.ts`, `visual/screens.spec.ts` (progress) |
-| Settings | profile / locale・timezone / metabolism / export / deletion | `settings/settings.spec.ts`, `settings/metabolism.spec.ts`, `settings/export.spec.ts`, `settings/account-deletion.spec.ts`, `visual/screens.spec.ts` (settings) |
+| Settings | list / locale・timezone / metabolism / export / deletion | `settings/index.spec.ts` (the list), `settings/locale.spec.ts`, `settings/account.spec.ts`, `settings/metabolism.spec.ts`, `settings/export.spec.ts`, `settings/account-deletion.spec.ts`, `visual/screens.spec.ts` (settings) |
 
 ## Requirements shared by every screen
 
@@ -56,6 +56,6 @@ Locations are paths relative to `tests/e2e/` with line numbers as of B-062. If a
 
 ## Visual snapshots
 
-`visual/screens.spec.ts` captures Today, workouts (session), meals, progress, settings and login at 390px / 1280px in ja / en (24 images).
+`visual/screens.spec.ts` captures Today, workouts (session), meals, progress, the Settings list and each Settings page (DESIGN-6: BMR・TDEE complete, BMR only and missing) and login at 390px / 1280px in ja / en.
 The baseline images are in `visual/__screenshots__/darwin/`. They are captured only on macOS (B-062).
 After an intended visual change, retake them with `npx playwright test tests/e2e/visual --update-snapshots` and check every changed png by eye before committing.

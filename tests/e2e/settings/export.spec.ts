@@ -61,8 +61,8 @@ async function seedEverything(owner: string) {
 }
 
 async function openSettings(page: Page) {
-  await page.goto("/settings");
-  await expect(page.getByLabel("身長(任意)", { exact: true })).toBeVisible();
+  await page.goto("/settings/export");
+  await expect(page.getByRole("button", { name: "データをエクスポート" })).toBeVisible();
 }
 
 test("the export button downloads one JSON file with every section and no shared catalog", async ({ page, context }) => {
@@ -70,7 +70,7 @@ test("the export button downloads one JSON file with every section and no shared
   const { catalogExerciseId } = await seedEverything(userId);
   await openSettings(page);
 
-  const card = page.getByRole("region", { name: "データのエクスポート" });
+  const card = page.getByTestId("data-export");
   const download = page.waitForEvent("download");
   await card.getByRole("button", { name: "データをエクスポート" }).click();
   const file = await download;
@@ -115,7 +115,7 @@ test("the export button downloads one JSON file with every section and no shared
 test("the button shows the export in progress, and a failed export can be retried", async ({ page, context }) => {
   await signIn(context);
   await openSettings(page);
-  const card = page.getByRole("region", { name: "データのエクスポート" });
+  const card = page.getByTestId("data-export");
 
   // In progress: the request is held until the test lets it go.
   let releaseFirst!: () => void;
@@ -161,7 +161,7 @@ test("the button shows the export in progress, and a failed export can be retrie
 test("an expired sign-in (401) asks to sign in again and links to the login screen instead of retrying", async ({ page, context }) => {
   const { userId } = await signIn(context);
   await openSettings(page);
-  const card = page.getByRole("region", { name: "データのエクスポート" });
+  const card = page.getByTestId("data-export");
   // The session times out while the screen is open: the real export route answers 401.
   await expireSessions(userId);
   const answered = page.waitForResponse("**/api/v1/account/export");
@@ -192,7 +192,7 @@ test("the export and retry buttons are 44px tap targets with a visible focus out
   ]) {
     await page.setViewportSize(viewport);
     await openSettings(page);
-    const card = page.getByRole("region", { name: "データのエクスポート" });
+    const card = page.getByTestId("data-export");
     await card.getByRole("button", { name: "データをエクスポート" }).click();
     await expect(card.getByTestId("export-status")).toHaveAttribute("data-state", "failed");
     for (const control of [card.getByRole("button", { name: "データをエクスポート" }), card.getByRole("button", { name: "再試行" })]) {

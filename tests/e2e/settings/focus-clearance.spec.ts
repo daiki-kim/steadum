@@ -26,24 +26,46 @@ test.afterAll(async () => {
 });
 
 const COPY = {
-  ja: { height: "身長(任意)", deletion: "退会", start: "退会の手続きを始める", google: "Google で本人確認" },
-  en: { height: "Height (optional)", deletion: "Delete account", start: "Start account deletion", google: "Confirm with Google" },
+  ja: { height: "身長(任意)", start: "退会の手続きを始める", google: "Google で本人確認" },
+  en: { height: "Height (optional)", start: "Start account deletion", google: "Confirm with Google" },
 } as const;
 
-async function openSettings(page: Page, context: BrowserContext, locale: "ja" | "en") {
+/** Signs in and opens a Settings page (DESIGN-6): the BMR・TDEE page (the most fields) or the withdrawal. */
+async function openSettings(page: Page, context: BrowserContext, locale: "ja" | "en", path: "/settings/metabolism" | "/settings/delete-account" = "/settings/delete-account") {
   const me = await signIn(context);
   if (locale === "en") {
     await sql`UPDATE profiles SET locale = 'en' WHERE owner_id = ${me.userId}`;
     await context.addCookies([{ name: "steadum_locale", value: "en", url: process.env.E2E_BASE_URL! }]);
   }
-  await page.goto("/settings");
-  await expect(page.getByLabel(COPY[locale].height, { exact: true })).toBeVisible();
+  await page.goto(path);
+  if (path === "/settings/metabolism") await expect(page.getByLabel(COPY[locale].height, { exact: true })).toBeVisible();
+  else await expect(page.getByTestId("account-deletion")).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
+}
+
+/** Tabs through the main region from its top; every focused control's bottom edge stays above the navigation. */
+async function walkWithTab(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("main").focus();
+  const seen: string[] = [];
+  let scrolled = false;
+  let google = false;
+  for (let i = 0; i < 80; i += 1) {
+    const before = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("Tab");
+    const at = await edges(page);
+    if (!at.inMain) break;
+    if ((await page.evaluate(() => window.scrollY)) > before) scrolled = true;
+    if (at.google) google = true;
+    seen.push(at.name);
+    expect(at.bottom, `${at.name} after ${seen.length} Tabs`).toBeLessThanOrEqual(at.nav);
+  }
+  return { seen, scrolled, google };
 }
 
 /** The withdrawal's re-authentication step, open with the fake Google button in it. */
 async function openReauth(page: Page, locale: "ja" | "en") {
-  const card = page.getByRole("region", { name: COPY[locale].deletion });
+  const card = page.getByTestId("account-deletion");
   await card.getByRole("button", { name: COPY[locale].start }).click();
   await expect(card.getByRole("group", { name: COPY[locale].google })).not.toHaveAttribute("aria-busy", "true");
   await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
@@ -68,41 +90,32 @@ for (const locale of ["ja", "en"] as const) {
     test(`${width}×600: every control reached with Tab is clear of the bottom navigation (${locale})`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 600 });
       await fakeGoogleFrame(page);
-      await openSettings(page, context, locale);
-      // The re-authentication step is open, so its Google button is in the Tab order too.
-      await openReauth(page, locale);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.locator("main").focus();
+      // The page with the most fields: the walk goes through every one of them, and the page scrolls on the way.
+      await openSettings(page, context, locale, "/settings/metabolism");
+      const fields = await walkWithTab(page);
+      // The back link, 体重を記録 and the four inputs at least.
+      expect(fields.seen.length).toBeGreaterThanOrEqual(6);
+      expect(fields.scrolled).toBe(true);
 
-      const seen: string[] = [];
-      let scrolled = false;
-      let google = false;
-      for (let i = 0; i < 80; i += 1) {
-        const before = await page.evaluate(() => window.scrollY);
-        await page.keyboard.press("Tab");
-        const at = await edges(page);
-        if (!at.inMain) break;
-        if ((await page.evaluate(() => window.scrollY)) > before) scrolled = true;
-        if (at.google) google = true;
-        seen.push(at.name);
-        expect(at.bottom, `${at.name} after ${seen.length} Tabs`).toBeLessThanOrEqual(at.nav);
-      }
-      // The walk went through the page's controls, Google's button among them, and the page scrolled on the way.
-      expect(seen.length).toBeGreaterThan(10);
-      expect(google).toBe(true);
-      expect(scrolled).toBe(true);
+      // The withdrawal with its re-authentication step open, so its Google button is in the Tab order too.
+      await page.goto("/settings/delete-account");
+      await openReauth(page, locale);
+      const deletion = await walkWithTab(page);
+      expect(deletion.seen.length).toBeGreaterThanOrEqual(3);
+      expect(deletion.google).toBe(true);
     });
   }
 
-  test(`390×600: the Google re-authentication frame scrolled to at its nearest edge is clear of the bottom navigation (${locale})`, async ({ page, context }) => {
-    await page.setViewportSize({ width: 390, height: 600 });
+  test(`390×300: the Google re-authentication frame scrolled to at its nearest edge is clear of the bottom navigation (${locale})`, async ({ page, context }) => {
+    // The withdrawal has its own page (DESIGN-6), so the frame is below the fold only on a short screen (a phone held sideways).
+    await page.setViewportSize({ width: 390, height: 300 });
     await fakeGoogleFrame(page);
     await openSettings(page, context, locale);
     await openReauth(page, locale);
 
     // From the top of the page the frame is below the fold: a nearest-edge scroll brings its bottom edge up.
     await page.evaluate(() => window.scrollTo(0, 0));
-    expect((await edges(page, "[data-testid=gis-frame]")).bottom).toBeGreaterThan(600);
+    expect((await edges(page, "[data-testid=gis-frame]")).bottom).toBeGreaterThan(300);
     await page.getByTestId("gis-frame").evaluate((frame) => frame.scrollIntoView({ block: "nearest", inline: "nearest" }));
     const frame = await edges(page, "[data-testid=gis-frame]");
     expect(frame.bottom).toBeLessThanOrEqual(frame.nav);

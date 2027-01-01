@@ -358,7 +358,6 @@ const NOT_PARTS: Record<string, string> = {
   "src/features/today/today.css .td-header": "the Today screen's own header (a dashboard keeps its layout, UX-5)",
   "src/features/today/today.css .td-grid > .td-records": "Today's records group (a Section lending its grid to the page, UX-5), not a list",
   "src/features/workouts/history/history.css .wh-list": "the history's wrapper around the shared list and its load-more button, not the list",
-  "src/features/settings/settings.css .settings-layout": "Settings' two equal columns of cards (audit P4 keeps them), not a log or dashboard",
   "src/features/today/today.css .td-grid": "Today's own measured placement of its groups from 1024px on the dashboard layout (UX-5)",
 };
 

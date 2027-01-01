@@ -21,6 +21,8 @@ export type SegmentedControlProps<T extends string> = {
    * options share the track's width, so no row ends ragged and no label is cut.
    */
   fill?: boolean;
+  /** Ids of the group's description (a `DescribedOnly` hint): read, not drawn. */
+  describedBy?: string;
 };
 
 /**
@@ -28,7 +30,7 @@ export type SegmentedControlProps<T extends string> = {
  * arrow keys move and select, Home/End jump. The selected option is filled and
  * bold, so the state is not carried by color alone (spec 14).
  */
-export function SegmentedControl<T extends string>({ label, options, value, onChange, className, "aria-label": ariaLabel, fill = false }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ label, options, value, onChange, className, "aria-label": ariaLabel, fill = false, describedBy }: SegmentedControlProps<T>) {
   const labelId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const selectedIndex = Math.max(
@@ -64,7 +66,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
       <span className="ui-field__label" id={labelId}>
         {label}
       </span>
-      <div role="radiogroup" aria-labelledby={ariaLabel === undefined ? labelId : undefined} aria-label={ariaLabel} className="ui-segment__options">
+      <div role="radiogroup" aria-labelledby={ariaLabel === undefined ? labelId : undefined} aria-label={ariaLabel} aria-describedby={describedBy} className="ui-segment__options">
         {options.map((option, index) => {
           const selected = index === selectedIndex;
           return (

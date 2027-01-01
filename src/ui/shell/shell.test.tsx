@@ -69,6 +69,21 @@ describe("AppShell", () => {
     }
   });
 
+  it("marks Settings as the page on the list and as current (true) on a category page inside it (DESIGN-6)", () => {
+    for (const [pathname, state] of [
+      ["/settings", "page"],
+      ["/settings/locale", "true"],
+      ["/settings/delete-account", "true"],
+    ] as const) {
+      const view = renderShell(pathname);
+      for (const nav of screen.getAllByRole("navigation")) {
+        const marked = within(nav).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
+        expect(marked.map((link) => [link.textContent, link.getAttribute("aria-current")]), pathname).toEqual([["設定", state]]);
+      }
+      view.unmount();
+    }
+  });
+
   it("marks the area a screen outside the five belongs to as current (true, not page), and only when the URL names none", () => {
     navigation.pathname = "/admin";
     renderWithIntl(

@@ -327,19 +327,25 @@ for (const locale of LOCALES) {
       test("Settings fields keep one rhythm: an idle save state takes no room, the zone search note is a description", async ({ page, context }) => {
         await signIn(context);
         await setLocale(page, locale);
-        await page.goto("/settings");
+        // The page with the most fields (DESIGN-6): the four BMR・TDEE inputs in one card.
+        await page.goto("/settings/metabolism");
+        const { trailing, gaps } = await fieldRhythm(page.locator("#main .settings-card .settings-field:not(.settings-field .settings-field)"));
+        expect(trailing).toEqual([]);
+        expect(gaps.length).toBeGreaterThan(2);
+        expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(",")).toBeLessThanOrEqual(4);
+
+        await page.goto("/settings/locale");
         const search = page.getByRole("searchbox", { name: copy.tzSearch });
         await expect(search).toBeVisible();
         await expect(search).toHaveAccessibleDescription(copy.tzHint);
         await expectNotShown(page.getByText(copy.tzHint));
-
-        const { trailing, gaps } = await fieldRhythm(page.locator(".settings-layout .settings-field:not(.settings-field .settings-field)"));
-        expect(trailing).toEqual([]);
-        expect(gaps.length).toBeGreaterThan(2);
-        expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(",")).toBeLessThanOrEqual(4);
-        await expectZonePairInRhythm(page, ".settings-layout", gaps);
+        const locale_ = await fieldRhythm(page.locator("#main .settings-card .settings-field:not(.settings-field .settings-field)"));
+        expect(locale_.trailing).toEqual([]);
+        for (const gap of locale_.gaps) expect(gap, `${gap} vs ${gaps.join(",")}`).toBeLessThanOrEqual(Math.max(...gaps) + 4);
+        await expectZonePairInRhythm(page, "#main .settings-card", gaps);
 
         // Sign out is as wide as its label, as every other button of Settings.
+        await page.goto("/settings/account");
         const logout = page.getByRole("button", { name: copy.logout, exact: true });
         const card = page.locator(".ui-card").filter({ has: logout });
         expect((await logout.boundingBox())!.width).toBeLessThan((await card.boundingBox())!.width / 2);
@@ -347,7 +353,7 @@ for (const locale of LOCALES) {
 
       test("the time-zone field the intro opens keeps the Settings rhythm", async ({ page, context }) => {
         await signUp(context, { locale, introSkipped: true });
-        await page.goto("/settings");
+        await page.goto("/settings/guide");
         // The replay shows the intro over Settings.
         await page.getByRole("button", { name: copy.replay }).click();
         await page.getByRole("button", { name: copy.start, exact: true }).click();

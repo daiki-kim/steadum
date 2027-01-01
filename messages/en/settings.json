@@ -7,7 +7,6 @@
   "timeZoneToday": "Today in this time zone: {date}",
   "timeZoneUnlisted": "{zone} (not in the list)",
   "body": "Body",
-  "bodyHint": "Used for BMR and TDEE",
   "heightCm": "Height",
   "heightInvalid": "Enter 50 to 250 cm (up to 1 decimal place).",
   "unset": "Not set",
@@ -35,5 +34,12 @@
   "logoutConfirm": "Discard and sign out",
   "privacy": "Only you can see your records; they're never used for public profiles, ads or rankings.",
   "logoutFailedDiscarded": "Couldn't sign out (the unsent changes were already discarded).",
-  "optionalField": "{label} (optional)"
+  "optionalField": "{label} (optional)",
+  "categories": {
+    "locale": "Language and time zone",
+    "localeValue": "{language} · {zone}",
+    "metabolismTdee": "TDEE {value} kcal/day",
+    "metabolismBmr": "BMR {value} kcal/day",
+    "metabolismNone": "Not calculated"
+  }
 }

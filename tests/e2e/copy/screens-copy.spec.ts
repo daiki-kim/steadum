@@ -97,7 +97,9 @@ for (const locale of LOCALES) {
       await expectButtonLink(page, copy.allExercises);
       await expect(page.getByTestId("nutrition-trend").getByText(copy.nutritionNote)).toBeVisible();
 
-      await expectShortLines(page, "/settings");
+      // The Settings list and every category page (DESIGN-6).
+      for (const path of ["/settings", "/settings/locale", "/settings/metabolism", "/settings/guide", "/settings/account", "/settings/export"]) await expectShortLines(page, path);
+      await expectShortLines(page, "/settings/delete-account");
       await expectButtonLink(page, copy.exportFirst);
 
       for (const path of [
@@ -139,7 +141,7 @@ for (const locale of LOCALES) {
       await expectShortLines(page, "/progress/body");
       await expectShortLines(page, "/progress/goals");
       await expectButtonLink(page, copy.recordBody);
-      for (const path of ["/settings", "/admin", "/workouts", "/workouts/history", "/workouts/templates", "/meals", "/meals/menus", "/meals/targets"]) {
+      for (const path of ["/settings", "/settings/metabolism", "/admin", "/workouts", "/workouts/history", "/workouts/templates", "/meals", "/meals/menus", "/meals/targets"]) {
         await expectShortLines(page, path);
       }
     });

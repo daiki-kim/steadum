@@ -123,7 +123,7 @@ const labelWidths = [320, 344, 360, 390, 1280] as const;
 for (const locale of ["ja", "en"] as const) {
   test(`navigation labels stay on one line at ${labelWidths.join(", ")}px (${locale})`, async ({ page }) => {
     if (locale === "en") {
-      await page.goto("/settings");
+      await page.goto("/settings/locale");
       await page.getByRole("radio", { name: "English" }).click();
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
     }
@@ -214,16 +214,17 @@ for (const apiDelayMs of [0, 1500]) {
 
 test("switching the language updates the UI and <html lang>, and survives a reload", async ({ page }) => {
   await page.setViewportSize(mobile);
-  await page.goto("/settings");
+  await page.goto("/settings/locale");
   const english = page.getByRole("radio", { name: "English" });
   const box = await english.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
 
   await english.click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole("navigation", { name: "Main navigation" }).locator("a[aria-current=\"page\"]")).toHaveText("Settings");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Language and time zone");
+  await expect(page).toHaveURL(/\/settings\/locale$/);
+  // A category page is inside Settings (DESIGN-6): the item is current, not the page.
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).locator("a[aria-current=\"true\"]")).toHaveText("Settings");
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -231,10 +232,10 @@ test("switching the language updates the UI and <html lang>, and survives a relo
   await expect(page).toHaveURL(/\/meals$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meals");
 
-  await page.goto("/settings");
+  await page.goto("/settings/locale");
   await page.getByRole("radio", { name: "日本語" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("設定");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("言語とタイムゾーン");
 });
 
 test("the app layout provides the toast region on every area", async ({ page }) => {

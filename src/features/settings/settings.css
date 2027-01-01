@@ -1,20 +1,12 @@
-/* Settings (B-007). One column on mobile; at 1024px and wider the cards flow into
-   two columns (DESIGN.md Layout), each card keeping its own fields stacked. */
-.settings-layout {
-  display: grid;
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .settings-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-
-.settings-layout .ui-card {
+/* Settings (B-007, DESIGN-6). A Settings page's card stacks its fields 20px apart. */
+.settings-card {
   display: grid;
   gap: 20px;
+}
+
+/* A titled card's first field is 16px under the title, as the card title's own margin (the grid's gap adds none). */
+.settings-card > .ui-card__title {
+  margin-bottom: -4px;
 }
 
 /*
@@ -44,11 +36,6 @@
 /* Sign out is as wide as its label, as every other action of Settings. */
 .settings-account__logout {
   justify-self: start;
-}
-
-.settings-grid {
-  display: grid;
-  gap: 20px;
 }
 
 .settings-account__email {

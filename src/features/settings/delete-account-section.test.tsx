@@ -102,7 +102,7 @@ describe("DeleteAccountSection (spec 12.3)", () => {
     expect(screen.getByText("この操作は取り消せません。")).toBeTruthy();
     // Backups are not rewritten: how long deleted data stays in them is told up front (SEC-7).
     expect(screen.getByText("バックアップには削除後も最長 5 週間ほど残ります。")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "先にデータをエクスポート" }).getAttribute("href")).toBe("#data-export");
+    expect(screen.getByRole("link", { name: "先にデータをエクスポート" }).getAttribute("href")).toBe("/settings/export");
 
     const remove = screen.getByRole("button", { name: "アカウントを削除する" });
     expect((remove as HTMLButtonElement).disabled).toBe(true);

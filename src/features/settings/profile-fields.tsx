@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useDayText } from "@/client/use-day-text";
 import { useOwnerToday } from "@/client/use-owner-today";
@@ -23,20 +23,13 @@ import {
   type TimeZoneChoice,
 } from "@/shared/profile";
 import { normalizeTimeZone, todayIn } from "@/shared/time";
-import { NumberField, SegmentedControl, SelectField, TextField } from "@/ui";
+import { DescribedOnly, NumberField, SegmentedControl, SelectField, TextField } from "@/ui";
 import { ConflictNotice, SaveStatus } from "@/ui/save";
 
 import "./settings.css";
 
 export const PROFILE_QUERY = ["profile"];
 
-/** Element ids of the body profile inputs, so the BMR/TDEE section can send the user to a missing one. */
-export const BODY_FIELD_IDS = {
-  heightCm: "settings-height-cm",
-  birthDate: "settings-birth-date",
-  bmrSex: "settings-bmr-sex",
-  activityFactor: "settings-activity-factor",
-} as const;
 const PATH = "/api/v1/profile";
 const SLOT = "profile.";
 /** Typed values are saved this long after the last keystroke, and at once on blur. */
@@ -315,7 +308,7 @@ export function HeightField({ profile }: { profile: Profile }) {
   const field = useDecimalField(profile, "heightCm", label, isValidHeightCm, t("heightInvalid"));
   return (
     <div className="settings-field">
-      <NumberField id={BODY_FIELD_IDS.heightCm} label={t("optionalField", { label })} unit="cm" value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <NumberField label={t("optionalField", { label })} unit="cm" value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => (value ? `${value} cm` : t("unset"))} />
     </div>
   );
@@ -327,7 +320,7 @@ export function ActivityFactorField({ profile }: { profile: Profile }) {
   const field = useDecimalField(profile, "activityFactor", label, isValidActivityFactor, t("activityFactorInvalid"));
   return (
     <div className="settings-field">
-      <NumberField id={BODY_FIELD_IDS.activityFactor} label={t("optionalField", { label })} hint={t("activityFactorHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <NumberField label={t("optionalField", { label })} hint={t("activityFactorHint")} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
     </div>
   );
@@ -350,7 +343,7 @@ export function BirthDateField({ profile }: { profile: Profile }) {
   });
   return (
     <div className="settings-field">
-      <TextField id={BODY_FIELD_IDS.birthDate} type="date" label={t("optionalField", { label })} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
+      <TextField type="date" label={t("optionalField", { label })} value={field.draft} error={field.error ?? undefined} onChange={(event) => field.setDraft(event.target.value)} onBlur={field.submit} />
       <FieldStatus field={field} label={label} format={(value) => value || t("unset")} />
     </div>
   );
@@ -370,10 +363,12 @@ export function BmrSexField({ profile }: { profile: Profile }) {
     fromCurrent: (current) => current.bmrSex ?? UNSET,
   });
   const choices: readonly SexChoice[] = [UNSET, ...BMR_SEXES];
+  const hintId = useId();
   return (
-    <div className="settings-field" id={BODY_FIELD_IDS.bmrSex}>
-      <SegmentedControl label={label} value={field.draft} options={choices.map((value) => ({ value, label: t(`sex_${value}`) }))} onChange={field.setDraft} />
-      <p className="ui-field__hint">{t("bmrSexHint")}</p>
+    <div className="settings-field">
+      {/* The label names BMR already: the hint is the group's description, read, not drawn (DESIGN-6, copy rule 8). */}
+      <SegmentedControl label={label} value={field.draft} options={choices.map((value) => ({ value, label: t(`sex_${value}`) }))} onChange={field.setDraft} describedBy={hintId} />
+      <DescribedOnly id={hintId}>{t("bmrSexHint")}</DescribedOnly>
       <FieldStatus field={field} label={label} format={(value) => t(`sex_${value}`)} />
     </div>
   );

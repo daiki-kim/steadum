@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -9,9 +8,8 @@ import { useUnsentForSignOut } from "@/client/use-save-field";
 import { Button, Card, Loading } from "@/ui";
 import { ConfirmDialog } from "@/ui/save";
 
-type SessionUser = { id: string; email: string };
+import { useSessionQuery } from "./session-query";
 
-export const SESSION_QUERY = ["auth-session"];
 
 /**
  * Google account information (spec 12.1) and sign-out. Signing out ends this
@@ -27,10 +25,7 @@ export function AccountSection() {
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
   // Unsent changes were discarded on the way out: a failed sign-out must say so.
   const [discarded, setDiscarded] = useState(false);
-  const session = useQuery({
-    queryKey: SESSION_QUERY,
-    queryFn: async () => (await apiFetch<{ user: SessionUser }>({ method: "GET", path: "/api/v1/auth/session" })).data.user,
-  });
+  const session = useSessionQuery();
 
   const signOut = async () => {
     setStatus("pending");
@@ -57,7 +52,7 @@ export function AccountSection() {
   };
 
   return (
-    <Card title={t("account")} region>
+    <Card className="settings-card">
       <div className="settings-field">
         <p className="ui-field__label">{t("googleAccount")}</p>
         {session.isPending ? (

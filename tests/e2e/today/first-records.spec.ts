@@ -437,7 +437,7 @@ test("ja: Settings' replay brings the card back; with every area recorded it mou
   await waitForTodayLoaded(page);
   await expect(card(page)).toHaveCount(0);
 
-  await page.goto("/settings");
+  await page.goto("/settings/guide");
   await page.getByRole("button", { name: "ガイドとヒントをもう一度表示" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("セットも食事も、数秒で記録");
   await page.getByRole("button", { name: "スキップ", exact: true }).click();
@@ -456,7 +456,7 @@ test("ja: the replay from Settings, skipped, then Today by the app's own navigat
   await sql`UPDATE onboarding_states SET dismissed_hints = ARRAY['today', 'workouts', 'meals', 'progress'] WHERE owner_id = ${me.userId}`;
   await completedSession(page, me.userId);
   await meal(page);
-  await page.goto("/settings");
+  await page.goto("/settings/guide");
   await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
   await page.getByRole("button", { name: "ガイドとヒントをもう一度表示" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("セットも食事も、数秒で記録");

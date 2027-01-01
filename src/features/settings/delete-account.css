@@ -27,8 +27,10 @@
   font-size: 0.875rem;
 }
 
+/* The button is the paragraph's box, 8px under the description as the start button is under it (the field's rhythm). */
 .settings-delete__export {
-  margin: 0;
+  display: flex;
+  margin: 8px 0 0;
 }
 
 .settings-delete__link {

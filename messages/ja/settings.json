@@ -7,7 +7,6 @@
   "timeZoneToday": "このタイムゾーンでの今日: {date}",
   "timeZoneUnlisted": "{zone}(一覧にない値)",
   "body": "身体情報",
-  "bodyHint": "BMR・TDEE の計算に使います",
   "heightCm": "身長",
   "heightInvalid": "50〜250 cm の範囲で入力してください(小数は 1 桁まで)。",
   "unset": "未設定",
@@ -35,5 +34,12 @@
   "logoutConfirm": "破棄してログアウト",
   "privacy": "記録は本人だけが閲覧でき、公開・広告・ランキングには使いません。",
   "logoutFailedDiscarded": "ログアウトできませんでした(未送信の変更は破棄済みです)。",
-  "optionalField": "{label}(任意)"
+  "optionalField": "{label}(任意)",
+  "categories": {
+    "locale": "言語とタイムゾーン",
+    "localeValue": "{language} · {zone}",
+    "metabolismTdee": "TDEE {value} kcal/日",
+    "metabolismBmr": "BMR {value} kcal/日",
+    "metabolismNone": "未計算"
+  }
 }

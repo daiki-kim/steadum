@@ -1,7 +1,6 @@
 {
   "title": "管理",
   "backToSettings": "設定へ戻る",
-  "entry": "招待リンクと許可リスト",
   "invites": {
     "title": "招待リンク",
     "listLabel": "招待リンクの一覧",

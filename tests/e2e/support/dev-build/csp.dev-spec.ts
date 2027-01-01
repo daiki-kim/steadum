@@ -75,13 +75,14 @@ test("development: sign in with the development login, open the screens, and re-
     ["/meals", "食事"],
     ["/progress", "進捗"],
     ["/settings", "設定"],
+    ["/settings/delete-account", "退会"],
   ] as const) {
     await page.goto(path);
     await expect(heading, path).toHaveText(title);
     expect(await violations(), path).toEqual({ events: [], consoleErrors: [] });
   }
 
-  const card = page.getByRole("region", { name: "退会" });
+  const card = page.getByTestId("account-deletion");
   await card.getByRole("button", { name: "退会の手続きを始める" }).click();
   await expect(card.getByRole("button", { name: "Fake Google" })).toBeVisible();
   await card.getByRole("button", { name: "開発用の再認証" }).click();
