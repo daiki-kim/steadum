@@ -5,10 +5,11 @@ import { sumNutrients } from "@/shared/nutrition";
 
 import { addItem, adjustedItems, draftFromMenu, isAdjusted, itemsChanged, draftTotals, moveItem, toCreateBody, toUpdateBody, validateDraft, type DraftItem, type Menu } from "./model";
 
+const TABLE = { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" } as const;
 const RICE: Nutrients = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 };
 const GAP: Nutrients = { calories: 175, proteinG: 4, fatG: 1.6, carbG: 36, sugarG: null, fiberG: null, saltG: 1 };
 
-const item = (id: string, foodId: string, quantity: number, basis = RICE) => ({ id, foodId, name: foodId, nameEn: null, unit: "g" as const, quantity, basis, common: true, archived: false });
+const item = (id: string, foodId: string, quantity: number, basis = RICE) => ({ id, foodId, name: foodId, nameEn: null, unit: "g" as const, quantity, basis, sources: TABLE, common: true, archived: false });
 
 const MENU: Menu = {
   id: "m1",
@@ -20,7 +21,7 @@ const MENU: Menu = {
   version: 3,
 };
 
-const draftItem = (foodId: string, quantity: string): DraftItem => ({ foodId, name: foodId, nameEn: null, unit: "g", basis: RICE, archived: false, quantity });
+const draftItem = (foodId: string, quantity: string): DraftItem => ({ foodId, name: foodId, nameEn: null, unit: "g", basis: RICE, sources: TABLE, archived: false, quantity });
 
 describe("draft", () => {
   it("round-trips a menu into the request body, trimming the name and sending numbers", () => {

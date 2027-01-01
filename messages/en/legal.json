@@ -126,7 +126,7 @@
       "foodData": {
         "title": "Food data sources",
         "items": {
-          "mext": "Food values are cited from the Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT.",
+          "mext": "Values of foods from the food tables are cited from the Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT.",
           "estimates": "Dish values and portions are Steadum's estimates."
         }
       },

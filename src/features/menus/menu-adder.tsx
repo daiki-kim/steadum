@@ -17,7 +17,7 @@ import { Button, DescribedOnly, EmptyState, List, ListRow, Loading, Notice, Numb
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { adjustedItems, expandPath, isAdjusted, menuExpandSlot, type Adjustments, type Menu } from "./model";
-import { MenuTotals } from "./parts";
+import { MenuTableSource, MenuTotals } from "./parts";
 import { expansionInvalidates, MENUS_KEY, useMenus } from "./queries";
 import { NEW_MENU_HREF } from "./routes";
 
@@ -254,6 +254,7 @@ function MenuAmounts({
         <div className="mn-amounts__totals">
           <p className="ui-field__label">{adjusted ? t("adder.totalsAdjusted") : t("adder.totals")}</p>
           <MenuTotals totals={totals} label={adjusted ? t("adder.totalsAdjusted") : t("adder.totals")} />
+          <MenuTableSource items={menu.items} />
         </div>
         {future ? <Notice>{t("adder.future")}</Notice> : null}
       </div>
@@ -323,6 +324,7 @@ export function MenuAdder({ date, initialMenuId, initialMeal, onAdded, headingLe
               <MenuChoice key={menu.id} menu={menu} onSelect={(picked) => setChosenId(picked.id)} />
             ))}
           </List>
+          <MenuTableSource items={items.flatMap((menu) => menu.items)} />
         </>
       );
   }

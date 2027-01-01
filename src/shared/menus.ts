@@ -7,7 +7,7 @@
  * Bounds: see B-023.
  */
 
-import type { FoodBaseUnit, Nutrients } from "./foods";
+import type { FoodBaseUnit, Nutrients, NutrientSources } from "./foods";
 import { scaleNutrients, sumNutrients, type FoodEntry, type Meal, type NutrientTotals } from "./nutrition";
 
 export const MENU_NAME_MAX = 100;
@@ -33,6 +33,8 @@ export type MenuItem = {
   quantity: number;
   /** The food's current per-100 values; missing ones are `null`. */
   basis: Nutrients;
+  /** Where each of the food's values comes from (FOOD-15): the menu cites the tables when one of its foods' values rests on them. */
+  sources: NutrientSources;
   common: boolean;
   archived: boolean;
 };

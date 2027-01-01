@@ -27,7 +27,7 @@ const COPY = {
     typicalLine: "代表的な表示値",
     details: "栄養値の詳細",
     termsTitle: "食品データの出典",
-    termsItems: ["食品の栄養値は、日本食品標準成分表（八訂）増補2023年から引用しています。", "料理の値と目安量は Steadum の推計です。"],
+    termsItems: ["成分表の食品の栄養値は、日本食品標準成分表（八訂）増補2023年から引用しています。", "料理の値と目安量は Steadum の推計です。"],
   },
   en: {
     rice: "Cooked white rice",
@@ -40,7 +40,7 @@ const COPY = {
     details: "Nutrition details",
     termsTitle: "Food data sources",
     termsItems: [
-      "Food values are cited from the Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT.",
+      "Values of foods from the food tables are cited from the Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT.",
       "Dish values and portions are Steadum's estimates.",
     ],
   },

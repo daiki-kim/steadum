@@ -5,7 +5,7 @@
  * unit-tested directly (model.test.ts).
  */
 import { parseAmount, quantityError, type AmountError } from "@/features/foods/model";
-import type { Food, FoodBaseUnit, Nutrients } from "@/shared/foods";
+import type { Food, FoodBaseUnit, Nutrients, NutrientSources } from "@/shared/foods";
 import { MENU_ITEMS_MAX, MENU_NAME_MAX, MENU_NOTE_MAX, menuTotals, type Menu, type MenuItem } from "@/shared/menus";
 import type { NutrientTotals } from "@/shared/nutrition";
 
@@ -31,6 +31,8 @@ export type DraftItem = {
   nameEn: string | null;
   unit: FoodBaseUnit;
   basis: Nutrients;
+  /** The food's value sources (FOOD-15), for the tables' citation under the totals. */
+  sources: NutrientSources;
   archived: boolean;
   quantity: string;
 };
@@ -49,6 +51,7 @@ export function draftFromMenu(menu: Menu): MenuDraft {
       nameEn: item.nameEn,
       unit: item.unit,
       basis: item.basis,
+      sources: item.sources,
       archived: item.archived,
       quantity: String(item.quantity),
     })),
@@ -64,6 +67,7 @@ export function draftItemFromFood(food: Food, quantity: number): DraftItem {
     nameEn: food.nameEn,
     unit: food.baseUnit,
     basis: { calories, proteinG, fatG, carbG, sugarG, fiberG, saltG },
+    sources: food.sources,
     archived: food.archived,
     quantity: String(quantity),
   };

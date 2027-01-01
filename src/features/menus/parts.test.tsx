@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { menuTotals } from "@/shared/menus";
 
 import { renderWithIntl } from "../../../tests/support/render";
-import { MenuTotals } from "./parts";
+import { MenuTableSource, MenuTotals } from "./parts";
 
 const RICE = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 };
 const NO_CALORIES = { calories: null, proteinG: 2, fatG: 0, carbG: null, sugarG: null, fiberG: null, saltG: null };
@@ -42,5 +42,28 @@ describe("MenuTotals", () => {
     // A known 0 is a value, not a gap.
     expect(item("脂質").textContent).toBe("0 g");
     expect(screen.queryByText("判明分のみ")).toBeNull();
+  });
+});
+
+describe("MenuTableSource (FOOD-15)", () => {
+  const SOURCE = "出典: 日本食品標準成分表(八訂)増補2023年";
+  const NONE = { calories: null, proteinG: null, fatG: null, carbG: null, sugarG: null, fiberG: null, saltG: null };
+  const OWN = { calories: "user", proteinG: "user", fatG: "user", carbG: "user", sugarG: null, fiberG: null, saltG: null } as const;
+
+  it("cites the tables when one food's kcal or PFC rests on them", () => {
+    renderWithIntl(<MenuTableSource items={[{ sources: OWN }, { sources: { ...OWN, fatG: "table" } }]} />);
+    expect(screen.getByText(SOURCE)).toHaveClass("fd-source");
+  });
+
+  it("cites for a dish computed from table foods", () => {
+    renderWithIntl(<MenuTableSource items={[{ sources: { ...NONE, calories: "recipe" } }]} />);
+    expect(screen.getByText(SOURCE)).toBeInTheDocument();
+  });
+
+  it("does not cite for own or typical foods, nor for a table value the totals do not show (sugar)", () => {
+    const { container } = renderWithIntl(
+      <MenuTableSource items={[{ sources: OWN }, { sources: { ...OWN, calories: "typical" } }, { sources: { ...NONE, sugarG: "derived", fiberG: "table" } }]} />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

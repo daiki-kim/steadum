@@ -10,7 +10,7 @@ import { PageError } from "@/ui/save";
 import { MenuAddDialog } from "./menu-add-dialog";
 import { MenuForm } from "./menu-form";
 import { menuPath, type Menu } from "./model";
-import { MenuTotals, useToday } from "./parts";
+import { MenuTableSource, MenuTotals, useToday } from "./parts";
 import { MENUS_KEY, useMenu, useMenus } from "./queries";
 import { menuHref, MENUS_HREF, NEW_MENU_HREF } from "./routes";
 
@@ -85,11 +85,14 @@ export function MenuListScreen() {
               // No action: the create is the screen's primary, already on screen (FIX-27).
               <EmptyState headingLevel={3} title={t("list.emptyTitle")} />
             ) : (
-              <List columns={2} aria-label={t("list.label")}>
-                {list.map((menu) => (
-                  <MenuRow key={menu.id} menu={menu} onAdd={(picked) => setAdding({ menuId: picked.id })} />
-                ))}
-              </List>
+              <>
+                <List columns={2} aria-label={t("list.label")}>
+                  {list.map((menu) => (
+                    <MenuRow key={menu.id} menu={menu} onAdd={(picked) => setAdding({ menuId: picked.id })} />
+                  ))}
+                </List>
+                <MenuTableSource items={list.flatMap((menu) => menu.items)} />
+              </>
             )
           }
         </ResourceView>

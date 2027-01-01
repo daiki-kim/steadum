@@ -284,6 +284,27 @@ for (const size of WIDTHS) {
         await snapshot(page, `meals-${size.name}-${locale}.png`);
       });
 
+      // FOOD-15: a derived value's 「算出」 in the lines of an expanded entry, and the day's one citation.
+      test("meals entry details", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        await page.goto("/meals");
+        const rice = page.locator(".ml-meal").first().locator("li.ml-entry").first();
+        await rice.locator("summary").click();
+        await expect(rice.locator(".fd-derived")).toBeVisible();
+        await snapshot(page, `meals-entry-details-${size.name}-${locale}.png`);
+      });
+
+      // FOOD-15: a table food's page, the 「算出」 tag under its sugar and both source lines.
+      test("table food page", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("ごはん(精白米)")}`);
+        const { items } = (await response.json()) as { items: { id: string; name: string; common: boolean }[] };
+        await page.goto(`/meals/foods/${items.find((food) => food.common && food.name === "ごはん(精白米)")!.id}`);
+        await expect(page.locator(".fd-derived")).toBeVisible();
+        await expect(page.locator(".fd-source")).toHaveCount(2);
+        await snapshot(page, `table-food-${size.name}-${locale}.png`);
+      });
+
       // DESIGN-7: the target editor at rest on a set saved with percentages, above one saved in grams only.
       test("meals targets", async ({ page, context }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
