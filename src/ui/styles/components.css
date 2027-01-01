@@ -2227,7 +2227,7 @@ html:has(.ui-action-bar) {
   box-shadow: inset 0 0 0 1px var(--color-text-muted);
 }
 
-/* DESIGN.md Motion: today's square fades to its new level only after a change since mount (the user's own record). */
+/* DESIGN.md Motion: today's square fades to its new level only after the user's own record in this tab (ownChange, GAP-19), never on a re-fetch. */
 .ui-grid__mark[data-changed] {
   transition: background-color var(--motion-base) var(--ease-standard);
 }

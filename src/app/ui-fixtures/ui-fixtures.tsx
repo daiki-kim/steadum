@@ -56,7 +56,9 @@ const MOMENTS_TODAY = "2026-06-18";
 
 /**
  * DESIGN.md Motion > Moments (MOTION-2): the Moments parts at rest on the first render; 「瞬間を再生」 mounts them
- * again asked to play (a moment's trigger), and 「今日を記録」 raises today's square a level (its change since mount).
+ * again asked to play (a moment's trigger), and 「今日を記録」 raises today's square a level. Only that press changes
+ * these local maps, so they pass `ownChange` and every change fades (GAP-19); server-read maps fade only on the
+ * first read after the user's own save.
  */
 function MomentsFixture() {
   const [round, setRound] = useState(0);
@@ -82,13 +84,13 @@ function MomentsFixture() {
           <p>操作</p>
           <p>見本</p>
         </Reveal>
-        <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} play={play} pulse aria-hidden="true" data-testid="moments-grid" />
+        <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange play={play} pulse aria-hidden="true" data-testid="moments-grid" />
         {/* A meal map: in a meal area, and with its tone set directly, as a map outside an area would. */}
         <div className="ui-area--meal">
-          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-area" />
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange pulse aria-hidden="true" data-testid="moments-grid-meal-area" />
         </div>
         <div style={{ "--ui-grid-tone": "var(--color-meal)" } as CSSProperties}>
-          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} pulse aria-hidden="true" data-testid="moments-grid-meal-tone" />
+          <ContributionGrid weeks="fit" today={MOMENTS_TODAY} levelOf={levelOf} ownChange pulse aria-hidden="true" data-testid="moments-grid-meal-tone" />
         </div>
         <div data-testid="moments-pulse">
           <PulseLine play={play} />

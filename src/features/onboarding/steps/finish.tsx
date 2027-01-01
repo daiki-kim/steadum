@@ -63,7 +63,7 @@ export function FinishStep({ today, focus, play, onAction }: { today: string; fo
             <p className="onb-map__title">{title(kind)}</p>
             <Badge tone="outline">{tTry("sample")}</Badge>
           </div>
-          <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => sampleLevel(date, ownerToday)} pulse play={play} />
+          <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => sampleLevel(date, ownerToday)} ownChange pulse play={play} />
         </div>
       </div>
     </>

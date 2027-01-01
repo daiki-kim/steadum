@@ -13,6 +13,14 @@ type GridBase = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   today: string;
   /** Each day's level (spec 11.2); days outside the data are 0. */
   levelOf: (date: string) => ContributionLevel;
+  /**
+   * Whether a change of today's level in this render is the user's own (spec 11.1-5, M6; GAP-19): only then does
+   * today's square fade to it. A map read from the server passes false except for the first read after the user's
+   * own save in this tab, so a re-fetch (another device) switches the shade at once. A map fed only by local state
+   * (the onboarding samples, /ui-fixtures) changes only by the user's press and passes true. Off by default, so a
+   * new caller never fades on a re-fetch by accident (M6).
+   */
+  ownChange?: boolean;
   /** Cascades the columns in once (Moments E2, a moment's trigger only); without it the map is at rest. */
   play?: boolean;
   /** Wraps a day's square (the heatmap's link); the square alone by default. */
@@ -42,22 +50,29 @@ export type ContributionGridProps = GridBase &
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 /**
- * Whether today's square changed level since it was first shown for this day (DESIGN.md Motion: today's square
- * after the user's own record). A new day, a mount, a re-fetch that brings the same level, or reduced motion is
- * not a change.
+ * Whether today's square is fading to its level (DESIGN.md Motion: today's square after the user's own record).
+ * Decided at each change of today's level: marked when `own` says the change is the user's, unmarked otherwise,
+ * in the same render as the new level, so a re-fetch's switch never runs a transition (GAP-19, replacing MOTION-2's
+ * "any change since mount"). A render with the same level keeps the last decision; a new day or a mount is no change.
  */
-function useTodayChanged(today: string, level: ContributionLevel): boolean {
+function useTodayChanged(today: string, level: ContributionLevel, own: boolean): boolean {
   const [seen, setSeen] = useState({ today, level, changed: false });
-  if (seen.today !== today) setSeen({ today, level, changed: false });
-  else if (!seen.changed && seen.level !== level) setSeen({ today, level, changed: true });
-  return seen.today === today && (seen.changed || seen.level !== level);
+  if (seen.today !== today) {
+    setSeen({ today, level, changed: false });
+    return false;
+  }
+  if (seen.level !== level) {
+    setSeen({ today, level, changed: own });
+    return own;
+  }
+  return seen.changed;
 }
 
 /**
  * The 継続マップ grid shared by every map (spec 11, MOTION-2): 7 weekday rows (Sunday first) × its weeks,
  * today in the last column with an inset 1px ring in the area accent (--ui-grid-tone, the area accent by
- * default), every level the same square in a shade of that tone. Today's square fades to a new level only after
- * a change since mount (--motion-base, --ease-standard); `play` cascades the columns in (.ui-grid--cascade).
+ * default), every level the same square in a shade of that tone. Today's square fades to a new level only when the
+ * change is the user's own (`ownChange`; --motion-base, --ease-standard); `play` cascades the columns in (.ui-grid--cascade).
  * Nothing moves under reduced motion (M7). Months, weekday names and keyboard handling stay with the caller.
  */
 export function ContributionGrid(props: ContributionGridProps) {
@@ -97,6 +112,7 @@ function FitGrid({ pulse = false, play = false, ...rest }: Extract<ContributionG
 function Grid({
   today,
   levelOf,
+  ownChange = false,
   play = false,
   renderCell,
   rowClassName,
@@ -112,7 +128,7 @@ function Grid({
   const model = given ?? built!;
   const columns = model.rows[0]!.length;
   const cascade = play && !reduce;
-  const changed = useTodayChanged(today, levelOf(today));
+  const changed = useTodayChanged(today, levelOf(today), ownChange);
   const aria = rest.role === "grid";
   return (
     <div

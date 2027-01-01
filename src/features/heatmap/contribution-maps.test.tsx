@@ -4,6 +4,8 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { MutationQueueProvider } from "@/client/provider";
+
 import { renderWithIntl } from "../../../tests/support/render";
 import { ContributionMaps } from "./contribution-maps";
 import { CONTRIBUTIONS_QUERY_KEY } from "./queries";
@@ -24,7 +26,10 @@ describe("ContributionMaps", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithIntl(
       <QueryClientProvider client={client}>
-        <ContributionMaps />
+        {/* The maps live in the signed-in app, under its save queue (their own-change marker listens to it, GAP-19). */}
+        <MutationQueueProvider>
+          <ContributionMaps />
+        </MutationQueueProvider>
       </QueryClientProvider>,
     );
     expect(await screen.findByTestId("heatmap-workouts")).toBeInTheDocument();
@@ -45,7 +50,9 @@ describe("ContributionMaps", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithIntl(
       <QueryClientProvider client={client}>
-        <ContributionMaps kinds={["meals"]} />
+        <MutationQueueProvider>
+          <ContributionMaps kinds={["meals"]} />
+        </MutationQueueProvider>
       </QueryClientProvider>,
     );
     expect(await screen.findByTestId("heatmap-meals")).toBeInTheDocument();

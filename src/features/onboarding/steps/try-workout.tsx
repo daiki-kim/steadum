@@ -52,7 +52,7 @@ export function TryWorkoutStep({ today }: { today: string }) {
       <Button variant="secondary" block className="onb-try__add" aria-disabled={full || undefined} onClick={() => setSets((count) => Math.min(count + 1, WORKOUT_SAMPLE.maxSets))}>
         <span aria-hidden="true">＋</span> {session("sets.addShort")}
       </Button>
-      <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => (date === ownerToday ? level : 0)} />
+      <ContributionGrid weeks="fit" today={ownerToday} levelOf={(date) => (date === ownerToday ? level : 0)} ownChange />
       <p className="onb-caption" role="status">
         <strong>{day("title")}</strong> {heatmap(`workouts.legend.level${level}`)}
       </p>
