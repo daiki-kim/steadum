@@ -71,19 +71,22 @@ test.describe("food catalog list", () => {
     await expect(mainNav(page).getByRole("link", { name: "食事" })).toHaveAttribute("aria-current", "page");
     await expect(rows(page).first()).toBeVisible();
 
-    // English name, any case.
-    await search(page).fill("WHITE RICE");
-    await expect(rows(page)).toHaveCount(1);
+    // English name, any case: the exact name first, then the ones it starts (upland rice, FOOD-13).
+    await search(page).fill("COOKED WHITE RICE");
+    await expect(rows(page).nth(1)).toContainText("ごはん(陸稲・精白米)");
+    const found = await rows(page).count();
+    expect(found).toBeLessThan(10);
     await expect(rows(page).first()).toContainText("ごはん(精白米)");
     await expect(rows(page).first()).toContainText("100g あたり 156 kcal");
     // Only what sets a food apart is marked (FIX-32): a common food carries no 「共通」 badge.
     await expect(rows(page).first().locator(".ui-badge").first()).toBeVisible();
     await expect(rows(page).first().locator(".ui-badge").filter({ hasText: "共通" })).toHaveCount(0);
-    await expect(page).toHaveURL(/\?q=WHITE\+RICE$/);
+    await expect(page).toHaveURL(/\?q=COOKED\+WHITE\+RICE$/);
 
     await page.reload();
-    await expect(search(page)).toHaveValue("WHITE RICE");
-    await expect(rows(page)).toHaveCount(1);
+    await expect(search(page)).toHaveValue("COOKED WHITE RICE");
+    await expect(rows(page)).toHaveCount(found);
+    await expect(rows(page).first()).toContainText("ごはん(精白米)");
 
     // Nothing matches: the empty state says what to do next.
     await search(page).fill("存在しない食品xyz");

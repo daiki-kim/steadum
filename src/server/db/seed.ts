@@ -14,6 +14,7 @@ import type { FoodSearchTermKind, NutrientSource } from "./tables/enums";
 import { catalogExercises } from "./seed-data/exercises";
 import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
 import { mextData, type MextData, type MextFood } from "./seed-data/mext";
+import { mextNames, type MextName, type MextNames } from "./seed-data/mext-names";
 import { aliasTerms } from "./seed-data/search-terms";
 import { MEXT_TWINS } from "./seed-data/twins";
 
@@ -67,10 +68,10 @@ function chunks<T>(rows: T[]): T[][] {
   return result;
 }
 
-/** What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11). */
-export type SeedData = { mext: MextData };
+/** What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11) and their display names (FOOD-13). */
+export type SeedData = { mext: MextData; names: MextNames };
 
-export const defaultSeedData: SeedData = { mext: mextData };
+export const defaultSeedData: SeedData = { mext: mextData, names: mextNames };
 
 export function catalogExerciseRows(): (typeof exercises.$inferInsert)[] {
   return catalogExercises.map((exercise) => ({
@@ -104,8 +105,15 @@ export function foodSourceRow(data: SeedData = defaultSeedData): typeof foodSour
 /** The slug of a table food that is not a seed twin (DESIGN-8 3.1). */
 export const mextSlug = (ref: string) => `mext-${ref}`;
 
-/** The display name of a table food until FOOD-13 drafts everyday names: the table's name, spaces collapsed. */
-const mextDisplayName = (officialName: string) => officialName.replace(/\s+/g, " ").trim();
+/** Each table food's display names by 食品番号 (FOOD-13); a table food without one stops the seed. */
+function namesByRef(data: SeedData): (ref: string) => MextName {
+  const byRef = new Map(data.names.foods.map((entry) => [entry.ref, entry]));
+  return (ref) => {
+    const entry = byRef.get(ref);
+    if (!entry) throw new Error(`MEXT 食品番号 ${ref} has no display name in mext-2023.names.json`);
+    return entry;
+  };
+}
 
 /** Each value's source: the table's own values `table`, sugar (carbohydrate − fibre) `derived`. */
 function tableSources(nutrients: CatalogNutrients) {
@@ -180,17 +188,17 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
   });
   const unknownTwin = Object.keys(MEXT_TWINS).find((slug) => !catalogFoods.some((food) => food.slug === slug));
   if (unknownTwin) throw new Error(`seed twin ${unknownTwin} is not a seed food`);
+  const nameOf = namesByRef(data);
   const table = data.mext.foods
     .filter((food) => !twinRefs.has(food.ref))
     .map((food) => {
-      const name = mextDisplayName(food.officialName);
+      const { name, nameEn } = nameOf(food.ref);
       return {
         id: catalogId("food", mextSlug(food.ref)),
         ownerId: null,
         catalogSlug: mextSlug(food.ref),
         name,
-        // No English name yet (FOOD-13); a common food needs one, so the table name stands in.
-        nameEn: name,
+        nameEn,
         searchKey: normalizeSearch(name),
         // Group 18 (調理済み流通食品類) holds prepared, distributed dishes; every other group is an ingredient.
         kind: food.group === "18" ? ("product" as const) : ("ingredient" as const),
@@ -203,18 +211,25 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
 
 /**
  * What each common food is found by (DESIGN-8 3.5): its name, English name,
- * the table's name and the names in its 別名 (`aliasTerms`), each once per
- * normalized form; the first kind in that order names a shared form.
+ * the table's name, the drafted reading and everyday aliases (FOOD-13), the
+ * names in its 別名 (`aliasTerms`) and the drafted English aliases, each once
+ * per normalized form; the first kind in that order names a shared form.
  */
 export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof foodSearchTerms.$inferInsert)[] {
   const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
+  const nameOf = namesByRef(data);
   return catalogFoodRows(data).flatMap((row) => {
     const table = row.sourceRef ? byRef.get(row.sourceRef) : undefined;
+    const drafted = row.sourceRef ? nameOf(row.sourceRef) : undefined;
+    const each = (kind: FoodSearchTermKind, terms: readonly string[] = []) => terms.map((term): [FoodSearchTermKind, string] => [kind, term]);
     const candidates: [FoodSearchTermKind, string | null | undefined][] = [
       ["name", row.name],
       ["en", row.nameEn],
       ["official", row.officialName],
-      ...(table?.aliases ?? []).flatMap(aliasTerms).map((term): [FoodSearchTermKind, string] => ["official_alias", term]),
+      ["reading", drafted?.reading],
+      ...each("alias", drafted?.aliases),
+      ...each("official_alias", (table?.aliases ?? []).flatMap(aliasTerms)),
+      ...each("en", drafted?.aliasesEn),
     ];
     const seen = new Set<string>();
     const terms: (typeof foodSearchTerms.$inferInsert)[] = [];
@@ -357,6 +372,10 @@ export async function runSeed(url: string, data: SeedData = defaultSeedData): Pr
       await seedSearchTerms(tx, catalogSearchTermRows(data));
       await refreshOwnSearchKeys(tx);
     });
+    // Fresh planner statistics for the tables just written: without them a new database (every
+    // container's first start, every test run) estimates one food and the catalog search (a join of
+    // the foods with ~13,000 terms) runs as a nested loop, ~10× slower (FOOD-13).
+    await client`ANALYZE foods, food_search_terms, food_servings, food_sources`;
   } finally {
     await client.end();
   }

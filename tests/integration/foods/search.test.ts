@@ -24,6 +24,7 @@ const PATH = "/api/v1/foods";
 
 const RICE = catalogId("food", "rice-cooked");
 const BROWN_RICE = catalogId("food", "brown-rice-cooked");
+const EGG = catalogId("food", "egg");
 const BROCCOLI = catalogId("food", "broccoli");
 const COLA = catalogId("food", "cola");
 const TABLE_COLA = catalogId("food", mextSlug("16053"));
@@ -88,7 +89,8 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
     const owner = await createOwner();
     const rice = await search(owner, "rice");
     expect(rice).toContain(RICE);
-    expect(rice).toContain(BROWN_RICE);
+    // Since FOOD-13 gave every table food an English name, 「rice」 matches well over a page of foods.
+    expect(await search(owner, "brown rice")).toContain(BROWN_RICE);
     expect(await search(owner, "RICE")).toEqual(rice);
     expect(await search(owner, "ｒｉｃｅ")).toEqual(rice);
   });
@@ -204,6 +206,38 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
   });
 });
 
+describe("the everyday form first (FOOD-13)", () => {
+  // The drafted aliases make the everyday form an exact term, so it leads the list for a new owner
+  // (no own food, no recent use) in either UI language.
+  for (const locale of ["ja", "en"] as const) {
+    it(`${locale}: 「rice」 lists cooked white rice first`, async () => {
+      const owner = await createOwner();
+      await db.insert(profiles).values({ ownerId: owner, locale });
+      const rice = await search(owner, "rice");
+      expect(rice[0]).toBe(RICE);
+    });
+  }
+
+  it("「ごはん」 lists ごはん(精白米) first, before ごはん(玄米)", async () => {
+    const owner = await createOwner();
+    const gohan = await search(owner, "ごはん");
+    expect(gohan[0]).toBe(RICE);
+    expect(gohan.indexOf(BROWN_RICE)).toBeGreaterThan(0);
+    // The same for the other ways of writing it.
+    expect((await search(owner, "ご飯"))[0]).toBe(RICE);
+    expect((await search(owner, "白米"))[0]).toBe(RICE);
+  });
+
+  it("「卵」 lists the whole raw egg first, before the egg dishes and parts", async () => {
+    const owner = await createOwner();
+    const eggs = await search(owner, "卵");
+    expect(eggs[0]).toBe(EGG);
+    // Many egg foods match: the order, not a lone match, puts the raw egg first.
+    expect(eggs.length).toBeGreaterThan(5);
+    for (const q of ["たまご", "玉子", "egg"]) expect((await search(owner, q))[0], q).toBe(EGG);
+  });
+});
+
 describe("recent use in the list (FOOD-12)", () => {
   // 05:00 UTC on 2026-06-11 is still 2026-06-10 in the owner's zone (America/Los_Angeles), while it is
   // already 2026-06-11 in UTC and on a host in Asia/Tokyo: a window from either of those dates starts a day late.
@@ -220,20 +254,23 @@ describe("recent use in the list (FOOD-12)", () => {
   it("lifts the foods the owner logged in their last 90 days", async () => {
     const owner = await ownerInLosAngeles();
     const other = await createOwner();
-    const ids = async () => (await listFoods(db, owner, { q: "ごはん" }, NOW)).items.map((food) => food.id);
+    // 「ごは」 is a prefix of both names (and of no exact term), so only recent use and length order them;
+    // 「ごはん」 itself is an exact alias of ごはん(精白米) since FOOD-13.
+    const ids = async () =>
+      (await listFoods(db, owner, { q: "ごは" }, NOW)).items.map((food) => food.id).filter((id) => id === RICE || id === BROWN_RICE);
     // Unused, the shorter name comes first: ごはん(玄米) before ごはん(精白米).
-    expect((await ids()).slice(0, 2)).toEqual([BROWN_RICE, RICE]);
+    expect(await ids()).toEqual([BROWN_RICE, RICE]);
 
     // The day before the window, however often, and another owner's use do not count.
     for (let i = 0; i < 3; i += 1) await logEntry(owner, BROWN_RICE, DAY_BEFORE);
     await logEntry(owner, RICE, FIRST_DAY);
     for (let i = 0; i < 5; i += 1) await logEntry(other, BROWN_RICE, TODAY);
-    expect((await ids()).slice(0, 2)).toEqual([RICE, BROWN_RICE]);
+    expect(await ids()).toEqual([RICE, BROWN_RICE]);
 
     // More uses in the window win.
     await logEntry(owner, BROWN_RICE, TODAY);
     await logEntry(owner, BROWN_RICE, "2026-06-01");
-    expect((await ids()).slice(0, 2)).toEqual([BROWN_RICE, RICE]);
+    expect(await ids()).toEqual([BROWN_RICE, RICE]);
   });
 
   it("lifts recent foods with no search text too, after own foods", async () => {

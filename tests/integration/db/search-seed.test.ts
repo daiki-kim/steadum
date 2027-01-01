@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/server/db/schema";
 import { foodSearchTerms, foods } from "@/server/db/schema";
 import { catalogId, catalogSearchTermRows, mextSlug, runSeed } from "@/server/db/seed";
+import { mextNames } from "@/server/db/seed-data/mext-names";
 import { normalizeSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb } from "../../support/db";
@@ -32,14 +33,26 @@ const termsOf = (foodId: string) =>
   db.select({ kind: foodSearchTerms.kind, term: foodSearchTerms.term, normalized: foodSearchTerms.normalized }).from(foodSearchTerms).where(eq(foodSearchTerms.foodId, foodId));
 
 describe("common foods' search terms (FOOD-12)", () => {
-  it("give a twin its name, English name and the table's name, each normalized", async () => {
+  it("give a twin its name, English name, the table's name and its drafted aliases (FOOD-13), each normalized", async () => {
     expect(new Set(await termsOf(RICE))).toEqual(
       new Set([
         { kind: "name", term: "ごはん(精白米)", normalized: "ごはん精白米" },
         { kind: "en", term: "Cooked white rice", normalized: "cookedwhiterice" },
         { kind: "official", term: "こめ　［水稲めし］　精白米　うるち米", normalized: "こめ水稲めし精白米うるち米" },
+        { kind: "alias", term: "ご飯", normalized: "ご飯" },
+        { kind: "alias", term: "白米", normalized: "白米" },
+        { kind: "alias", term: "ごはん", normalized: "ごはん" },
+        { kind: "alias", term: "ライス", normalized: "らいす" },
+        { kind: "en", term: "rice", normalized: "rice" },
+        { kind: "en", term: "steamed rice", normalized: "steamedrice" },
       ]),
     );
+  });
+
+  it("give a table food its drafted reading (FOOD-13)", async () => {
+    const entry = mextNames.foods.find((name) => name.ref === "12004")!;
+    expect(entry.reading).toBe("けいらん");
+    expect(await termsOf(catalogId("food", "egg"))).toContainEqual({ kind: "reading", term: "けいらん", normalized: "けいらん" });
   });
 
   it("give a table food the names in its 別名, without the note beside them", async () => {
