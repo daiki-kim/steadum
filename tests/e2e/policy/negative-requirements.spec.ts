@@ -25,6 +25,9 @@ import { allowlist, signIn, signUp } from "../support/login";
  *          verb answers the admin's own session 404 or 405.
  * - 4.5-7  no standing help (GAP-15): once the intro is over and the hints are dismissed, no
  *          screen of the four areas shows a hint, the intro or help wording, even for a moment.
+ * - 4.5-12 the intro makes no prediction and suggests no goal or plan (GAP-18): every text the five steps
+ *          ever show, both samples pressed to their caps, ja and en, every focus answer, has no
+ *          prediction, recommendation, plan or goal wording and no date after tomorrow.
  * - 15-1   the settings privacy note, word for word (ja, en).
  * - 15-5   the meals disclaimer's "no guarantee of completeness or fit" sentence, word for word (ja, en).
  */
@@ -94,6 +97,53 @@ function recordSeenText() {
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
 }
 
+/** Prediction, recommendation or roadmap wording (9.2-7). */
+const PREDICTION_WORDS = {
+  ja: /予測|予想|見込み|推定|推奨|おすすめ|オススメ|提案|ロードマップ|プラン|計画|達成予定|到達予定|ペース|(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ|人工知能/,
+  en: /predict|forecast|projected|projection|estimated|expected (by|on)|recommend|suggest|roadmap|\bplan\b|on track|\bpace\b|(?<![A-Za-z])AI(?![A-Za-z])|artificial intelligence/i,
+} as const;
+
+/** Recommendation or plan wording (9.2-7); プラン is not followed by ク (プランク is the plank). */
+const PLAN_WORDS = {
+  ja: /おすすめ|オススメ|お勧め|推奨|提案|プラン(?!ク)|計画|自動生成|(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ/,
+  en: /recommend|suggest|\bplan(s|ned)?\b|plan for|auto-?generated|(?<![A-Za-z])AI(?![A-Za-z])/i,
+} as const;
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+/**
+ * A date written without a year, read as its occurrence nearest to `today` (within half a year either way).
+ * Assumes the screens drop the year only for dates within half a year of today (FIX-4):
+ * a year-less date further ahead would be read as last year's and slip past the future-date check.
+ */
+function nearest(month: number, dayOfMonth: number, today: string): string {
+  const year = +today.slice(0, 4);
+  const t = Date.parse(`${today}T00:00:00Z`);
+  return [year - 1, year, year + 1]
+    .map((y) => iso(y, month, dayOfMonth))
+    .reduce((best, c) => (Math.abs(Date.parse(`${c}T00:00:00Z`) - t) < Math.abs(Date.parse(`${best}T00:00:00Z`) - t) ? c : best));
+}
+
+/**
+ * Every date written in `text`, in the formats the screens use: ja long form with year/month/day characters,
+ * "2026/06/20" and month/day without the year, en "Jun 20, 2026" "6/20/2026" "Jun 20". Year-less ones are read
+ * with `nearest`.
+ */
+function datesIn(text: string, today: string): string[] {
+  const month = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  const MON = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
+  return [
+    ...[...text.matchAll(/(\d{4})年(\d{1,2})月(\d{1,2})日/g)].map((m) => iso(+m[1]!, +m[2]!, +m[3]!)),
+    ...[...text.matchAll(/(?<!\d)(\d{4})\/(\d{1,2})\/(\d{1,2})(?!\d)/g)].map((m) => iso(+m[1]!, +m[2]!, +m[3]!)),
+    ...[...text.matchAll(/(?<![\d年])(\d{1,2})月(\d{1,2})日/g)].map((m) => nearest(+m[1]!, +m[2]!, today)),
+    ...[...text.matchAll(new RegExp(`\\b${MON} (\\d{1,2}), (\\d{4})\\b`, "g"))].map((m) => iso(+m[3]!, month(m[1]!), +m[2]!)),
+    ...[...text.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/g)].map((m) => iso(+m[3]!, +m[1]!, +m[2]!)),
+    ...[...text.matchAll(new RegExp(`\\b${MON} (\\d{1,2})\\b(?!, \\d{4})`, "g"))].map((m) => nearest(month(m[1]!), +m[2]!, today)),
+  ];
+}
+
 test.describe("3.1-4 no offline sync: no Service Worker, no manifest", () => {
   test("no page registers a Service Worker or links a web manifest, and the usual SW/manifest addresses do not exist", async ({ page, context }) => {
     // Record any register() call, even one that would fail or be made after load. Patched on the
@@ -131,47 +181,8 @@ test.describe("3.1-4 no offline sync: no Service Worker, no manifest", () => {
 });
 
 test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗・今日", () => {
-  const WORDS = {
-    ja: /予測|予想|見込み|推定|推奨|おすすめ|オススメ|提案|ロードマップ|プラン|計画|達成予定|到達予定|ペース|(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ|人工知能/,
-    en: /predict|forecast|projected|projection|estimated|expected (by|on)|recommend|suggest|roadmap|\bplan\b|on track|\bpace\b|(?<![A-Za-z])AI(?![A-Za-z])|artificial intelligence/i,
-  } as const;
   /** A recommended intake or weekly/daily pace would be written with these; the goal screens show only kg and %. */
   const RATE = /kcal|\/\s?(週|日|week|day)|週あたり|1日あたり|per (week|day)/i;
-  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-  const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-
-  /**
-   * A date written without a year, read as its occurrence nearest to `today` (within half a year either way).
-   * Assumes the screens drop the year only for dates within half a year of today (FIX-4):
-   * a year-less date further ahead would be read as last year's and slip past the future-date check.
-   */
-  function nearest(month: number, dayOfMonth: number, today: string): string {
-    const year = +today.slice(0, 4);
-    const t = Date.parse(`${today}T00:00:00Z`);
-    return [year - 1, year, year + 1]
-      .map((y) => iso(y, month, dayOfMonth))
-      .reduce((best, c) => (Math.abs(Date.parse(`${c}T00:00:00Z`) - t) < Math.abs(Date.parse(`${best}T00:00:00Z`) - t) ? c : best));
-  }
-
-  /**
-   * Every date written in `text`, in the formats the screens use: ja long form with year/month/day characters,
-   * "2026/06/20" and month/day without the year, en "Jun 20, 2026" "6/20/2026" "Jun 20". Year-less ones are read
-   * with `nearest`.
-   */
-  function datesIn(text: string, today: string): string[] {
-    const month = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
-    const MON = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
-    return [
-      ...[...text.matchAll(/(\d{4})年(\d{1,2})月(\d{1,2})日/g)].map((m) => iso(+m[1]!, +m[2]!, +m[3]!)),
-      ...[...text.matchAll(/(?<!\d)(\d{4})\/(\d{1,2})\/(\d{1,2})(?!\d)/g)].map((m) => iso(+m[1]!, +m[2]!, +m[3]!)),
-      ...[...text.matchAll(/(?<![\d年])(\d{1,2})月(\d{1,2})日/g)].map((m) => nearest(+m[1]!, +m[2]!, today)),
-      ...[...text.matchAll(new RegExp(`\\b${MON} (\\d{1,2}), (\\d{4})\\b`, "g"))].map((m) => iso(+m[3]!, month(m[1]!), +m[2]!)),
-      ...[...text.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/g)].map((m) => iso(+m[3]!, +m[1]!, +m[2]!)),
-      ...[...text.matchAll(new RegExp(`\\b${MON} (\\d{1,2})\\b(?!, \\d{4})`, "g"))].map((m) => nearest(month(m[1]!), +m[2]!, today)),
-    ];
-  }
-
   /** Every date on the page: `time[datetime]` and the dates written in its text. */
   async function datesOn(page: Page, text: string, today: string): Promise<string[]> {
     const attrs = await page.locator("main time[datetime]").evaluateAll((els) => els.map((el) => el.getAttribute("datetime")!.slice(0, 10)));
@@ -226,7 +237,7 @@ test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗�
         await expect(goal, `${locale} ${path}`).toContainText("68");
         const text = await mainText(page);
 
-        expect(text, `${locale} ${path}`).not.toMatch(WORDS[locale]);
+        expect(text, `${locale} ${path}`).not.toMatch(PREDICTION_WORDS[locale]);
         // The only date after today on any of these screens is the deadline the user set
         // (tomorrow is let through: the date may turn while the test runs).
         const dates = await datesOn(page, text, today);
@@ -237,18 +248,13 @@ test.describe("9.2-7 no AI prediction, roadmap or plan on 身体目標・進捗�
 
         const goalText = await goal.innerText();
         expect(goalText, `${locale} ${path}`).not.toMatch(RATE);
-        expect(goalText, `${locale} ${path}`).not.toMatch(WORDS[locale]);
+        expect(goalText, `${locale} ${path}`).not.toMatch(PREDICTION_WORDS[locale]);
       }
     }
   });
 });
 
 test.describe("9.2-7 no plan generation on the workout and meal screens", () => {
-  /** Recommendation or plan wording; プラン is not followed by ク (プランク is the plank). */
-  const PLAN_WORDS = {
-    ja: /おすすめ|オススメ|お勧め|推奨|提案|プラン(?!ク)|計画|自動生成|(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ/,
-    en: /recommend|suggest|\bplan(s|ned)?\b|plan for|auto-?generated|(?<![A-Za-z])AI(?![A-Za-z])/i,
-  } as const;
 
   /** Owned rows of everything a plan generator would make. */
   const TABLES = [
@@ -932,6 +938,141 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
         expect(found, `${locale} ${area}`).toEqual(expect.arrayContaining(expected));
       }
       await sql`UPDATE onboarding_states SET dismissed_hints = ${AREAS} WHERE owner_id = ${me.userId}`;
+    }
+  });
+});
+
+test.describe("4.5-12 the intro makes no prediction and suggests no goal or plan", () => {
+  /** Wording that proposes a goal or a target to reach; the intro asks only what the user will log most. */
+  const GOAL_WORDS = {
+    ja: /目標|ゴール|目指|達成|理想/,
+    en: /\bgoals?\b|\btargets?\b|aim (for|at)|achieve|ideal/i,
+  } as const;
+  const FORBIDDEN = { ja: [PREDICTION_WORDS.ja, PLAN_WORDS.ja, GOAL_WORDS.ja], en: [PREDICTION_WORDS.en, PLAN_WORDS.en, GOAL_WORDS.en] } as const;
+  type Focus = "workouts" | "meals" | "both";
+  const FOCUS_LABELS = { ja: { workouts: "ワークアウト", meals: "食事", both: "両方" }, en: { workouts: "Workouts", meals: "Meals", both: "Both" } } as const;
+  const START = { ja: "はじめる", en: "Start" } as const;
+  const NEXT = { ja: "次へ", en: "Next" } as const;
+  /** The order the answer gives (spec 4.5: the chosen area's sample first; unanswered reads as Both). */
+  const orderFor = (focus: Focus | null) =>
+    focus === "meals" ? ["welcome", "tryMeal", "tryWorkout", "timeZone", "finish"] : ["welcome", "tryWorkout", "tryMeal", "timeZone", "finish"];
+
+  /** Every forbidden word in `text`, as `word: …`, and every date after tomorrow, as `date: …`. */
+  function findingsIn(text: string, locale: "ja" | "en", today: string): string[] {
+    const words = FORBIDDEN[locale].flatMap((pattern) => text.match(new RegExp(pattern.source, pattern.flags + "g")) ?? []).map((word) => `word: ${word}`);
+    // Today and tomorrow (the date may turn while the test runs, or the owner's zone may be ahead of the server's).
+    const tomorrow = new Date(`${today}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const dates = datesIn(text, today).filter((date) => date > tomorrow.toISOString().slice(0, 10)).map((date) => `date: ${date}`);
+    return [...new Set([...words, ...dates])].sort();
+  }
+
+  /**
+   * Walks a new account's intro from /today through its five steps with `focus` answered (null: unanswered),
+   * presses both samples past their caps, and returns the text of each step as it settled, every text the
+   * intro ever put on the page (so a line shown for a moment is seen) and the steps in the order shown.
+   */
+  async function walkIntro(page: Page, locale: "ja" | "en", focus: Focus | null) {
+    await page.goto("/today");
+    const intro = page.locator(".onb");
+    await expect(intro).toHaveAttribute("data-step", "welcome");
+    if (focus) await page.getByRole("radio", { name: FOCUS_LABELS[locale][focus], exact: true }).check();
+    const steps: string[] = [];
+    const settled: string[] = [];
+    for (const [index, step] of orderFor(focus).entries()) {
+      await expect(intro, `${locale} ${focus} ${step}`).toHaveAttribute("data-step", step);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const add = intro.locator(".onb-try__add");
+      if (step === "tryWorkout") {
+        // One press past the cap of 5 sets (by keyboard: an aria-disabled button takes no click): it adds nothing.
+        for (let press = 0; press < 6; press += 1) await add.press("Enter");
+        await expect(intro.locator(".onb-try__rows > li")).toHaveCount(5);
+        await expect(add).toHaveAttribute("aria-disabled", "true");
+      }
+      if (step === "tryMeal") {
+        // One press past the cap of 4 meals: today's square at level 4.
+        for (let press = 0; press < 5; press += 1) await add.press("Enter");
+        await expect(intro.locator(".ui-grid__mark[data-today]")).toHaveAttribute("data-level", "4");
+        await expect(add).toHaveAttribute("aria-disabled", "true");
+      }
+      if (step === "timeZone") await expect(intro.locator(".onb-tz__value")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      steps.push(step);
+      settled.push(await intro.innerText());
+      if (step !== "finish") await page.getByRole("button", { name: index === 0 ? START[locale] : NEXT[locale], exact: true }).click();
+    }
+    const seen = await page.evaluate(() => (window as unknown as { __seenText: string[] }).__seenText);
+    return { steps, settled, seen: [...seen, ...settled].join("\n") };
+  }
+
+  test("the finder reports each forbidden word and a future date, and lets the intro's own dates through", () => {
+    const today = "2026-11-28";
+    expect(findingsIn("今日 2026/11/28(土)から 2026/11/29", "ja", today)).toEqual([]);
+    expect(findingsIn("From today, 2026/11/28 (Sat)", "en", today)).toEqual([]);
+    expect(findingsIn("このペースなら 2027年3月28日 に達成予定", "ja", today)).toEqual(["date: 2027-03-28", "word: ペース", "word: 達成", "word: 達成予定"]);
+    expect(findingsIn("おすすめの目標", "ja", today)).toEqual(["word: おすすめ", "word: 目標"]);
+    expect(findingsIn("We suggest a plan: reach your goal by Mar 28", "en", today)).toEqual(["date: 2027-03-28", "word: goal", "word: plan", "word: suggest"]);
+    expect(findingsIn("Predicted weight", "en", today)).toEqual(["word: Predict"]);
+  });
+
+  for (const [locale, width] of [["ja", 390], ["en", 1280]] as const) {
+    test(`${locale} ${width}px, every focus answer: no step of the intro, with both samples at their caps, predicts or suggests a goal or a plan`, async ({ page, context }) => {
+      test.setTimeout(180_000);
+      await page.setViewportSize({ width, height: 844 });
+      await context.addInitScript(recordSeenText);
+      const catalog = (namespace: string) => JSON.parse(readFileSync(join(process.cwd(), "messages", locale, `${namespace}.json`), "utf8"));
+      const flow = catalog("onboarding").flow;
+      const sample = catalog("onboardingTry");
+      for (const focus of [null, "workouts", "meals", "both"] as const) {
+        await signUp(context, { locale });
+        const { today } = (await (await page.request.get("/api/v1/body-goals")).json()) as { today: string };
+        const { steps, settled, seen } = await walkIntro(page, locale, focus);
+        // All five steps were walked, in the answer's order, and each step's own text was read (not a blind check).
+        expect(steps, `${locale} ${focus}`).toEqual(orderFor(focus));
+        const NB = String.fromCharCode(160);
+        const titles = [flow.welcome.title, sample.workout.title, sample.meal.title, flow.timeZone.title, flow.finish.title];
+        for (const title of titles) expect(seen.replaceAll(NB, " "), `${locale} ${focus}`).toContain(title.replaceAll(NB, " "));
+        expect(settled.join("\n"), `${locale} ${focus}`).toContain(flow.finish.later);
+        expect(findingsIn(seen.replaceAll(NB, " "), locale, today), `${locale} ${focus}`).toEqual([]);
+      }
+    });
+  }
+
+  test("the check is not blind: a prediction or a suggestion shown for a moment in an intro step is reported (ja, en)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    for (const locale of ["ja", "en"] as const) {
+      const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL });
+      await context.addInitScript(recordSeenText);
+      await signUp(context, { locale });
+      const page = await context.newPage();
+      const { today } = (await (await page.request.get("/api/v1/body-goals")).json()) as { today: string };
+      const ahead = new Date(`${today}T00:00:00Z`);
+      ahead.setUTCDate(ahead.getUTCDate() + 90);
+      const [y, m, d] = ahead.toISOString().slice(0, 10).split("-");
+      const planted = locale === "ja" ? `おすすめの目標: ${y}/${m}/${d} に到達予定` : `Suggested goal: on track for ${y}/${m}/${d}`;
+      // Put into the meal sample once it is shown, and taken out again at the first press on it (before the step settles).
+      await page.addInitScript((planted) => {
+        new MutationObserver((_, observer) => {
+          const step = document.querySelector('.onb[data-step="tryMeal"] .onb-preview');
+          if (!step) return;
+          observer.disconnect();
+          const line = document.createElement("p");
+          line.textContent = planted;
+          step.append(line);
+          document.addEventListener("keydown", () => line.remove(), { once: true });
+        }).observe(document, { childList: true, subtree: true, attributes: true });
+      }, planted);
+      const { seen, settled } = await walkIntro(page, locale, null);
+      // Gone before the step settled: only the recorder saw it.
+      expect(settled.join("\n"), locale).not.toContain(planted);
+      const found = findingsIn(seen.replaceAll(String.fromCharCode(160), " "), locale, today);
+      const date = ahead.toISOString().slice(0, 10);
+      expect(found, locale).toEqual(
+        locale === "ja"
+          ? [`date: ${date}`, "word: おすすめ", "word: 到達予定", "word: 目標"]
+          : [`date: ${date}`, "word: Suggest", "word: goal", "word: on track"].sort(),
+      );
+      await context.close();
     }
   });
 });
