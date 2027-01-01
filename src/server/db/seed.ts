@@ -7,6 +7,7 @@ import postgres from "postgres";
 
 import * as schema from "./schema";
 import { exercises, foodServings, foods } from "./schema";
+import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
 import { catalogExercises } from "./seed-data/exercises";
 import { catalogFoods } from "./seed-data/foods";
 
@@ -64,6 +65,9 @@ export function catalogFoodRows(): (typeof foods.$inferInsert)[] {
     kind: food.kind,
     baseUnit: food.baseUnit,
     ...food.nutrients,
+    // The first seed holds typical label values (B-002); FOOD-11 turns table twins into table foods.
+    origin: "typical" as const,
+    ...nutrientSources(food.nutrients, "typical"),
   }));
 }
 
@@ -78,6 +82,7 @@ export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
       labelEn: serving.labelEn,
       quantity: serving.quantity,
       position,
+      provenance: "estimate" as const,
     })),
   );
 }
@@ -127,6 +132,8 @@ export async function runSeed(url: string): Promise<void> {
             "sugarG",
             "fiberG",
             "saltG",
+            "origin",
+            ...Object.values(NUTRIENT_SOURCE_KEYS),
           ]),
         });
       await tx
@@ -134,7 +141,7 @@ export async function runSeed(url: string): Promise<void> {
         .values(catalogServingRows())
         .onConflictDoUpdate({
           target: foodServings.id,
-          set: excludedSet(foodServings, ["kind", "label", "labelEn", "quantity"]),
+          set: excludedSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
         });
     });
   } finally {

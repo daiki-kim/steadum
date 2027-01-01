@@ -51,6 +51,30 @@ export type FoodKind = (typeof FOOD_KINDS)[number];
 export const SERVING_KINDS = ["package", "serving"] as const;
 export type ServingKind = (typeof SERVING_KINDS)[number];
 
+/**
+ * Where a food comes from (DESIGN-8 3.4): the MEXT Standard Tables, a recipe
+ * dish computed from table foods, the typical label values of the first seed
+ * (B-002), or the user. Only `user` is an own food.
+ */
+export const FOOD_ORIGINS = ["table", "recipe", "typical", "user"] as const;
+export type FoodOrigin = (typeof FOOD_ORIGINS)[number];
+
+/**
+ * Where one nutrient value comes from (DESIGN-8 3.4): the table as printed,
+ * computed in code from other values of the same food (sugar = carbohydrate
+ * − fibre), a recipe dish's sum, the user, or a typical label value.
+ */
+export const NUTRIENT_SOURCES = ["table", "derived", "recipe", "user", "typical"] as const;
+export type NutrientSource = (typeof NUTRIENT_SOURCES)[number];
+
+/** Where a conversion candidate comes from: a reviewed estimate (common foods) or the user. */
+export const SERVING_PROVENANCES = ["estimate", "user"] as const;
+export type ServingProvenance = (typeof SERVING_PROVENANCES)[number];
+
+/** A cited data source of common foods: a published food table, or Steadum's own additions. */
+export const FOOD_SOURCE_KINDS = ["table", "steadum"] as const;
+export type FoodSourceKind = (typeof FOOD_SOURCE_KINDS)[number];
+
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type Meal = (typeof MEALS)[number];
 

@@ -1,6 +1,11 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import postgres from "postgres";
+
+import { migrationsFolder } from "@/server/db/migrate";
 
 import { adminUrl, testDatabaseName, type TestDatabase } from "../../support/test-database";
 
@@ -36,4 +41,22 @@ export async function createEmptyDatabase(): Promise<TestDatabase> {
       }
     },
   };
+}
+
+/**
+ * A migrations folder holding the migrations of db/migrations up to and
+ * including `lastTag` (the real files as merged), in a temp folder named
+ * after `prefix`.
+ */
+export function migrationsUpTo(lastTag: string, prefix: string): { folder: string; remove: () => void } {
+  const source = migrationsFolder();
+  const folder = mkdtempSync(path.join(tmpdir(), `${prefix}-migrations-`));
+  const journal = JSON.parse(readFileSync(path.join(source, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+  const last = journal.entries.findIndex((entry) => entry.tag === lastTag);
+  if (last < 0) throw new Error(`no migration ${lastTag}`);
+  const entries = journal.entries.slice(0, last + 1);
+  mkdirSync(path.join(folder, "meta"));
+  writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
+  for (const entry of entries) cpSync(path.join(source, `${entry.tag}.sql`), path.join(folder, `${entry.tag}.sql`));
+  return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
 }

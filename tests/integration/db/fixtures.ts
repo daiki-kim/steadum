@@ -23,6 +23,7 @@ import {
   workoutSets,
   workoutTemplates,
 } from "@/server/db/schema";
+import { nutrientSources } from "@/server/db/tables/meals";
 import { uniqueTestEmail, uniqueTestId } from "../../support/db";
 
 /** Postgres error fields, whether the driver error is thrown directly or wrapped by drizzle. */
@@ -106,19 +107,12 @@ export async function createSessionExercise(db: Database, ownerId: string, sessi
   return row;
 }
 
+/** An own food (origin `user`, every given value sourced `user`) unless `overrides` say otherwise. */
 export async function createFood(db: Database, ownerId: string, overrides: Partial<typeof foods.$inferInsert> = {}) {
+  const values = { ownerId, name: "自作食品", baseUnit: "g" as const, calories: 100, proteinG: 10, fatG: 5, carbG: 3, ...overrides };
   const [row] = await db
     .insert(foods)
-    .values({
-      ownerId,
-      name: "自作食品",
-      baseUnit: "g",
-      calories: 100,
-      proteinG: 10,
-      fatG: 5,
-      carbG: 3,
-      ...overrides,
-    })
+    .values({ origin: "user", ...nutrientSources(values, "user"), ...values })
     .returning();
   if (!row) throw new Error("food insert returned nothing");
   return row;

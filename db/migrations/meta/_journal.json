@@ -50,6 +50,13 @@
       "when": 1798802967020,
       "tag": "0006_session_duration",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798820688759,
+      "tag": "0007_food_provenance",
+      "breakpoints": true
     }
   ]
 }

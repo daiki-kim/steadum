@@ -15,7 +15,18 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { amount, createdAt, grams, id, kcal, oneOf, timestamptz, updatedAt, version } from "./columns";
-import { BASE_UNITS, FOOD_KINDS, MEALS, SERVING_KINDS } from "./enums";
+import {
+  BASE_UNITS,
+  FOOD_KINDS,
+  FOOD_ORIGINS,
+  FOOD_SOURCE_KINDS,
+  MEALS,
+  NUTRIENT_SOURCES,
+  SERVING_KINDS,
+  SERVING_PROVENANCES,
+  type Nutrient,
+  type NutrientSource,
+} from "./enums";
 import { catalogOwnerId, ownerId } from "./users";
 
 /** The seven nutrient columns (spec 7.2), all nullable: a missing value is NULL, never 0. */
@@ -49,6 +60,89 @@ function nonNegativeNutrientChecks(table: string, t: NutrientColumns) {
   );
 }
 
+/** The source column beside each nutrient column of `foods` (DESIGN-8 3.8). */
+export const NUTRIENT_SOURCE_KEYS = {
+  calories: "caloriesSrc",
+  proteinG: "proteinSrc",
+  fatG: "fatSrc",
+  carbG: "carbSrc",
+  sugarG: "sugarSrc",
+  fiberG: "fiberSrc",
+  saltG: "saltSrc",
+} as const satisfies Record<Nutrient, string>;
+
+type NutrientSourceKey = (typeof NUTRIENT_SOURCE_KEYS)[Nutrient];
+
+function nutrientSourceColumns() {
+  const column = (name: string) => text(`${name}_src`, { enum: NUTRIENT_SOURCES });
+  return {
+    caloriesSrc: column("calories"),
+    proteinSrc: column("protein"),
+    fatSrc: column("fat"),
+    carbSrc: column("carb"),
+    sugarSrc: column("sugar"),
+    fiberSrc: column("fiber"),
+    saltSrc: column("salt"),
+  } satisfies Record<NutrientSourceKey, unknown>;
+}
+
+/**
+ * The source columns for the nutrient values in `values`: `source` beside
+ * a value, NULL beside a missing one (`null`). A key left out (`undefined`)
+ * is left out too, so a partial update keeps the stored pair.
+ */
+export function nutrientSources(
+  values: Partial<Record<Nutrient, number | null | undefined>>,
+  source: NutrientSource,
+): Partial<Record<NutrientSourceKey, NutrientSource | null>> {
+  const sources: Partial<Record<NutrientSourceKey, NutrientSource | null>> = {};
+  for (const [nutrient, key] of Object.entries(NUTRIENT_SOURCE_KEYS) as [Nutrient, NutrientSourceKey][]) {
+    const value = values[nutrient];
+    if (value !== undefined) sources[key] = value === null ? null : source;
+  }
+  return sources;
+}
+
+/**
+ * Per nutrient: the source is one of the known ones, a value has a source
+ * and a missing value has none, and `user` marks own foods' values only.
+ * Every side is written with IS NULL / IS NOT NULL, so a NULL can never make a
+ * whole condition NULL (which a CHECK would let through).
+ */
+function nutrientSourceChecks(t: NutrientColumns & Record<NutrientSourceKey, PgColumn> & { ownerId: PgColumn }) {
+  return (Object.keys(NUTRIENT_SQL_NAMES) as (keyof NutrientColumns)[]).flatMap((key) => {
+    const name = NUTRIENT_SQL_NAMES[key];
+    const src = t[NUTRIENT_SOURCE_KEYS[key]];
+    return [
+      check(`food_${name}_src_valid`, oneOf(src, NUTRIENT_SOURCES)),
+      check(`food_${name}_src_pairs`, sql`(${t[key]} IS NULL) = (${src} IS NULL)`),
+      check(`food_${name}_src_owner`, sql`${src} IS NULL OR (${src} = 'user') = (${t.ownerId} IS NOT NULL)`),
+    ];
+  });
+}
+
+/**
+ * Cited data sources of common foods (DESIGN-8 3.7), one row per edition;
+ * written by the seed only. Table foods point to the edition they came from.
+ */
+export const foodSources = pgTable(
+  "food_sources",
+  {
+    id: id(),
+    slug: text("slug").notNull(),
+    kind: text("kind", { enum: FOOD_SOURCE_KINDS }).notNull(),
+    titleJa: text("title_ja").notNull(),
+    titleEn: text("title_en").notNull(),
+    edition: text("edition"),
+    url: text("url"),
+    retrievedOn: date("retrieved_on", { mode: "string" }),
+  },
+  (t) => [
+    check("food_source_kind_valid", oneOf(t.kind, FOOD_SOURCE_KINDS)),
+    unique("food_source_slug_unique").on(t.slug),
+  ],
+);
+
 /**
  * Food catalog (spec 7.1–7.2). Nutrients are per 100 of `base_unit` (g or ml).
  * `owner_id IS NULL` rows are the shared catalog, identified by `catalog_slug`.
@@ -65,6 +159,16 @@ export const foods = pgTable(
     kind: text("kind", { enum: FOOD_KINDS }),
     baseUnit: text("base_unit", { enum: BASE_UNITS }).notNull(),
     ...nutrientColumns(),
+    /** Where the food comes from (DESIGN-8 3.4); `user` on own foods only. */
+    origin: text("origin", { enum: FOOD_ORIGINS }).notNull(),
+    /** The edition a table food was imported from. B-002: no RESTRICT on catalog references. */
+    sourceId: uuid("source_id").references(() => foodSources.id, { onDelete: "set null" }),
+    /** A table food's food number in its edition (食品番号). */
+    sourceRef: text("source_ref"),
+    /** A table food's name as printed in the table; searchable, not shown as the name. */
+    officialName: text("official_name"),
+    /** Where each nutrient value comes from; NULL exactly when the value is missing. */
+    ...nutrientSourceColumns(),
     archivedAt: timestamptz("archived_at"),
     version: version(),
     createdAt: createdAt(),
@@ -83,6 +187,13 @@ export const foods = pgTable(
       sql`${t.ownerId} IS NULL OR (${t.calories} IS NOT NULL AND ${t.proteinG} IS NOT NULL AND ${t.fatG} IS NOT NULL AND ${t.carbG} IS NOT NULL)`,
     ),
     ...nonNegativeNutrientChecks("food", t),
+    check("food_origin_valid", oneOf(t.origin, FOOD_ORIGINS)),
+    check("food_origin_common_only", sql`(${t.origin} IN ('table', 'recipe', 'typical')) = (${t.ownerId} IS NULL)`),
+    check(
+      "food_table_requires_source",
+      sql`(${t.origin} = 'table') = (${t.sourceRef} IS NOT NULL AND ${t.sourceId} IS NOT NULL)`,
+    ),
+    ...nutrientSourceChecks(t),
     uniqueIndex("food_catalog_slug_unique").on(t.catalogSlug).where(sql`${t.ownerId} IS NULL`),
     unique("food_id_owner_unique").on(t.id, t.ownerId),
     index("foods_owner_idx").on(t.ownerId),
@@ -106,6 +217,8 @@ export const foodServings = pgTable(
     labelEn: text("label_en"),
     quantity: amount("quantity").notNull(),
     position: integer("position").notNull().default(0),
+    /** A reviewed estimate on common foods, the user's own on theirs (DESIGN-8 3.4). */
+    provenance: text("provenance", { enum: SERVING_PROVENANCES }).notNull().default("user"),
   },
   (t) => [
     // For own foods the composite FK pins the serving to the food's owner.
@@ -121,6 +234,8 @@ export const foodServings = pgTable(
     check("food_serving_common_requires_label_en", sql`${t.ownerId} IS NOT NULL OR ${t.labelEn} IS NOT NULL`),
     check("food_serving_quantity_positive", sql`${t.quantity} > 0`),
     check("food_serving_position_non_negative", sql`${t.position} >= 0`),
+    check("food_serving_provenance_valid", oneOf(t.provenance, SERVING_PROVENANCES)),
+    check("food_serving_provenance_owner", sql`(${t.provenance} = 'estimate') = (${t.ownerId} IS NULL)`),
     unique("food_serving_position_unique").on(t.foodId, t.position),
   ],
 );

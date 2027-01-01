@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "dri
 
 import type { Database } from "@/server/db/client";
 import { foods, foodServings } from "@/server/db/schema";
+import { nutrientSources } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
 
@@ -136,7 +137,8 @@ export async function createFood(db: Executor, ownerId: string, values: CreateFo
   const { servings, ...food } = values;
   const [row] = await db
     .insert(foods)
-    .values({ ownerId, ...food })
+    // Every value the user gives is theirs (DESIGN-8 3.4); an omitted one has no value and no source.
+    .values({ ownerId, ...food, origin: "user", ...nutrientSources(food, "user") })
     .returning();
   if (!row) throw new Error("food insert returned nothing");
   const servingRows =
@@ -144,7 +146,15 @@ export async function createFood(db: Executor, ownerId: string, values: CreateFo
       ? []
       : await db
           .insert(foodServings)
-          .values(servings.map((serving, position) => ({ ...serving, ownerId: row.ownerId, foodId: row.id, position })))
+          .values(
+            servings.map((serving, position) => ({
+              ...serving,
+              ownerId: row.ownerId,
+              foodId: row.id,
+              position,
+              provenance: "user" as const,
+            })),
+          )
           .returning();
   return present(row, servingRows.sort((a, b) => a.position - b.position));
 }
@@ -187,7 +197,14 @@ export async function updateFood(db: Executor, ownerId: string, id: string, chan
     update: async () => {
       const [row] = await db
         .update(foods)
-        .set({ ...values, archivedAt, version: sql`${foods.version} + 1`, updatedAt: sql`now()` })
+        .set({
+          ...values,
+          // A changed value is the user's; a cleared one loses its source; an omitted one keeps both.
+          ...nutrientSources(values, "user"),
+          archivedAt,
+          version: sql`${foods.version} + 1`,
+          updatedAt: sql`now()`,
+        })
         .where(and(owned, eq(foods.version, version)))
         .returning();
       return row && (await withServings(db, [row]))[0];
@@ -245,7 +262,7 @@ export async function addServing(db: Executor, ownerId: string, id: string, serv
     throw new HttpError(422, "servings_limit", `A food holds at most ${SERVINGS_PER_FOOD_MAX} conversion candidates.`);
   }
   const position = current.reduce((max, row) => Math.max(max, row.position + 1), 0);
-  await db.insert(foodServings).values({ ...serving, ownerId: food.ownerId, foodId: food.id, position });
+  await db.insert(foodServings).values({ ...serving, ownerId: food.ownerId, foodId: food.id, position, provenance: "user" });
   return present(await touch(db, food), await servingsOf(db, food.id));
 }
 

@@ -1,14 +1,10 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrationsFolder, runMigrations } from "@/server/db/migrate";
+import { runMigrations } from "@/server/db/migrate";
 
 import type { TestDatabase } from "../../support/test-database";
-import { createEmptyDatabase } from "./migration-support";
+import { createEmptyDatabase, migrationsUpTo } from "./migration-support";
 
 /**
  * WK-6 (DESIGN-7 2.4): the migration that adds `workout_sessions.duration_seconds`
@@ -27,20 +23,6 @@ afterEach(async () => {
 
 const BEFORE_WK6 = "0005_nutrition_target_split";
 
-/** A migrations folder holding the migrations of db/migrations up to and including `lastTag`. */
-function migrationsUpTo(lastTag: string): { folder: string; remove: () => void } {
-  const source = migrationsFolder();
-  const folder = mkdtempSync(path.join(tmpdir(), "WK-6-migrations-"));
-  const journal = JSON.parse(readFileSync(path.join(source, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-  const last = journal.entries.findIndex((entry) => entry.tag === lastTag);
-  if (last < 0) throw new Error(`no migration ${lastTag}`);
-  const entries = journal.entries.slice(0, last + 1);
-  mkdirSync(path.join(folder, "meta"));
-  writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
-  for (const entry of entries) cpSync(path.join(source, `${entry.tag}.sql`), path.join(folder, `${entry.tag}.sql`));
-  return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
-}
-
 async function withClient<T>(url: string, run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
   const sql = postgres(url, { max: 1, onnotice: () => undefined });
   try {
@@ -54,7 +36,7 @@ describe("the session-duration migration (WK-6)", () => {
   it("keeps end − start of 60 s to 86,400 s, and leaves shorter, longer and active sessions NULL", async () => {
     const db = await createEmptyDatabase();
     databases.push(db);
-    const before = migrationsUpTo(BEFORE_WK6);
+    const before = migrationsUpTo(BEFORE_WK6, "WK-6");
     try {
       await runMigrations(db.url, before.folder);
     } finally {
