@@ -13,7 +13,8 @@ const OR = /あるいは|又は|または/;
 const BRACKETED = /[（(]([^）)]*)[）)]/g;
 
 /**
- * The names in one 別名: 「かんしょ（甘藷）」 → かんしょ, 甘藷;
+ * The names in one 別名: 「かんしょ（甘藷）」 → かんしょ, 甘藷, but 「かんしょ（甘藷）でん粉」
+ * → かんしょでん粉 only (a bracket inside a compound reads one word of it);
  * 「デコポン（全国糖酸度統一基準を満たすもの）」 → デコポン;
  * 「うぐいす色きな粉あるいはうぐいすきな粉」 → both; 「たい焼を含む」 → たい焼;
  * 「いわし等の場合はいしる又はよしる等」 → いしる, よしる. In the alias's order, once each.
@@ -25,8 +26,10 @@ export function aliasTerms(alias: string): string[] {
   for (const part of names.split(OR)) {
     const inner: string[] = [];
     const base = part
-      .replace(BRACKETED, (_, bracketed: string) => {
-        if (!NOTE.test(bracketed)) inner.push(bracketed.trim());
+      .replace(BRACKETED, (match: string, bracketed: string, offset: number, whole: string) => {
+        // Only a bracket that ends the name is another name for it.
+        const rest = whole.slice(offset + match.length).replace(BRACKETED, "").trim();
+        if (rest === "" && !NOTE.test(bracketed)) inner.push(bracketed.trim());
         return "";
       })
       .replace(/を含む$/, "")

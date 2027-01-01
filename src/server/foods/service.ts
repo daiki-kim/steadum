@@ -100,7 +100,8 @@ function matchRank(column: SQL | typeof foods.searchKey, q: string): SQL<number>
  * Order: own foods first; then the best match of any term (exact, then
  * prefix, then substring); then the owner's entries of the food in the last
  * `RECENT_USE_DAYS` days of their calendar, most first; then the shorter
- * name; then name and id. Archived foods are left out unless
+ * name; then name and id. With no `q`: own foods, recent use, the typical
+ * (everyday) foods, then the rest, each by name. Archived foods are left out unless
  * `includeArchived` (they stay readable by id).
  */
 export async function listFoods(
@@ -133,7 +134,8 @@ export async function listFoods(
         .from(foods)
         .leftJoin(uses, eq(uses.foodId, foods.id))
         .where(and(...conditions))
-        .orderBy(...order, sql`coalesce(${uses.count}, 0) DESC`, asc(foods.name), asc(foods.id))
+        // The everyday (typical) foods before the table's thousands, so the first page is not あおさ, あかがい, …
+        .orderBy(...order, sql`coalesce(${uses.count}, 0) DESC`, sql`(${foods.origin} = 'typical') DESC`, asc(foods.name), asc(foods.id))
         .limit(limit + 1)
     ).map((row) => row.food);
   } else {

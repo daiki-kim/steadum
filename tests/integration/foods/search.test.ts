@@ -1,11 +1,13 @@
-import { and, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeAllDbClients } from "@/server/db/client";
-import { foodEntries, foods } from "@/server/db/schema";
+import { foodEntries, foodSearchTerms, foods, profiles } from "@/server/db/schema";
+import { nutrientSources } from "@/server/db/tables/meals";
 import { catalogId, mextSlug } from "@/server/db/seed";
 import { foodRoutes, listFoods } from "@/server/foods";
 import { FOOD_LIST_LIMIT_MAX } from "@/shared/foods";
+import { normalizeSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
 import { call, createOwner, testAuth } from "../http/support";
@@ -43,6 +45,13 @@ afterAll(async () => {
   await closeAllDbClients();
   await closeTestDb();
 });
+
+/** Ends a transaction on purpose, carrying what it read out. */
+class Rollback extends Error {
+  constructor(readonly value: [string[], string[]]) {
+    super("rollback");
+  }
+}
 
 type Item = { id: string; name: string; origin: string; common: boolean };
 
@@ -98,6 +107,39 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
     const cola = await search(other, "コーラ");
     expect(cola[0]).toBe(COLA);
     expect(cola).toContain(TABLE_COLA);
+  });
+
+  it("ranks a common food by its best term: an exact 別名 before a shorter name's prefix, before a substring", async () => {
+    const owner = await createOwner();
+    const tok = token();
+    // Inside a transaction that is rolled back, so no other test sees these common foods.
+    const ids = await db
+      .transaction(async (tx) => {
+        const common = async (name: string, aliases: string[] = []) => {
+          const values = { name, nameEn: name, kind: "ingredient" as const, baseUnit: "g" as const, ...CORE };
+          const [row] = await tx
+            .insert(foods)
+            .values({ ownerId: null, catalogSlug: `test-${normalizeSearch(name)}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
+            .returning({ id: foods.id });
+          await tx.insert(foodSearchTerms).values([
+            { foodId: row!.id, term: name, normalized: normalizeSearch(name), kind: "name" },
+            ...aliases.map((alias) => ({ foodId: row!.id, term: alias, normalized: normalizeSearch(alias), kind: "official_alias" as const })),
+          ]);
+          return row!.id;
+        };
+        // Lengths run the other way (exact longest), and the exact food's own name is only a prefix match:
+        // only the best (smallest) rank of its terms puts it first.
+        const exact = await common(`${tok}xxxxxx`, [tok]);
+        const prefix = await common(`${tok}xx`);
+        const substring = await common(`y${tok}`);
+        const found = (await listFoods(tx, owner, { q: tok })).items.map((food) => food.id);
+        throw new Rollback([found, [exact, prefix, substring]]);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Rollback) return error.value;
+        throw error;
+      });
+    expect(ids[0]).toEqual(ids[1]);
   });
 
   it("lists own foods first, a substring of theirs before a common exact match", async () => {
@@ -163,13 +205,20 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
 });
 
 describe("recent use in the list (FOOD-12)", () => {
-  // 15:30 UTC on 2026-06-10 is already 2026-06-11 in the owner's zone (Asia/Tokyo, the default).
-  const NOW = new Date("2026-06-10T15:30:00Z");
-  const FIRST_DAY = "2026-03-14"; // 2026-06-11 and the 89 days before it
-  const DAY_BEFORE = "2026-03-13";
+  // 05:00 UTC on 2026-06-11 is still 2026-06-10 in the owner's zone (America/Los_Angeles), while it is
+  // already 2026-06-11 in UTC and on a host in Asia/Tokyo: a window from either of those dates starts a day late.
+  const NOW = new Date("2026-06-11T05:00:00Z");
+  const TODAY = "2026-06-10";
+  const FIRST_DAY = "2026-03-13"; // 2026-06-10 and the 89 days before it
+  const DAY_BEFORE = "2026-03-12";
+  const ownerInLosAngeles = async () => {
+    const owner = await createOwner();
+    await db.insert(profiles).values({ ownerId: owner, timezone: "America/Los_Angeles" });
+    return owner;
+  };
 
   it("lifts the foods the owner logged in their last 90 days", async () => {
-    const owner = await createOwner();
+    const owner = await ownerInLosAngeles();
     const other = await createOwner();
     const ids = async () => (await listFoods(db, owner, { q: "ごはん" }, NOW)).items.map((food) => food.id);
     // Unused, the shorter name comes first: ごはん(玄米) before ごはん(精白米).
@@ -178,27 +227,43 @@ describe("recent use in the list (FOOD-12)", () => {
     // The day before the window, however often, and another owner's use do not count.
     for (let i = 0; i < 3; i += 1) await logEntry(owner, BROWN_RICE, DAY_BEFORE);
     await logEntry(owner, RICE, FIRST_DAY);
-    for (let i = 0; i < 5; i += 1) await logEntry(other, BROWN_RICE, "2026-06-11");
+    for (let i = 0; i < 5; i += 1) await logEntry(other, BROWN_RICE, TODAY);
     expect((await ids()).slice(0, 2)).toEqual([RICE, BROWN_RICE]);
 
     // More uses in the window win.
-    await logEntry(owner, BROWN_RICE, "2026-06-11");
+    await logEntry(owner, BROWN_RICE, TODAY);
     await logEntry(owner, BROWN_RICE, "2026-06-01");
     expect((await ids()).slice(0, 2)).toEqual([BROWN_RICE, RICE]);
   });
 
   it("lifts recent foods with no search text too, after own foods", async () => {
-    const owner = await createOwner();
+    const owner = await ownerInLosAngeles();
     const own = await createFood(owner, `自作 ${token()}`);
-    await logEntry(owner, DEKOPON, "2026-06-11");
+    await logEntry(owner, DEKOPON, TODAY);
     const items = (await listFoods(db, owner, {}, NOW)).items.map((food) => food.id);
     expect(items.slice(0, 2)).toEqual([own.id, DEKOPON]);
   });
 
+  it("with no search text, lists the everyday (typical) foods before the table's, each by name", async () => {
+    const owner = await ownerInLosAngeles();
+    const items = (await listFoods(db, owner, {}, NOW)).items;
+    const origins = items.map((food) => food.origin);
+    expect(origins[0]).toBe("typical");
+    const lastTypical = origins.lastIndexOf("typical");
+    expect(origins.slice(0, lastTypical + 1).every((origin) => origin === "typical")).toBe(true);
+    const byName = await db
+      .select({ id: foods.id })
+      .from(foods)
+      .where(and(isNull(foods.ownerId), isNull(foods.archivedAt), eq(foods.origin, "typical")))
+      .orderBy(asc(foods.name), asc(foods.id))
+      .limit(lastTypical + 1);
+    expect(items.slice(0, lastTypical + 1).map((food) => food.id)).toEqual(byName.map((row) => row.id));
+  });
+
   it("does not lift a food only another owner logged", async () => {
-    const owner = await createOwner();
+    const owner = await ownerInLosAngeles();
     const other = await createOwner();
-    await logEntry(other, DEKOPON, "2026-06-11");
+    await logEntry(other, DEKOPON, TODAY);
     const items = (await listFoods(db, owner, {}, NOW)).items.map((food) => food.id);
     expect(items).not.toContain(DEKOPON);
   });

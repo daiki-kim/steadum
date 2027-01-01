@@ -244,6 +244,7 @@ function FoodPortion({
           {NUTRIENT_KEYS.some((key) => food[key] === null) ? <p className="ui-field__hint">{t("picker.noDataNote")}</p> : null}
         </div>
       ) : null}
+      {usesTableValues(food) ? <TableSource /> : null}
       <div className="fd-actions">
         <Button onClick={confirm} busy={busy} disabled={disabled}>
           {pickLabel ?? t("picker.add")}

@@ -19,8 +19,8 @@ const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": r
 type Locale = "ja" | "en";
 
 const TEXT = {
-  ja: { add: "朝食に追加", dialog: "食品を追加", search: "食品を検索", select: (name: string) => `${name}を選ぶ`, noMatch: "条件に合う食品はありません" },
-  en: { add: "Add to Breakfast", dialog: "Add food", search: "Search foods", select: (name: string) => `Choose ${name}`, noMatch: "No foods match" },
+  ja: { add: "朝食に追加", dialog: "食品を追加", search: "食品を検索", select: (name: string) => `${name}を選ぶ`, noMatch: "条件に合う食品はありません", chosen: "選んだ食品", change: "別の食品を選ぶ" },
+  en: { add: "Add to Breakfast", dialog: "Add food", search: "Search foods", select: (name: string) => `Choose ${name}`, noMatch: "No foods match", chosen: "Chosen food", change: "Choose another food" },
 } as const;
 
 const RICE = {
@@ -99,6 +99,25 @@ for (const width of [390, 1280]) {
         expect(line!.y).toBeGreaterThanOrEqual(list!.y + list!.height);
         expect(await source.evaluate((el) => el.closest(".ui-list"))).toBeNull();
         await expectNoOverflow(page, dialog);
+      });
+
+      test("the amount step cites the tables for a chosen table food, and not for an own food", async ({ page, context }) => {
+        const dialog = await setUp(page, context, locale);
+        await dialog.getByLabel(TEXT[locale].search).fill(locale === "ja" ? "ごはん" : "rice");
+        await dialog.getByRole("button", { name: TEXT[locale].select(RICE[locale].name), exact: true }).click();
+        const chosen = dialog.getByRole("group", { name: TEXT[locale].chosen });
+        await expect(chosen).toContainText(RICE[locale].name);
+        const source = chosen.locator(".fd-source");
+        await expect(source).toHaveText(SOURCE[locale]);
+        await expect(source).toBeVisible();
+        await expect(dialog.locator(".fd-source")).toHaveCount(1);
+        await expectNoOverflow(page, dialog);
+
+        await chosen.getByRole("button", { name: TEXT[locale].change }).click();
+        await dialog.getByLabel(TEXT[locale].search).fill(OWN[locale].name);
+        await dialog.getByRole("button", { name: TEXT[locale].select(OWN[locale].name), exact: true }).click();
+        await expect(dialog.getByRole("group", { name: TEXT[locale].chosen })).toContainText(OWN[locale].name);
+        await expect(dialog.locator(".fd-source")).toHaveCount(0);
       });
 
       test("no source line when no shown row uses the tables, and none when nothing matches", async ({ page, context }) => {

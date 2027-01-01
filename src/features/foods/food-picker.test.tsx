@@ -127,6 +127,22 @@ describe("FoodBrowser rows (FOOD-12)", () => {
     await screen.findByRole("list", { name: "食品一覧" });
     expect(screen.getByText("出典: 日本食品標準成分表(八訂)増補2023年")).toHaveClass("fd-source");
   });
+
+  it.each([
+    ["a table food", table, true],
+    ["a recipe dish", dish, true],
+    ["an own food", own, false],
+    ["a typical food", chicken, false],
+  ] as const)("cites the tables in the amount step iff the chosen food uses them: %s", async (_, food, cited) => {
+    vi.stubGlobal("fetch", respond({ items: [food], hasMore: false }));
+    renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    await userEvent.click(rowOf(list, food.name));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    const source = within(panel).queryByText("出典: 日本食品標準成分表(八訂)増補2023年");
+    if (cited) expect(source).toHaveClass("fd-source");
+    else expect(source).toBeNull();
+  });
 });
 
 describe("FoodPicker", () => {

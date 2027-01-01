@@ -1149,6 +1149,13 @@ textarea {
 .ui-list-row__target--alone {
   margin-bottom: -14px;
   padding-bottom: 14px;
+  /* Its lines stay at the top when it fills a stretched row (below). */
+  align-content: start;
+}
+
+/* A row that is all link: the link fills a row stretched by its neighbour, so the whole row stays the tap target. */
+.ui-list-row:has(> .ui-list-row__target--alone) {
+  align-content: stretch;
 }
 
 /* With actions under it, the lit part reaches 8px under the content (the slots' gap) and ends square on them. */

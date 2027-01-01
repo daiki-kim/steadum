@@ -256,7 +256,8 @@ async function seedSearchTerms(tx: SeedTx, rows: (typeof foodSearchTerms.$inferI
       .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "kind"]) });
   }
   const keep = rows.map((row) => `${row.foodId} ${row.normalized}`);
-  await tx.delete(foodSearchTerms).where(notInArray(sql`${foodSearchTerms.foodId}::text || ' ' || ${foodSearchTerms.normalized}`, keep));
+  // One array parameter, not one per term (about 4,000 of them).
+  await tx.delete(foodSearchTerms).where(sql`(${foodSearchTerms.foodId}::text || ' ' || ${foodSearchTerms.normalized}) <> ALL(${sql.param(keep)}::text[])`);
 }
 
 /**
