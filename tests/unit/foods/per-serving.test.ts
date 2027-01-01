@@ -34,7 +34,18 @@ describe("perHundred", () => {
     expect(perHundred(0.1, 0.001, GRAMS_DECIMALS)).toBe(10000);
   });
 
-  it("returns a huge value unrounded rather than a wrong rounded one (it is past every bound)", () => {
+  it("converts a typed value with more decimals than the column exactly, rounding once (review FOOD-17 P2)", () => {
+    // 0.0015 × 100 / 1 = 0.15 exactly; rounding the input to thousandths first gave 0.2.
+    expect(perHundred(0.0015, 1, GRAMS_DECIMALS)).toBe(0.15);
+    expect(perHundred(0.0004, 1, GRAMS_DECIMALS)).toBe(0.04);
+    expect(perHundred(0.00001, 1, GRAMS_DECIMALS)).toBe(0.001);
+    expect(perHundred(0.000004, 1, GRAMS_DECIMALS)).toBe(0);
+    expect(perHundred(1e-7, 0.001, GRAMS_DECIMALS)).toBe(0.01);
+    expect(perHundred(12.34567, 7, CALORIES_DECIMALS)).toBe(176.37);
+  });
+
+  it("stays exact for huge values (they are past every bound, but never wrongly rounded)", () => {
     expect(perHundred(1e12, 1, CALORIES_DECIMALS)).toBe(1e14);
+    expect(perHundred(123456789.123, 3, GRAMS_DECIMALS)).toBe(4115226304.1);
   });
 });

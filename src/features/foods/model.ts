@@ -20,6 +20,7 @@ import {
   SERVING_LABEL_MAX,
   SERVING_QUANTITY_DECIMALS,
   SERVING_QUANTITY_MAX,
+  SERVINGS_PER_FOOD_MAX,
   type Food,
   type FoodBaseUnit,
   type FoodServing,
@@ -143,6 +144,8 @@ export type ServingErrors = Partial<{ label: NameError; quantity: AmountError }>
 export type NutrientError = AmountError | "tooLarge";
 export type DraftErrors = Partial<Record<NutrientKey, NutrientError>> & {
   name?: NameError;
+  /** The per-serving basis would be a 13th candidate (FOOD-17): remove it or another candidate. */
+  servingsLimit?: true;
   /** The per-serving basis' name and amount. */
   basis?: Partial<{ label: NameError; quantity: AmountError }>;
   /** By `ServingDraft.key`. */
@@ -225,6 +228,8 @@ export function validateDraft(draft: FoodDraft): DraftErrors {
     const quantity = quantityError(draft.basis!.quantity);
     if (quantity) basis.quantity = quantity;
     if (Object.keys(basis).length > 0) errors.basis = basis;
+    // The basis is saved as a candidate too (unless removed), so it counts against the limit like the API.
+    if (draft.basis!.asServing && draft.servings.length + 1 > SERVINGS_PER_FOOD_MAX) errors.servingsLimit = true;
   }
   const quantity = basisQuantity(draft);
   for (const key of NUTRIENT_KEYS) {

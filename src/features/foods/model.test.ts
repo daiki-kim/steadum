@@ -219,6 +219,14 @@ describe("the per-serving basis (FOOD-17)", () => {
     expect(validateDraft({ ...chips, basis: { ...chips.basis!, label: "x".repeat(65), quantity: "1.0005" } })).toEqual({ basis: { label: "tooLong", quantity: "decimals" } });
   });
 
+  it("counts the basis against the 12 candidates before sending, unless it was removed", () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => ({ key: `s${index}`, kind: "serving" as const, label: `${index + 1}個`, quantity: String(index + 1) }));
+    expect(validateDraft({ ...chips, servings: twelve })).toEqual({ servingsLimit: true });
+    expect(validateDraft({ ...chips, servings: twelve.slice(1) })).toEqual({});
+    expect(validateDraft({ ...chips, servings: twelve, basis: { ...chips.basis!, asServing: false } })).toEqual({});
+    expect(validateDraft({ ...chips, servings: twelve, basis: { ...chips.basis!, mode: "per100" } })).toEqual({});
+  });
+
   it("checks the bounds on the converted values, not on the typed ones", () => {
     // 700 kcal per 60 g is 1166.67 per 100 g; 1500 kcal per 300 g is 500.
     expect(validateDraft({ ...chips, nutrients: { ...chips.nutrients, calories: "700" } })).toEqual({ calories: "tooLarge" });

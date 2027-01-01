@@ -187,6 +187,34 @@ test.describe("per-serving entry, checks before sending (390px)", () => {
     expect(saved).toMatchObject({ calories: 560, servings: [] });
   });
 
+  test("12 candidates plus the basis is refused before sending: the limit is said in the list and focus goes to the basis' 削除", async ({ page, context }) => {
+    await signIn(context);
+    const form = await openNew(page);
+    const creates = recordCreates(page);
+    await fillChips(form);
+    for (let index = 1; index <= 12; index += 1) {
+      await form.getByRole("button", { name: "候補を追加" }).click();
+      const row = form.getByRole("group", { name: `換算候補 ${index}`, exact: true });
+      await row.getByLabel("表示名").fill(`${index}個`);
+      await row.getByLabel("量", { exact: true }).fill(String(index * 10));
+    }
+    await form.getByRole("radio", { name: "1食分・1袋あたり" }).click();
+    await form.getByLabel("呼び名").fill("1袋");
+    await form.getByLabel("その量").fill("60");
+    await form.getByRole("button", { name: "作成する" }).click();
+    const remove = basisCandidate(form).getByRole("button", { name: "「1袋」を削除" });
+    await expect(remove).toBeFocused();
+    await expect(remove).toHaveAccessibleDescription("換算候補は 12 件までです。");
+    await expect(form.getByText("換算候補は 12 件までです。")).toBeVisible();
+    expect(creates).toHaveLength(0);
+
+    await remove.click();
+    await form.getByRole("button", { name: "作成する" }).click();
+    await expect(page).toHaveURL(/\/meals\/foods\/[0-9a-f-]{36}$/);
+    expect(creates).toHaveLength(1);
+    expect(creates[0]).toMatchObject({ basis: { asServing: false } });
+  });
+
   test("per 100 is the default and unchanged: no basis fields, no basis sent, values stored as typed", async ({ page, context }) => {
     await signIn(context);
     const form = await openNew(page);

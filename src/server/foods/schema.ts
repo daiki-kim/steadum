@@ -124,10 +124,13 @@ export const createFoodSchema = z
       // a nutrient or unit that failed its own type check is skipped here.
       const unit = FOOD_BASE_UNITS.includes(food.baseUnit) ? food.baseUnit : undefined;
       const basis = basisSchema.safeParse(food.basis);
-      if (food.basis !== undefined && !basis.success) return; // the basis' own errors say it all
-      const converted = basis.success && food.basis !== undefined;
+      const given = food.basis !== undefined;
+      const converted = basis.success && given;
+      // Per serving without a valid amount the per-100 values are unknown, so only their bounds wait for it
+      // (the basis' own error says so); every other field error is still reported at once.
+      const boundsKnown = !given || converted;
       const values = toPer100(food, basis.success ? basis.data : undefined);
-      for (const key of NUTRIENT_KEYS) {
+      for (const key of boundsKnown ? NUTRIENT_KEYS : []) {
         const value = values[key];
         if (typeof value !== "number" || value < 0 || !Number.isFinite(value)) continue;
         const result = PER_100[key].safeParse(value);
@@ -136,12 +139,13 @@ export const createFoodSchema = z
           ctx.addIssue({ code: "custom", path: [key], message: converted ? `Must be at most ${max} per 100${unit ?? "g"} once converted.` : result.error.issues[0]!.message });
         }
       }
-      if (unit) {
+      if (unit && boundsKnown) {
         for (const [path, message] of Object.entries(gramLimitErrors(values, unit))) {
           ctx.addIssue({ code: "custom", path: [path], message: converted ? message.replace(/\.$/, " once converted.") : message });
         }
       }
-      if (converted && basis.data.asServing && Array.isArray(food.servings) && food.servings.length + 1 > SERVINGS_PER_FOOD_MAX) {
+      const basisIsServing = given && (food.basis as { asServing?: unknown } | null)?.asServing !== false;
+      if (basisIsServing && Array.isArray(food.servings) && food.servings.length + 1 > SERVINGS_PER_FOOD_MAX) {
         ctx.addIssue({ code: "custom", path: ["servings"], message: `A food holds at most ${SERVINGS_PER_FOOD_MAX} conversion candidates, the basis included.` });
       }
     },

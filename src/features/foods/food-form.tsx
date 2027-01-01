@@ -158,6 +158,7 @@ function DraftServings({
   errors,
   onChange,
   onRemoveBasis,
+  limitError = false,
 }: {
   servings: ServingDraft[];
   /** The per-serving basis, listed first as it will be saved (FOOD-17); `null` when there is none. */
@@ -166,12 +167,15 @@ function DraftServings({
   errors: DraftErrors["servings"];
   onChange: (servings: ServingDraft[]) => void;
   onRemoveBasis: () => void;
+  /** The basis would be a 13th candidate: said in the list, with focus on the basis' 削除 (FOOD-17). */
+  limitError?: boolean;
 }) {
   const t = useTranslations("foods");
   const tRows = useTranslations("foodServingRows");
   const tBasis = useTranslations("foodBasis");
   const locale = useLocale();
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const limitErrorId = useId();
   // Removing the basis takes its button away: focus moves to the add button of the same list.
   const [basisRemoved, setBasisRemoved] = useState(0);
   useEffect(() => {
@@ -202,6 +206,8 @@ function DraftServings({
                 <Button
                   variant="ghost"
                   aria-label={t("servings.removeLabel", { label: basis.label })}
+                  aria-describedby={limitError ? limitErrorId : undefined}
+                  data-error-focus={limitError ? "" : undefined}
                   onClick={() => {
                     onRemoveBasis();
                     setBasisRemoved((n) => n + 1);
@@ -241,7 +247,11 @@ function DraftServings({
           })}
         </ol>
       ) : null}
-      {full ? <p className="ui-field__hint">{t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}</p> : null}
+      {limitError ? (
+        <p className="ui-field__error" id={limitErrorId}>
+          {t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}
+        </p>
+      ) : full ? <p className="ui-field__hint">{t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}</p> : null}
       <div>
         <Button variant="secondary" data-add-serving="" disabled={full} onClick={() => onChange([...servings, { ...EMPTY_SERVING, key: newServingKey() }])}>
           <span aria-hidden="true">+</span> {t("servings.addRow")}
@@ -335,7 +345,7 @@ export function FoodForm(props: FoodFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   useEffect(() => {
-    if (focusRequest > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (focusRequest > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-error-focus]')?.focus();
   }, [focusRequest]);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -408,6 +418,7 @@ export function FoodForm(props: FoodFormProps) {
           basis={activeBasis(draft)}
           unit={unit}
           errors={errors.servings}
+          limitError={errors.servingsLimit === true}
           onChange={(servings) => set({ servings })}
           onRemoveBasis={() => set({ basis: { ...basis, asServing: false } })}
         />

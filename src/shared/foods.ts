@@ -65,6 +65,15 @@ export const SERVINGS_PER_FOOD_MAX = 12;
 export const SERVING_QUANTITY_MAX = 100_000;
 export const SERVING_QUANTITY_DECIMALS = 3;
 
+/** `value` as an exact decimal `digits × 10^-scale` (what its shortest text says: 0.0015, 1e-7, 1.005). */
+function exactDecimal(value: number): { digits: bigint; scale: number } {
+  const [mantissa = "0", exponentText = "0"] = String(value).toLowerCase().split("e");
+  const [whole = "0", fraction = ""] = mantissa.split(".");
+  const scale = fraction.length - Number(exponentText);
+  const digits = BigInt(whole + fraction);
+  return scale >= 0 ? { digits, scale } : { digits: digits * 10n ** BigInt(-scale), scale: 0 };
+}
+
 /**
  * A value typed per `quantity` of the base unit (a label's "per serving",
  * DESIGN-8 3.3) as a value per 100, rounded half up to `places` decimals (the
@@ -72,16 +81,18 @@ export const SERVING_QUANTITY_DECIMALS = 3;
  * this on create, and the form uses it for its preview and its bounds check,
  * so the preview is the value that gets saved.
  *
- * Integer arithmetic on thousandths keeps ties exact (0.125 rounds to 0.13,
- * not 0.12); a value too large for that is far past every bound, so it is
- * returned unrounded.
+ * Exact decimal arithmetic on the numbers as written, rounded once: 0.125
+ * rounds to 0.13 (not 0.12) and 0.0015 per 1 g is 0.15 (not 0.2).
+ * `value` is finite and ≥ 0, `quantity` finite and > 0.
  */
 export function perHundred(value: number, quantity: number, places: number): number {
-  const scale = 10 ** places;
-  const numerator = Math.round(value * 1000) * 100 * scale;
-  const denominator = Math.round(quantity * 1000);
-  if (!Number.isSafeInteger(2 * numerator + denominator) || denominator <= 0) return (value * 100) / quantity;
-  return Math.floor((2 * numerator + denominator) / (2 * denominator)) / scale;
+  const v = exactDecimal(value);
+  const q = exactDecimal(quantity);
+  // value × 100 / quantity × 10^places = (v.digits × 100 × 10^places × 10^q.scale) / (q.digits × 10^v.scale)
+  const numerator = v.digits * 100n * 10n ** BigInt(places + q.scale);
+  const denominator = q.digits * 10n ** BigInt(v.scale);
+  const rounded = (2n * numerator + denominator) / (2n * denominator);
+  return Number(`${rounded}e-${places}`);
 }
 
 /** Longest search text (`GET /api/v1/foods?q=`). */

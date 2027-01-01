@@ -69,6 +69,12 @@ describe("creating an own food per serving (FOOD-17)", () => {
     expect(res.json).toMatchObject({ calories: 333.33, proteinG: 3.333, fatG: 0.003, carbG: 9.333 });
     const tie = await create(owner, { name: "y", baseUnit: "g", calories: 0.01, proteinG: 0.001, fatG: 0, carbG: 0, basis: { label: "1粒", quantity: 8 } });
     expect(tie.json).toMatchObject({ calories: 0.13, proteinG: 0.013 });
+    // A typed value finer than the column is converted exactly and rounded once: 0.0015 per 1 g is 0.15, not 0.2.
+    const fine = await create(owner, { name: "z", baseUnit: "g", calories: 1, proteinG: 0.0015, fatG: 0.0004, carbG: 0, basis: { label: "1粒", quantity: 1 } });
+    expect(fine.status).toBe(201);
+    expect(fine.json).toMatchObject({ calories: 100, proteinG: 0.15, fatG: 0.04 });
+    const [stored] = await db.select().from(foods).where(eq(foods.id, fine.json!.id as string));
+    expect(stored).toMatchObject({ proteinG: 0.15, fatG: 0.04 });
   });
 
   it("makes the basis the first conversion candidate, before the ones sent, as the user's own", async () => {
@@ -145,6 +151,14 @@ describe("creating an own food per serving (FOOD-17)", () => {
       expect((res.json as Json).error.fields, JSON.stringify(basis)).toHaveProperty(field);
     }
     expect(await db.select().from(foods).where(eq(foods.ownerId, owner))).toHaveLength(0);
+  });
+
+  it("reports every field error together when the basis itself is invalid", async () => {
+    const owner = await createOwner();
+    const servings = Array.from({ length: SERVINGS_PER_FOOD_MAX }, (_, index) => ({ kind: "serving", label: `${index + 1}個`, quantity: index + 1 }));
+    const res = await create(owner, { ...CHIPS, name: " ", fatG: -1, servings, basis: { label: "1袋", quantity: 0 } });
+    expect(res.status).toBe(422);
+    expect(Object.keys((res.json as Json).error.fields).sort()).toEqual(["basis.quantity", "fatG", "name", "servings"]);
   });
 
   it("counts the basis candidate in the 12-candidate limit", async () => {
