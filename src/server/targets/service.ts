@@ -3,6 +3,8 @@ import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
 import { nutritionTargets, profiles } from "@/server/db/schema";
 import { versionConflict, type Transaction } from "@/server/http";
+import { ageOn } from "@/shared/metabolism";
+import { gramsFromSplit } from "@/shared/nutrition-targets";
 import { normalizeTimeZone, todayIn } from "@/shared/time";
 
 import { presentTarget, type NutritionTarget, type TargetValues } from "./schema";
@@ -13,15 +15,21 @@ export type Executor = Database | Transaction;
 /** Zone used when the owner has no profile row yet (the `profiles.timezone` default). */
 const DEFAULT_TIME_ZONE = "Asia/Tokyo";
 
-/** Today's date in the owner's time zone (`profiles.timezone`). */
-export async function ownerToday(db: Executor, ownerId: string, now: Date = new Date()): Promise<string> {
+/** Today's date in the owner's time zone (`profiles.timezone`), and the age in full years on it (`null` without a birth date). */
+export async function ownerDay(db: Executor, ownerId: string, now: Date = new Date()): Promise<{ today: string; ageYears: number | null }> {
   const [profile] = await db
-    .select({ timezone: profiles.timezone })
+    .select({ timezone: profiles.timezone, birthDate: profiles.birthDate })
     .from(profiles)
     .where(eq(profiles.ownerId, ownerId));
   // A zone Intl no longer knows must not turn every target read into a 500.
   const zone = (profile && normalizeTimeZone(profile.timezone)) ?? DEFAULT_TIME_ZONE;
-  return todayIn(zone, now);
+  const today = todayIn(zone, now);
+  return { today, ageYears: profile?.birthDate ? ageOn(profile.birthDate, today) : null };
+}
+
+/** Today's date in the owner's time zone (`profiles.timezone`). */
+export async function ownerToday(db: Executor, ownerId: string, now: Date = new Date()): Promise<string> {
+  return (await ownerDay(db, ownerId, now)).today;
 }
 
 /** The set in force on `date`: the latest one whose effective date is on or before it (spec 7.6). */
@@ -56,7 +64,8 @@ export async function listTargets(db: Executor, ownerId: string): Promise<Nutrit
 }
 
 /**
- * Saves `values` as the set in force from today (owner's time zone) on.
+ * Saves `values` (kcal and the split; the grams are derived here with the
+ * same rule as the editor's preview) as the set in force from today (owner's time zone) on.
  * Earlier days keep the set that was in force then.
  *
  * `expectedVersion` is the version of today's set the client based its edit
@@ -76,6 +85,7 @@ export async function setTarget(
   now: Date = new Date(),
 ): Promise<{ target: NutritionTarget; created: boolean }> {
   const today = await ownerToday(db, ownerId, now);
+  const stored = { ...values, ...gramsFromSplit(values.calories, values) };
   const owned = eq(nutritionTargets.ownerId, ownerId);
   const todays = and(owned, eq(nutritionTargets.effectiveFrom, today));
   await db.delete(nutritionTargets).where(and(owned, gt(nutritionTargets.effectiveFrom, today)));
@@ -85,7 +95,7 @@ export async function setTarget(
     // transaction's update re-checks it against the committed row (no lost update).
     const [row] = await db
       .update(nutritionTargets)
-      .set({ ...values, version: sql`${nutritionTargets.version} + 1`, updatedAt: sql`now()` })
+      .set({ ...stored, version: sql`${nutritionTargets.version} + 1`, updatedAt: sql`now()` })
       .where(and(todays, eq(nutritionTargets.version, expectedVersion)))
       .returning();
     if (row) return { target: presentTarget(row), created: false };
@@ -96,7 +106,7 @@ export async function setTarget(
 
   const [row] = await db
     .insert(nutritionTargets)
-    .values({ ownerId, effectiveFrom: today, ...values })
+    .values({ ownerId, effectiveFrom: today, ...stored })
     .onConflictDoNothing({ target: [nutritionTargets.ownerId, nutritionTargets.effectiveFrom] })
     .returning();
   if (row) return { target: presentTarget(row), created: true };

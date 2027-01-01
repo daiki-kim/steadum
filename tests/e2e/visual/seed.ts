@@ -67,7 +67,7 @@ type Session = { id: string; version: number; exercises: { id: string }[] };
  * before and one in progress today with that session's sets as its targets.
  * Returns the in-progress session's id.
  */
-export async function seedOwner(page: Page, context: BrowserContext, locale: Locale): Promise<{ sessionId: string }> {
+export async function seedOwner(page: Page, context: BrowserContext, locale: Locale): Promise<{ sessionId: string; ownerId: string }> {
   const me = await signIn(context);
   if (locale === "en") await send(page, "patch", "/api/v1/profile", { version: 1, locale: "en" });
   const owner = me.userId;
@@ -127,7 +127,7 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
   await send(page, "post", `/api/v1/workout-sessions/${current.id}/exercises/${current.exercises[0]!.id}/sets`, { kind: "working", weightKg: 60, reps: 8 });
   await db()`UPDATE workout_sessions SET started_at = ${at(DAY, "18:40")} WHERE id = ${current.id}`;
 
-  return { sessionId: current.id };
+  return { sessionId: current.id, ownerId: owner };
 }
 
 /**

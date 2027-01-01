@@ -192,7 +192,6 @@ describe("validation", () => {
   });
 
   it("plural decimal places read right with 1", () => {
-    expect(message("en", "meals.targets.errors.decimals", { places: 1 })).toBe("Use at most 1 decimal place.");
     expect(message("en", "foods.form.errors.amount.decimals", { places: 2 })).toBe("Use at most 2 decimal places.");
     expect(en.get("body.errors.bodyFatDecimals")).toBe("Use at most 1 decimal place.");
   });

@@ -88,24 +88,40 @@
     "saved": "Nutrition targets saved",
     "field": {
       "calories": "Calories",
-      "proteinG": "Protein",
-      "fatG": "Fat",
-      "carbG": "Carbohydrate"
+      "proteinPct": "Protein",
+      "fatPct": "Fat",
+      "carbPct": "Carbohydrate"
+    },
+    "pfcLegend": "PFC split (share of kcal)",
+    "grams": "{grams} g",
+    "gramsUnknown": "— g",
+    "totalOk": "Total 100 %",
+    "total": "Total {total} %",
+    "under": "{diff} % to go",
+    "over": "{diff} % over",
+    "sourceName": "Reference: Japan DRIs 2025, {band}:",
+    "sourceRanges": "P {pMin}–{pMax} · F {fMin}–{fMax} · C {cMin}–{cMax} %",
+    "band": {
+      "young": "age 49 and under",
+      "mid": "age 50–64",
+      "old": "age 65 and over"
     },
     "hint": {
       "calories": "Whole number, 1–20000",
-      "grams": "0–2000, up to 1 decimal place"
+      "percent": "Whole number, 0–100"
     },
     "errors": {
       "required": "Enter a value.",
       "invalid": "Enter a number of 0 or more.",
       "min": "Enter {min} or more.",
       "max": "Enter {max} or less.",
-      "decimals": "Use at most {places, plural, one {# decimal place} other {# decimal places}}.",
       "decimalsNone": "Enter a whole number.",
-      "server": "Some values can't be saved (check your input)."
+      "server": "Some values can't be saved (check your input).",
+      "percent": "Enter a whole number, 0–100.",
+      "pfcTotal": "Make the total 100 % (now {total} %)"
     },
     "summary": "{calories} kcal · P {proteinG} g · F {fatG} g · C {carbG} g",
+    "percentLine": "P {p} % · F {f} % · C {c} %",
     "historyTitle": "History",
     "historyLabel": "Nutrition target history",
     "historyEmpty": "No targets set yet",

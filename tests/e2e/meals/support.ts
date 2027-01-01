@@ -26,6 +26,23 @@ export async function insertTargetSet(ownerId: string, effectiveFrom: string, va
     VALUES (${ownerId}, ${effectiveFrom}, ${values.calories}, ${values.proteinG}, ${values.fatG}, ${values.carbG})`;
 }
 
+/** Profile values the target editor reads (the age for the DRIs band) or must ignore (BMR/TDEE inputs, §10). */
+export async function setProfile(
+  ownerId: string,
+  values: { birthDate?: string | null; locale?: "ja" | "en"; heightCm?: number; bmrSex?: "male" | "female"; activityFactor?: number },
+) {
+  if (values.birthDate !== undefined) await db()`UPDATE profiles SET birth_date = ${values.birthDate} WHERE owner_id = ${ownerId}`;
+  if (values.locale !== undefined) await db()`UPDATE profiles SET locale = ${values.locale} WHERE owner_id = ${ownerId}`;
+  if (values.heightCm !== undefined) await db()`UPDATE profiles SET height_cm = ${values.heightCm} WHERE owner_id = ${ownerId}`;
+  if (values.bmrSex !== undefined) await db()`UPDATE profiles SET bmr_sex = ${values.bmrSex} WHERE owner_id = ${ownerId}`;
+  if (values.activityFactor !== undefined) await db()`UPDATE profiles SET activity_factor = ${values.activityFactor} WHERE owner_id = ${ownerId}`;
+}
+
+/** A 体組成 record (the latest weight BMR/TDEE use). */
+export async function insertWeight(ownerId: string, localDate: string, weightKg: number) {
+  await db()`INSERT INTO body_records (owner_id, local_date, weight_kg) VALUES (${ownerId}, ${localDate}, ${weightKg})`;
+}
+
 export const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
 
 /** The signed-in owner's today (Asia/Tokyo unless the profile says otherwise). */

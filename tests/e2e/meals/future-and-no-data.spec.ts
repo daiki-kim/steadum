@@ -105,7 +105,7 @@ test.describe("a total no entry of the day has (spec 7.2, 7.7)", () => {
     await signIn(context);
     await page.goto("/meals");
     const today = await ownerToday(page);
-    const saved = await page.request.post("/api/v1/nutrition-targets", { headers: headers(), data: { calories: 2000, proteinG: 100, fatG: 50, carbG: 250, version: null } });
+    const saved = await page.request.post("/api/v1/nutrition-targets", { headers: headers(), data: { calories: 2000, proteinPct: 20, fatPct: 30, carbPct: 50, version: null } });
     expect(saved.status()).toBe(201);
     const rice = await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
     const chicken = await logFood(page, { name: "サラダチキン(プレーン)", localDate: today, meal: "lunch", quantity: 100 });

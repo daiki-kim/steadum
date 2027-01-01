@@ -61,9 +61,9 @@ test("a day with a food lacking calories and たんぱく質: Today and Meals sh
     headers: headers(),
     data: {
       calories: 2000,
-      proteinG: 120,
-      fatG: 60,
-      carbG: 250,
+      proteinPct: 24,
+      fatPct: 27,
+      carbPct: 49,
       version: null,
     },
   });

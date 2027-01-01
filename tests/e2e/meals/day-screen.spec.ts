@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { expectOpaqueFloatingBar, expectPhraseBreaks } from "../support/floating-bar";
 import { signIn } from "../support/login";
-import { addDays, entryRow, headers, logFood, meal, nutrient, ownerToday, patchEntry, readDay, summary, total } from "./support";
+import { addDays, entryRow, headers, insertTargetSet, logFood, meal, nutrient, ownerToday, patchEntry, readDay, summary, total } from "./support";
 
 /**
  * The meals day screen (B-022, spec 7.3–7.7, 15, 17.2) against the production
@@ -621,12 +621,12 @@ test.describe("correcting and deleting", () => {
 
 test.describe("progress", () => {
   test("progress shows the share of the target in words and bar width, stops the bar at 100% above the target, and shows a 0 target without a share", async ({ page, context }) => {
-    await signIn(context);
+    const { userId } = await signIn(context);
     // The server's today, by URL: the browser's /meals may already be the next day near midnight (FIX-6).
     const today = await ownerToday(page);
     await page.goto(`/meals/${today}`);
-    const saved = await page.request.post("/api/v1/nutrition-targets", { headers: headers(), data: { calories: 2000, proteinG: 2, fatG: 0, carbG: 250, version: null } });
-    expect(saved.status()).toBe(201);
+    // Grams a split cannot give (2 g, 0 g): a set saved in grams only, as stored before DESIGN-7.
+    await insertTargetSet(userId, today, { calories: 2000, proteinG: 2, fatG: 0, carbG: 250 });
     await logFood(page, { name: "ごはん(精白米)", localDate: today, meal: "lunch", quantity: 150 });
     await page.reload();
 

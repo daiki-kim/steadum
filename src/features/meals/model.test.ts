@@ -7,6 +7,8 @@ import {
   entryAsFood,
   mealsHref,
   progressOf,
+  draftTotal,
+  previewGrams,
   targetBody,
   targetDraftOf,
   todaysSetVersion,
@@ -81,13 +83,14 @@ describe("correctionBody", () => {
   });
 });
 
-describe("target draft", () => {
-  const ok = { calories: "2200", proteinG: "150", fatG: "60.5", carbG: "260" };
+describe("target draft (kcal and a P/F/C split, DESIGN-7)", () => {
+  const ok = { calories: "2000", proteinPct: "20", fatPct: "25", carbPct: "55" };
+  const legacy = { id: "t", effectiveFrom: "2026-06-01", calories: 1800, proteinG: 120, fatG: 50, carbG: 210, proteinPct: null, fatPct: null, carbPct: null, version: 1 };
 
-  it("accepts the API's bounds: kcal 1–20000 whole, grams 0–2000 with one decimal", () => {
+  it("accepts kcal 1–20000 whole and whole percents 0–100 that total 100", () => {
     expect(validateTargetDraft(ok)).toEqual({});
-    expect(validateTargetDraft({ calories: "1", proteinG: "0", fatG: "2000", carbG: "0.1" })).toEqual({});
-    expect(validateTargetDraft({ calories: "２２００", proteinG: "１５０", fatG: "60", carbG: "260" })).toEqual({});
+    expect(validateTargetDraft({ calories: "1", proteinPct: "0", fatPct: "0", carbPct: "100" })).toEqual({});
+    expect(validateTargetDraft({ calories: "２０００", proteinPct: "２０", fatPct: "25", carbPct: "55" })).toEqual({});
   });
 
   it.each([
@@ -95,27 +98,56 @@ describe("target draft", () => {
     [{ calories: "0" }, { calories: "min" }],
     [{ calories: "20001" }, { calories: "max" }],
     [{ calories: "2200.5" }, { calories: "decimals" }],
-    [{ proteinG: "abc" }, { proteinG: "invalid" }],
-    [{ fatG: "2000.1" }, { fatG: "max" }],
-    [{ carbG: "10.25" }, { carbG: "decimals" }],
-    [{ carbG: "-1" }, { carbG: "invalid" }],
-  ])("refuses %o", (change, errors) => {
+    [{ proteinPct: "" }, { proteinPct: "required" }],
+    [{ proteinPct: "abc" }, { proteinPct: "percent" }],
+    [{ fatPct: "101" }, { fatPct: "percent" }],
+    [{ carbPct: "55.5" }, { carbPct: "percent" }],
+    [{ carbPct: "-1" }, { carbPct: "percent" }],
+  ])("refuses %o on that field only", (change, errors) => {
     expect(validateTargetDraft({ ...ok, ...change })).toEqual(errors);
   });
 
-  it("builds the POST body with the version of today's set (null when none starts today)", () => {
-    expect(targetBody(ok, null)).toEqual({ calories: 2200, proteinG: 150, fatG: 60.5, carbG: 260, version: null });
-    expect(targetBody({ ...ok, calories: "２２００" }, 4)).toMatchObject({ calories: 2200, version: 4 });
+  it.each([
+    ["54", 99],
+    ["56", 101],
+  ])("refuses a total other than 100 (carb %s → %i %%) as the total, not as a field", (carbPct) => {
+    expect(validateTargetDraft({ ...ok, carbPct })).toEqual({ pfcTotal: "total" });
   });
 
-  it("starts from the current set, or empty", () => {
-    expect(targetDraftOf(null)).toEqual({ calories: "", proteinG: "", fatG: "", carbG: "" });
-    expect(targetDraftOf({ id: "t", effectiveFrom: "2026-06-01", calories: 2200, proteinG: 150.5, fatG: 60, carbG: 260, version: 1 })).toEqual({ calories: "2200", proteinG: "150.5", fatG: "60", carbG: "260" });
+  it("sums the valid shares for the total line (an invalid one counts 0)", () => {
+    expect(draftTotal(ok)).toBe(100);
+    expect(draftTotal({ ...ok, carbPct: "50" })).toBe(95);
+    expect(draftTotal({ ...ok, carbPct: "" })).toBe(45);
+  });
+
+  it("previews the grams the server derives; unknown while the kcal or that share is not valid", () => {
+    expect(previewGrams(ok)).toEqual({ proteinPct: 100, fatPct: 56, carbPct: 275 });
+    expect(previewGrams({ ...ok, calories: "" })).toEqual({ proteinPct: null, fatPct: null, carbPct: null });
+    expect(previewGrams({ ...ok, calories: "0" })).toEqual({ proteinPct: null, fatPct: null, carbPct: null });
+    expect(previewGrams({ ...ok, fatPct: "x" })).toEqual({ proteinPct: 100, fatPct: null, carbPct: 275 });
+  });
+
+  it("builds the POST body from the kcal and the percents, with the version of today's set", () => {
+    expect(targetBody(ok, null)).toEqual({ calories: 2000, proteinPct: 20, fatPct: 25, carbPct: 55, version: null });
+    expect(targetBody({ ...ok, calories: "２０００" }, 4)).toMatchObject({ calories: 2000, version: 4 });
+  });
+
+  it("starts a new target at an empty kcal and P 20 / F 25 / C 55", () => {
+    expect(targetDraftOf(null)).toEqual({ calories: "", proteinPct: "20", fatPct: "25", carbPct: "55" });
+  });
+
+  it("starts from a set saved with percentages at its kcal and percents", () => {
+    expect(targetDraftOf({ ...legacy, proteinPct: 30, fatPct: 20, carbPct: 50 })).toEqual({ calories: "1800", proteinPct: "30", fatPct: "20", carbPct: "50" });
+  });
+
+  it("starts from a set saved in grams only at the energy shares of its grams (largest remainder)", () => {
+    expect(targetDraftOf(legacy)).toEqual({ calories: "1800", proteinPct: "27", fatPct: "25", carbPct: "48" });
+    expect(targetDraftOf({ ...legacy, proteinG: 0, fatG: 0, carbG: 0 })).toEqual({ calories: "1800", proteinPct: "20", fatPct: "25", carbPct: "55" });
   });
 });
 
 describe("todaysSetVersion", () => {
-  const set = (effectiveFrom: string, version: number) => ({ id: effectiveFrom, effectiveFrom, calories: 2000, proteinG: 1, fatG: 1, carbG: 1, version });
+  const set = (effectiveFrom: string, version: number) => ({ id: effectiveFrom, effectiveFrom, calories: 2000, proteinG: 1, fatG: 1, carbG: 1, proteinPct: null, fatPct: null, carbPct: null, version });
 
   it("is the version of the set that starts today, else null (a save then starts a new set)", () => {
     expect(todaysSetVersion([set("2026-06-10", 2), set("2026-06-01", 5)], "2026-06-10")).toBe(2);

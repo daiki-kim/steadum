@@ -24,7 +24,7 @@ function day(entries: FoodEntry[]): FoodDay {
       return { meal, entries: inMeal, totals: sumNutrients(inMeal) };
     }),
     totals: sumNutrients(entries),
-    target: { id: "t", effectiveFrom: "2026-06-01", calories: 2000, proteinG: 100, fatG: 50, carbG: 250, version: 1 },
+    target: { id: "t", effectiveFrom: "2026-06-01", calories: 2000, proteinG: 100, fatG: 50, carbG: 250, proteinPct: null, fatPct: null, carbPct: null, version: 1 },
   };
 }
 

@@ -284,6 +284,26 @@ for (const size of WIDTHS) {
         await snapshot(page, `meals-${size.name}-${locale}.png`);
       });
 
+      // DESIGN-7: the target editor at rest on a set saved with percentages, above one saved in grams only.
+      test("meals targets", async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const me = await seedOwner(page, context, locale);
+        await db()`
+          INSERT INTO nutrition_targets (owner_id, effective_from, calories, protein_g, fat_g, carb_g, protein_pct, fat_pct, carb_pct)
+          VALUES (${me.ownerId}, ${PAST}, 2000, 100, 56, 275, 20, 25, 55)`;
+        // The server's today is the real date; the fixed day keeps the 「今日から有効」 line and 現在有効 still.
+        await page.route("**/api/v1/nutrition-targets/history", async (route) => {
+          const response = await route.fetch();
+          const body = (await response.json()) as { today: string };
+          await route.fulfill({ response, json: { ...body, today: DAY } });
+        });
+        await page.goto("/meals/targets");
+        await expect(page.getByTestId("pfc-total")).toHaveText(locale === "en" ? "✓ Total 100 %" : "✓ 合計 100 %");
+        await expect(page.getByTestId("grams-fatG")).toHaveText("56 g");
+        await expect(page.locator(".ml-history__item")).toHaveCount(2);
+        await snapshot(page, `meals-targets-${size.name}-${locale}.png`);
+      });
+
       test("progress", async ({ page, context }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await seedOwner(page, context, locale);

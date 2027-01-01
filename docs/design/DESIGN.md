@@ -132,6 +132,15 @@ Settings is a list of categories; each category is its own page (DESIGN-6, PO 20
 - The BMR・TDEE page shows the result card first, then the 「身体情報」 card with height, date of birth, sex for BMR and activity factor (per-field autosave, as every Settings field). The result card holds the figures and a basis line of the weight (with its date) and the age, or, while inputs are missing, the empty heading 「あと {items} で計算できます」 with one outlined 「体重を記録」 button only when the weight is missing. At its foot, under a 1px line, 「栄養目標には自動で反映しません」 and the §15 disclaimer, in every state. No links to fields.
 - Refused profile changes are shown in the notices of the locale and BMR・TDEE pages, not on the list.
 
+## Nutrition targets
+
+The daily target is set as kcal and a P/F/C split in whole percents that totals 100 % (DESIGN-7, PO 2027-01-01).
+
+- The editor (`/meals/targets`, a definition with an explicit save): カロリー (kcal), then the fieldset 「PFC の割合(カロリー比)」 of three rows — たんぱく質, 脂質, 炭水化物 — each a percent input (0–100) and its grams at the row end (tabular; 「— g」 while the kcal is not valid). Grams are derived (P and C 4 kcal/g, F 9 kcal/g, rounded to whole grams) and never typed. Below 19rem of fieldset width the label takes its own line.
+- Under the rows, after a 1px line, the total: 「✓ 合計 100 %」 in the area accent; otherwise 「合計 n %」 with 「あと d %」 or 「d % 多い」 in muted text, no warning color. A save with another total is refused before it is sent: the line turns into the error (!, error color, `role="alert"`), the three inputs are invalid and focus goes to the first; the save button is never disabled.
+- One muted source line follows: the 目標量 of the Dietary Reference Intakes for Japanese (2025) for the user's age band (49 歳以下 without a date of birth). It cites; it never marks a value as inside or outside a range.
+- A new set starts at P 20 / F 25 / C 55; a set saved in grams only starts from the energy shares of its grams. Everywhere a target is shown, kcal and grams are shown as stored; a set saved with percentages adds a muted 「P 20 %・F 25 %・C 55 %」 line in the history and the current-target line only.
+
 ## States
 
 Every data-changing surface implements idle, editing, saving, saved, validation error, network error with retained input, retrying, conflict, and destructive confirmation. Every read surface implements loading, populated, empty with next action, partial/unknown nutrition data, and unavailable.

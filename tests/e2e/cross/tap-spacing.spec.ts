@@ -35,9 +35,9 @@ async function seed(page: Page): Promise<{ sessionId: string; today: string }> {
   const today = await ownerToday(page);
   await send(page, "post", "/api/v1/nutrition-targets", {
     calories: 2000,
-    proteinG: 120,
-    fatG: 60,
-    carbG: 250,
+    proteinPct: 24,
+    fatPct: 27,
+    carbPct: 49,
     version: null,
   });
   await logFood(page, {

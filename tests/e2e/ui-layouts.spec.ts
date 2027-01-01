@@ -154,7 +154,8 @@ for (const width of [390, 1024, 1280]) {
         await signIn(context);
         await useLocale(page, locale);
         for (const [path, form] of [
-          ["/meals/targets", ".ml-targets__form"],
+          // The kcal input; the percent inputs are 7.5rem by design (DESIGN-7, pinned in meals/targets-screen.spec.ts).
+          ["/meals/targets", ".ml-targets__form .ml-target-kcal"],
           ["/progress/goals", '[data-testid="goal-new"]'],
           ["/progress/body", ".body-screen__entry"],
         ] as const) {
@@ -251,7 +252,7 @@ const fieldsPerRow = (grid: Locator) =>
 
 /**
  * The other side of the container queries above: where a form is wide enough, its fields go two a row, as before
- * UI-7. Today's body card in its right column from 1024px, Body and Targets in one column at 768px and the body
+ * UI-7. Today's body card in its right column from 1024px, Body in one column at 768px and the body
  * correction dialog centred on a PC; one a row on a phone (the card and the bottom sheet) and in the log's left column.
  */
 for (const locale of ["ja", "en"] as const) {
@@ -263,9 +264,6 @@ for (const locale of ["ja", "en"] as const) {
       { width: 768, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 2 },
       { width: 1024, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 1 },
       { width: 1280, path: "/progress/body", grid: ".body-screen__entry .body-fields", perRow: 1 },
-      { width: 768, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 2 },
-      { width: 1024, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 1 },
-      { width: 1280, path: "/meals/targets", grid: ".ml-targets__form .ml-target-grid", perRow: 1 },
       { width: 1280, path: "/progress/body", grid: "dialog .body-fields", perRow: 2, dialog: true },
       { width: 1024, path: "/progress/body", grid: "dialog .body-fields", perRow: 2, dialog: true },
       { width: 390, path: "/progress/body", grid: "dialog .body-fields", perRow: 1, dialog: true },
