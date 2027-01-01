@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useSaveField } from "@/client/use-save-field";
@@ -23,18 +23,26 @@ import { Button, FormSubmitBar, NumberField, SegmentedControl, SelectField, Text
 import { ConflictNotice } from "@/ui/save";
 
 import {
+  activeBasis,
+  convertedCalories,
   draftFromFood,
   EMPTY_DRAFT,
+  formatNutrient,
+  isPerServing,
+  PER_100_BASIS,
   EMPTY_SERVING,
   FOODS_API,
   moveId,
+  parseAmount,
+  quantityError,
   nutrientDecimals,
   nutrientMax,
   toCreateBody,
   toUpdateBody,
   validateDraft,
-  type AmountError,
+  type BasisDraft,
   type DraftErrors,
+  type NutrientError,
   type Food,
   type FoodDraft,
   type ServingDraft,
@@ -57,6 +65,11 @@ export type FoodFormProps =
   | { mode: "edit"; food: Food };
 
 const REQUIRED: ReadonlySet<NutrientKey> = new Set(REQUIRED_NUTRIENT_KEYS);
+
+/** A g/ml amount as the user reads it (up to 3 decimals, the candidate scale). */
+function formatQuantity(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: SERVING_QUANTITY_DECIMALS }).format(value);
+}
 
 let nextKey = 0;
 const newServingKey = () => `serving-${Date.now().toString(36)}-${(nextKey += 1)}`;
@@ -97,10 +110,73 @@ export function ServingInputs({ value, unit, errors, onChange }: { value: Omit<S
   );
 }
 
+/**
+ * What the label's values are given per (FOOD-17): per 100 of the unit (the
+ * default), or per a named amount, typed as printed and converted on save.
+ */
+function BasisInputs({ basis, unit, baseUnit, errors, onChange }: { basis: BasisDraft; unit: string; baseUnit: Food["baseUnit"]; errors: DraftErrors["basis"]; onChange: (basis: BasisDraft) => void }) {
+  const t = useTranslations("foodBasis");
+  const tFoods = useTranslations("foods");
+  const per100 = usePer100();
+  const labelError = errors?.label === "required" ? t("errors.labelRequired") : errors?.label === "tooLong" ? t("errors.labelTooLong", { max: SERVING_LABEL_MAX }) : undefined;
+  const quantityError =
+    errors?.quantity === "required"
+      ? t("errors.quantityRequired")
+      : errors?.quantity
+        ? tFoods(`form.errors.amount.${errors.quantity}`, { max: SERVING_QUANTITY_MAX, places: SERVING_QUANTITY_DECIMALS })
+        : undefined;
+  return (
+    <div className="fd-field-group fd-basis">
+      <SegmentedControl
+        fill
+        label={t("basis")}
+        options={[
+          { value: "per100", label: per100(baseUnit) },
+          { value: "serving", label: t(`perServing.${baseUnit}`) },
+        ]}
+        value={basis.mode}
+        onChange={(mode) =>
+          // Choosing per serving starts from the usual name and brings the candidate back if it was removed.
+          onChange(mode === "serving" ? { ...basis, mode, label: basis.label.trim() === "" ? t("labelDefault") : basis.label, asServing: true } : { ...basis, mode })
+        }
+      />
+      {basis.mode === "serving" ? (
+        <div className="fd-basis-inputs">
+          <TextField label={t("label")} value={basis.label} error={labelError} autoComplete="off" onChange={(event) => onChange({ ...basis, label: event.target.value })} />
+          <NumberField label={t("quantity")} unit={unit} value={basis.quantity} error={quantityError} onChange={(event) => onChange({ ...basis, quantity: event.target.value })} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Conversion candidates of a food being created: edited locally, sent with the food. */
-function DraftServings({ servings, unit, errors, onChange }: { servings: ServingDraft[]; unit: string; errors: DraftErrors["servings"]; onChange: (servings: ServingDraft[]) => void }) {
+function DraftServings({
+  servings,
+  basis,
+  unit,
+  errors,
+  onChange,
+  onRemoveBasis,
+}: {
+  servings: ServingDraft[];
+  /** The per-serving basis, listed first as it will be saved (FOOD-17); `null` when there is none. */
+  basis: { label: string; quantity: number } | null;
+  unit: string;
+  errors: DraftErrors["servings"];
+  onChange: (servings: ServingDraft[]) => void;
+  onRemoveBasis: () => void;
+}) {
   const t = useTranslations("foods");
   const tRows = useTranslations("foodServingRows");
+  const tBasis = useTranslations("foodBasis");
+  const locale = useLocale();
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  // Removing the basis takes its button away: focus moves to the add button of the same list.
+  const [basisRemoved, setBasisRemoved] = useState(0);
+  useEffect(() => {
+    if (basisRemoved > 0) fieldsetRef.current?.querySelector<HTMLElement>("[data-add-serving]")?.focus();
+  }, [basisRemoved]);
   const update = (key: string, value: Omit<ServingDraft, "key">) => onChange(servings.map((serving) => (serving.key === key ? { ...value, key } : serving)));
   const move = (key: string, delta: -1 | 1) => {
     const order = moveId(
@@ -110,12 +186,32 @@ function DraftServings({ servings, unit, errors, onChange }: { servings: Serving
     );
     if (order) onChange(order.map((id) => servings.find((serving) => serving.key === id)!));
   };
-  const full = servings.length >= SERVINGS_PER_FOOD_MAX;
+  const full = servings.length + (basis ? 1 : 0) >= SERVINGS_PER_FOOD_MAX;
   return (
-    <fieldset className="fd-fieldset">
+    <fieldset ref={fieldsetRef} className="fd-fieldset">
       <legend className="ui-field__label">{t("form.servings")}</legend>
-      {servings.length > 0 ? (
+      {basis || servings.length > 0 ? (
         <ol className="fd-draft-servings">
+          {basis ? (
+            <li className="fd-draft-serving fd-draft-serving--basis">
+              <p className="fd-basis-candidate">
+                {tBasis("candidateText", { label: basis.label, quantity: formatQuantity(basis.quantity, locale), unit })}
+              </p>
+              <p className="ui-field__hint">{tBasis("candidate")}</p>
+              <div className="fd-actions">
+                <Button
+                  variant="ghost"
+                  aria-label={t("servings.removeLabel", { label: basis.label })}
+                  onClick={() => {
+                    onRemoveBasis();
+                    setBasisRemoved((n) => n + 1);
+                  }}
+                >
+                  {t("servings.remove")}
+                </Button>
+              </div>
+            </li>
+          ) : null}
           {servings.map((serving, index) => {
             // A row is named by its number ("Conversion 2"); its buttons use the label once typed, else the number (QA-3).
             const number = index + 1;
@@ -147,7 +243,7 @@ function DraftServings({ servings, unit, errors, onChange }: { servings: Serving
       ) : null}
       {full ? <p className="ui-field__hint">{t("servings.limit", { max: SERVINGS_PER_FOOD_MAX })}</p> : null}
       <div>
-        <Button variant="secondary" disabled={full} onClick={() => onChange([...servings, { ...EMPTY_SERVING, key: newServingKey() }])}>
+        <Button variant="secondary" data-add-serving="" disabled={full} onClick={() => onChange([...servings, { ...EMPTY_SERVING, key: newServingKey() }])}>
           <span aria-hidden="true">+</span> {t("servings.addRow")}
         </Button>
       </div>
@@ -168,6 +264,8 @@ function DraftServings({ servings, unit, errors, onChange }: { servings: Serving
  */
 export function FoodForm(props: FoodFormProps) {
   const t = useTranslations("foods");
+  const tBasis = useTranslations("foodBasis");
+  const locale = useLocale();
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -206,6 +304,9 @@ export function FoodForm(props: FoodFormProps) {
   const setNutrient = (key: NutrientKey, value: string) => set({ nutrients: { ...draft.nutrients, [key]: value } });
   const baseUnit = food ? food.baseUnit : draft.baseUnit;
   const unit = t(`unit.${baseUnit}`);
+  // Create only (DESIGN-8 3.3): the edit page stays per 100.
+  const basis = food ? PER_100_BASIS : (draft.basis ?? PER_100_BASIS);
+  const perServing = !food && isPerServing(draft);
 
   // Errors under each input: the local check after a refused submit, or the API's 422.
   const serverFields = field.fieldErrors;
@@ -217,9 +318,15 @@ export function FoodForm(props: FoodFormProps) {
     errors = validateDraft(food ? { ...draft, servings: [] } : draft);
   }
   const serverError = (key: string) => (serverOnly.has(key) ? t("form.errors.server") : undefined);
+  // Per serving, the API refuses a nutrient only when it converts past its bound.
+  const nutrientServerError = (key: NutrientKey) => (perServing && serverOnly.has(key) ? tBasis("errors.tooLarge", { unit }) : serverError(key));
   const nameError = errors.name ? t(`form.errors.name.${errors.name}`, { max: FOOD_NAME_MAX }) : serverError("name");
-  const amountError = (key: NutrientKey, error: AmountError | undefined) =>
-    error ? t(`form.errors.amount.${error}`, { max: nutrientMax(key, baseUnit), places: nutrientDecimals(key) }) : serverError(key);
+  const amountError = (key: NutrientKey, error: NutrientError | undefined) =>
+    error === "tooLarge"
+      ? tBasis("errors.tooLarge", { unit })
+      : error
+        ? t(`form.errors.amount.${error}`, { max: nutrientMax(key, baseUnit), places: nutrientDecimals(key) })
+        : nutrientServerError(key);
   const known = new Set<string>(["name", ...NUTRIENT_KEYS]);
   // A refusal no input can show (a candidate, the base unit, or a 422 without fields) is reported by the submit button.
   const generalError = field.error !== null && (serverFields ? [...serverOnly].some((key) => !known.has(key)) : Object.keys(errors).length === 0);
@@ -235,6 +342,15 @@ export function FoodForm(props: FoodFormProps) {
     field.submit();
     if (Object.keys(validateDraft(food ? { ...draft, servings: [] } : draft)).length > 0) setFocusRequest((n) => n + 1);
   };
+
+  const basisLabel = basis.label.trim() || tBasis("labelDefault");
+  const basisQuantity = parseAmount(basis.quantity);
+  const nutrientsLegend = !perServing
+    ? t("form.nutrients", { per: per100(baseUnit) })
+    : basisQuantity !== null && quantityError(basis.quantity) === null
+      ? tBasis("nutrients", { label: basisLabel, quantity: formatQuantity(basisQuantity, locale), unit })
+      : tBasis("nutrientsNoQuantity", { label: basisLabel });
+  const convertedKcal = perServing ? convertedCalories(draft) : null;
 
   const summary = (value: FoodDraft) =>
     t("form.summary", {
@@ -266,8 +382,10 @@ export function FoodForm(props: FoodFormProps) {
         </div>
       )}
 
+      {food ? null : <BasisInputs basis={basis} unit={unit} baseUnit={baseUnit} errors={errors.basis} onChange={(next) => set({ basis: next })} />}
+
       <fieldset className="fd-fieldset">
-        <legend className="ui-field__label">{t("form.nutrients", { per: per100(baseUnit) })}</legend>
+        <legend className="ui-field__label">{nutrientsLegend}</legend>
         <div className="fd-nutrient-grid">
           {NUTRIENT_KEYS.map((key) => (
             <NumberField
@@ -281,9 +399,19 @@ export function FoodForm(props: FoodFormProps) {
             />
           ))}
         </div>
+        {convertedKcal !== null ? <p className="ui-field__hint fd-basis-convert">{tBasis("convert", { unit, calories: formatNutrient(convertedKcal, "calories", locale, { exact: true })! })}</p> : null}
       </fieldset>
 
-      {food ? null : <DraftServings servings={draft.servings} unit={unit} errors={errors.servings} onChange={(servings) => set({ servings })} />}
+      {food ? null : (
+        <DraftServings
+          servings={draft.servings}
+          basis={activeBasis(draft)}
+          unit={unit}
+          errors={errors.servings}
+          onChange={(servings) => set({ servings })}
+          onRemoveBasis={() => set({ basis: { ...basis, asServing: false } })}
+        />
+      )}
 
       {field.conflict ? (
         <ConflictNotice

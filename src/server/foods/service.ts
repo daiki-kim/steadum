@@ -132,9 +132,14 @@ async function readOwned(db: Executor, ownerId: string, id: string): Promise<Foo
   return row && (await withServings(db, [row]))[0];
 }
 
-/** Creates a food of `ownerId`'s own, with its conversion candidates in the given order. */
+/**
+ * Creates a food of `ownerId`'s own, with its conversion candidates in the
+ * given order. The values are per 100 already (the schema converted a
+ * per-serving basis, FOOD-17); a kept basis becomes the first candidate.
+ */
 export async function createFood(db: Executor, ownerId: string, values: CreateFood): Promise<Food> {
-  const { servings, ...food } = values;
+  const { servings: sent, basis, ...food } = values;
+  const servings = basis?.asServing ? [{ kind: "serving" as const, label: basis.label, quantity: basis.quantity }, ...sent] : sent;
   const [row] = await db
     .insert(foods)
     // Every value the user gives is theirs (DESIGN-8 3.4); an omitted one has no value and no source.

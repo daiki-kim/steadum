@@ -1,0 +1,21 @@
+{
+  "basis": "Values given per",
+  "perServing": {
+    "g": "Per serving or pack",
+    "ml": "Per serving or bottle"
+  },
+  "label": "Serving name",
+  "labelDefault": "1 serving",
+  "quantity": "Amount",
+  "nutrients": "Nutrients per {label} ({quantity} {unit})",
+  "nutrientsNoQuantity": "Nutrients per {label}",
+  "convert": "Saved converted to per 100 {unit} ({calories} kcal)",
+  "candidate": "From “Values given per”",
+  "candidateText": "{label} {quantity} {unit}",
+  "errors": {
+    "quantityRequired": "Enter the amount.",
+    "labelRequired": "Enter a serving name.",
+    "labelTooLong": "Use at most {max} characters.",
+    "tooLarge": "Too large once converted to per 100 {unit}."
+  }
+}

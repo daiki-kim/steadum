@@ -12,6 +12,8 @@ import {
   GRAM_NUTRIENT_KEYS,
   GRAMS_DECIMALS,
   hasAtMostDecimals,
+  NUTRIENT_KEYS,
+  perHundred,
   SERVING_KINDS,
   SERVING_LABEL_MAX,
   SERVING_QUANTITY_DECIMALS,
@@ -60,6 +62,44 @@ export const servingSchema = z.strictObject({
 export type ServingInput = z.output<typeof servingSchema>;
 
 /**
+ * The amount a label's values are printed for (FOOD-17, DESIGN-8 3.3): the
+ * nutrients sent are per `quantity` of the base unit. `asServing` (default
+ * true) also keeps it as the food's first conversion candidate.
+ */
+export const basisSchema = z.strictObject({
+  label: servingSchema.shape.label,
+  quantity: servingSchema.shape.quantity,
+  asServing: z.boolean().default(true),
+});
+
+/** A value as typed: non-negative and finite; the per-100 bounds are checked after any conversion. */
+const amount = z.number().min(0);
+
+/** The per-100 rule of each nutrient (B-020). */
+const PER_100: Record<(typeof NUTRIENT_KEYS)[number], z.ZodType<number>> = {
+  calories,
+  proteinG: grams,
+  fatG: grams,
+  carbG: grams,
+  sugarG: grams,
+  fiberG: grams,
+  saltG: grams,
+};
+
+type Basis = z.output<typeof basisSchema>;
+
+/** The nutrients of `food` per 100 of its unit: as sent, or converted from `basis` to the column scale. */
+function toPer100<T extends Partial<Record<(typeof NUTRIENT_KEYS)[number], unknown>>>(food: T, basis: Basis | undefined): T {
+  if (!basis) return food;
+  const converted = { ...food };
+  for (const key of NUTRIENT_KEYS) {
+    const value = food[key];
+    if (typeof value === "number") (converted as Record<string, unknown>)[key] = perHundred(value, basis.quantity, key === "calories" ? CALORIES_DECIMALS : GRAMS_DECIMALS);
+  }
+  return converted;
+}
+
+/**
  * `POST /api/v1/foods`. Calories and PFC are required, sugar / fiber / salt
  * optional (omitted or `null` = no data). Strict: the owner, a catalog slug,
  * `nameEn`, `kind` (common catalog only) and `archived` cannot be set.
@@ -68,20 +108,47 @@ export const createFoodSchema = z
   .strictObject({
     name,
     baseUnit,
-    calories,
-    proteinG: grams,
-    fatG: grams,
-    carbG: grams,
-    sugarG: grams.nullable().optional(),
-    fiberG: grams.nullable().optional(),
-    saltG: grams.nullable().optional(),
+    calories: amount,
+    proteinG: amount,
+    fatG: amount,
+    carbG: amount,
+    sugarG: amount.nullable().optional(),
+    fiberG: amount.nullable().optional(),
+    saltG: amount.nullable().optional(),
     servings: z.array(servingSchema).max(SERVINGS_PER_FOOD_MAX).default([]),
+    basis: basisSchema.optional(),
   })
-  .superRefine((food, ctx) => {
-    for (const [path, message] of Object.entries(gramLimitErrors(food, food.baseUnit))) {
-      ctx.addIssue({ code: "custom", path: [path], message });
-    }
-  });
+  .superRefine(
+    (food, ctx) => {
+      // Runs with other fields' errors too, so every field's error is reported at once (as before FOOD-17);
+      // a nutrient or unit that failed its own type check is skipped here.
+      const unit = FOOD_BASE_UNITS.includes(food.baseUnit) ? food.baseUnit : undefined;
+      const basis = basisSchema.safeParse(food.basis);
+      if (food.basis !== undefined && !basis.success) return; // the basis' own errors say it all
+      const converted = basis.success && food.basis !== undefined;
+      const values = toPer100(food, basis.success ? basis.data : undefined);
+      for (const key of NUTRIENT_KEYS) {
+        const value = values[key];
+        if (typeof value !== "number" || value < 0 || !Number.isFinite(value)) continue;
+        const result = PER_100[key].safeParse(value);
+        if (!result.success) {
+          const max = key === "calories" ? FOOD_CALORIES_MAX : FOOD_GRAMS_MAX[unit ?? "ml"];
+          ctx.addIssue({ code: "custom", path: [key], message: converted ? `Must be at most ${max} per 100${unit ?? "g"} once converted.` : result.error.issues[0]!.message });
+        }
+      }
+      if (unit) {
+        for (const [path, message] of Object.entries(gramLimitErrors(values, unit))) {
+          ctx.addIssue({ code: "custom", path: [path], message: converted ? message.replace(/\.$/, " once converted.") : message });
+        }
+      }
+      if (converted && basis.data.asServing && Array.isArray(food.servings) && food.servings.length + 1 > SERVINGS_PER_FOOD_MAX) {
+        ctx.addIssue({ code: "custom", path: ["servings"], message: `A food holds at most ${SERVINGS_PER_FOOD_MAX} conversion candidates, the basis included.` });
+      }
+    },
+    { when: (payload) => typeof payload.value === "object" && payload.value !== null },
+  )
+  // From here on the nutrients are per 100 of the base unit; `basis` is kept for its candidate.
+  .transform((food) => toPer100(food, food.basis));
 
 /**
  * `PATCH /api/v1/foods/[id]`. Omitted keys keep their value; `null` clears an

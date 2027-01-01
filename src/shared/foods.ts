@@ -65,6 +65,25 @@ export const SERVINGS_PER_FOOD_MAX = 12;
 export const SERVING_QUANTITY_MAX = 100_000;
 export const SERVING_QUANTITY_DECIMALS = 3;
 
+/**
+ * A value typed per `quantity` of the base unit (a label's "per serving",
+ * DESIGN-8 3.3) as a value per 100, rounded half up to `places` decimals (the
+ * column scales: CALORIES_DECIMALS, GRAMS_DECIMALS). The API converts with
+ * this on create, and the form uses it for its preview and its bounds check,
+ * so the preview is the value that gets saved.
+ *
+ * Integer arithmetic on thousandths keeps ties exact (0.125 rounds to 0.13,
+ * not 0.12); a value too large for that is far past every bound, so it is
+ * returned unrounded.
+ */
+export function perHundred(value: number, quantity: number, places: number): number {
+  const scale = 10 ** places;
+  const numerator = Math.round(value * 1000) * 100 * scale;
+  const denominator = Math.round(quantity * 1000);
+  if (!Number.isSafeInteger(2 * numerator + denominator) || denominator <= 0) return (value * 100) / quantity;
+  return Math.floor((2 * numerator + denominator) / (2 * denominator)) / scale;
+}
+
 /** Longest search text (`GET /api/v1/foods?q=`). */
 export const FOOD_SEARCH_MAX = 100;
 /** Most foods one list response holds (`?limit=`, default this). */

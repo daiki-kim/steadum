@@ -110,6 +110,35 @@
   }
 }
 
+/*
+ * The per-serving basis (FOOD-17): name and amount side by side from 19rem of
+ * the form's width, one per row below (DESIGN-8 §4).
+ */
+.fd-basis {
+  container-type: inline-size;
+}
+
+.fd-basis-inputs {
+  display: grid;
+  gap: 16px;
+}
+
+@container (min-width: 19rem) {
+  .fd-basis-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.fd-basis-candidate {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.fd-draft-serving--basis > .ui-field__hint {
+  margin: 0;
+}
+
 .fd-draft-serving,
 .fd-serving {
   display: grid;
