@@ -72,7 +72,7 @@ function SessionItem({ session, headingLevel }: { session: HistorySession; headi
           {day(session.date)}
         </Link>
       }
-      aside={duration(session.durationSeconds)}
+      aside={session.durationSeconds !== null ? duration(session.durationSeconds) : undefined}
       meta={[session.name || t("untitled"), hasWeighted ? t("sessionVolume", { value: number(volume) }) : null]}
       nested={
         <ul className="wh-exercises">

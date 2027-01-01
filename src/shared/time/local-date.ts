@@ -237,6 +237,32 @@ export function localDayRange(date: string, tz: string): { start: Date; end: Dat
   };
 }
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
+
+/**
+ * The instant of the wall-clock `time` ("HH:MM" or "HH:MM:SS") on local date
+ * `date` in `tz` (WK-6: a session's 開始 in the user's time-zone setting).
+ * A time skipped by a DST change moves forward by the gap (02:30 on New
+ * York's spring-forward day is 03:30 EDT); a time that occurs twice is the
+ * earlier instant. Throws RangeError for an invalid date, time or zone.
+ */
+export function localDateTimeToInstant(date: string, time: string, tz: string): Date {
+  const match = TIME_PATTERN.exec(time);
+  if (!match) throw new RangeError(`Invalid local time: ${time}`);
+  const wall = parseDate(date) + (Number(match[1]) * 60 + Number(match[2])) * 60 * 1000 + Number(match[3] ?? 0) * 1000;
+  // The offsets in force a day before and after cover both sides of any transition near `wall`.
+  const candidates = [...new Set([wall - DAY_MS, wall, wall + DAY_MS].map((probe) => wall - offsetAt(probe, tz)))].sort((a, b) => a - b);
+  const matching = candidates.filter((instant) => instant + offsetAt(instant, tz) === wall);
+  // In a gap no offset gives `wall` back; the earlier offset lands after the gap (the latest candidate).
+  return new Date(matching[0] ?? candidates.at(-1)!);
+}
+
+/** The "HH:MM" wall clock of `instant` in `tz` ("HH:MM:SS" with `withSeconds`). Throws RangeError for an unknown zone. */
+export function localTimeOf(instant: Date, tz: string, withSeconds = false): string {
+  const w = wallClock(instant, tz);
+  return `${pad(w.hour, 2)}:${pad(w.minute, 2)}${withSeconds ? `:${pad(w.second, 2)}` : ""}`;
+}
+
 /**
  * The 53 calendar weeks ending with the week that contains `today`, oldest
  * first. Each week starts on `weekStart` (0 = Sunday, 1 = Monday); the last

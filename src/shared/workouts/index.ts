@@ -7,6 +7,19 @@
 import type { RecordMode, SideMultiplier } from "@/shared/exercises";
 
 export const SET_KINDS = ["warmup", "working"] as const;
+
+/** Bounds of a session's entered duration (WK-6): whole minutes 1–1440, stored as seconds. */
+export const SESSION_DURATION_MIN_SECONDS = 60;
+export const SESSION_DURATION_MAX_SECONDS = 86_400;
+
+/** Where a session's duration comes from: the user's entry, or the cardio total of a cardio-only session. */
+export type DurationSource = "entered" | "cardio";
+
+/** The parts of a session exercise the duration reads. */
+export type DurationExercise = {
+  recordMode: RecordMode;
+  sets: readonly { kind: SetKind; durationSeconds: number | null }[];
+};
 export type SetKind = (typeof SET_KINDS)[number];
 
 /** kg are stored with gram precision (numeric(7,3)), so volumes are rounded to grams. */
@@ -34,6 +47,26 @@ export function workingVolume(
     total += setVolume(set, sideMultiplier) ?? 0;
   }
   return toGrams(total);
+}
+
+/**
+ * A session's duration (WK-6, DESIGN-7 2.3): the value the user entered,
+ * else, for a session whose exercises are all cardio, the total time of its
+ * working cardio entries, else none (`null`, also when that total is 0). It
+ * is never start to completion. The API, the history and the session screen
+ * all use this one definition.
+ */
+export function effectiveDuration(
+  enteredSeconds: number | null,
+  exercises: readonly DurationExercise[],
+): { seconds: number; source: DurationSource } | null {
+  if (enteredSeconds !== null) return { seconds: enteredSeconds, source: "entered" };
+  if (exercises.length === 0 || exercises.some((exercise) => exercise.recordMode !== "cardio")) return null;
+  let total = 0;
+  for (const exercise of exercises) {
+    for (const set of exercise.sets) if (set.kind === "working") total += set.durationSeconds ?? 0;
+  }
+  return total > 0 ? { seconds: total, source: "cardio" } : null;
 }
 
 /**

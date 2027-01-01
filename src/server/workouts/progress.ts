@@ -15,6 +15,7 @@ import {
   type WorkoutHistoryPage,
 } from "@/shared/workouts/progress";
 import type { RecordMode } from "@/shared/exercises";
+import { effectiveDuration } from "@/shared/workouts";
 
 import { ownerTimeZone, type Executor } from "./service";
 import { hasResultSql } from "./targets";
@@ -221,8 +222,8 @@ export async function listWorkoutHistory(
     ? sql`AND (s.started_at, s.id) < ('epoch'::timestamptz + ${options.cursor.micros}::bigint * interval '1 microsecond', ${options.cursor.id}::uuid)`
     : sql``;
   const sessions = [
-    ...(await db.execute<{ id: string; name: string; started_at: Date | string; ended_at: Date | string; micros: string }>(sql`
-      SELECT s.id, s.name, s.started_at, s.ended_at, (extract(epoch FROM s.started_at) * 1000000)::bigint::text AS micros
+    ...(await db.execute<{ id: string; name: string; started_at: Date | string; ended_at: Date | string; duration_seconds: number | null; micros: string }>(sql`
+      SELECT s.id, s.name, s.started_at, s.ended_at, s.duration_seconds, (extract(epoch FROM s.started_at) * 1000000)::bigint::text AS micros
       FROM workout_sessions s
       WHERE s.owner_id = ${ownerId} AND s.status = 'completed' ${after}
         AND EXISTS (
@@ -233,7 +234,14 @@ export async function listWorkoutHistory(
       ORDER BY s.started_at DESC, s.id DESC
       LIMIT ${options.limit + 1}
     `)),
-  ].map((row) => ({ id: row.id, name: row.name, startedAt: new Date(row.started_at), endedAt: new Date(row.ended_at), micros: String(row.micros) }));
+  ].map((row) => ({
+    id: row.id,
+    name: row.name,
+    startedAt: new Date(row.started_at),
+    endedAt: new Date(row.ended_at),
+    enteredSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+    micros: String(row.micros),
+  }));
   const more = sessions.length > options.limit;
   const page = sessions.slice(0, options.limit);
   if (page.length === 0) return { items: [], nextCursor: null };
@@ -282,14 +290,22 @@ export async function listWorkoutHistory(
   }
 
   const timeZone = await ownerTimeZone(db, ownerId);
-  const items: HistorySession[] = page.map((s) => ({
-    id: s.id,
-    name: s.name,
-    date: toLocalDate(s.startedAt, timeZone),
-    startedAt: s.startedAt.toISOString(),
-    endedAt: s.endedAt.toISOString(),
-    durationSeconds: Math.floor((s.endedAt.getTime() - s.startedAt.getTime()) / 1000),
-    exercises: bySession.get(s.id) ?? [],
-  }));
+  const items: HistorySession[] = page.map((s) => {
+    const exercises = bySession.get(s.id) ?? [];
+    // The counted cardio time per exercise is the sum of its working entries' times.
+    const duration = effectiveDuration(
+      s.enteredSeconds,
+      exercises.map((e) => ({ recordMode: e.recordMode, sets: [{ kind: "working" as const, durationSeconds: e.totalDurationSeconds }] })),
+    );
+    return {
+      id: s.id,
+      name: s.name,
+      date: toLocalDate(s.startedAt, timeZone),
+      startedAt: s.startedAt.toISOString(),
+      endedAt: s.endedAt.toISOString(),
+      durationSeconds: duration?.seconds ?? null,
+      exercises,
+    };
+  });
   return { items, nextCursor: more ? formatHistoryCursor(page.at(-1)!) : null };
 }

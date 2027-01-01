@@ -160,23 +160,33 @@ describe("workout sessions", () => {
     await createSession(db, b.id);
   });
 
-  it("requires an end time exactly when completed, and not before the start", async () => {
+  it("requires an end time exactly when completed; an edited start may be after it (WK-6)", async () => {
     const user = await createUser(db);
     await expectConstraintViolation(
       () => createSession(db, user.id, { status: "completed" }),
       "workout_session_ended_iff_completed",
       "23514",
     );
-    await expectConstraintViolation(
-      () =>
-        createSession(db, user.id, {
-          status: "completed",
-          startedAt: new Date("2026-11-01T10:00:00Z"),
-          endedAt: new Date("2026-11-01T09:00:00Z"),
-        }),
-      "workout_session_end_after_start",
-      "23514",
-    );
+    // A session completed on the 1st and moved to the 2nd is valid (DESIGN-7 2.4).
+    await createSession(db, user.id, {
+      status: "completed",
+      startedAt: new Date("2026-11-02T10:00:00Z"),
+      endedAt: new Date("2026-11-01T09:00:00Z"),
+    });
+  });
+
+  it("keeps an entered duration between 60 and 86,400 seconds (WK-6)", async () => {
+    const user = await createUser(db);
+    for (const durationSeconds of [60, 86_400, null]) {
+      await createSession(db, user.id, { status: "completed", endedAt: new Date(), durationSeconds });
+    }
+    for (const durationSeconds of [59, 86_401, 0]) {
+      await expectConstraintViolation(
+        () => createSession(db, user.id, { status: "completed", endedAt: new Date(), durationSeconds }),
+        "workout_session_duration_range",
+        "23514",
+      );
+    }
   });
 
   it("rejects added weight and assistance weight on the same set", async () => {

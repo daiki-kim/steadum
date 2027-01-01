@@ -21,8 +21,8 @@ import {
   type Transaction,
 } from "@/server/http";
 import type { RecordMode, SideMultiplier } from "@/shared/exercises";
-import { localDayRange, normalizeTimeZone } from "@/shared/time";
-import { hasResult } from "@/shared/workouts";
+import { compareDate, localDateTimeToInstant, localDayRange, localTimeOf, normalizeTimeZone, todayIn } from "@/shared/time";
+import { effectiveDuration, hasResult } from "@/shared/workouts";
 
 import {
   SESSION_EXERCISES_MAX,
@@ -112,6 +112,7 @@ function presentEntry(row: EntryRow, sets: WorkoutSet[]): SessionExercise {
 }
 
 function presentSession(row: SessionRow, entries: SessionExercise[]): WorkoutSession {
+  const duration = effectiveDuration(row.durationSeconds, entries);
   return {
     id: row.id,
     templateId: row.templateId,
@@ -120,7 +121,8 @@ function presentSession(row: SessionRow, entries: SessionExercise[]): WorkoutSes
     status: row.status,
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt ? row.endedAt.toISOString() : null,
-    durationSeconds: row.endedAt ? Math.floor((row.endedAt.getTime() - row.startedAt.getTime()) / 1000) : null,
+    durationSeconds: duration?.seconds ?? null,
+    durationSource: duration?.source ?? null,
     exercises: entries,
     version: row.version,
   };
@@ -263,8 +265,20 @@ function snapshotOf(exercise: typeof exercises.$inferSelect) {
  * template is a 404. With a session already in progress this is a 409
  * `active_session_exists` carrying that session in `error.current`, also when
  * a concurrent start wins the one-active-per-owner unique index.
+ *
+ * `startedOn` (WK-6) logs it on a past local date of the owner's zone, at
+ * the current local clock time there (`now`); today is the same as omitting
+ * it, and a later date is a 422 on `startedOn`, checked before the 409.
  */
-export async function startSession(db: Executor, ownerId: string, body: StartSession): Promise<WorkoutSession> {
+export async function startSession(db: Executor, ownerId: string, body: StartSession, now: Date = new Date()): Promise<WorkoutSession> {
+  let startedAt: Date | SQL = sql`now()`;
+  if (body.startedOn !== undefined) {
+    const timeZone = await ownerTimeZone(db, ownerId);
+    const order = compareDate(body.startedOn, todayIn(timeZone, now));
+    if (order > 0) throw validationFailed({ startedOn: "Must not be after today." });
+    if (order < 0) startedAt = localDateTimeToInstant(body.startedOn, localTimeOf(now, timeZone, true), timeZone);
+  }
+
   const existing = await getActiveSession(db, ownerId);
   if (existing) throw activeSessionExists(existing);
 
@@ -304,7 +318,7 @@ export async function startSession(db: Executor, ownerId: string, body: StartSes
           templateId: body.templateId ?? null,
           name: body.name ?? templateName ?? "",
           status: "active",
-          startedAt: sql`now()`,
+          startedAt,
         })
         .returning();
       return row;
@@ -436,8 +450,10 @@ function futureTimes(times: { startedAt?: string; endedAt?: string }, now: numbe
  * - `status: "completed"` sets `ended_at` (now, unless `endedAt` is sent; an
  *   already completed session keeps its end) and is a 422 `no_recorded_sets`
  *   when no working set has a result: an empty session is not kept as history.
- * - `startedAt` / `endedAt` correct the times; the CHECK constraints refuse an
- *   end before the start and an end on an active session (422 on the field).
+ * - `startedAt` / `endedAt` correct the times (the start may move past the
+ *   completion time, WK-6); the CHECK constraint refuses an end on an active
+ *   session (422 on the field). `durationSeconds` sets (or, `null`, clears)
+ *   the entered duration; completing never sets one.
  */
 export async function updateSession(db: Executor, ownerId: string, id: string, changes: UpdateSession): Promise<WorkoutSession> {
   const { version, status, exerciseOrder, startedAt, endedAt, ...values } = changes;

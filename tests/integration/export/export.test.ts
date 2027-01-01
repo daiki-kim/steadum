@@ -138,8 +138,8 @@ describe("GET /api/v1/account/export", () => {
 
     const { data } = await exportOf(me.id);
 
-    // 5 since ONB-3: the onboarding row gained `focus`.
-    expect(EXPORT_SCHEMA_VERSION).toBe(5);
+    // 6 since WK-6: sessions carry `durationSeconds` and end − start no longer means the duration.
+    expect(EXPORT_SCHEMA_VERSION).toBe(6);
     expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     expect(data.exportedAt).toBe("2026-11-27T15:30:00.000Z");
     expect(Object.keys(data)).toEqual(
@@ -334,12 +334,28 @@ describe("nutrition targets in the export (DESIGN-7)", () => {
       carbPct: 55,
     });
     const { data } = await exportOf(me.id);
-    // Adding keys keeps the version (service.ts rule).
-    expect(data.schemaVersion).toBe(5);
+    // Adding keys keeps the version (service.ts rule); 6 is WK-6's.
+    expect(data.schemaVersion).toBe(6);
     const sets = data.nutritionTargets as Record<string, unknown>[];
     expect(sets.map((set) => [set.effectiveFrom, set.proteinG, set.proteinPct, set.fatPct, set.carbPct])).toEqual([
       ["2026-11-01", 140, null, null, null],
       ["2026-11-20", 100, 20, 25, 55],
     ]);
+  });
+});
+
+describe("session durations in the export (WK-6)", () => {
+  it("carries each session's stored durationSeconds (null = not entered) under version 6", async () => {
+    const me = await createUserWithEverything(db);
+    const startedAt = new Date("2026-12-01T10:00:00Z");
+    const endedAt = new Date("2026-12-01T10:01:00Z");
+    const entered = await createSession(db, me.id, { status: "completed", startedAt, endedAt, durationSeconds: 2700 });
+    const notEntered = await createSession(db, me.id, { status: "completed", startedAt, endedAt });
+    const { data } = await exportOf(me.id);
+    expect(data.schemaVersion).toBe(6);
+    const sessions = data.workoutSessions as { id: string; durationSeconds: unknown }[];
+    expect(sessions.find((s) => s.id === entered.id)?.durationSeconds).toBe(2700);
+    // The stored value, not the displayed one and not end − start (60 s).
+    expect(sessions.find((s) => s.id === notEntered.id)).toHaveProperty("durationSeconds", null);
   });
 });
