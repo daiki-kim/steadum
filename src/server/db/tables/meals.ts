@@ -235,8 +235,8 @@ export const foods = pgTable(
 
 /**
  * What a common food is found by (DESIGN-8 3.5, FOOD-12): its names, the
- * table's name and 別名, each stored as typed (`term`) and normalized
- * (`normalizeSearch`). Written by the seed only; own foods are searched by
+ * table's name and 別名, each stored as typed (`term`), normalized
+ * (`normalizeSearch`) and as spelled (`spellSearch`). Written by the seed only; own foods are searched by
  * `foods.search_key` instead.
  */
 export const foodSearchTerms = pgTable(
@@ -247,6 +247,12 @@ export const foodSearchTerms = pgTable(
       .references(() => foods.id, { onDelete: "cascade" }),
     term: text("term").notNull(),
     normalized: text("normalized").notNull(),
+    /**
+     * `spellSearch(term)` (FOOD-13): the normalized form with its long-vowel marks kept. Matching uses
+     * `normalized`; this only ranks a term that also matches as spelled first. The seed writes it ('' only
+     * between the migration and the seed that runs right after it).
+     */
+    spelled: text("spelled").notNull().default(""),
     kind: text("kind", { enum: FOOD_SEARCH_TERM_KINDS }).notNull(),
   },
   (t) => [
