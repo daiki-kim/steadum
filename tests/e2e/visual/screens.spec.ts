@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
-import { fixLists } from "../admin/support";
+import { fixLists, fixNews, NEWS_ID } from "../admin/support";
 import { headers } from "../meals/support";
 import { signIn, signUp } from "../support/login";
 import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, fixStrengthProgress, NOW, seedCardioSession, seedOwner, STRENGTH_EXERCISE_ID, type Locale } from "./seed";
@@ -486,6 +486,21 @@ for (const size of WIDTHS) {
         await page.goto("/admin/allowlist");
         await expect(page.locator("#main .ui-list-row")).toHaveCount(2);
         await snapshot(page, `admin-allowlist-${size.name}-${locale}.png`);
+        // News (NEWS-2): the list, a scheduled item's edit page, and its delete confirm.
+        await fixNews(page);
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto("/admin/news");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(4);
+        await snapshot(page, `admin-news-${size.name}-${locale}.png`);
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto(`/admin/news/${NEWS_ID}`);
+        await expect(page.locator('#main input[type="time"]')).toHaveValue("09:00");
+        await snapshot(page, `admin-news-edit-${size.name}-${locale}.png`);
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.locator("#main .ui-button--danger").click();
+        await expect(page.locator("dialog[open]")).toBeVisible();
+        await waitForLayoutSettled(page);
+        await snapshot(page, `admin-news-delete-${size.name}-${locale}.png`);
       });
     });
   }

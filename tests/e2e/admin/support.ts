@@ -15,6 +15,36 @@ export const invite = (id: number, email: string | null, status: string) => ({
   version: 1,
 });
 
+/** Fixed news (NEWS-2): a draft, a scheduled and a published item, the longest title (80 characters) among them. */
+export const LONG_TITLE = "年末年始の運用とメンテナンスのお知らせ(ベータ版の全機能が対象です)".padEnd(80, "あ");
+export const NEWS_ID = "00000000-0000-4000-8000-0000000000a2";
+export const newsItem = (id: string, titleJa: string, publishedAt: string | null, state: string) => ({
+  id,
+  titleJa,
+  bodyJa: "日本食品標準成分表の約 2,500 食品を検索できるようになりました。\n\n- 読み方や別名でも見つかります\n- 目安量には「約」を付けて表示します",
+  titleEn: "Food search covers more foods",
+  bodyEn: "You can now search about 2,500 foods from the Standard Tables.\n\n- Readings and other names find them too",
+  publishedAt,
+  state,
+  createdAt: DAY,
+  updatedAt: DAY,
+  version: 3,
+});
+
+export async function fixNews(page: Page) {
+  const items = [
+    newsItem("00000000-0000-4000-8000-0000000000a1", LONG_TITLE, null, "draft"),
+    newsItem(NEWS_ID, "食品の検索が広がりました", "2099-01-05T00:00:00.000Z", "scheduled"),
+    newsItem("00000000-0000-4000-8000-0000000000a3", "1月8日 2:00〜2:30 にメンテナンスを行います", LATER, "published"),
+    newsItem("00000000-0000-4000-8000-0000000000a4", "ベータ版を公開しました", DAY, "published"),
+  ];
+  await page.route("**/api/v1/admin/news", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { items } }) : route.fallback()));
+  await page.route("**/api/v1/admin/news/*", (route) => {
+    const item = items.find((entry) => route.request().url().endsWith(entry.id));
+    return route.request().method() === "GET" && item ? route.fulfill({ json: item }) : route.fallback();
+  });
+}
+
 export async function fixLists(page: Page) {
   await page.route("**/api/v1/admin/invites", (route) =>
     route.request().method() === "GET"

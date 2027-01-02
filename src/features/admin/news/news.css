@@ -1,0 +1,56 @@
+/* The news form (NEWS-2): its cards one under another, the fields of each card. */
+.adm-news-form,
+.adm-news-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.adm-news-body {
+  min-height: 148px;
+  resize: vertical;
+}
+
+/* 公開日時: a date and a time input, one value (the DESIGN-7 pair). */
+.adm-news-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-news-when__date {
+  flex: 1.25 1 10.5rem;
+  min-width: 0;
+}
+
+.adm-news-when__time {
+  flex: 1 1 6.75rem;
+  min-width: 0;
+}
+
+/* The edit page's title row: the state badge, then the publish time in muted text. */
+.adm-news-saved {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-news-saved__when {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The delete card: the button, its state beside it, a conflict under them. */
+.adm-news-delete {
+  display: grid;
+  gap: 12px;
+}
+
+.adm-news-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

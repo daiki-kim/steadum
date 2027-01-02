@@ -3,7 +3,8 @@
   "nav": {
     "label": "Admin sections",
     "invites": "Invites",
-    "allowlist": "Allowlist"
+    "allowlist": "Allowlist",
+    "news": "News"
   },
   "invites": {
     "title": "Invite links",
@@ -52,5 +53,61 @@
     "listLabel": "Allowlisted accounts",
     "emptyTitle": "No accounts yet",
     "registered": "Added {date}"
+  },
+  "news": {
+    "title": "News",
+    "listLabel": "News items",
+    "create": "Create news",
+    "emptyTitle": "No news yet",
+    "state": {
+      "published": "✓ Published",
+      "scheduled": "Scheduled",
+      "draft": "Draft"
+    },
+    "back": "Back to news",
+    "newTitle": "Create news",
+    "editTitle": "Edit news",
+    "notFoundTitle": "News not found",
+    "form": {
+      "createLabel": "New news",
+      "editLabel": "News \"{title}\"",
+      "ja": "日本語",
+      "en": "English",
+      "title": "Title",
+      "body": "Body",
+      "titleOptional": "Title (optional)",
+      "bodyOptional": "Body (optional)",
+      "formatHelp": "Blank line: new paragraph; \"- \": list item",
+      "publishing": "Publishing",
+      "status": "Status",
+      "draft": "Draft",
+      "publish": "Publish",
+      "when": "Publish at ({zone})",
+      "whenDate": "Publish date",
+      "whenTime": "Publish time",
+      "whenHelp": "Leave empty to publish on save",
+      "errors": {
+        "required": "Enter this",
+        "tooLong": "Use {max} characters or fewer",
+        "enPair": "Enter both the title and the body",
+        "whenPast": "Choose a time after now",
+        "whenIncomplete": "Enter both the date and the time",
+        "server": "Some values can't be saved (check your input)."
+      },
+      "summary": "{title} · {state}",
+      "save": "Save",
+      "submit": "Create",
+      "created": "News created"
+    },
+    "delete": {
+      "title": "Delete",
+      "action": "Delete this news",
+      "label": "Deleting the news",
+      "confirmTitle": "Delete this news?",
+      "confirmBody": "Deletes {title} (this can't be undone).",
+      "confirm": "Delete",
+      "done": "News deleted",
+      "mine": "Delete"
+    }
   }
 }
