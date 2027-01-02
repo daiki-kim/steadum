@@ -293,3 +293,43 @@ test.describe("copy to my foods beside an unsent create", () => {
     await expect(page.getByRole("form", { name: copy.form }).getByLabel(copy.name)).toHaveValue("送信待ちの食品");
   });
 });
+
+test.describe("copy to my foods with its own create unsent", () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+
+  test("a corrected copy whose create did not reach the server comes back as it was, with its error, and is sent as corrected", async ({ page, context }) => {
+    await setUp(page, context, "ja");
+    const copy = COPY.ja;
+    const rice = await commonFood(page, "ja", copy.rice);
+    const form = await openCopy(page, "ja", rice);
+    await form.getByLabel(copy.nutrient.calories, { exact: true }).fill("150");
+    // The create cannot reach the server.
+    const offline = (route: import("@playwright/test").Route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.fallback());
+    await page.route("**/api/v1/foods", offline);
+    await form.getByRole("button", { name: copy.create, exact: true }).click();
+    const networkError = "通信できず保存できませんでした(入力は保持しています)";
+    await expect(page.locator("main").getByText(networkError).first()).toBeVisible();
+
+    // Leave in the app and copy the same food again.
+    await page.getByRole("link", { name: copy.back, exact: true }).click();
+    await expect(page).toHaveURL(`/meals/foods/${rice.id}`);
+    await page.getByRole("link", { name: copy.action, exact: true }).click();
+    await expect(page).toHaveURL(`/meals/foods/new?copy=${rice.id}`);
+    const again = page.getByRole("form", { name: copy.form });
+    await expect(again.getByLabel(copy.nutrient.calories, { exact: true })).toHaveValue("150");
+    await expect(page.locator("main").getByText(networkError).first()).toBeVisible();
+    await expect(page.locator("main").getByText("未保存の変更があります", { exact: true })).toHaveCount(0);
+
+    // Back online: 作成する sends the correction, once.
+    await page.unroute("**/api/v1/foods", offline);
+    const creates: unknown[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/foods") creates.push(request.postDataJSON());
+    });
+    await again.getByRole("button", { name: copy.create, exact: true }).click();
+    const own = await readFood(page, await createdId(page, rice));
+    expect(own.calories).toBe(150);
+    expect(own.origin).toBe("user");
+    expect(creates).toHaveLength(1);
+  });
+});

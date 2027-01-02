@@ -76,7 +76,10 @@ export type UseSaveFieldOptions<V, R = undefined> = {
   /**
    * Input to start from as if the user had typed it (a create form prefilled
    * from another record, FOOD-18): `submit` sends it even untouched, or typed
-   * back to it. Read on the first render only.
+   * back to it, so the state reads "editing" (未保存の変更があります) from
+   * the start — nothing is saved yet. Read on the first render only, and only
+   * when the slot holds no job: an unsent or refused change of the slot is
+   * shown (with its state) instead, so the prefill never replaces it.
    */
   initialDraft?: V;
   /**
@@ -157,7 +160,9 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
   const { queue, jobs, saved } = useSlot(options.slot);
   const equals = options.equals ?? jsonEquals;
 
-  const [local, setLocal] = useState<{ v: V } | null>(() => (options.initialDraft === undefined ? null : { v: options.initialDraft }));
+  // The prefill applies only over an empty slot (see `initialDraft`); it is sendable while the slot stays empty.
+  const [prefilled] = useState(() => options.initialDraft !== undefined && jobs.length === 0);
+  const [local, setLocal] = useState<{ v: V } | null>(() => (prefilled ? { v: options.initialDraft as V } : null));
   const [localError, setLocalError] = useState<string | null>(null);
   // The latest value the user adopted from a conflict, until the server value catches up.
   const [adopted, setAdopted] = useState<{ v: V } | null>(null);
@@ -181,7 +186,7 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
   const server = adopted ? adopted.v : options.value;
   const submitted: V = latestJob ? (latestJob.draft as V) : saved ? (saved.draft as V) : server;
   const draft: V = local ? local.v : latestJob ? (latestJob.draft as V) : server;
-  const editing = local !== null && !equals(local.v, submitted);
+  const editing = local !== null && (!equals(local.v, submitted) || (prefilled && latestJob === undefined));
 
   const optionsRef = useRef(options);
   const draftRef = useRef(draft);

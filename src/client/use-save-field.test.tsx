@@ -90,6 +90,7 @@ function PrefilledName({ initialDraft }: { initialDraft: string }) {
       <button type="button" onClick={field.submit}>
         作成
       </button>
+      <SaveStatus state={field.state} label="食品" reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />
     </div>
   );
 }
@@ -116,6 +117,38 @@ describe("useSaveField with initialDraft (FOOD-18: a prefilled create)", () => {
     await userEvent.click(screen.getByRole("button", { name: "作成" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.job.request.body).toEqual({ name: "ごはん" });
+  });
+
+  it("shows the slot's unsent create, not the prefill, when the form comes back to it (and keeps its state)", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <PrefilledName initialDraft="ごはん" />));
+    await userEvent.type(screen.getByLabelText("名称"), "(自分用)");
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await act(async () => calls[0]!.reject(offline()));
+    view.rerender(withQueue(queue, <p>別の画面</p>));
+    view.rerender(withQueue(queue, <PrefilledName initialDraft="ごはん" />));
+    expect(screen.getByLabelText("名称")).toHaveValue("ごはん(自分用)");
+    expect(document.querySelector("[data-state]")).toHaveAttribute("data-state", "networkError");
+    // Create again resends that create (same key), never the prefill over it.
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]!.job.idempotencyKey).toBe(calls[0]!.job.idempotencyKey);
+    expect(calls[1]!.job.request.body).toEqual({ name: "ごはん(自分用)" });
+  });
+
+  it("starts from the prefill again after the slot's create was saved, and sends it untouched as a new create", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    const view = renderWithIntl(withQueue(queue, <PrefilledName initialDraft="ごはん" />));
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await act(async () => calls[0]!.resolve({ id: "a" }));
+    view.rerender(withQueue(queue, <p>別の画面</p>));
+    view.rerender(withQueue(queue, <PrefilledName initialDraft="ごはん" />));
+    expect(screen.getByLabelText("名称")).toHaveValue("ごはん");
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]!.job.idempotencyKey).not.toBe(calls[0]!.job.idempotencyKey);
   });
 });
 
