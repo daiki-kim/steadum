@@ -88,7 +88,7 @@ describe("search terms as spelled and without group headers (FOOD-13)", () => {
     const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, parts: foodSearchTerms.parts, inner: foodSearchTerms.inner }).from(foodSearchTerms);
     const drafted = ["name", "alias", "en"];
     for (const row of rows) expect({ parts: row.parts, inner: row.inner }, row.term).toEqual(drafted.includes(row.kind) ? searchParts(row.term) : { parts: "", inner: "" });
-    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toBe("|ぽてとちっぷす/|うすしお/");
+    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toBe("^ぽてとちっぷすうすしお|ぽてとちっぷす/|ぽてとちっぷす#うすしお#^うすしお|うすしお/");
   });
 
   it("search no dairy row by its ＜牛乳及び乳製品＞ header", async () => {

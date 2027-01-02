@@ -429,6 +429,23 @@ describe("words, not letters (FOOD-19)", () => {
     expect(ids[0]).toEqual(ids[1]);
   });
 
+  it.each([
+    ["むね肉 皮なし", "鶏むね肉(皮なし・生)"],
+    ["全卵 生", "鶏卵(全卵・生)"],
+    ["チキン プレーン", "サラダチキン(プレーン)"],
+    ["チップス うすしお", "ポテトチップス(うすしお)"],
+  ])("「%s」 finds %s: a match runs on over the bracket part of the name", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  it("「ham」 does not list ハンバーグ (hamburg steak), and 「hamburg」 still does", async () => {
+    const owner = await createOwner();
+    const names = await searchNames(owner, "ham");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => name.startsWith("ハンバーグ")), names.join(",")).toEqual([]);
+    expect(await searchNames(owner, "hamburg")).toContain("ハンバーグ(合いびき)");
+  });
+
   it("「tea」 does not match steamed foods: the letters sit inside a word", async () => {
     const names = await searchNames(await createOwner(), "tea");
     expect(names).not.toContain("肉まん");
