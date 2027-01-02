@@ -151,6 +151,8 @@ export type FoodServing = {
   /** English label of a common food's serving; `null` on the user's own. */
   labelEn: string | null;
   quantity: number;
+  /** A reviewed estimate (every common food's, shown with 「約」) or the user's own (DESIGN-8 3.4, FOOD-14). */
+  provenance: ServingProvenance;
 };
 
 /** A food as `/api/v1/foods` returns it. Nutrients are per 100 of `baseUnit`. */

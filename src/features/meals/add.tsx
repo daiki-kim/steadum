@@ -14,8 +14,28 @@ import { SaveStatus } from "@/ui/save";
 import { FoodPicker, foodName, newFoodHref, useFood, type Food } from "../foods";
 import { ENTRIES_API, ENTRY_INVALIDATES } from "./queries";
 
-/** What an add holds in the save queue: the request's values plus what the screen shows while it is unsent. */
-export type AddDraft = { foodId: string; name: string; nameEn: string | null; unit: FoodBaseUnit; quantity: number; meal: Meal; localDate: string };
+/**
+ * What an add holds in the save queue: the request's values plus what the screen shows while it is unsent.
+ * `servingId` is the candidate the amount came from; `portionEstimate` that it is an estimated portion's
+ * grams, shown with 約 while unsent (FOOD-14; the server decides the saved mark).
+ */
+export type AddDraft = {
+  foodId: string;
+  name: string;
+  nameEn: string | null;
+  unit: FoodBaseUnit;
+  quantity: number;
+  meal: Meal;
+  localDate: string;
+  servingId?: string;
+  portionEstimate?: boolean;
+};
+
+/** `POST /api/v1/food-entries` for an add. */
+function addBody(draft: AddDraft) {
+  const body = { foodId: draft.foodId, localDate: draft.localDate, meal: draft.meal, quantity: draft.quantity };
+  return draft.servingId === undefined ? body : { ...body, servingId: draft.servingId };
+}
 
 /** Each add gets its own slot, so two foods added offline to the same meal stay two records (not a restated POST). */
 export const ADD_SLOT_PREFIX = "meals:add:";
@@ -31,7 +51,7 @@ function useAddField(slot: string, label: string) {
     value: null,
     // Never sent from here (the dialog queues each add itself); this only reads and resends the slot's job.
     validate: (draft) => (draft === null ? tFoods("form.errors.amount.required") : null),
-    toRequest: (draft) => ({ method: "POST", path: ENTRIES_API, body: { foodId: draft!.foodId, localDate: draft!.localDate, meal: draft!.meal, quantity: draft!.quantity } }),
+    toRequest: (draft) => ({ method: "POST", path: ENTRIES_API, body: addBody(draft!) }),
     fieldError: (fields) => (fields.localDate ? t("edit.errors.dateFuture") : t("edit.errors.server")),
     invalidates: ENTRY_INVALIDATES,
   });
@@ -128,7 +148,7 @@ export function AddDialog({
     onSlotChange(next);
     queue.enqueue(
       next,
-      { method: "POST", path: ENTRIES_API, body: { foodId: draft.foodId, localDate: draft.localDate, meal: draft.meal, quantity: draft.quantity } },
+      { method: "POST", path: ENTRIES_API, body: addBody(draft) },
       { draft, label: t("add.label", { meal: t(`meal.${draft.meal}`), name: foodName(draft, locale) }), invalidates: ENTRY_INVALIDATES, href: `${window.location.pathname}${window.location.search}` },
     );
   };
@@ -140,7 +160,19 @@ export function AddDialog({
       pickLabel={t("add.save", { meal: t(`meal.${meal}`) })}
       busy={busy}
       initialFood={initialFood}
-      onPick={({ food, quantity }) => add({ foodId: food.id, name: food.name, nameEn: food.nameEn, unit: food.baseUnit, quantity, meal, localDate: date })}
+      onPick={({ food, quantity, servingId }) =>
+        add({
+          foodId: food.id,
+          name: food.name,
+          nameEn: food.nameEn,
+          unit: food.baseUnit,
+          quantity,
+          meal,
+          localDate: date,
+          // The picker names only an estimated portion at its grams (FOOD-14).
+          ...(servingId === undefined ? {} : { servingId, portionEstimate: true }),
+        })
+      }
       // Nothing found: create it, with the search text as its name, then come back to this day and meal (UX-3).
       emptyAction={(query) => ({ label: t("add.createFood"), href: newFoodHref({ name: query, returnTo: { date, meal } }) })}
     />
@@ -195,15 +227,17 @@ export function useOtherDayPendingAdds(date: string, openSlot: string | null): {
 export function PendingAddRow({ slot, draft }: { slot: string; draft: AddDraft }) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
+  const tPortion = useTranslations("foodPortion");
   const locale = useLocale();
   const name = foodName(draft, locale);
   const label = t("add.label", { meal: t(`meal.${draft.meal}`), name });
+  const pending = { name, quantity: new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(draft.quantity), unit: tFoods(`unit.${draft.unit}`) };
   const field = useAddField(slot, label);
   return (
     <ListRow
       tone="pending"
       data-pending-add={slot}
-      title={t("add.pending", { name, quantity: new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(draft.quantity), unit: tFoods(`unit.${draft.unit}`) })}
+      title={draft.portionEstimate ? tPortion("pending", pending) : t("add.pending", pending)}
       status={
         <>
           <SaveStatus state={field.state} label={label} reason={field.reason} onRetry={field.retry} onDiscard={field.discard} />

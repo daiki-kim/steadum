@@ -33,7 +33,7 @@ const chicken: Food = {
   fiberG: null,
   saltG: 1.2,
   sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
-  servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }],
+  servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110, provenance: "estimate" }],
 };
 const milk: Food = {
   ...base,
@@ -95,7 +95,7 @@ describe("FoodBrowser rows (FOOD-12)", () => {
     kind: "ingredient",
     name: "ごはん(精白米)",
     sources: { ...sourced(riceValues, "table"), sugarG: "derived" },
-    servings: [{ id: "bowl", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 }],
+    servings: [{ id: "bowl", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150, provenance: "estimate" }],
   };
   const dish: Food = { ...chicken, id: "dish", origin: "recipe", name: "鮭おにぎり", calories: 168, sources: sourced({ ...chicken, calories: 168 }, "recipe"), servings: [] };
   const own: Food = {
@@ -107,7 +107,7 @@ describe("FoodBrowser rows (FOOD-12)", () => {
     name: "パックごはん 200g",
     calories: null,
     sources: sourced({ ...chicken, calories: null }, "user"),
-    servings: [{ id: "pack", kind: "package", label: "1パック", labelEn: null, quantity: 200 }],
+    servings: [{ id: "pack", kind: "package", label: "1パック", labelEn: null, quantity: 200, provenance: "user" }],
   };
   const rowOf = (list: HTMLElement, name: string) => within(list).getByRole("button", { name: `${name}を選ぶ` });
   const badges = (row: HTMLElement) => [...row.querySelectorAll(".ui-badge")].map((node) => node.textContent);
@@ -131,7 +131,8 @@ describe("FoodBrowser rows (FOOD-12)", () => {
     renderPicker();
     const list = await screen.findByRole("list", { name: "食品一覧" });
     const meta = (name: string) => [...rowOf(list, name).querySelectorAll(".ui-list-row__meta")].map((node) => node.textContent);
-    expect(meta("ごはん(精白米)")).toEqual(["茶碗1杯 150 g 234 kcal", "100g あたり 156 kcal"]);
+    // A common food's portion is an estimate (FOOD-14): 約 before its grams; the user's own candidate is as typed.
+    expect(meta("ごはん(精白米)")).toEqual(["茶碗1杯 約 150 g 234 kcal", "100g あたり 156 kcal"]);
     expect(meta("鮭おにぎり")).toEqual(["100g あたり 168 kcal"]);
     expect(meta("パックごはん 200g")).toEqual(["1パック 200 g", "100g あたり カロリー データなし"]);
   });
@@ -206,9 +207,9 @@ describe("FoodPicker", () => {
     // No help text before an amount: the preview appears once there is one (UX-3).
     expect(within(panel).queryByRole("definition")).toBeNull();
 
-    await userEvent.click(within(panel).getByRole("button", { name: "1袋(110 g)" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "1袋 約 110 g" }));
     expect(within(panel).getByLabelText("摂取量")).toHaveValue("110");
-    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).getByRole("button", { name: "1袋 約 110 g" })).toHaveAttribute("aria-pressed", "true");
     const value = (name: string) => valueIn(panel, "110 g あたりの栄養値", name);
     expect(value("カロリー")).toBe("116 kcal");
     expect(value("たんぱく質")).toBe("26.2 g");
@@ -225,14 +226,16 @@ describe("FoodPicker", () => {
     expect(value200("脂質")).toBe("2.4 g");
     expect(value200("炭水化物")).toBe("0.6 g");
     expect(value200("糖質")).toBe("データなし");
-    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(panel).getByRole("button", { name: "1袋 約 110 g" })).toHaveAttribute("aria-pressed", "false");
 
     await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
     expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 200 });
+    expect(onPick.mock.calls[0]![0]).not.toHaveProperty("servingId", expect.anything());
 
-    await userEvent.click(within(panel).getByRole("button", { name: "1袋(110 g)" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "1袋 約 110 g" }));
     await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
-    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110 });
+    // The candidate the amount came from goes with it, so an estimated portion's grams are marked (FOOD-14).
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110, servingId: "pack" });
   });
 
   it("refuses an amount that is not above 0, next to the input, and can go back to the list", async () => {
@@ -274,7 +277,7 @@ describe("FoodPicker", () => {
     renderPicker(vi.fn(), "en");
     await userEvent.click(await screen.findByRole("button", { name: "Choose Ready-to-eat chicken breast, plain" }));
     const panel = screen.getByRole("group", { name: "Chosen food" });
-    await userEvent.click(within(panel).getByRole("button", { name: "1 pack (110 g)" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "1 pack about 110 g" }));
     const preview = within(panel).getByLabelText("Nutrients for 110 g");
     expect(within(preview).getAllByText("No data")).toHaveLength(2);
   });
@@ -326,15 +329,70 @@ describe("FoodPicker", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithIntl(
       <QueryClientProvider client={client}>
-        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110 }} lockFood pickLabel="量を保存" />
+        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110, portionEstimate: true }} lockFood pickLabel="量を保存" />
       </QueryClientProvider>,
     );
     const panel = screen.getByRole("group", { name: "選んだ食品" });
     expect(within(panel).getByLabelText("摂取量")).toHaveValue("110");
-    expect(within(panel).getByRole("button", { name: "1袋(110 g)" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).getByRole("button", { name: "1袋 約 110 g" })).toHaveAttribute("aria-pressed", "true");
     expect(valueIn(panel, "110 g あたりの栄養値", "カロリー")).toBe("116 kcal");
     expect(within(panel).queryByRole("button", { name: "別の食品を選ぶ" })).toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
-    expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 110 });
+    expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 110, servingId: "pack" });
+  });
+
+  it("does not press an estimated portion for a record whose equal amount was typed, until it is taken (FOOD-14)", async () => {
+    const onPick = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={client}>
+        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110, portionEstimate: false }} lockFood pickLabel="量を保存" />
+      </QueryClientProvider>,
+    );
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    const chip = within(panel).getByRole("button", { name: "1袋 約 110 g" });
+    // Pressed would read 約 while the saved record stays without it.
+    expect(chip).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110 });
+    await userEvent.click(chip);
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110, servingId: "pack" });
+  });
+});
+
+describe("estimated portions (FOOD-14)", () => {
+  const own: Food = {
+    ...chicken,
+    id: "own",
+    origin: "user",
+    kind: null,
+    common: false,
+    name: "自作グラノーラ",
+    nameEn: null,
+    servings: [{ id: "bag", kind: "package", label: "1袋", labelEn: null, quantity: 40, provenance: "user" }],
+  };
+
+  it("read 約 / about before the grams in the row and the chip; the user's own candidate does not", async () => {
+    vi.stubGlobal("fetch", respond({ items: [chicken, own], hasMore: false }));
+    renderPicker(vi.fn(), "en");
+    const list = await screen.findByRole("list", { name: "Foods" });
+    const meta = (name: string) => [...within(list).getByRole("button", { name: `Choose ${name}` }).querySelectorAll(".ui-list-row__meta")].map((node) => node.textContent);
+    expect(meta("Ready-to-eat chicken breast, plain")[0]).toBe("1 pack about 110 g 116 kcal");
+    expect(meta("自作グラノーラ")[0]).toBe("1袋 40 g 42 kcal");
+    await userEvent.click(within(list).getByRole("button", { name: "Choose 自作グラノーラ" }));
+    const panel = screen.getByRole("group", { name: "Chosen food" });
+    expect(within(panel).getByRole("button", { name: "1袋 (40 g)" })).toBeInTheDocument();
+  });
+
+  it("hands over only an estimated portion: the user's own candidate fills the amount but names no candidate", async () => {
+    vi.stubGlobal("fetch", respond({ items: [own], hasMore: false }));
+    const onPick = renderPicker();
+    await userEvent.click(await screen.findByRole("button", { name: "自作グラノーラを選ぶ" }));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    await userEvent.click(within(panel).getByRole("button", { name: "1袋(40 g)" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
+    expect(onPick).toHaveBeenCalledWith({ food: own, quantity: 40 });
   });
 });

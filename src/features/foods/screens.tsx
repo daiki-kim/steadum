@@ -147,6 +147,7 @@ function FoodArchive({ food }: { food: Food }) {
  */
 function CommonFoodDetails({ food }: { food: Food }) {
   const t = useTranslations("foods");
+  const portionText = useTranslations("foodPortion");
   const locale = useLocale();
   const per100 = usePer100();
   const unit = t(`unit.${food.baseUnit}`);
@@ -180,7 +181,8 @@ function CommonFoodDetails({ food }: { food: Food }) {
               <div className="fd-serving__body">
                 <span className="fd-serving__label">{servingLabel(serving, locale)}</span>
                 <span className="fd-meta">
-                  {serving.quantity} {unit} · {t(`servingKind.${serving.kind}`)}
+                  {/* A common food's candidates are estimates, read with 約 (FOOD-14). */}
+                  {serving.provenance === "estimate" ? portionText("amount", { quantity: serving.quantity, unit }) : `${serving.quantity} ${unit}`} · {t(`servingKind.${serving.kind}`)}
                 </span>
               </div>
             </li>

@@ -139,6 +139,8 @@ export type FoodEntry = Nutrients & {
   basis: Nutrients;
   /** The food's value sources when it was logged (FOOD-15); all `null` on entries logged before. */
   sources: NutrientSources;
+  /** The amount is an estimated portion's grams (「約」, FOOD-14): logged from a common food's candidate at its quantity. */
+  portionEstimate: boolean;
   version: number;
 };
 

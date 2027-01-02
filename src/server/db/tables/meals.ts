@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -334,6 +335,11 @@ export const foodEntries = pgTable(
      * and the tables' citation follow the snapshot. NULL on entries logged before FOOD-15.
      */
     ...nutrientSourceColumns(),
+    /**
+     * The amount is an estimated portion's grams (FOOD-14): logged or corrected from a candidate of
+     * provenance `estimate` at its quantity. A snapshot like the rest; the day screen shows 「約」.
+     */
+    portionEstimate: boolean("portion_estimate").notNull().default(false),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -39,7 +39,7 @@ const food: Food = {
   sugarG: null,
   fiberG: null,
   saltG: 1.2,
-  servings: [{ id: "s1", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }],
+  servings: [{ id: "s1", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110, provenance: "estimate" }],
   common: true,
   archived: false,
   version: 1,
@@ -77,8 +77,8 @@ describe("copyDraft (FOOD-18: a common food copied to the user's own)", () => {
     fiberG: 1.5,
     saltG: null,
     servings: [
-      { id: "s1", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 },
-      { id: "s2", kind: "package", label: "おにぎり1個", labelEn: null, quantity: 100.5 },
+      { id: "s1", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150, provenance: "estimate" },
+      { id: "s2", kind: "package", label: "おにぎり1個", labelEn: null, quantity: 100.5, provenance: "estimate" },
     ],
   };
 

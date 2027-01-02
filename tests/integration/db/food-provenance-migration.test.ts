@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/server/db/migrate";
-import { catalogServingRows, runSeed, typicalCatalogFoodRows } from "@/server/db/seed";
+import { runSeed, typicalCatalogFoodRows, typicalCatalogServingRows } from "@/server/db/seed";
 import { catalogFoods } from "@/server/db/seed-data/foods";
 import { MEXT_TWINS } from "@/server/db/seed-data/twins";
 
@@ -70,7 +70,7 @@ describe("the food provenance migration (FOOD-10)", () => {
                   ${row.calories ?? null}, ${row.proteinG ?? null}, ${row.fatG ?? null}, ${row.carbG ?? null},
                   ${row.sugarG ?? null}, ${row.fiberG ?? null}, ${row.saltG ?? null})`;
       }
-      for (const serving of catalogServingRows()) {
+      for (const serving of typicalCatalogServingRows()) {
         await sql`
           INSERT INTO food_servings (id, owner_id, food_id, kind, label, label_en, quantity, position)
           VALUES (${serving.id!}, NULL, ${serving.foodId}, ${serving.kind}, ${serving.label}, ${serving.labelEn!}, ${serving.quantity}, ${serving.position!})`;
@@ -120,7 +120,7 @@ describe("the food provenance migration (FOOD-10)", () => {
 
     const servings = await withClient(db.url, (sql) => sql<{ owner_id: string | null; provenance: string }[]>`SELECT owner_id, provenance FROM food_servings`);
     expect(servings.filter((row) => row.owner_id === null).every((row) => row.provenance === "estimate")).toBe(true);
-    expect(servings.filter((row) => row.owner_id === null)).toHaveLength(catalogServingRows().length);
+    expect(servings.filter((row) => row.owner_id === null)).toHaveLength(typicalCatalogServingRows().length);
     expect(servings.filter((row) => row.owner_id !== null).map((row) => row.provenance)).toEqual(["user"]);
 
     // The seed runs on the migrated database (every start does): it keeps the backfill of the seed foods

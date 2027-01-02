@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
@@ -49,11 +49,11 @@ function EditBody({ entry, draft, today, busy, error, onSave, onUnchanged, live 
   const [dateError, setDateError] = useState<string | null>(null);
   const food = entryAsFood(entry, live);
 
-  const onPick = ({ quantity }: { quantity: number }) => {
+  const onPick = ({ quantity, servingId }: { quantity: number; servingId?: string }) => {
     if (!isValidLocalDate(date)) return setDateError(t("edit.errors.dateRequired"));
     // Keeping the record's own day is allowed even when a time zone change made it the future (B-021); moving to a future day is not.
     if (date !== entry.localDate && compareDate(date, today) > 0) return setDateError(t("edit.errors.dateFuture"));
-    const correction = { quantity, meal, localDate: date };
+    const correction: Correction = servingId === undefined ? { quantity, meal, localDate: date } : { quantity, meal, localDate: date, servingId };
     if (correctionBody(entry, correction) === null) return onUnchanged();
     onSave(correction);
   };
@@ -72,7 +72,7 @@ function EditBody({ entry, draft, today, busy, error, onSave, onUnchanged, live 
           setDateError(null);
         }}
       />
-      <FoodPicker initial={{ food, quantity: draft.quantity }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
+      <FoodPicker initial={{ food, quantity: draft.quantity, portionEstimate: entry.portionEstimate }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
       {error ? <p className="ui-field__error">{error}</p> : null}
     </div>
   );
@@ -109,6 +109,7 @@ export function EntryRow({
 }) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
+  const tPortion = useTranslations("foodPortion");
   const locale = useLocale();
   const toast = useToast();
   const quantity = useFormatQuantity();
@@ -179,12 +180,18 @@ export function EntryRow({
       }
       meta={
         <>
-          {t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+          {/* An estimated portion's grams read 約 (FOOD-14). The amount and each figure keep together
+              (ml-amount-figure, nowrap): the line wraps only after a separator, never inside 「約 100 g」 or 「C 39.4 g」. */}
+          <span className="ml-amount-figure">
+            {entry.portionEstimate ? tPortion("amount", { quantity: quantity(entry.quantity), unit }) : t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+          </span>
           {SHORT_KEYS.map((key) => (
-            <span key={key} data-nutrient={key}>
-              {" · "}
-              {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
-            </span>
+            <Fragment key={key}>
+              {"\u00a0· "}
+              <span className="ml-amount-figure" data-nutrient={key}>
+                {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
+              </span>
+            </Fragment>
           ))}
         </>
       }

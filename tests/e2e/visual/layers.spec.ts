@@ -65,6 +65,24 @@ for (const locale of LOCALES) {
         expect(await dialog.evaluate((element) => [getComputedStyle(element).transitionDuration, getComputedStyle(element, "::backdrop").transitionDuration])).toEqual(["0s", "0s"]);
         await snapshot(page, `dialog-${viewport.name}-${locale}.png`);
       });
+
+      // FOOD-14: the amount step of a table food with its estimated portion taken (「1個 約 100 g」).
+      test(`${viewport.width}px: the amount step with an estimated portion`, async ({ page, context }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await seedOwner(page, context, locale);
+        await page.goto("/meals");
+        await expect(page.locator(".ml-meal .ui-list-row").first()).toBeVisible();
+        await page.getByRole("button", { name: locale === "en" ? "Add to Breakfast" : "朝食に追加", exact: true }).first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByLabel(locale === "en" ? "Search foods" : "食品を検索").fill(locale === "en" ? "rice ball" : "おにぎり");
+        await dialog.getByRole("button", { name: locale === "en" ? "Choose Rice ball, plain" : "おにぎり(具なし)を選ぶ", exact: true }).click();
+        const chip = dialog.getByRole("button", { name: locale === "en" ? "1 rice ball about 100 g" : "1個 約 100 g", exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+        await page.locator(":focus").evaluate((element) => (element as HTMLElement).blur());
+        await snapshot(page, `dialog-portion-${viewport.name}-${locale}.png`);
+      });
     }
   });
 }

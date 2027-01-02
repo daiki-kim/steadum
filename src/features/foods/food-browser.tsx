@@ -32,15 +32,20 @@ export type FoodBrowserProps = {
   headingLevel?: 2 | 3;
 };
 
-/** The row's line for the food's first portion and its kcal (「茶碗1杯 150 g 234 kcal」, DESIGN-8 4), or `null` without one. */
+/**
+ * The row's line for the food's first portion and its kcal (「茶碗1杯 約 150 g 234 kcal」, DESIGN-8 4; 約 for an estimate, FOOD-14), or `null`
+ * without one. An estimated portion reads 約 before its grams (「1個 約 110 g 185 kcal」, FOOD-14).
+ */
 function usePortionLine(food: Food): string | null {
   const t = useTranslations("foods");
   const search = useTranslations("foodSearch");
+  const portion = useTranslations("foodPortion");
   const locale = useLocale();
   const [first] = food.servings;
   if (!first) return null;
   const values = { label: servingLabel(first, locale), quantity: first.quantity, unit: t(`unit.${food.baseUnit}`) };
   const calories = formatNutrient(food.calories === null ? null : (food.calories * first.quantity) / 100, "calories", locale);
+  if (first.provenance === "estimate") return calories === null ? portion("rowNoData", values) : portion("row", { ...values, calories });
   return calories === null ? search("rowPortionNoData", values) : search("rowPortion", { ...values, calories });
 }
 
@@ -131,10 +136,12 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
 
 /**
  * What `FoodPicker` hands over: the food and the amount in its base unit
- * (g/ml). A conversion candidate only fills the amount; it is not part of the
- * pick (`POST /api/v1/food-entries` takes `quantity` in g/ml, B-021).
+ * (g/ml). A conversion candidate only fills the amount (`POST
+ * /api/v1/food-entries` takes `quantity` in g/ml, B-021); `servingId` names
+ * an estimated portion when the amount is still its grams, so the server can
+ * mark the record with 「約」 (FOOD-14). The user's own candidates are not named.
  */
-export type FoodPick = { food: Food; quantity: number };
+export type FoodPick = { food: Food; quantity: number; servingId?: string };
 
 /**
  * The amount step of the picker: candidates (spec 7.3) fill the g/ml input,
@@ -144,6 +151,7 @@ export type FoodPick = { food: Food; quantity: number };
 function FoodPortion({
   food,
   initialQuantity,
+  initialPortionEstimate,
   onBack,
   onPick,
   pickLabel,
@@ -153,6 +161,8 @@ function FoodPortion({
 }: {
   food: Food;
   initialQuantity?: number;
+  /** `false`: the initial amount was typed, so an estimated portion of equal grams is not shown as taken. */
+  initialPortionEstimate?: boolean;
   onBack?: () => void;
   onPick: (pick: FoodPick) => void;
   pickLabel?: string;
@@ -161,11 +171,15 @@ function FoodPortion({
   disabled?: boolean;
 }) {
   const t = useTranslations("foods");
+  const portionText = useTranslations("foodPortion");
   const locale = useLocale();
   const per100 = usePer100();
   const titleId = useId();
   const [quantity, setQuantity] = useState(initialQuantity === undefined ? "" : String(initialQuantity));
-  const [servingId, setServingId] = useState<string | null>(() => food.servings.find((candidate) => candidate.quantity === initialQuantity)?.id ?? null);
+  // A pressed estimate reads 約, so it starts pressed only when the record is marked (FOOD-14).
+  const [servingId, setServingId] = useState<string | null>(
+    () => food.servings.find((candidate) => candidate.quantity === initialQuantity && (candidate.provenance !== "estimate" || initialPortionEstimate !== false))?.id ?? null,
+  );
   const [showError, setShowError] = useState(false);
   const unit = t(`unit.${food.baseUnit}`);
   const amount = parseAmount(quantity);
@@ -179,7 +193,8 @@ function FoodPortion({
       setShowError(true);
       return;
     }
-    onPick({ food, quantity: amount });
+    // Only an estimated portion is named: it decides 約 (FOOD-14); the user's own candidate is as typed.
+    onPick(serving?.provenance === "estimate" ? { food, quantity: amount, servingId: serving.id } : { food, quantity: amount });
   };
 
   const formattedAmount = amount === null ? "" : new Intl.NumberFormat(locale === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 3 }).format(amount);
@@ -217,7 +232,8 @@ function FoodPortion({
                     setShowError(false);
                   }}
                 >
-                  {t("servingOption", { label: servingLabel(candidate, locale), quantity: candidate.quantity, unit })}
+                  {/* An estimated portion reads 約 before its grams (FOOD-14); the user's own candidate is as typed. */}
+                  {(candidate.provenance === "estimate" ? portionText("chip", { label: servingLabel(candidate, locale), quantity: candidate.quantity, unit }) : t("servingOption", { label: servingLabel(candidate, locale), quantity: candidate.quantity, unit }))}
                 </Chip>
               );
             })}
@@ -271,7 +287,7 @@ export type FoodPickerProps = {
    * search step is skipped, and "Choose another food" goes back to it unless
    * `lockFood` is set.
    */
-  initial?: { food: Food; quantity: number };
+  initial?: { food: Food; quantity: number; portionEstimate?: boolean };
   /** With `initial`, the food cannot be changed (only the amount). */
   lockFood?: boolean;
   /**
@@ -298,6 +314,7 @@ export function FoodPicker({ onPick, pickLabel, quantityText, busy, disabled, in
         key={chosen.id}
         food={chosen}
         initialQuantity={chosen.id === initial?.food.id ? initial.quantity : undefined}
+        initialPortionEstimate={chosen.id === initial?.food.id ? initial.portionEstimate : undefined}
         onBack={lockFood && initial ? undefined : () => setChosen(null)}
         onPick={onPick}
         pickLabel={pickLabel}

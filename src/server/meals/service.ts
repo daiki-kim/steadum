@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 
 import type { Database } from "@/server/db/client";
-import { foodEntries, foods } from "@/server/db/schema";
+import { foodEntries, foods, foodServings } from "@/server/db/schema";
 import { sourceColumnsOf, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { getTargetForDate, ownerToday } from "@/server/targets";
@@ -60,6 +60,7 @@ function present(row: EntryRow): FoodEntry {
     saltG: row.saltG,
     basis: basisOf(row),
     sources: sourcesOf(row),
+    portionEstimate: row.portionEstimate,
     version: row.version,
   };
 }
@@ -71,6 +72,24 @@ async function refuseFuture(db: Executor, ownerId: string, localDate: string): P
       fields: { localDate: "Must not be after today." },
     });
   }
+}
+
+/**
+ * Whether `quantity` is the grams of the estimated portion `servingId` of food `foodId` (FOOD-14). The
+ * candidate only decides 「約」: one that is not that food's (deleted before an offline add was sent, another
+ * food's, another user's) is no estimate, never an error, so the log goes through and the answer says nothing
+ * about the id. Its row is read `FOR SHARE` like the food, so the mark matches the candidate as committed.
+ * A candidate of the user's own, or an amount changed after choosing one, is no estimate.
+ */
+async function isEstimatedPortion(db: Executor, foodId: string, servingId: string | undefined, quantity: number): Promise<boolean> {
+  if (servingId === undefined) return false;
+  const [serving] = await db
+    .select({ quantity: foodServings.quantity, provenance: foodServings.provenance })
+    .from(foodServings)
+    .where(and(eq(foodServings.id, servingId), eq(foodServings.foodId, foodId)))
+    .for("share");
+  if (!serving) return false;
+  return serving.provenance === "estimate" && serving.quantity === quantity;
 }
 
 /**
@@ -90,6 +109,7 @@ export async function createFoodEntry(db: Executor, ownerId: string, values: Cre
     .where(and(eq(foods.id, values.foodId), or(isNull(foods.ownerId), eq(foods.ownerId, ownerId))))
     .for("share");
   if (!food) throw notFound();
+  const portionEstimate = await isEstimatedPortion(db, food.id, values.servingId, values.quantity);
 
   const basis: Nutrients = {
     calories: food.calories,
@@ -115,6 +135,7 @@ export async function createFoodEntry(db: Executor, ownerId: string, values: Cre
       ...basisColumns(basis),
       // Scaling keeps where a value came from (FOOD-15).
       ...sourceColumnsOf(food),
+      portionEstimate,
       // Entries logged in one transaction (a menu expansion) keep their order.
       createdAt: sql`clock_timestamp()`,
       updatedAt: sql`clock_timestamp()`,
@@ -141,7 +162,7 @@ async function readOwned(db: Executor, ownerId: string, id: string): Promise<Ent
  * body writes nothing and does not bump the version.
  */
 export async function updateFoodEntry(db: Executor, ownerId: string, id: string, changes: UpdateEntry): Promise<FoodEntry> {
-  const { version, ...values } = changes;
+  const { version, servingId, ...values } = changes;
   const stored = await readOwned(db, ownerId, id);
   if (!stored) throw notFound();
   // Resending the stored day is no change, even when a time zone change made it the future.
@@ -156,11 +177,17 @@ export async function updateFoodEntry(db: Executor, ownerId: string, id: string,
 
   // The basis never changes after logging, so the row read above is a safe source for it.
   const nutrients = values.quantity === undefined ? {} : scaleNutrients(basisOf(stored), values.quantity);
+  // A new amount is marked only when it is an estimated portion's grams again (FOOD-14); a correction that
+  // keeps the amount keeps the mark.
+  let portion: { portionEstimate?: boolean } = {};
+  if (values.quantity !== undefined) {
+    portion = { portionEstimate: stored.foodId === null ? false : await isEstimatedPortion(db, stored.foodId, servingId, values.quantity) };
+  }
   const row = await updateVersioned({
     update: async () => {
       const [updated] = await db
         .update(foodEntries)
-        .set({ ...values, ...nutrients, version: sql`${foodEntries.version} + 1`, updatedAt: sql`now()` })
+        .set({ ...values, ...nutrients, ...portion, version: sql`${foodEntries.version} + 1`, updatedAt: sql`now()` })
         .where(and(owned(ownerId, id), eq(foodEntries.version, version)))
         .returning();
       return updated;

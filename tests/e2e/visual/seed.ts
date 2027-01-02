@@ -60,6 +60,16 @@ async function foodId(page: Page, name: string): Promise<string> {
 
 type Session = { id: string; version: number; exercises: { id: string }[] };
 
+/** The id of the food's estimated portion of `quantity` grams. */
+async function portionOf(page: Page, foodId: string, quantity: number): Promise<string> {
+  const response = await page.request.get(`/api/v1/foods/${foodId}`);
+  expect(response.status()).toBe(200);
+  const { servings } = (await response.json()) as { servings: { id: string; quantity: number; provenance: string }[] };
+  const serving = servings.find((candidate) => candidate.quantity === quantity && candidate.provenance === "estimate");
+  if (!serving) throw new Error(`no estimated portion of ${quantity} for food ${foodId}`);
+  return serving.id;
+}
+
 /**
  * A signed-in owner in `locale` with a week of records ending on {@link DAY}:
  * a nutrition target from a month before, three meals logged today (and a few
@@ -77,8 +87,9 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
     INSERT INTO nutrition_targets (owner_id, effective_from, calories, protein_g, fat_g, carb_g)
     VALUES (${owner}, ${addDays(DAY, -30)}, 2200, 130, 60, 260)`;
 
-  for (const [date, meal, name, quantity] of [
-    [DAY, "breakfast", "ごはん(精白米)", 150],
+  // The first rice is logged from its estimated portion (茶碗1杯 150 g), so the meals screens picture 「約」 (FOOD-14).
+  for (const [date, meal, name, quantity, portion] of [
+    [DAY, "breakfast", "ごはん(精白米)", 150, true],
     [DAY, "breakfast", "鶏卵(全卵・生)", 50],
     [DAY, "lunch", "サラダチキン(プレーン)", 110],
     [DAY, "lunch", "ごはん(精白米)", 200],
@@ -86,7 +97,9 @@ export async function seedOwner(page: Page, context: BrowserContext, locale: Loc
     [addDays(DAY, -1), "dinner", "ごはん(精白米)", 180],
     [addDays(DAY, -2), "lunch", "サラダチキン(プレーン)", 110],
   ] as const) {
-    await send(page, "post", "/api/v1/food-entries", { foodId: await foodId(page, name), localDate: date, meal, quantity });
+    const id = await foodId(page, name);
+    const servingId = portion === true ? await portionOf(page, id, quantity) : undefined;
+    await send(page, "post", "/api/v1/food-entries", { foodId: id, localDate: date, meal, quantity, ...(servingId === undefined ? {} : { servingId }) });
   }
 
   for (const [offset, weightKg, bodyFatPercent] of [

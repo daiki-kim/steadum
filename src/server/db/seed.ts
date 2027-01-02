@@ -15,6 +15,7 @@ import { catalogExercises } from "./seed-data/exercises";
 import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
 import { mextData, type MextData, type MextFood } from "./seed-data/mext";
 import { mextNames, type MextName, type MextNames } from "./seed-data/mext-names";
+import { mextPortions, type MextPortions } from "./seed-data/mext-portions";
 import { aliasTerms, officialSearchText, speciesNameApplies } from "./seed-data/search-terms";
 import { TYPICAL_TERMS } from "./seed-data/typical-terms";
 import { MEXT_TWINS } from "./seed-data/twins";
@@ -69,10 +70,13 @@ function chunks<T>(rows: T[]): T[][] {
   return result;
 }
 
-/** What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11) and their display names (FOOD-13). */
-export type SeedData = { mext: MextData; names: MextNames };
+/**
+ * What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11), their display names
+ * (FOOD-13) and natural portions (FOOD-14).
+ */
+export type SeedData = { mext: MextData; names: MextNames; portions: MextPortions };
 
-export const defaultSeedData: SeedData = { mext: mextData, names: mextNames };
+export const defaultSeedData: SeedData = { mext: mextData, names: mextNames, portions: mextPortions };
 
 export function catalogExerciseRows(): (typeof exercises.$inferInsert)[] {
   return catalogExercises.map((exercise) => ({
@@ -255,7 +259,8 @@ export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof
   });
 }
 
-export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
+/** The hand-written seed foods' own conversion candidates (B-002), as every seed has written them. */
+export function typicalCatalogServingRows(): (typeof foodServings.$inferInsert)[] {
   return catalogFoods.flatMap((food) =>
     food.servings.map((serving, position) => ({
       id: catalogId("food-serving", `${food.slug}:${position}`),
@@ -269,6 +274,42 @@ export function catalogServingRows(): (typeof foodServings.$inferInsert)[] {
       provenance: "estimate" as const,
     })),
   );
+}
+
+/**
+ * The id of table food `ref`'s natural portion `label` (FOOD-14): keyed by the label, not the position, so
+ * reordering or dropping one portion keeps the others' ids (labels are unique per food, validateMextPortions).
+ */
+export function portionServingId(ref: string, label: string): string {
+  return catalogId("food-serving", `${mextSlug(ref)}:${label}`);
+}
+
+/**
+ * The common foods' conversion candidates, every one an estimate (DESIGN-8 3.4): the seed foods' own (a twin
+ * keeps them), then the drafted natural portions of the other table foods (FOOD-14), each with an id derived
+ * from its food's slug and label (portionServingId). A portion for a 食品番号 the tables lack, or for a twin, stops the seed.
+ */
+export function catalogServingRows(data: SeedData = defaultSeedData): (typeof foodServings.$inferInsert)[] {
+  const seeded = typicalCatalogServingRows();
+  const refs = new Set(data.mext.foods.map((food) => food.ref));
+  const twins = new Set(Object.values(MEXT_TWINS));
+  const table = data.portions.foods.flatMap((entry) => {
+    if (!refs.has(entry.ref)) throw new Error(`mext-2023.portions.json: 食品番号 ${entry.ref} is not in the MEXT data`);
+    if (twins.has(entry.ref)) throw new Error(`mext-2023.portions.json: 食品番号 ${entry.ref} is a seed twin, which keeps the seed's portions`);
+    const slug = mextSlug(entry.ref);
+    return entry.portions.map((portion, position) => ({
+      id: portionServingId(entry.ref, portion.label),
+      ownerId: null,
+      foodId: catalogId("food", slug),
+      kind: portion.kind,
+      label: portion.label,
+      labelEn: portion.labelEn,
+      quantity: portion.grams,
+      position,
+      provenance: "estimate" as const,
+    }));
+  });
+  return [...seeded, ...table];
 }
 
 type SeedTx = Parameters<Parameters<ReturnType<typeof drizzle<typeof schema>>["transaction"]>[0]>[0];
@@ -373,13 +414,19 @@ export async function runSeed(url: string, data: SeedData = defaultSeedData): Pr
             ),
           ),
         );
-      await tx
-        .insert(foodServings)
-        .values(catalogServingRows())
-        .onConflictDoUpdate({
-          target: foodServings.id,
-          ...upsertSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
-        });
+      const servingRows = catalogServingRows(data);
+      // A common candidate the data no longer gives (a portion removed in review) goes: no entry or menu
+      // refers to a candidate (an entry keeps only its grams). One array parameter, not one per row.
+      await tx.delete(foodServings).where(and(isNull(foodServings.ownerId), sql`${foodServings.id} <> ALL(${sql.param(servingRows.map((row) => row.id))}::uuid[])`));
+      for (const rows of chunks(servingRows)) {
+        await tx
+          .insert(foodServings)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: foodServings.id,
+            ...upsertSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
+          });
+      }
       await seedSearchTerms(tx, catalogSearchTermRows(data));
       await refreshOwnSearchKeys(tx);
     });
