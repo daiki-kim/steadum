@@ -50,6 +50,7 @@ export {
 export { PulseLine, type PulseLineProps } from "./pulse-line";
 export { Reveal, type RevealProps } from "./reveal";
 export { Stepper, type StepperProps } from "./stepper";
+export { TextBlocks, type TextBlocksProps } from "./text-blocks";
 export { PressFeedback } from "./press-feedback";
 export { FrameNoticeProvider, FrameNotices, Page, PageNotices, ResourceView, type PageProps, type ResourceQuery, type ResourceViewProps } from "./page";
 export { ArchiveSection, type Archivable, type ArchiveSectionProps } from "./archive-section";

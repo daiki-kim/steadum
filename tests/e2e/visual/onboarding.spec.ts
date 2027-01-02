@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
-import { signUp } from "../support/login";
+import { signUp } from "./sign-in";
 import { DAY, fixContributions, NOW, type Locale } from "./seed";
 
 /**

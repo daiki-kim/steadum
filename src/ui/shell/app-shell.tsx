@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { Icon } from "../icons";
 import { BrandHome } from "./brand-home";
 import { NavLinks } from "./nav-links";
+import { NewsLink } from "./news-link";
 
 /**
- * A link of the chrome outside the five areas (DESIGN-9): the admin console now, the news bell
- * with NEWS-3. `current`: the screen on view is inside it (`aria-current="true"`).
+ * The admin console's link in the chrome (DESIGN-9). `current`: the screen on view is inside
+ * the console (`aria-current="true"`).
  */
 export type ChromeEntry = { href: string; label: string; current: boolean };
 
@@ -23,12 +24,18 @@ export type ChromeEntry = { href: string; label: string; current: boolean };
  * links (the admin console link, then the news bell at the right end), and the
  * sidebar ends in a foot block of rows (お知らせ, then 管理). `adminEntry` is
  * given by the server for the admin alone, so no one else's markup, payload or
- * script carries the console's address or name (spec 4.4).
+ * script carries the console's address or name (spec 4.4). `newsUnread` is the
+ * server's unread count at first paint (NEWS-3), `null` when it could not be
+ * read: the bell then reads it itself.
  */
-export function AppShell({ children, adminEntry = null }: { children: ReactNode; adminEntry?: ChromeEntry | null }) {
+export function AppShell({ children, adminEntry = null, newsUnread = null }: { children: ReactNode; adminEntry?: ChromeEntry | null; newsUnread?: number | null }) {
   const t = useTranslations("nav");
-  // The sidebar foot's rows, in order. NEWS-3 puts the news row first.
-  const footRows: ReactNode[] = [];
+  // The sidebar foot's rows, in order: the news row, then (the admin only) the console.
+  const footRows: ReactNode[] = [
+    <li key="news">
+      <NewsLink place="sidebar" seed={newsUnread} />
+    </li>,
+  ];
   if (adminEntry) {
     footRows.push(
       <li key="admin">
@@ -49,22 +56,21 @@ export function AppShell({ children, adminEntry = null }: { children: ReactNode;
         <nav aria-label={t("sidebarLabel")}>
           <NavLinks />
         </nav>
-        {footRows.length > 0 ? (
-          <div className="ui-sidebar__foot">
-            <ul className="ui-nav__list">{footRows}</ul>
-          </div>
-        ) : null}
+        <div className="ui-sidebar__foot">
+          <ul className="ui-nav__list">{footRows}</ul>
+        </div>
       </aside>
       <div>
         <header className="ui-mobile-header">
           <BrandHome />
-          {/* The right group: the admin console link, then (NEWS-3) the news bell at the right end. */}
+          {/* The right group: the admin console link, then the news bell at the right end. */}
           <div className="ui-mobile-header__end">
             {adminEntry ? (
               <Link href={adminEntry.href} className="ui-chrome-nav__link" aria-label={adminEntry.label} aria-current={adminEntry.current ? "true" : undefined}>
                 <Icon name="shield" className="ui-nav__icon" />
               </Link>
             ) : null}
+            <NewsLink place="bar" seed={newsUnread} />
           </div>
         </header>
         <main id="main" className="ui-main" tabIndex={-1}>

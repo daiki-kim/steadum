@@ -5,7 +5,7 @@ import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { fixLists } from "../admin/support";
 import { headers } from "../meals/support";
-import { signIn, signUp } from "../support/login";
+import { signIn, signUp } from "./sign-in";
 import { CARDIO_EXERCISE_ID, DAY, fixCardioProgress, fixContributions, fixStrengthProgress, NOW, seedCardioSession, seedOwner, STRENGTH_EXERCISE_ID, type Locale } from "./seed";
 
 let sql: postgres.Sql | undefined;

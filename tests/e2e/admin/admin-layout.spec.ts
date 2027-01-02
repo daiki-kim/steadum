@@ -35,17 +35,20 @@ const WIDTHS = [320, 344, 360, 390, 1024, 1280];
 
 /**
  * The console link in the chrome (DESIGN-9 §9), on a console page (current): below 1024px a 44px icon link
- * 8px from the top bar's right edge with the 20x2px bar on the bar's bottom edge, the logo still whole at
- * the left; from 1024px a 44px row in the sidebar foot, pinned to the sidebar's bottom under its line.
+ * touching the news bell on its left (the bell 8px from the top bar's right edge, NEWS-3) with the 20x2px bar
+ * on the bar's bottom edge, the logo still whole at the left; from 1024px a 44px row in the sidebar foot,
+ * under the news row, pinned to the sidebar's bottom under its line.
  */
 async function chromeGeometry(page: Page, width: number) {
   if (width < 1024) {
     const header = (await page.locator(".ui-mobile-header").boundingBox())!;
-    const link = page.locator(".ui-mobile-header__end .ui-chrome-nav__link");
+    const link = page.locator(".ui-mobile-header__end a[href='/admin']");
     await expect(link).toHaveAttribute("aria-current", "true");
     const box = (await link.boundingBox())!;
     expect([box.width, box.height]).toEqual([44, 44]);
-    expect(header.x + header.width - (box.x + box.width)).toBeCloseTo(8, 0);
+    const news = (await page.locator(".ui-mobile-header__end a[href='/news']").boundingBox())!;
+    expect(box.x + box.width).toBeCloseTo(news.x, 0);
+    expect(header.x + header.width - (news.x + news.width)).toBeCloseTo(8, 0);
     const brand = (await page.locator(".ui-mobile-header .ui-brand").boundingBox())!;
     expect(brand.x + brand.width).toBeLessThanOrEqual(box.x);
     const bar = await link.evaluate((el) => {
@@ -60,7 +63,8 @@ async function chromeGeometry(page: Page, width: number) {
   } else {
     const sidebar = (await page.locator(".ui-sidebar").boundingBox())!;
     const foot = page.locator(".ui-sidebar__foot");
-    const row = foot.getByRole("link");
+    await expect(foot.getByRole("link")).toHaveCount(2);
+    const row = foot.locator("a[href='/admin']");
     await expect(row).toHaveAttribute("aria-current", "true");
     const footBox = (await foot.boundingBox())!;
     const rowBox = (await row.boundingBox())!;

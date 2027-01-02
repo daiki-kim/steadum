@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { renderWithIntl } from "../../../tests/support/render";
+import { renderWithIntl as renderIntl } from "../../../tests/support/render";
 
 const navigation = vi.hoisted(() => ({ pathname: "/today" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 
 const { AppShell } = await import("./app-shell");
+
+/** The shell's news bell reads a query (the signed-in app's client): each render gets a fresh client. */
+function renderWithIntl(ui: ReactNode, options: Parameters<typeof renderIntl>[1] = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrap = (node: ReactNode) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+  const view = renderIntl(wrap(ui), options);
+  return { ...view, rerender: (next: ReactNode) => view.rerender(wrap(next)) };
+}
 const { areaFromPathname, areaHref, navAreas } = await import("./nav");
 
 describe("navigation model", () => {
@@ -84,12 +94,12 @@ describe("AppShell", () => {
     }
   });
 
-  it("keeps the top bar's right group as an empty slot and draws no sidebar foot when there is nothing to put there", () => {
+  it("puts only the news bell in the top bar's right group and only the news row in the sidebar foot for anyone but the admin", () => {
     const { container } = renderShell("/today");
-    const end = container.querySelector(".ui-mobile-header > .ui-mobile-header__end");
-    expect(end).not.toBeNull();
-    expect(end!.children).toHaveLength(0);
-    expect(container.querySelector(".ui-sidebar__foot")).toBeNull();
+    const end = container.querySelector(".ui-mobile-header > .ui-mobile-header__end")!;
+    expect([...end.children].map((child) => [child.getAttribute("href"), child.className])).toEqual([["/news", "ui-chrome-nav__link"]]);
+    const foot = container.querySelector(".ui-sidebar > .ui-sidebar__foot:last-child")!;
+    expect(within(foot as HTMLElement).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/news"]);
     expect(container.innerHTML).not.toContain("/admin");
   });
 
@@ -107,7 +117,10 @@ describe("AppShell", () => {
     // Top bar: after the logo, one 44px icon link whose name is the word (the icon is decorative).
     const header = container.querySelector(".ui-mobile-header")!;
     expect([...header.children].map((child) => child.className)).toEqual(["ui-brand", "ui-mobile-header__end"]);
-    const icon = within(header.querySelector(".ui-mobile-header__end") as HTMLElement).getByRole("link");
+    const end = header.querySelector(".ui-mobile-header__end") as HTMLElement;
+    // The console link, then the bell at the right end.
+    expect(within(end).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/admin", "/news"]);
+    const icon = within(end).getAllByRole("link")[0]!;
     expect(icon).toHaveAttribute("href", "/admin");
     expect(icon).toHaveAccessibleName(label);
     expect(icon).toHaveClass("ui-chrome-nav__link");
@@ -116,7 +129,10 @@ describe("AppShell", () => {
     // Sidebar: a foot block after the five areas, one row with the visible word.
     const sidebar = container.querySelector(".ui-sidebar")!;
     expect(sidebar.lastElementChild).toHaveClass("ui-sidebar__foot");
-    const row = within(sidebar.querySelector(".ui-sidebar__foot") as HTMLElement).getByRole("link");
+    const rows = within(sidebar.querySelector(".ui-sidebar__foot") as HTMLElement).getAllByRole("link");
+    // お知らせ first, then 管理.
+    expect(rows.map((link) => link.getAttribute("href"))).toEqual(["/news", "/admin"]);
+    const row = rows[1]!;
     expect(row).toHaveAttribute("href", "/admin");
     expect(row).toHaveTextContent(label);
     expect(row).toHaveAccessibleName(label);
@@ -136,6 +152,7 @@ describe("AppShell", () => {
       ["/admin", "true"],
       ["/admin", "true"],
     ]);
+    expect(document.querySelectorAll(".ui-news-dot")).toHaveLength(0);
   });
 
   it("puts the meals item in the meal accent area, and no other item (UX-8)", () => {
@@ -212,5 +229,123 @@ describe("AppShell", () => {
     renderShell("/workouts", "en");
     const nav = screen.getAllByRole("navigation", { name: "Main navigation" })[0]!;
     expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("Workouts");
+  });
+});
+
+describe("the news bell (DESIGN-9 §3.1, NEWS-3)", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    navigation.pathname = "/today";
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ unread: 0 }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const shellWith = (newsUnread: number | null, locale: "ja" | "en" = "ja", pathname = "/today") => {
+    navigation.pathname = pathname;
+    return renderWithIntl(
+      <AppShell newsUnread={newsUnread}>
+        <h1>本文</h1>
+      </AppShell>,
+      { locale },
+    );
+  };
+  const bells = (container: HTMLElement) => [
+    container.querySelector<HTMLElement>(".ui-mobile-header__end a[href='/news']")!,
+    container.querySelector<HTMLElement>(".ui-sidebar__foot a[href='/news']")!,
+  ];
+
+  it.each([
+    ["ja", 0, "お知らせ"],
+    ["ja", 1, "お知らせ(未読 1 件)"],
+    ["ja", 99, "お知らせ(未読 99 件)"],
+    ["ja", 100, "お知らせ(未読 99+ 件)"],
+    ["en", 0, "News"],
+    ["en", 3, "News, 3 unread"],
+    ["en", 100, "News, 99+ unread"],
+  ] as const)("names the bell with the unread count in words (%s, %i unread) and draws the dot iff something is unread", (locale, unread, name) => {
+    const { container } = shellWith(unread, locale);
+    const [bar, row] = bells(container);
+    expect(bar).toHaveAccessibleName(name);
+    expect(row).toHaveAccessibleName(name);
+    // The sidebar row's visible word starts its name (WCAG 2.5.3); the top bar's icon has no text.
+    expect(row).toHaveTextContent(locale === "ja" ? "お知らせ" : "News");
+    expect(bar!.textContent).toBe("");
+    for (const link of [bar!, row!]) {
+      const dots = link.querySelectorAll(".ui-news-dot");
+      expect(dots, name).toHaveLength(unread > 0 ? 1 : 0);
+      for (const dot of dots) expect(dot).toHaveAttribute("aria-hidden", "true");
+    }
+    // The seed is the first paint: no read of its own while it is fresh.
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("marks the bell current (page) on /news, in both places, and no area", () => {
+    const { container } = shellWith(0, "ja", "/news");
+    for (const bell of bells(container)) expect(bell).toHaveAttribute("aria-current", "page");
+    const marked = screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
+    expect(marked.map((link) => link.getAttribute("href"))).toEqual(["/news", "/news"]);
+  });
+
+  it("is not current anywhere else", () => {
+    const { container } = shellWith(2, "ja", "/newsletter");
+    for (const bell of bells(container)) expect(bell).not.toHaveAttribute("aria-current");
+  });
+
+  it("reads the count itself when the server could not (no seed), and draws the dot once it knows", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ unread: 4 }), { status: 200 }));
+    const { container } = shellWith(null);
+    expect(container.querySelectorAll(".ui-news-dot")).toHaveLength(0);
+    await waitFor(() => expect(container.querySelectorAll(".ui-news-dot")).toHaveLength(2));
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(["/api/v1/news/status"]);
+    expect(bells(container)[0]).toHaveAccessibleName("お知らせ(未読 4 件)");
+  });
+
+  it("shows no dot and no error when the read fails", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
+    const { container } = shellWith(null);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(container.querySelectorAll(".ui-news-dot")).toHaveLength(0);
+    expect(bells(container)[0]).toHaveAccessibleName("お知らせ");
+    expect(container.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("re-reads on a navigation only once the count is a minute old, once for both links", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T09:00:00Z"));
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ unread: 0 }), { status: 200 }));
+    const view = shellWith(2);
+    const again = (pathname: string) => {
+      navigation.pathname = pathname;
+      view.rerender(
+        <AppShell newsUnread={2}>
+          <h1>本文</h1>
+        </AppShell>,
+      );
+    };
+    vi.setSystemTime(new Date("2027-01-05T09:00:59Z"));
+    again("/workouts");
+    await act(async () => undefined);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.setSystemTime(new Date("2027-01-05T09:01:01Z"));
+    again("/meals");
+    await waitFor(() => expect(view.container.querySelectorAll(".ui-news-dot")).toHaveLength(0));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads on every window focus, fresh or not", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ unread: 0 }), { status: 200 }));
+    const { container } = shellWith(5);
+    expect(container.querySelectorAll(".ui-news-dot")).toHaveLength(2);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await waitFor(() => expect(container.querySelectorAll(".ui-news-dot")).toHaveLength(0));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

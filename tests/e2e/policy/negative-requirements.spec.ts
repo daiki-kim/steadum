@@ -472,6 +472,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     ja: [/^招待$/, /^許可リスト$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/],
     en: [/^Invites$/, /^Allowlist$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
   } as const;
+  /** The news bell beside the console link in the chrome (NEWS-3), with or without an unread count. */
+  const NEWS_BELL = { ja: /^お知らせ(?:\(未読 (?:\d+|99\+) 件\))?$/, en: /^News(?:, (?:\d+|99\+) unread)?$/ } as const;
   const COPY = {
     ja: { admin: "管理", planted: { suspend: "利用停止", add: "管理者を追加" } },
     en: { admin: "Admin", planted: { suspend: "Suspend", add: "Add admin" } },
@@ -508,7 +510,10 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
   async function auditScreen(page: Page, locale: "ja" | "en", member: string, inviteId: string, plant?: () => Promise<void>): Promise<ScreenAudit> {
     await page.goto("/settings");
     await mainText(page);
-    const consoleEntry = await controlsIn(page.locator(".ui-mobile-header__end, .ui-sidebar__foot"));
+    const chrome = await controlsIn(page.locator(".ui-mobile-header__end, .ui-sidebar__foot"));
+    // Beside the console link: the news bell, once in the top bar and once in the sidebar foot, and nothing else.
+    const consoleEntry = chrome.filter((name) => !NEWS_BELL[locale].test(name));
+    expect(chrome.length - consoleEntry.length, "the news bell in the chrome").toBe(2);
     await page.goto("/admin/allowlist");
     const row = page.locator("#main .ui-card").getByRole("listitem").filter({ hasText: member });
     await expect(row).toBeVisible();
@@ -784,10 +789,10 @@ test.describe("4.5-7 no standing help once the intro is over and the hints are d
   } as const;
   const AREAS = ["today", "workouts", "meals", "progress"];
   /**
-   * The screens of the app shell that are not in an area: Settings (the list and its category pages, DESIGN-6) has
-   * no hint and carries the replay button; the save fixture is served only to the E2E suite (UI_FIXTURES=1).
+   * The screens of the app shell that are not in an area: the news page (DESIGN-9) has no hint; Settings (the list
+   * and its category pages, DESIGN-6) has no hint and carries the replay button; the save fixture is served only to the E2E suite (UI_FIXTURES=1).
    */
-  const NOT_AREAS = ["/save-fixture", "/settings", "/settings/account", "/settings/delete-account", "/settings/export", "/settings/guide", "/settings/locale", "/settings/metabolism"];
+  const NOT_AREAS = ["/news", "/save-fixture", "/settings", "/settings/account", "/settings/delete-account", "/settings/export", "/settings/guide", "/settings/locale", "/settings/metabolism"];
   /** Every screen of the four areas, as the app's routes write them: each page.tsx under src/app/(app)/<area>. */
   function areaRoutes(): string[] {
     return servedRoutes("(app)", "page.tsx").filter((route) => AREAS.includes(route.split("/")[1]!));

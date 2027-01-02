@@ -1,0 +1,40 @@
+/* /news (DESIGN-9 §3.2): articles in one card, split by a 1px line; read, not opened, so no row styling. */
+/* The 1px line between articles runs to the card's edges (the card's 20px padding, taken back). */
+.news-article {
+  display: grid;
+  gap: 8px;
+  margin-inline: -20px;
+  padding: 20px;
+}
+
+.news-article:first-child {
+  padding-top: 0;
+}
+
+.news-article:last-child {
+  padding-bottom: 0;
+}
+
+.news-article + .news-article {
+  border-top: 1px solid var(--color-line);
+}
+
+.news-article__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* As tall as the 「新着」 badge (0.6875rem at 1.5, 2px padding each side), so the title stays put when it goes. */
+  min-height: calc(0.6875rem * 1.5 + 4px);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.news-article__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
