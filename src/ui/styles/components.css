@@ -1235,6 +1235,15 @@ textarea {
   min-width: 0;
 }
 
+/* A row whose only aside is the chevron (DESIGN-6 rows, the admin news list): the chevron never wraps under a long title. */
+.ui-list-row__head--chevron {
+  flex-wrap: nowrap;
+}
+
+.ui-list-row__head--chevron > .ui-list-row__title {
+  flex: 1;
+}
+
 .ui-list-row__title {
   min-width: 0;
   margin: 0;

@@ -159,6 +159,17 @@ for (const locale of ["ja", "en"] as const) {
       await waitForLayoutSettled(page);
       expect(await overflowing(page)).toEqual([]);
       expect(await tapSpacingViolations(page)).toEqual([]);
+      // A wrapped title keeps its chevron on its first line and its meta right under it (no empty line, design review NEWS-2):
+      // the 80-character draft and, where it wraps, the two-line maintenance title.
+      for (const row of await page.locator("#main .ui-list-row").all()) {
+        const title = (await row.locator(".ui-list-row__title").boundingBox())!;
+        const chevron = (await row.locator(".ui-list-row__chevron").boundingBox())!;
+        const next = (await row.locator(".ui-list-row__meta, .ui-list-row__badges").first().boundingBox())!;
+        const line = await row.locator(".ui-list-row__title").evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+        expect(chevron.y + chevron.height / 2).toBeLessThan(title.y + line);
+        expect(chevron.x).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(next.y - (title.y + title.height)).toBeLessThanOrEqual(8);
+      }
       // The console's three sections fit their bar (the longest label included).
       for (const link of await page.locator("#main .ui-area-nav a").all()) expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 

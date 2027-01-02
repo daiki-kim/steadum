@@ -143,7 +143,8 @@ export function ListRow({
 
   const content = (
     <>
-      <Inline className="ui-list-row__head">
+      {/* The chevron alone stays on the title's first line, however long the title (NEWS-2). */}
+      <Inline className={chevron && (aside === undefined || aside === null) ? "ui-list-row__head ui-list-row__head--chevron" : "ui-list-row__head"}>
         <Title className="ui-list-row__title" id={titleId}>
           {title}
         </Title>

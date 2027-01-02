@@ -472,8 +472,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
    * news form's fields (NEWS-2: its title, body, 下書き / 公開 and the create). Anything else is reported.
    */
   const ADMIN_CONTROLS = {
-    ja: [/^招待$/, /^許可リスト$/, /^お知らせ$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/, /^←?お知らせ一覧へ戻る$/, /^タイトル$/, /^本文$/, /^タイトル\(任意\)$/, /^本文\(任意\)$/, /^下書き$/, /^公開$/, /^公開日$/, /^公開時刻$/, /^作成する$/],
-    en: [/^Invites$/, /^Allowlist$/, /^News$/, /^Create invite link$/, /^Revoke the invite link for .+$/, /^←?Back to news$/, /^Title$/, /^Body$/, /^Title \(optional\)$/, /^Body \(optional\)$/, /^Draft$/, /^Publish$/, /^Publish date$/, /^Publish time$/, /^Create$/],
+    ja: [/^招待$/, /^許可リスト$/, /^お知らせ$/, /^保存$/, /^このお知らせを削除$/, /^キャンセル$/, /^削除する$/, /^閉じる$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/, /^←?お知らせ一覧へ戻る$/, /^タイトル$/, /^本文$/, /^タイトル\(任意\)$/, /^本文\(任意\)$/, /^下書き$/, /^公開$/, /^公開日$/, /^公開時刻$/, /^作成する$/],
+    en: [/^Invites$/, /^Allowlist$/, /^News$/, /^Save$/, /^Delete this news$/, /^Cancel$/, /^Delete$/, /^Close$/, /^Create invite link$/, /^Revoke the invite link for .+$/, /^←?Back to news$/, /^Title$/, /^Body$/, /^Title \(optional\)$/, /^Body \(optional\)$/, /^Draft$/, /^Publish$/, /^Publish date$/, /^Publish time$/, /^Create$/],
   } as const;
   const COPY = {
     ja: { admin: "管理", planted: { suspend: "利用停止", add: "管理者を追加" } },
@@ -525,6 +525,24 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     await page.locator('#main [role="radio"]').nth(1).click();
     await expect(page.locator('#main input[type="time"]')).toBeVisible();
     all.push(...(await controlsIn(page.locator("#main"))));
+    // An item's edit page (save, the delete card and its confirm), on an item written for the audit and removed after it.
+    const created = await page.request.post("/api/v1/admin/news", {
+      headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() },
+      data: { titleJa: `gap15 ${randomUUID()}`, bodyJa: "本文", publishedAt: null },
+    });
+    expect(created.status()).toBe(201);
+    const news = (await created.json()) as { id: string };
+    try {
+      await page.goto(`/admin/news/${news.id}`);
+      await expect(page.locator("#main form")).toBeVisible();
+      await page.locator("#main .ui-button--danger").click();
+      await expect(page.locator("dialog[open]")).toBeVisible();
+      all.push(...(await controlsIn(page.locator("#main"))), ...(await controlsIn(page.locator("dialog[open]"))));
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+    } finally {
+      await sql`DELETE FROM news_items WHERE id = ${news.id}`;
+    }
     // Last, so the dialog audit below starts on it.
     await page.goto("/admin/invites");
     await expect(page.locator(`[data-invite-id="${inviteId}"]`)).toBeVisible();

@@ -108,7 +108,8 @@ test.describe("the news list (DESIGN-9)", () => {
       // Each row opens its item.
       await rows.nth(2).getByRole("link").click();
       await expect(page).toHaveURL(new RegExp(`/admin/news/${soon.id}$`));
-      await expect(page.getByTestId("news-saved-state")).toHaveText(`${words.scheduled}· ${format.format(new Date(soon.publishedAt!))}`);
+      await expect(page.getByTestId("news-saved-state").locator(".ui-badge")).toHaveText(words.scheduled);
+      await expect(page.locator(".adm-news-saved__when")).toHaveText(format.format(new Date(soon.publishedAt!)));
     });
   }
 
@@ -149,7 +150,8 @@ test.describe("writing news", () => {
     const item = (await response.json()) as Item;
     await expect(page).toHaveURL(new RegExp(`/admin/news/${item.id}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("お知らせを編集");
-    await expect(page.getByTestId("news-saved-state")).toHaveText(/^✓ 公開中· \d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2}$/);
+    await expect(page.getByTestId("news-saved-state").locator(".ui-badge")).toHaveText("✓ 公開中");
+    await expect(page.locator(".adm-news-saved__when")).toHaveText(/^\d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2}$/);
     const [row] = await sql<{ published_at: Date }[]>`SELECT published_at FROM news_items WHERE id = ${item.id}`;
     expect(row!.published_at.getTime()).toBeGreaterThanOrEqual(before - 5_000);
     expect(row!.published_at.getTime()).toBeLessThanOrEqual(Date.now());
@@ -172,7 +174,8 @@ test.describe("writing news", () => {
     const item = (await (await created).json()) as Item;
     // 09:00 in Tokyo is 00:00 UTC, whatever the browser's zone.
     expect(item.publishedAt).toBe(`${day}T00:00:00.000Z`);
-    await expect(page.getByTestId("news-saved-state")).toHaveText(`予約· ${day.replaceAll("-", "/")} 9:00`);
+    await expect(page.getByTestId("news-saved-state").locator(".ui-badge")).toHaveText("予約");
+    await expect(page.locator(".adm-news-saved__when")).toHaveText(`${day.replaceAll("-", "/")} 9:00`);
     expect(await userNewsIds(page)).not.toContain(item.id);
   });
 
@@ -180,13 +183,15 @@ test.describe("writing news", () => {
     test(`${locale}: a changed time earlier than now is the field's error, focus moves to it, nothing is sent and save stays enabled`, async ({ page, context }) => {
       await signIn(context);
       if (locale === "en") await useEnglish(page);
+      const { tag, title } = tagged();
+      tags.push(tag);
       let posts = 0;
       page.on("request", (request) => {
         if (request.url().endsWith("/api/v1/admin/news") && request.method() === "POST") posts += 1;
       });
       await page.goto("/admin/news/new");
       const ja = card(page, "日本語");
-      await ja.getByLabel(locale === "ja" ? "タイトル" : "Title", { exact: true }).fill("過去");
+      await ja.getByLabel(locale === "ja" ? "タイトル" : "Title", { exact: true }).fill(title("過去"));
       await ja.getByLabel(locale === "ja" ? "本文" : "Body", { exact: true }).fill("本文");
       await page.getByRole("radio", { name: locale === "ja" ? "公開" : "Publish" }).click();
       const date = page.getByLabel(locale === "ja" ? "公開日" : "Publish date", { exact: true });
@@ -204,7 +209,6 @@ test.describe("writing news", () => {
       await date.fill(tokyoDate(new Date(Date.now() + 2 * DAY_MS)));
       await save.click();
       await expect(page).toHaveURL(/\/admin\/news\/[0-9a-f-]{36}$/);
-      await sql`DELETE FROM news_items WHERE id = ${page.url().split("/").at(-1)!}`;
     });
   }
 
@@ -271,8 +275,8 @@ test.describe("deleting news", () => {
       const item = await createNews(page, { titleJa: title("削除"), publishedAt: "now" });
       await page.goto(`/admin/news/${item.id}`);
       const words = locale === "ja"
-        ? { card: "削除", action: "このお知らせを削除", title: "このお知らせを削除しますか", body: `${title("削除")} を削除します(元に戻せません)。`, confirm: "削除する", cancel: "キャンセル" }
-        : { card: "Delete", action: "Delete this news", title: "Delete this news?", body: `Deletes ${title("削除")} (this can't be undone).`, confirm: "Delete", cancel: "Cancel" };
+        ? { card: "削除", action: "このお知らせを削除", title: "このお知らせを削除しますか", body: `「${title("削除")}」を削除します(元に戻せません)。`, confirm: "削除する", cancel: "キャンセル" }
+        : { card: "Delete", action: "Delete this news", title: "Delete this news?", body: `Deletes “${title("削除")}” (this can't be undone).`, confirm: "Delete", cancel: "Cancel" };
       // The last card of the page.
       await expect(page.locator("#main .ui-card").last()).toHaveAccessibleName(words.card);
       const action = page.getByRole("button", { name: words.action });

@@ -28,7 +28,7 @@ export function NewsStateBadge({ item }: { item: Pick<AdminNews, "state"> }) {
 
 /**
  * The edit page's title row (DESIGN-9): the saved state and, once it has one, the publish time
- * (「予約 · 2027/01/05 9:00」). The time sits beside the badge in muted text, not inside it, so it
+ * (「予約」 2027/01/05 9:00). The time sits beside the badge in muted text, not inside it, so it
  * keeps its case (the shared badge sets its words in capitals in English).
  */
 export function NewsSavedState({ item }: { item: Pick<AdminNews, "state" | "publishedAt"> }) {
@@ -36,7 +36,7 @@ export function NewsSavedState({ item }: { item: Pick<AdminNews, "state" | "publ
   return (
     <span className="adm-news-saved" data-testid="news-saved-state">
       <NewsStateBadge item={item} />
-      {item.publishedAt === null ? null : <span className="adm-news-saved__when">· {dateTime(item.publishedAt)}</span>}
+      {item.publishedAt === null ? null : <span className="adm-news-saved__when">{dateTime(item.publishedAt)}</span>}
     </span>
   );
 }

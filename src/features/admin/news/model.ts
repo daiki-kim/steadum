@@ -41,7 +41,7 @@ export type NewsDraft = { titleJa: string; bodyJa: string; titleEn: string; body
 export const EMPTY_DRAFT: NewsDraft = { titleJa: "", bodyJa: "", titleEn: "", bodyEn: "", mode: "draft", date: "", time: "" };
 
 export type NewsField = "titleJa" | "bodyJa" | "titleEn" | "bodyEn" | "publishedAt";
-export type NewsProblem = "required" | "tooLong" | "enPair" | "whenPast" | "whenIncomplete";
+export type NewsProblem = "required" | "tooLong" | "enPair" | "whenPast" | "whenIncomplete" | "whenInvalid";
 
 /** The stored publish time as the pair shows it (to the minute). */
 function pairOf(publishedAt: string, timeZone: string): { date: string; time: string } {
@@ -55,6 +55,16 @@ export function draftFromNews(item: AdminNews, timeZone: string): NewsDraft {
 }
 
 const length = (value: string) => [...value.trim()].length;
+
+/** The instant of a local date and time in `timeZone`, or `null` when that wall-clock time does not exist there (or is malformed). */
+function instantOf(date: string, time: string, timeZone: string): Date | null {
+  try {
+    const instant = localDateTimeToInstant(date, time, timeZone);
+    return toLocalDate(instant, timeZone) === date && localTimeOf(instant, timeZone) === time ? instant : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The pair still shows the stored time: it is kept as stored (a past one included). */
 function unchanged(draft: NewsDraft, timeZone: string, stored: string | null): boolean {
@@ -92,11 +102,10 @@ export function validateDraft(draft: NewsDraft, { timeZone, now, stored }: Valid
     const time = draft.time.trim();
     if ((date === "") !== (time === "")) problems.publishedAt = "whenIncomplete";
     else if (date !== "" && !unchanged(draft, timeZone, stored)) {
-      try {
-        if (localDateTimeToInstant(date, time, timeZone).getTime() < now) problems.publishedAt = "whenPast";
-      } catch {
-        problems.publishedAt = "whenIncomplete";
-      }
+      const instant = instantOf(date, time, timeZone);
+      // A wall-clock time the zone skips (a DST gap) or a malformed value: said as such, never moved silently.
+      if (instant === null) problems.publishedAt = "whenInvalid";
+      else if (instant.getTime() < now) problems.publishedAt = "whenPast";
     }
   }
   return problems;

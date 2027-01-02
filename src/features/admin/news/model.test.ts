@@ -89,6 +89,38 @@ describe("validateDraft", () => {
   });
 });
 
+describe("a zone other than this machine's, across a UTC day boundary", () => {
+  // Tokyo 2027-01-05 08:59 is 2027-01-04T23:59Z, the day before in UTC; Los Angeles sees 2027-01-04 15:59.
+  const BOUNDARY = "2027-01-04T23:59:00.000Z";
+  const LA = "America/Los_Angeles";
+
+  it("shows a stored time on the admin's own local day and minute", () => {
+    expect(draftFromNews(item({ publishedAt: BOUNDARY }), TZ)).toMatchObject({ date: "2027-01-05", time: "08:59" });
+    expect(draftFromNews(item({ publishedAt: BOUNDARY }), LA)).toMatchObject({ date: "2027-01-04", time: "15:59" });
+  });
+
+  it("turns the typed pair into the instant of the admin's zone, not the host's", () => {
+    expect(publishedAtOf(filled({ mode: "publish", date: "2027-01-05", time: "08:59" }), TZ, null)).toBe(BOUNDARY);
+    expect(publishedAtOf(filled({ mode: "publish", date: "2027-01-04", time: "15:59" }), LA, null)).toBe(BOUNDARY);
+  });
+
+  it("judges past in the admin's zone: one minute either side of now", () => {
+    const now = Date.parse(BOUNDARY);
+    const ctx = { timeZone: LA, now, stored: null };
+    expect(validateDraft(filled({ mode: "publish", date: "2027-01-04", time: "15:58" }), ctx)).toEqual({ publishedAt: "whenPast" });
+    expect(validateDraft(filled({ mode: "publish", date: "2027-01-04", time: "15:59" }), ctx)).toEqual({});
+    // The same wall clock read in Tokyo would be 17 hours earlier, long past.
+    expect(validateDraft(filled({ mode: "publish", date: "2027-01-04", time: "15:59" }), { ...ctx, timeZone: TZ })).toEqual({ publishedAt: "whenPast" });
+  });
+
+  it("refuses a time the zone skips (a DST gap) instead of moving it", () => {
+    // Los Angeles springs forward on 2027-03-14 at 02:00: 02:30 does not exist there; 03:30 does.
+    const ctx = { timeZone: LA, now: NOW, stored: null };
+    expect(validateDraft(filled({ mode: "publish", date: "2027-03-14", time: "02:30" }), ctx)).toEqual({ publishedAt: "whenInvalid" });
+    expect(validateDraft(filled({ mode: "publish", date: "2027-03-14", time: "03:30" }), ctx)).toEqual({});
+  });
+});
+
 describe("publishedAtOf", () => {
   it("is null for a draft, now for an empty time, else the instant in the admin's zone", () => {
     expect(publishedAtOf(filled({ mode: "draft", date: "2027-01-05", time: "09:00" }), TZ, null)).toBeNull();
