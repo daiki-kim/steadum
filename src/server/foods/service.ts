@@ -6,7 +6,7 @@ import { nutrientSources, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { ownerToday } from "@/server/targets";
 import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
-import { normalizeSearch } from "@/shared/search";
+import { normalizeSearch, spellSearch } from "@/shared/search";
 import { addDays } from "@/shared/time";
 
 import { gramLimitErrors, type CreateFood, type ListFoodsQuery, type ServingInput, type UpdateFood } from "./schema";
@@ -85,6 +85,23 @@ async function withServings(db: Executor, rows: FoodRow[]): Promise<Food[]> {
 /** Days of the owner's own use that lift a food in the list, today included (DESIGN-8 3.5). */
 export const RECENT_USE_DAYS = 90;
 
+/**
+ * A common term's rank for the query (the caller keeps only terms whose `normalized` contains `q`): first the
+ * terms that match as spelled, long-vowel marks kept (`spelled` vs `qs`): exact 1, prefix 2, substring 3; then
+ * those that match only once the marks are gone: exact 4, prefix 5, substring 6 (FOOD-13: 「カレー」 is no
+ * exact or prefix match of かれい). A substring inside the table's own wording (its official name, 別名, or
+ * the drafted reading) ranks last, 7: those are there to be found by their start, and 「ツナ」 inside
+ * 「こまつな」 is no real match.
+ */
+function termRank(q: string, qs: string): SQL<number> {
+  const t = foodSearchTerms;
+  return sql<number>`CASE
+    WHEN ${t.spelled} = ${qs} THEN 1 WHEN starts_with(${t.spelled}, ${qs}) THEN 2
+    WHEN ${t.normalized} = ${q} THEN 4 WHEN starts_with(${t.normalized}, ${q}) THEN 5
+    WHEN ${t.kind} IN ('official', 'official_alias', 'reading') THEN 7
+    WHEN strpos(${t.spelled}, ${qs}) > 0 THEN 3 ELSE 6 END`;
+}
+
 /** 1 when `column` is the query, 2 when it starts with it, 3 when it only contains it (the caller filters on that). */
 function matchRank(column: SQL | typeof foods.searchKey, q: string): SQL<number> {
   return sql<number>`CASE WHEN ${column} = ${q} THEN 1 WHEN starts_with(${column}, ${q}) THEN 2 ELSE 3 END`;
@@ -98,10 +115,11 @@ function matchRank(column: SQL | typeof foods.searchKey, q: string): SQL<number>
  * foods' `search_key`, so the UI language never limits what is found. A
  * text that normalizes to nothing (only marks) matches nothing.
  *
- * Order: own foods first; then the best match of any term (exact, then
- * prefix, then substring); then the owner's entries of the food in the last
- * `RECENT_USE_DAYS` days of their calendar, most first; then the shorter
- * name; then name and id. With no `q`: own foods, recent use, the typical
+ * Order: own foods first; then the best match of any term (`termRank`: as
+ * spelled exact, prefix, substring, then the same once long-vowel marks are
+ * dropped, a reading's substring last); then the owner's entries of the food
+ * in the last `RECENT_USE_DAYS` days of their calendar, most first; then the
+ * typical (seed) foods; then the shorter name; then name and id. With no `q`: own foods, recent use, the typical
  * (everyday) foods, then the rest, each by name. Archived foods are left out unless
  * `includeArchived` (they stay readable by id).
  */
@@ -142,7 +160,7 @@ export async function listFoods(
   } else {
     // Common foods match through their terms (written by the seed), own foods through their key.
     const terms = db
-      .select({ foodId: foodSearchTerms.foodId, rank: sql<number>`min(${matchRank(sql`${foodSearchTerms.normalized}`, q)})`.as("term_rank") })
+      .select({ foodId: foodSearchTerms.foodId, rank: sql<number>`min(${termRank(q, spellSearch(text))})`.as("term_rank") })
       .from(foodSearchTerms)
       .where(sql`strpos(${foodSearchTerms.normalized}, ${q}) > 0`)
       .groupBy(foodSearchTerms.foodId)
@@ -156,7 +174,17 @@ export async function listFoods(
         .leftJoin(terms, eq(terms.foodId, foods.id))
         .leftJoin(uses, eq(uses.foodId, foods.id))
         .where(and(...conditions, sql`${rank} IS NOT NULL`))
-        .orderBy(...order, sql`${rank} ASC`, sql`coalesce(${uses.count}, 0) DESC`, sql`length(${foods.name}) ASC`, asc(foods.name), asc(foods.id))
+        // At an equal rank and use, the hand-written everyday (typical) foods before the table's (FOOD-13):
+        // 「牛乳」 lists the seed's milk with its glass before the table's dairy rows.
+        .orderBy(
+          ...order,
+          sql`${rank} ASC`,
+          sql`coalesce(${uses.count}, 0) DESC`,
+          sql`(${foods.origin} = 'typical') DESC`,
+          sql`length(${foods.name}) ASC`,
+          asc(foods.name),
+          asc(foods.id),
+        )
         .limit(limit + 1)
     ).map((row) => row.food);
   }

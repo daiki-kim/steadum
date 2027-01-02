@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/server/db/schema";
 import { foodSearchTerms, foods } from "@/server/db/schema";
 import { catalogId, catalogSearchTermRows, mextSlug, runSeed } from "@/server/db/seed";
-import { normalizeSearch } from "@/shared/search";
+import { mextNames } from "@/server/db/seed-data/mext-names";
+import { normalizeSearch, spellSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb } from "../../support/db";
 import { createTestDatabase, type TestDatabase } from "../../support/test-database";
@@ -32,14 +33,27 @@ const termsOf = (foodId: string) =>
   db.select({ kind: foodSearchTerms.kind, term: foodSearchTerms.term, normalized: foodSearchTerms.normalized }).from(foodSearchTerms).where(eq(foodSearchTerms.foodId, foodId));
 
 describe("common foods' search terms (FOOD-12)", () => {
-  it("give a twin its name, English name and the table's name, each normalized", async () => {
+  it("give a twin its name, English name, the table's name and its drafted aliases (FOOD-13), each normalized", async () => {
     expect(new Set(await termsOf(RICE))).toEqual(
       new Set([
         { kind: "name", term: "ごはん(精白米)", normalized: "ごはん精白米" },
         { kind: "en", term: "Cooked white rice", normalized: "cookedwhiterice" },
-        { kind: "official", term: "こめ　［水稲めし］　精白米　うるち米", normalized: "こめ水稲めし精白米うるち米" },
+        // Searched without the ［水稲めし］ group header (FOOD-13), stored as the table has it.
+        { kind: "official", term: "こめ　［水稲めし］　精白米　うるち米", normalized: "こめ精白米うるち米" },
+        { kind: "alias", term: "ご飯", normalized: "ご飯" },
+        { kind: "alias", term: "白米", normalized: "白米" },
+        { kind: "alias", term: "ごはん", normalized: "ごはん" },
+        { kind: "alias", term: "ライス", normalized: "らいす" },
+        { kind: "en", term: "rice", normalized: "rice" },
+        { kind: "en", term: "steamed rice", normalized: "steamedrice" },
       ]),
     );
+  });
+
+  it("give a table food its drafted reading (FOOD-13)", async () => {
+    const entry = mextNames.foods.find((name) => name.ref === "12004")!;
+    expect(entry.reading).toBe("けいらん");
+    expect(await termsOf(catalogId("food", "egg"))).toContainEqual({ kind: "reading", term: "けいらん", normalized: "けいらん" });
   });
 
   it("give a table food the names in its 別名, without the note beside them", async () => {
@@ -59,6 +73,74 @@ describe("common foods' search terms (FOOD-12)", () => {
     const ownTerms = await db.select({ id: foods.id }).from(foods).innerJoin(foodSearchTerms, eq(foodSearchTerms.foodId, foods.id)).where(isNotNull(foods.ownerId));
     expect(ownTerms).toEqual([]);
     expect(await db.$count(foodSearchTerms)).toBe(catalogSearchTermRows().length);
+  });
+});
+
+describe("search terms as spelled and without group headers (FOOD-13)", () => {
+  it("store each term's spelled form, its long-vowel marks kept", async () => {
+    const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, spelled: foodSearchTerms.spelled }).from(foodSearchTerms);
+    expect(rows.filter((row) => row.spelled === "")).toEqual([]);
+    for (const row of rows.filter((row) => row.kind !== "official")) expect(row.spelled, row.term).toBe(spellSearch(row.term));
+    expect(rows).toContainEqual({ term: "カレー", kind: "alias", spelled: "かれー" });
+  });
+
+  it("search no dairy row by its ＜牛乳及び乳製品＞ header", async () => {
+    const headed = await db
+      .select({ term: foodSearchTerms.term })
+      .from(foodSearchTerms)
+      .where(and(eq(foodSearchTerms.kind, "official"), sql`starts_with(${foodSearchTerms.normalized}, ${normalizeSearch("牛乳及び乳製品")})`));
+    expect(headed).toEqual([]);
+  });
+
+  it("give イクラ and すじこ no 「さけ」 term: 「さけ（標準和名）」 names the fish, not its roe", async () => {
+    for (const ref of ["10140", "10141"]) {
+      const terms = await termsOf(catalogId("food", mextSlug(ref)));
+      expect(terms.map((term) => term.normalized), ref).not.toContain("さけ");
+    }
+    // The fish itself (10134, the seed's salmon twin) keeps it.
+    expect((await termsOf(catalogId("food", "salmon"))).map((term) => term.normalized)).toContain("さけ");
+  });
+
+  it("give a typical food its everyday words (TYPICAL_TERMS)", async () => {
+    expect(await termsOf(catalogId("food", "milk"))).toEqual(
+      expect.arrayContaining([
+        { kind: "alias", term: "牛乳", normalized: "牛乳" },
+        { kind: "en", term: "milk", normalized: "milk" },
+      ]),
+    );
+  });
+});
+
+describe("planner statistics after the seed (FOOD-13)", () => {
+  let fresh: TestDatabase;
+
+  beforeAll(async () => {
+    // Migrated, not seeded: the seed below is the first write, as on a container's first start.
+    fresh = await createTestDatabase({ afterMigrate: async () => undefined });
+  });
+
+  afterAll(async () => {
+    await fresh?.drop();
+  });
+
+  it("analyzes the catalog tables it wrote, so the search is not planned for an empty catalog", async () => {
+    const sqlClient = postgres(fresh.url, { max: 1, onnotice: () => undefined });
+    const TABLES = ["food_search_terms", "food_servings", "food_sources", "foods"];
+    const analyzed = () => sqlClient<{ relname: string; last_analyze: Date | null }[]>`
+      SELECT relname, last_analyze FROM pg_stat_user_tables WHERE relname IN ${sqlClient(TABLES)} ORDER BY relname`;
+    try {
+      const started = new Date();
+      expect((await analyzed()).map((row) => row.last_analyze)).toEqual([null, null, null, null]);
+      await runSeed(fresh.url);
+      const after = await analyzed();
+      expect(after.map((row) => row.relname)).toEqual(TABLES);
+      for (const row of after) {
+        expect(row.last_analyze, row.relname).not.toBeNull();
+        expect(row.last_analyze!.getTime(), row.relname).toBeGreaterThanOrEqual(started.getTime() - 1000);
+      }
+    } finally {
+      await sqlClient.end();
+    }
   });
 });
 

@@ -206,12 +206,13 @@ describe("GET /api/v1/foods", () => {
     const prefix = await createFood(owner, { name: `${token} b` });
     expect((await list(owner, `?q=${token}`)).items.map((f) => f.id)).toEqual([prefix.id, contains.id]);
     // English names count for the prefix too: the common cooked white rice is "Cooked white rice".
-    const english = (await list(owner, "?q=cooked")).items.filter((f) => f.common).map((f) => f.nameEn as string);
-    expect(english.every((name) => /^cooked/i.test(name))).toBe(true);
+    const english = (await list(owner, "?q=cooked%20white")).items.filter((f) => f.common).map((f) => f.nameEn as string);
+    expect(english[0]).toBe("Cooked white rice");
+    // 「rice」 is an exact English alias of cooked white rice (FOOD-13). The rank of every term (exact, prefix,
+    // substring) is pinned in search.test.ts: since FOOD-13 aliases rank a food too, so its English name alone
+    // no longer tells its place.
     const contained = (await list(owner, "?q=rice")).items.filter((f) => f.common).map((f) => f.nameEn as string);
-    const firstNotPrefix = contained.findIndex((name) => !/^rice/i.test(name));
-    expect(contained.slice(firstNotPrefix).every((name) => !/^rice/i.test(name))).toBe(true);
-    expect(firstNotPrefix).toBeGreaterThan(0);
+    expect(contained[0]).toBe("Cooked white rice");
   });
 
   it("caps the result at limit and says whether more matched", async () => {

@@ -4,11 +4,13 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as schema from "@/server/db/schema";
-import { foodEntries, foodServings, foodSources, foods } from "@/server/db/schema";
+import { foodEntries, foodSearchTerms, foodServings, foodSources, foods } from "@/server/db/schema";
 import { catalogId, defaultSeedData, mextSlug, runSeed } from "@/server/db/seed";
 import { catalogFoods } from "@/server/db/seed-data/foods";
 import { mextData } from "@/server/db/seed-data/mext";
+import { mextNames } from "@/server/db/seed-data/mext-names";
 import { MEXT_TWINS } from "@/server/db/seed-data/twins";
+import { normalizeSearch } from "@/shared/search";
 import { closeTestDb, getTestDb } from "../../support/db";
 import { createTestDatabase, type TestDatabase } from "../../support/test-database";
 import { createUser } from "./fixtures";
@@ -105,10 +107,16 @@ describe("MEXT table foods in the common catalog (FOOD-11)", () => {
     expect(rice.map((serving) => serving.label)).toEqual(["茶碗1杯"]);
   });
 
-  it("are named by the table (spaces collapsed) until display names exist, in g, group 18 as prepared products", async () => {
-    const [amaranth] = await db.select().from(foods).where(eq(foods.catalogSlug, "mext-01001"));
-    expect(amaranth).toMatchObject({ name: "アマランサス 玄穀", officialName: "アマランサス　玄穀", baseUnit: "g", kind: "ingredient" });
+  it("carry the drafted display names (FOOD-13), in g, group 18 as prepared products", async () => {
+    const names = new Map(mextNames.foods.map((entry) => [entry.ref, entry]));
+    const twinRefs = new Set(Object.values(MEXT_TWINS));
     const rows = await tableFoods();
+    for (const row of rows.filter((candidate) => !twinRefs.has(candidate.sourceRef!))) {
+      const entry = names.get(row.sourceRef!)!;
+      expect([row.name, row.nameEn, row.searchKey], row.sourceRef!).toEqual([entry.name, entry.nameEn, normalizeSearch(entry.name)]);
+    }
+    const [amaranth] = await db.select().from(foods).where(eq(foods.catalogSlug, "mext-01001"));
+    expect(amaranth).toMatchObject({ name: names.get("01001")!.name, officialName: "アマランサス　玄穀", baseUnit: "g", kind: "ingredient" });
     const group18 = new Set(mextData.foods.filter((food) => food.group === "18").map((food) => food.ref));
     expect(group18.size).toBeGreaterThan(0);
     for (const row of rows) {
@@ -178,6 +186,39 @@ describe("reseeding the MEXT data (FOOD-11)", () => {
     });
   });
 
+  it("renames a table food when its drafted name changes, and leaves past entries' snapshots alone", async () => {
+    const id = catalogId("food", "mext-01002");
+    await withDb(async (own) => {
+      const user = await createUser(own);
+      const [before] = await own.select().from(foods).where(eq(foods.id, id));
+      const [entry] = await own
+        .insert(foodEntries)
+        .values({ ownerId: user.id, foodId: id, localDate: "2026-12-01", meal: "lunch", nameSnapshot: before!.name, nameEnSnapshot: before!.nameEn, unitSnapshot: "g", quantity: 50 })
+        .returning();
+      const renamed = {
+        ...defaultSeedData,
+        names: { ...mextNames, foods: mextNames.foods.map((name) => (name.ref === "01002" ? { ...name, name: "テスト改名の粟", nameEn: "Renamed millet" } : name)) },
+      };
+      await runSeed(dedicated.url, renamed);
+      const [after] = await own.select().from(foods).where(eq(foods.id, id));
+      expect([after!.name, after!.nameEn, after!.searchKey, after!.officialName]).toEqual(["テスト改名の粟", "Renamed millet", normalizeSearch("テスト改名の粟"), before!.officialName]);
+      const terms = await own.select({ kind: foodSearchTerms.kind, term: foodSearchTerms.term }).from(foodSearchTerms).where(eq(foodSearchTerms.foodId, id));
+      expect(terms).toEqual(expect.arrayContaining([{ kind: "name", term: "テスト改名の粟" }, { kind: "en", term: "Renamed millet" }]));
+      expect(terms.map((term) => term.term)).not.toContain(before!.name);
+      expect(terms.map((term) => term.term)).not.toContain(before!.nameEn);
+      expect(await own.select().from(foodEntries).where(eq(foodEntries.id, entry!.id))).toEqual([entry]);
+
+      await runSeed(dedicated.url, defaultSeedData);
+      const [back] = await own.select().from(foods).where(eq(foods.id, id));
+      expect([back!.name, back!.nameEn]).toEqual([before!.name, before!.nameEn]);
+    });
+  });
+
+  it("stops before writing anything when a table food has no display name", async () => {
+    const missing = { ...defaultSeedData, names: { ...mextNames, foods: mextNames.foods.filter((name) => name.ref !== "01002") } };
+    await expect(runSeed(dedicated.url, missing)).rejects.toThrow("MEXT 食品番号 01002 has no display name");
+  });
+
   it("archives a food the data file drops, keeps its entries, and restores it when it returns", async () => {
     const id = catalogId("food", "mext-01001");
     await withDb(async (own) => {
@@ -198,7 +239,7 @@ describe("reseeding the MEXT data (FOOD-11)", () => {
         .returning();
       const [before] = await own.select().from(foods).where(eq(foods.id, id));
 
-      const dropped = { mext: { ...mextData, foods: mextData.foods.filter((food) => food.ref !== "01001") } };
+      const dropped = { ...defaultSeedData, mext: { ...mextData, foods: mextData.foods.filter((food) => food.ref !== "01001") } };
       await runSeed(dedicated.url, dropped);
 
       const [archived] = await own.select().from(foods).where(eq(foods.id, id));

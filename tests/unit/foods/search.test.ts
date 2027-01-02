@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { catalogFoods } from "@/server/db/seed-data/foods";
 import { mextData } from "@/server/db/seed-data/mext";
-import { aliasTerms } from "@/server/db/seed-data/search-terms";
-import { normalizeSearch } from "@/shared/search";
+import { aliasTerms, officialSearchText, speciesNameApplies } from "@/server/db/seed-data/search-terms";
+import { normalizeSearch, spellSearch } from "@/shared/search";
 
 /** FOOD-12 (DESIGN-8 3.5): one normalization for the stored terms, own foods' keys and the query. */
 describe("normalizeSearch", () => {
@@ -49,6 +49,62 @@ describe("normalizeSearch", () => {
       // No katakana, upper case or space survives.
       expect(once, text).not.toMatch(/[ァ-ヶA-Z\s]/u);
     }
+  });
+});
+
+/** FOOD-13: the spelled form ranks a term that matches with its long-vowel marks before one that matches only without. */
+describe("spellSearch", () => {
+  it("keeps the long-vowel mark, so カレー and かれい, ビール and びる differ", () => {
+    expect(spellSearch("カレー")).toBe("かれー");
+    expect(spellSearch("かれい")).toBe("かれい");
+    expect(spellSearch("ビール")).not.toBe(spellSearch("ビル"));
+    // Matching is unchanged: both forms meet once the marks are gone.
+    expect(normalizeSearch("カレー")).toBe(normalizeSearch("かれ"));
+  });
+
+  it("writes every long-vowel and wave-dash variant, and a run of them, as one ー", () => {
+    for (const text of ["コーヒー", "ｺｰﾋｰ", "コ〜ヒ〜", "コ～ヒ～", "コ~ヒ~", "コーーヒー"]) expect(spellSearch(text), text).toBe("こーひー");
+  });
+
+  it("folds and drops like normalizeSearch otherwise, and is idempotent", () => {
+    expect(spellSearch("ブロッコリー（生）")).toBe("ぶろっこりー生");
+    expect(spellSearch("Cooked White Rice")).toBe("cookedwhiterice");
+    expect(spellSearch("・ー・")).toBe("ー");
+    for (const food of catalogFoods) expect(spellSearch(spellSearch(food.name))).toBe(spellSearch(food.name));
+  });
+});
+
+/** FOOD-13: the table's group headers name the group, not the food. */
+describe("officialSearchText", () => {
+  it.each([
+    ["＜牛乳及び乳製品＞　（液状乳類）　生乳　ジャージー種", "生乳 ジャージー種"],
+    ["＜魚類＞　（さけ・ます類）　しろさけ　生", "しろさけ 生"],
+    ["だいず　［その他］　豆乳　豆乳", "だいず 豆乳 豆乳"],
+    ["こめ　［水稲めし］　精白米　うるち米", "こめ 精白米 うるち米"],
+    // A bracket that is no group header stays: 「（添付調味料等を含むもの）」.
+    ["こむぎ　［即席めん類］　即席中華めん　油揚げ　乾　（添付調味料等を含むもの）", "こむぎ 即席中華めん 油揚げ 乾 （添付調味料等を含むもの）"],
+  ])("%s → %s", (officialName, text) => {
+    expect(officialSearchText(officialName)).toBe(text);
+  });
+
+  it("leaves no dairy row starting with 牛乳及び乳製品", () => {
+    for (const food of mextData.foods) expect(normalizeSearch(officialSearchText(food.officialName)), food.ref).not.toMatch(/^牛乳及び乳製品/u);
+  });
+});
+
+/** FOOD-13: 「さけ（標準和名）」 names the fish: a term of the fish, not of its roe. */
+describe("speciesNameApplies", () => {
+  const SALMON = "＜魚類＞　（さけ・ます類）　しろさけ　";
+  it.each([
+    ["さけ（標準和名）", `${SALMON}生`, "しろさけ(生)", true],
+    ["さけ（標準和名）", `${SALMON}イクラ`, "イクラ", false],
+    ["さけ（標準和名）", `${SALMON}すじこ`, "すじこ", false],
+    ["まくさ（和名）", "てんぐさ　ところてん", "ところてん", false],
+    ["まくさ（和名）", "てんぐさ　素干し", "てんぐさ(素干し)", true],
+    // Not a species note: always a term.
+    ["あきさけ", `${SALMON}イクラ`, "イクラ", true],
+  ])("%s on %s (%s): %s", (alias, officialName, name, applies) => {
+    expect(speciesNameApplies(alias, officialName, name)).toBe(applies);
   });
 });
 

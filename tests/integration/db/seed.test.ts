@@ -93,7 +93,9 @@ describe("common food catalog", () => {
     ["commercial drinks (市販の飲料)", /^(スポーツドリンク|コーラ|緑茶|缶コーヒー|オレンジジュース)/, "product", "ml"],
     ["supplements (栄養補助食品)", /^(ホエイプロテイン|プロテインバー|プロテイン飲料|ゼリー飲料)/, null, null],
   ] as const)("includes %s", async (_group, name, kind, unit) => {
-    const rows = (await commonFoods()).filter((row) => name.test(row.name));
+    // The hand-written seed foods: since FOOD-13 the table foods carry everyday names too (豚汁, えびグラタン), and
+    // their kind follows the table's food group instead.
+    const rows = (await commonFoods()).filter((row) => name.test(row.name) && !row.catalogSlug!.startsWith("mext-"));
     expect(rows.length).toBeGreaterThanOrEqual(2);
     for (const row of rows) {
       expect(row.kind, row.name).toBe(kind ?? "product");
