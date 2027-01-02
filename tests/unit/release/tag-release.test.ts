@@ -289,8 +289,9 @@ describe("tag.sh (make tag VERSION=...)", () => {
     git(c.repo, "push", "-q", "--tags", "origin", "main");
   });
 
+  // The notes file and the confirmation are covered in changelog.test.ts (CHANGELOG-1).
   function tag(version: string | undefined, env: Env = {}) {
-    return run(c.repo, c.log, "tag.sh", version === undefined ? [] : [version], env);
+    return run(c.repo, c.log, "tag.sh", version === undefined ? [] : [version], { NOTES: "none", YES: "1", ...env });
   }
 
   function remoteTag(name: string) {
@@ -344,14 +345,6 @@ describe("tag.sh (make tag VERSION=...)", () => {
     const r = tag("1.1.0");
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/already exists/);
-  });
-});
-
-describe("make tag", () => {
-  it("runs tag.sh with VERSION", () => {
-    const r = spawnSync("make", ["-n", "-C", root, "tag", "VERSION=1.2.3"], { encoding: "utf8" });
-    expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout.trim()).toBe('deploy/release/tag.sh "1.2.3"');
   });
 });
 

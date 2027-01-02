@@ -10,6 +10,12 @@
 # default) is baked into the image as an environment variable, so
 # /api/v1/version reports it. --push pushes the tags, --load loads the image
 # into the local Docker. Prints only the image digest on stdout.
+#
+# The in-app changelog (CHANGELOG-1): changelog.mjs writes changelog.json from
+# the noted release tags merged into HEAD into a temporary directory, passed
+# as the build context "changelog"; the Dockerfile copies it to
+# /app/changelog.json. Tags without notes (lightweight or a bare message)
+# are left out, never an error.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,11 +42,13 @@ root="$(git -C "$here" rev-parse --show-toplevel)"
 sha="$(git -C "$root" rev-parse HEAD)"
 
 metadata="$(mktemp)"
-trap 'rm -f "$metadata"' EXIT
+changelog="$(mktemp -d)"
+trap 'rm -f "$metadata"; rm -rf "$changelog"' EXIT
+node "$here/changelog.mjs" --repo "$root" --out "$changelog/changelog.json" || die "building the in-app changelog failed"
 
 build=(docker buildx build --platform "$platform" --tag "$repository:$sha")
 if [[ -n "$release_tag" ]]; then build+=(--tag "$repository:$release_tag"); fi
-build+=(--build-arg "RELEASE_TAG=$release_tag" --metadata-file "$metadata" "$mode")
+build+=(--build-arg "RELEASE_TAG=$release_tag" --build-context "changelog=$changelog" --metadata-file "$metadata" "$mode")
 log "building $repository:$sha${release_tag:+ ($release_tag)} for $platform"
 "${build[@]}" "$root" >&2 || die "image build failed"
 

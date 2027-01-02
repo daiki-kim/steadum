@@ -52,9 +52,10 @@ Compose reads `/opt/steadum/.env`; the app container only receives the variables
 | `STEADUM_ADMIN_EMAIL` | The one admin's Google address (exactly one; the container refuses to start with more). It may sign in, issue invite links and read the allowlist (the admin console, `/admin`, linked from the admin's top bar and sidebar). Empty means no admin |
 | `GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in, read at runtime. Add `https://<your domain>` as an authorized JavaScript origin of that client |
 | `STEADUM_CONTACT_EMAIL` | Optional. The address `/privacy` and `/terms` give for questions, disclosure requests and complaints; the operator's name is given on request through it. Unset (or not a single address): the pages keep a generic contact sentence; a value that is set but not one address is also logged as one warning at startup (the variable's name, never its value). Read per request, so a change needs only `docker compose up -d app` |
-| `STEADUM_POLICY_DATE` | Optional. The date the current policies took effect, `YYYY-MM-DD`, shown under both pages. Unset (or not a calendar date): no date line; a value that is set but not a calendar date is logged as one warning at startup. Update it whenever the policy text changes |
 | `AWS_S3_BUCKET` | Backup bucket. Not passed to any container |
 | `STEADUM_IMAGE`, `RELEASE_SHA` | The digest-pinned image and its commit. `make release` rewrites them; do not edit them by hand |
+
+The effective date under `/privacy` and `/terms` ships with the image (`src/features/legal/policy-version.ts`), so a release that changes the policy text needs no host edit. `STEADUM_POLICY_DATE` is no longer read: `compose.yaml` does not pass it to the app, so a `STEADUM_POLICY_DATE=` line left in `/opt/steadum/.env` is ignored and can be deleted.
 
 Secret rules, checked by the container before it touches the database (it refuses to start otherwise, and the error never quotes the value):
 
@@ -110,16 +111,37 @@ Pushing a tag `vX.Y.Z` on a commit of `main` runs `.github/workflows/release.yml
 
 ```sh
 $ git switch main && git pull --ff-only
-$ make tag VERSION=1.4.0                            # creates and pushes the annotated tag v1.4.0 on HEAD
+$ deploy/release/draft-notes.sh                     # optional: drafts tmp/release-notes.md from the feat/fix subjects
+$ $EDITOR tmp/release-notes.md                      # write the user-facing notes
+$ make tag VERSION=1.4.0                            # shows the notes, asks, then creates and pushes the annotated tag v1.4.0 on HEAD
 ```
 
-`make tag` (`deploy/release/tag.sh`) refuses, creating no tag, unless `VERSION` is `X.Y.Z` (a leading `v` is accepted; no pre-release suffix), the working tree is clean, `HEAD` is `origin/main` after a fetch, the tag exists neither locally nor on `origin`, and the version is newer than every `vX.Y.Z` tag. The plain git equivalent is `git tag -a v1.4.0 -m v1.4.0 && git push origin refs/tags/v1.4.0`.
+The tag message carries the user-facing notes that the app lists as its changelog. `NOTES` names the notes file (default `tmp/release-notes.md`, relative to the repository root; `tmp/` is git-ignored, so the tree stays clean). It is plain UTF-8 text in two blocks: `[ja]` is required, `[en]` is optional (the app shows the Japanese text to English readers when it is missing):
 
-The workflow (`deploy/release/ci-release.sh`) refuses, before building, a tag that is not `vX.Y.Z`, whose commit is not on `main` or is not the checked-out commit, that is not newer than an earlier release tag on `main`, or whose GitHub Release already exists (tag a new version instead of rebuilding one). A failed run creates no release; delete the tag (`git push origin :refs/tags/v1.4.0` and `git tag -d v1.4.0`) before tagging that version again.
+```text
+[ja]
+- 食品の検索で読み方や別名でも見つかるようにしました
+
+[en]
+- Food search now finds foods by reading and other names
+```
+
+A blank line starts a paragraph, lines starting with `- ` form a list, and bare `https://` URLs become links in the app; nothing else is interpreted. `NOTES=none` tags a release with no user-facing change (the message is the version alone, and the app does not list it). `deploy/release/draft-notes.sh [FILE]` drafts the file from the `feat`/`fix` subjects since the last release tag; it never overwrites an existing file, and developer subjects need rewriting in user terms.
+
+`make tag` (`deploy/release/tag.sh`) refuses, creating no tag, unless `VERSION` is `X.Y.Z` (a leading `v` is accepted; no pre-release suffix), the notes file exists and is valid, the working tree is clean, `HEAD` is `origin/main` after a fetch, the tag exists neither locally nor on `origin`, and the version is newer than every `vX.Y.Z` tag. The notes are refused when a block other than `[ja]`/`[en]` appears, a block appears twice, text comes before the first block, a block is empty, a block exceeds 2000 characters, the text contains `<` followed by a letter, `/` or `!` (HTML), a CR, a NUL or another control character, or the file is not UTF-8. It then prints the notes as the app will show them and creates the tag only after a `y` at the prompt, or at once with `YES=1`: a tag cannot be edited afterwards (the ruleset below restricts updates), so a wrong note is corrected in the next version's notes. The tag message is `vX.Y.Z`, a blank line, then the blocks, so `git tag -n1` still shows the version alone. The plain git equivalent writes that message into a file and keeps it verbatim: `git tag -a --cleanup=verbatim v1.4.0 -F tmp/tag-message.txt && git push origin refs/tags/v1.4.0` (check the notes first with `node deploy/release/changelog.mjs --check tmp/release-notes.md`).
+
+Every image build (`build-image.sh`: the workflow, `make release` and `make release-dry-run`) bakes the changelog into the image: `deploy/release/changelog.mjs` writes `changelog.json` (`[{ "version", "date", "ja", "en" }]`, the tagger date in UTC, `en` `null` when not written) from every annotated `vX.Y.Z` tag merged into `HEAD` whose message has a `[ja]` block, newest version first, at most 100, and the build copies it to `/app/changelog.json` from the build context `changelog`. Lightweight tags and tags with the bare version message (v0.1.0 to v0.1.3) are left out; a tag whose notes cannot be read is left out with a warning, never failing the build. `make prod-local` passes an empty changelog (`[]`). A build without the `changelog` context fails. To see what an image carries:
+
+```sh
+$ make release-dry-run
+$ docker run --rm --entrypoint cat steadum-release:<sha> /app/changelog.json
+```
+
+The workflow (`deploy/release/ci-release.sh`) first refetches the tags from `origin` (`git fetch --force --tags`: the checkout of a tag push may store the pushed tag as a lightweight ref) and logs what `refs/tags/vX.Y.Z` is. It refuses, before building, a tag that is not an annotated tag object (a lightweight tag: delete it and tag again with `make tag`), whose notes are invalid, that is not `vX.Y.Z`, whose commit is not on `main` or is not the checked-out commit, that is not newer than an earlier release tag on `main`, or whose GitHub Release already exists (tag a new version instead of rebuilding one). A failed run creates no release; delete the tag (`git push origin :refs/tags/v1.4.0` and `git tag -d v1.4.0`) before tagging that version again.
 
 The GitHub Release holds:
 
-- the notes: the image tags, digest, digest-pinned reference and commit, then the commits since the previous release tag grouped by conventional commit type (breaking changes, features, fixes, performance, other; merges left out; every commit for the first release);
+- the notes: first `## In-app changelog`, the user-facing blocks of the tag message as plain text in a fenced block (or "No user-facing notes." for `NOTES=none`); then, unchanged, the image tags, digest, digest-pinned reference and commit, and the commits since the previous release tag grouped by conventional commit type (breaking changes, features, fixes, performance, other; merges left out; every commit for the first release);
 - the asset `steadum-image.env` with `RELEASE_TAG`, `RELEASE_SHA` and the digest-pinned `STEADUM_IMAGE`, the record that resolves a tag to its digest.
 
 ```sh
