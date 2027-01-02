@@ -141,10 +141,13 @@ export async function getAdminNews(tx: Transaction, id: string, now: Date) {
 
 const PAST_MESSAGE = "Must not be earlier than now.";
 
-/** The stored publish time for a choice; a time earlier than now is refused unless it is the stored one. */
+/**
+ * The stored publish time for a choice; a time earlier than now is refused unless it is the stored one.
+ * "now" on an item already published keeps its stored time, so it is not unread again and keeps its place.
+ */
 function resolvePublishedAt(choice: PublishChoice, now: Date, stored: Date | null = null): Date | null {
   if (choice === null) return null;
-  if (choice === "now") return now;
+  if (choice === "now") return stored !== null && stored.getTime() <= now.getTime() ? stored : now;
   const at = new Date(choice);
   const unchanged = stored !== null && stored.getTime() === at.getTime();
   if (!unchanged && at.getTime() < now.getTime()) throw validationFailed({ publishedAt: PAST_MESSAGE });

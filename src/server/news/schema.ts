@@ -33,7 +33,7 @@ const isoInstant = z.iso.datetime({ offset: true, error: "Must be an ISO 8601 da
 
 /**
  * The publish choice: `null` is a draft, `"now"` publishes at the server's
- * time, an ISO time publishes then (a future one is scheduled). A time
+ * time (an item already published keeps its time), an ISO time publishes then (a future one is scheduled). A time
  * earlier than now is refused by the service when it is a change.
  */
 const publishedAt = z.union([z.null(), z.literal("now"), isoInstant], {

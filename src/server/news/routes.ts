@@ -70,7 +70,7 @@ const constraints: ConstraintMap = {
  * - `PATCH /admin/news/[id] { version, …changes }` → 200 the item; stale version → 409 with `current`.
  * - `DELETE /admin/news/[id] { version }` → 204; stale version → 409 with `current`.
  *
- * `publishedAt`: `null` (draft), `"now"`, or an ISO time not earlier than now when changed.
+ * `publishedAt`: `null` (draft), `"now"` (kept as is on an item already published), or an ISO time not earlier than now when changed.
  */
 export function newsAdminRoutes(auth: AuthResolver = adminAuth, deps: NewsDeps = {}) {
   const clock = deps.now ?? systemClock;

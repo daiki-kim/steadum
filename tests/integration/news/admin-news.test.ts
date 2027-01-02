@@ -237,6 +237,43 @@ describe("PATCH /api/v1/admin/news/[id]", () => {
     expect(Object.keys(moved.json!.error.fields)).toEqual(["publishedAt"]);
   });
 
+  it("\"now\" on an item already published keeps its publish time, so it stays read and keeps its place", async () => {
+    const me = await reader();
+    const older = (await create({ ...draft, titleJa: "前の", publishedAt: "now" })).json!;
+    clock.set(at(T0, minutes(5)));
+    const newer = (await create({ ...draft, titleJa: "後の", publishedAt: "now" })).json!;
+    await call(user.seen.PUT, "/api/v1/news/seen", { method: "PUT", owner: me, body: { through: newer.publishedAt }, key: randomUUID() });
+    expect(await unreadOf(me)).toBe(0);
+
+    clock.set(at(T0, minutes(30)));
+    const res = await patch(older.id, { version: 1, titleJa: "前の（訂正）", publishedAt: "now" });
+    expect(res.status, res.text).toBe(200);
+    expect(res.json!.publishedAt).toBe(T0.toISOString());
+    expect((await row(older.id))!.publishedAt!.toISOString()).toBe(T0.toISOString());
+    expect(await unreadOf(me)).toBe(0);
+    expect(await titlesOf(me)).toEqual(["後の", "前の（訂正）"]);
+  });
+
+  it("\"now\" on a draft or a scheduled item publishes it at the clock", async () => {
+    const scheduled = (await create({ ...draft, titleJa: "予定", publishedAt: at(T0, minutes(60)).toISOString() })).json!;
+    const unpublished = (await create({ ...draft, titleJa: "下書き" })).json!;
+    clock.set(at(T0, minutes(10)));
+    for (const item of [scheduled, unpublished]) {
+      const res = await patch(item.id, { version: 1, publishedAt: "now" });
+      expect(res.status, res.text).toBe(200);
+      expect(res.json).toMatchObject({ publishedAt: at(T0, minutes(10)).toISOString(), state: "published" });
+    }
+  });
+
+  it("moving a published item to a later explicit time still takes the new time", async () => {
+    const created = (await create({ ...draft, publishedAt: "now" })).json!;
+    clock.set(at(T0, minutes(10)));
+    const later = at(T0, minutes(20)).toISOString();
+    const res = await patch(created.id, { version: 1, publishedAt: later });
+    expect(res.status, res.text).toBe(200);
+    expect(res.json).toMatchObject({ publishedAt: later, state: "scheduled" });
+  });
+
   it("unpublishing (null) removes the item from users' lists and counts at once", async () => {
     const me = await reader();
     const created = (await create({ ...draft, titleJa: "公開中", publishedAt: "now" })).json!;
