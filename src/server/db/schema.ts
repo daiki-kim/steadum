@@ -149,6 +149,6 @@ export type NewNutritionTarget = InferInsertModel<typeof nutritionTargets>;
 export type BodyRecord = InferSelectModel<typeof bodyRecords>;
 export type NewBodyRecord = InferInsertModel<typeof bodyRecords>;
 export type BodyGoal = InferSelectModel<typeof bodyGoals>;
+export type NewBodyGoal = InferInsertModel<typeof bodyGoals>;
 export type NewsItem = InferSelectModel<typeof newsItems>;
 export type NewsReadState = InferSelectModel<typeof newsReadStates>;
-export type NewBodyGoal = InferInsertModel<typeof bodyGoals>;

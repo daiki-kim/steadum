@@ -165,34 +165,40 @@ describe("4.4-2 / 4.4-14 the admin API serves no admin change and no suspension"
       .select()
       .from(allowedAccounts)
       .where(eq(allowedAccounts.ownerId, target.id));
-    const served = {
-      allowlist: await servedMethods(
-        allowlistRoute,
-        "/api/v1/admin/allowlist",
-        {},
-        target,
-      ),
-      invites: await servedMethods(
-        invitesRoute,
-        "/api/v1/admin/invites",
-        {},
-        target,
-      ),
-      invite: await servedMethods(
-        inviteRoute,
-        `/api/v1/admin/invites/${inviteId}`,
-        { id: inviteId },
-        target,
-      ),
-      news: await servedMethods(newsRoute, "/api/v1/admin/news", {}, target),
-      newsItem: await servedMethods(
-        newsItemRoute,
-        `/api/v1/admin/news/${newsId}`,
-        { id: newsId },
-        target,
-      ),
-    };
-    await getTestDb().delete(newsItems).where(eq(newsItems.id, newsId));
+    // The news row goes even when a call throws, so no other test sees it.
+    const served = await (async () => {
+      try {
+        return {
+          allowlist: await servedMethods(
+            allowlistRoute,
+            "/api/v1/admin/allowlist",
+            {},
+            target,
+          ),
+          invites: await servedMethods(
+            invitesRoute,
+            "/api/v1/admin/invites",
+            {},
+            target,
+          ),
+          invite: await servedMethods(
+            inviteRoute,
+            `/api/v1/admin/invites/${inviteId}`,
+            { id: inviteId },
+            target,
+          ),
+          news: await servedMethods(newsRoute, "/api/v1/admin/news", {}, target),
+          newsItem: await servedMethods(
+            newsItemRoute,
+            `/api/v1/admin/news/${newsId}`,
+            { id: newsId },
+            target,
+          ),
+        };
+      } finally {
+        await getTestDb().delete(newsItems).where(eq(newsItems.id, newsId));
+      }
+    })();
     expect(served).toEqual({
       allowlist: ["GET"],
       invites: ["GET", "POST"],
