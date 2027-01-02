@@ -305,6 +305,29 @@ for (const size of WIDTHS) {
         await snapshot(page, `table-food-${size.name}-${locale}.png`);
       });
 
+      // FOOD-16: a recipe dish's page: 「料理」 in the kind row, its values at the usual precision, 材料 and the 目安 note.
+      test("dish food page", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("親子丼")}`);
+        const { items } = (await response.json()) as { items: { id: string; name: string; origin: string }[] };
+        await page.goto(`/meals/foods/${items.find((food) => food.origin === "recipe" && food.name === "親子丼")!.id}`);
+        await expect(page.locator(".fd-serving-list").first().locator("li")).toHaveCount(2);
+        await snapshot(page, `dish-food-${size.name}-${locale}.png`);
+      });
+
+      // FOOD-16: an entry logged from a recipe dish carries the 「目安」 badge on the day screen.
+      test("meals dish entry", async ({ page, context }) => {
+        await seedOwner(page, context, locale);
+        const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("親子丼")}`);
+        const { items } = (await response.json()) as { items: { id: string; name: string; origin: string }[] };
+        const dish = items.find((food) => food.origin === "recipe" && food.name === "親子丼")!;
+        const logged = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: dish.id, localDate: DAY, meal: "dinner", quantity: 430 } });
+        expect(logged.status()).toBe(201);
+        await page.goto("/meals");
+        await expect(page.locator("li.ml-entry .ui-list-row__badges")).toHaveCount(1);
+        await snapshot(page, `meals-dish-entry-${size.name}-${locale}.png`);
+      });
+
       // DESIGN-7: the target editor at rest on a set saved with percentages, above one saved in grams only.
       test("meals targets", async ({ page, context }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });

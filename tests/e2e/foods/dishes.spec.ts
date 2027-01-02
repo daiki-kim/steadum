@@ -90,7 +90,10 @@ for (const width of [320, 344, 360, 390, 1280]) {
         const badges = row.locator(".ui-list-row__badges");
         await expect(badges).toHaveText(`${TEXT[locale].dish}${TEXT[locale].estimate}`);
         await expect(badges).toBeVisible();
+        // Its portion reads 約, and its per-100 kcal is an estimate at the usual precision (133, not 132.98).
+        await expect(row.locator(".ui-list-row__meta")).toHaveText(locale === "ja" ? ["1杯 約 430 g 572 kcal", "100g あたり 133 kcal"] : ["1 bowl about 430 g 572 kcal", "Per 100 g 133 kcal"]);
         await expectNoOverflow(page, dialog);
+        if (width === 320 || width === 390 || width === 1280) await dialog.screenshot({ path: `test-results/FOOD-16-search-${locale}-${width}.png` });
 
         await dialog.getByRole("button", { name: TEXT[locale].select, exact: true }).click();
         const chosen = dialog.getByRole("group", { name: TEXT[locale].chosen });
