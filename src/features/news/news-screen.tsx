@@ -33,7 +33,9 @@ export function NewsScreen() {
     if (newest === null || marked.current === newest) return;
     marked.current = newest;
     markNewsSeen(newest).then(
-      () => {
+      async () => {
+        // A count read started before the mark (a focus or navigation re-read) must not land afterwards and bring the dot back.
+        await queryClient.cancelQueries({ queryKey: NEWS_STATUS_KEY });
         queryClient.setQueryData<NewsList>(NEWS_LIST_KEY, (data) =>
           data && (data.seenAt === null || Date.parse(data.seenAt) < Date.parse(newest)) ? { ...data, seenAt: newest } : data,
         );

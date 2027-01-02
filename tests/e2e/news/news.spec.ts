@@ -8,10 +8,13 @@ import { backdate, bell, focusWindow, forgetSeen, inEra, insertMany, insertNews,
 
 /**
  * /news, the bell and its dot (DESIGN-9 §3.1-3.2, NEWS-3), against the real
- * news API and database. Each test's items are its own (./support.ts): made
- * long ago and unread only for its own backdated user, and removed after it.
- * The tests of this file run one after another so the counts each one sees
- * are its own.
+ * news API and database. News has no owner: every item in the database is
+ * every user's, and other tests (and NEWS-2's publishing) add items at any
+ * time. So a test checks only its own tagged items (./support.ts: made long
+ * ago, unread for its own backdated user, removed after it), compares a count
+ * on screen with the server's count read in the same attempt, and asserts
+ * "nothing unread" only for a user whose seen mark is in the far future
+ * (quietNews). The tests run one after another to keep the database small.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -67,10 +70,14 @@ for (const locale of ["ja", "en"] as const) {
     await insertMany(tag, 3);
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto("/today");
       const link = bell(page, width);
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAccessibleName(NAME[locale].unread(String(await unreadNow(page))));
+      // The count is everyone's news; an item published between the page and the count read retries the pair.
+      await expect(async () => {
+        await page.goto("/today");
+        await expect(link).toBeVisible();
+        const name = await link.getAttribute("aria-label");
+        expect(name).toBe(NAME[locale].unread(String(await unreadNow(page))));
+      }).toPass();
       await expect(link.locator(".ui-news-dot")).toBeVisible();
       await expect(link.locator(".ui-news-dot")).toHaveAttribute("aria-hidden", "true");
     }
@@ -126,6 +133,14 @@ for (const locale of ["ja", "en"] as const) {
       else await expect(fallback.getByRole("heading", { level: 2 })).not.toHaveAttribute("lang");
       const isNew = async (locator: ReturnType<typeof article>) => (await locator.locator(".ui-badge").allTextContents()).includes(NAME[locale].new);
       expect([await isNew(article(newest!)), await isNew(fallback), await isNew(article(older!))]).toEqual([true, true, false]);
+      // The meta line is as tall with 新着 as without, so titles line up whether or not it is there.
+      const metaHeight = async (locator: ReturnType<typeof article>) => (await locator.locator(".news-article__meta").boundingBox())!.height;
+      expect(await metaHeight(article(newest!))).toBeCloseTo(await metaHeight(article(older!)), 1);
+      // The line between articles runs to the card's edges.
+      const card = (await page.locator("#main .ui-card").boundingBox())!;
+      const row = (await article(older!).boundingBox())!;
+      // (inside the card's 1px border)
+      expect([row.x - card.x, card.width - row.width]).toEqual([1, 2]);
       // Newest first.
       const titles = await page.locator("article h2").allTextContents();
       const mine = titles.filter((title) => title.startsWith(tag));
@@ -148,7 +163,8 @@ for (const locale of ["ja", "en"] as const) {
       await expect(fallback.locator(".ui-badge")).toHaveCount(0);
       await page.reload();
       await expect(article(newest!)).toBeVisible();
-      await expect(page.locator("article .ui-badge")).toHaveCount(0);
+      // This test's own items only: news published meanwhile by others is new here, rightly.
+      await expect(page.locator("article", { hasText: tag }).locator(".ui-badge")).toHaveCount(0);
     });
   }
 }
@@ -177,17 +193,23 @@ test("opening /news in one browser clears the dot in another one of the same acc
   await other.goto("/news");
   await expect(other.locator("article", { hasText: `${tag} 二台目` })).toBeVisible();
   await expect(dots(other)).toHaveCount(0);
-  await expect.poll(() => unreadNow(page)).toBe(0);
+  // The other browser's mark covers this test's item (news published since by others may still be unread).
+  const mine = (await (await page.request.get("/api/v1/news")).json()) as { items: { id: string; title: string; publishedAt: string }[] };
+  const item = mine.items.find((entry) => entry.title.startsWith(tag))!;
+  await expect.poll(async () => ((await seenAt(me.userId)) ?? "") >= new Date(item.publishedAt).toISOString()).toBe(true);
   await phone.close();
 
-  // Still there until this window is focused again (no polling), then gone, with no reload.
+  // Unchanged until this window is focused again (no polling), then re-read with no reload.
   await page.waitForTimeout(300);
   await expect(bell(page, 390).locator(".ui-news-dot")).toBeVisible();
+  const before = await bell(page, 390).getAttribute("aria-label");
+  expect(before).toMatch(/^お知らせ\(未読 \d+ 件\)$/);
   const reread = page.waitForResponse((response) => response.url().endsWith("/api/v1/news/status"));
   await focusWindow(page);
-  await reread;
-  await expect(dots(page)).toHaveCount(0);
-  await expect(bell(page, 390)).toHaveAccessibleName("お知らせ");
+  const answer = (await (await reread).json()) as { unread: number };
+  // The bell now says what the server said at focus: without this test's item, whatever else is unread.
+  await expect(bell(page, 390)).toHaveAccessibleName(answer.unread === 0 ? "お知らせ" : NAME.ja.unread(answer.unread > 99 ? "99+" : String(answer.unread)));
+  await expect(bell(page, 390).locator(".ui-news-dot")).toHaveCount(answer.unread === 0 ? 0 : 1);
 });
 
 test("the body is plain text: paragraphs, a list and https links render; markup shows as typed and makes no element", async ({ page, context }) => {
@@ -210,6 +232,11 @@ test("the body is plain text: paragraphs, a list and https links render; markup 
   await expect(links).toHaveAttribute("rel", "noreferrer");
   await expect(links).not.toHaveAttribute("target");
   await expect(article.locator("img, b, strong")).toHaveCount(0);
+  // 8px between blocks, none before the first (the margin reset must not win over the spacing).
+  const margins = await blocks.evaluate((root) => [...root.children].map((child) => getComputedStyle(child).marginTop));
+  expect(margins).toEqual(["0px", "8px", "8px"]);
+  const gap = await blocks.evaluate((root) => root.children[2]!.getBoundingClientRect().top - root.children[1]!.getBoundingClientRect().bottom);
+  expect(gap).toBeCloseTo(8, 0);
   await expect(blocks.locator("> p").last()).toHaveText('<img src=x onerror="window.__xss=1"> **太字** http://example.com');
   expect(await page.evaluate(() => (window as { __xss?: number }).__xss)).toBeUndefined();
 });

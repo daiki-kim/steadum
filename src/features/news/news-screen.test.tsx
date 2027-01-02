@@ -39,12 +39,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 const puts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
 
-function visit(client: QueryClient, locale: "ja" | "en" = "ja") {
+function visit(client: QueryClient, locale: "ja" | "en" = "ja", timeZone = "Asia/Tokyo") {
   return renderWithIntl(
     <QueryClientProvider client={client}>
       <NewsScreen />
     </QueryClientProvider>,
-    { locale },
+    { locale, timeZone },
   );
 }
 const newClient = () => {
@@ -105,6 +105,36 @@ describe("NewsScreen (DESIGN-9 §3.2)", () => {
     await screen.findByRole("heading", { level: 2, name: "食品の検索が広がりました" });
     expect(badges().map(([, isNew]) => isNew)).toEqual([true, true, false]);
     await waitFor(() => expect(puts()).toHaveLength(2));
+  });
+
+  it("dates each item in the owner's time zone, not the host's or UTC (a publish just after midnight in Tokyo)", async () => {
+    // 2027-01-04 15:30 UTC is 2027-01-05 00:30 in Tokyo and 2027-01-04 07:30 in Los Angeles.
+    replies.list = list("2027-01-01T00:00:00.000Z", [{ title: "境目", publishedAt: "2027-01-04T15:30:00.000Z" }]);
+    const tokyo = visit(newClient(), "ja", "Asia/Tokyo");
+    expect(await tokyo.findByText("2027/01/05")).toBeInTheDocument();
+    tokyo.unmount();
+    const angeles = visit(newClient(), "ja", "America/Los_Angeles");
+    expect(await angeles.findByText("2027/01/04")).toBeInTheDocument();
+    expect(angeles.container.querySelector("time")).toHaveAttribute("dateTime", "2027-01-04T15:30:00.000Z");
+  });
+
+  it("keeps the bell at 0 when a count read that started before the mark answers after it", async () => {
+    const client = newClient();
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation(async (input, init) => {
+      const path = String(input);
+      if (path === "/api/v1/news") return new Response(JSON.stringify(replies.list), { status: 200 });
+      if (path === "/api/v1/news/status") return new Promise<Response>((resolve) => (answer = resolve));
+      if (init?.method === "PUT") return new Response(null, { status: 204 });
+      return new Response("{}", { status: 404 });
+    });
+    // A re-read of the count on its way when the page marks the news read; it answers with the old count afterwards.
+    void client.fetchQuery({ queryKey: NEWS_STATUS_KEY, queryFn: async () => (await fetch("/api/v1/news/status")).json(), staleTime: 0 }).catch(() => undefined);
+    visit(client);
+    await waitFor(() => expect(client.getQueryData(NEWS_STATUS_KEY)).toEqual({ unread: 0 }));
+    answer(new Response(JSON.stringify({ unread: 2 }), { status: 200 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(client.getQueryData(NEWS_STATUS_KEY)).toEqual({ unread: 0 });
   });
 
   it("shows the empty heading inside the card and marks nothing when there is no news", async () => {

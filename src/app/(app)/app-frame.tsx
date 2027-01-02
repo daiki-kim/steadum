@@ -57,6 +57,8 @@ export async function AppFrame({ children, inAdminConsole = false }: { children:
   if (session.state === "unavailable") return <SessionUnavailable />;
   if (session.state !== "active") redirect(loginPathFor(session));
   let onboarding: OnboardingView;
+  // The bell's count is read beside the onboarding state (one round trip, not two); never rejects.
+  const newsRead = readNewsUnread(session.userId);
   try {
     onboarding = await readOnboarding(getDb(), session.userId);
   } catch (error) {
@@ -70,7 +72,8 @@ export async function AppFrame({ children, inAdminConsole = false }: { children:
     const t = await getTranslations("admin");
     adminEntry = { href: "/admin", label: t("entry"), current: inAdminConsole };
   }
-  const newsUnread = intro ? null : await readNewsUnread(session.userId);
+  const unread = await newsRead;
+  const newsUnread = intro ? null : unread;
   return (
     <AppDataProvider key={session.userId} owner={session.userId}>
       <ToastProvider>
@@ -85,8 +88,8 @@ export async function AppFrame({ children, inAdminConsole = false }: { children:
   );
 }
 
-/** The unread news count for the bell's first paint, or `null` when it cannot be read. */
-async function readNewsUnread(userId: string): Promise<number | null> {
+/** The unread news count for the bell's first paint, or `null` when it cannot be read (never rejects). */
+export async function readNewsUnread(userId: string): Promise<number | null> {
   try {
     return await getDb().transaction((tx) => unreadCount(tx, userId, new Date()));
   } catch (error) {

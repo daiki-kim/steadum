@@ -312,8 +312,8 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.ui-text-blocks > p,
-.ui-text-blocks > ul {
+/* The reset has no more weight than the spacing rule below (a class and an element would beat it). */
+.ui-text-blocks > :where(p, ul) {
   margin: 0;
 }
 
