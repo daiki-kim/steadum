@@ -482,6 +482,15 @@ describe("words, not letters (FOOD-19)", () => {
 
 describe("accents and hiragana word endings (FOOD-20)", () => {
   it.each([
+    ["sablé", "サブレ", "ぎんだら"],
+    ["rosé", "ワイン(ロゼ)", "糖"],
+  ])("「%s」 finds %s and no food through an English compound (sablefish, sucrose, dextrose)", async (q, name, other) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names).toContain(name);
+    expect(names.filter((found) => found.includes(other) || found.startsWith("ラムネ")), names.join(",")).toEqual([]);
+  });
+
+  it.each([
     ["consomme", "野菜のコンソメスープ"],
     ["consommé", "野菜のコンソメスープ"],
     ["glace", "にんじん(グラッセ)"],
@@ -496,22 +505,35 @@ describe("accents and hiragana word endings (FOOD-20)", () => {
     expect(names.filter((name) => name.includes("グラッセ")), names.join(",")).toEqual([]);
   });
 
-  // FOOD-19 review: queries that start inside a hiragana word of a drafted name and run into its bracket.
+  // FOOD-19 review: queries that start inside a hiragana word and run into its bracket, still found through an
+  // alias or the table's wording.
   it.each([
-    ["あわび 生", "あわび(くろあわび・生)"],
-    ["あわび 生", "あわび(まだかあわび・生)"],
-    ["あわび 生", "あわび(めがいあわび・生)"],
-    ["まぐろ赤身", "めばちまぐろ(赤身・生)"],
-    ["みかん缶詰", "なつみかん(缶詰)"],
     ["さばふらい", "まさば(フライ)"],
     ["とうびし 生", "ひし(とうびし・生)"],
   ])("「%s」 finds %s", async (q, name) => {
     expect(await searchNames(await createOwner(), q)).toContain(name);
   });
 
-  it("「わび 生」 does not list the abalones: two letters of a hiragana word do not cross its bracket", async () => {
-    const names = await searchNames(await createOwner(), "わび 生");
-    expect(names.filter((name) => name.startsWith("あわび(")), names.join(",")).toEqual([]);
+  // FOOD-20 review: a hiragana word's ending never crosses into its bracket, because the ending is often another
+  // food's whole name; the query names one food and must not list only a different one.
+  it.each([
+    ["まだい 生", "あまだい(生)"],
+    ["まだい 水煮", "あまだい(水煮)"],
+    ["うなぎ 生", "やつめうなぎ(生)"],
+    ["ぶどう 生", "うみぶどう(生)"],
+    ["しまあじ 生", "にしまあじ(生)"],
+    ["かさご 生", "たかさご(生)"],
+    ["まさば 生", "ごまさば(生)"],
+    ["まさば 水煮", "ごまさば(水煮)"],
+    ["まさば 焼き", "ごまさば(焼き)"],
+    ["まつたけ 生", "やなぎまつたけ(生)"],
+  ])("「%s」 does not list %s", async (q, name) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names, names.join(",")).not.toContain(name);
+  });
+
+  it("「かさご 生」 still finds かさご(生), from its word's start", async () => {
+    expect(await searchNames(await createOwner(), "かさご 生")).toContain("かさご(生)");
   });
 });
 

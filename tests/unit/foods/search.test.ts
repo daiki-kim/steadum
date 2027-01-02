@@ -188,7 +188,7 @@ describe("searchParts", () => {
 
   it("lets a match from inside a kanji or katakana word cross a bracket only to a later word's end, so no 「ツナ」 runs from デーツ into なつめやし", () => {
     expect(searchParts("デーツ(なつめやし・乾)")).toEqual({
-      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/|なつめやし*乾*^乾|乾/",
+      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/^乾|乾/",
       inner: "|でつ|乾",
     });
   });
@@ -210,13 +210,6 @@ describe("searchPartsPatterns", () => {
     expect(searchPartsPatterns("すし")).toEqual({ parts: ["^すし", "す/し", "すし/", "す#し#"], inner: "すし" });
     // English is never inside a kanji or katakana word.
     expect(searchPartsPatterns("a")).toEqual({ parts: ["^a", "a/"], inner: null });
-    // Past a hiragana word's end into a later part only with HIRAGANA_CROSS_MIN letters before the cut (FOOD-20).
-    expect(searchPartsPatterns("あわび生").parts).toEqual(["^あわび生", "あ/わび生", "あわ/び生", "あわび/生", "あわび生/", "あ#わび生#", "あわ#び生#", "あわび#生#", "あわび*生*"]);
-    expect(searchPartsPatterns("くろあわび").parts.filter((pattern) => pattern.includes("*"))).toEqual(["くろあ*わび*", "くろあわ*び*"]);
-    // Only a hiragana head: no English, kanji or katakana one, and none shorter than three letters.
-    expect(searchPartsPatterns("cheese").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
-    expect(searchPartsPatterns("赤身まぐろ").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
-    expect(searchPartsPatterns("みか缶").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
   });
 });
 
@@ -243,10 +236,6 @@ describe("searchParts with searchPartsPatterns", () => {
     ["Carrot, glacé", "glacé"],
     ["Carrot, glacé", "glace"],
     ["Marrons glacés (candied chestnuts)", "glacé"],
-    // A hiragana word's ending of three letters or more crosses to a later word's end like a kanji one (FOOD-20).
-    ["あわび(くろあわび・生)", "あわび 生"],
-    ["なつみかん(缶詰)", "みかん缶詰"],
-    ["めばちまぐろ(赤身・生)", "まぐろ赤身"],
   ])("finds %s for 「%s」: from a word's start over the bracket, or from inside a kanji or katakana word to a later word's end", (term, query) => {
     expect(partsMatch(term, query)).toBe(true);
   });
@@ -268,12 +257,17 @@ describe("searchParts with searchPartsPatterns", () => {
     // A word of one hiragana letter (cut off by と, or after a kanji) does not start a crossing match.
     ["ししとう(油いため)", "う油"],
     ["松前漬け(しょうゆ漬)", "けし"],
+    // A hiragana word's ending, however long, does not cross into its bracket (FOOD-20 review): the ending is
+    // often another food's whole name (まだい in あまだい, うなぎ in やつめうなぎ, ぶどう in うみぶどう).
+    ["あまだい(生)", "まだい 生"],
+    ["あまだい(水煮)", "まだい 水煮"],
+    ["やつめうなぎ(生)", "うなぎ 生"],
+    ["うみぶどう(生)", "ぶどう 生"],
+    ["にしまあじ(生)", "しまあじ 生"],
+    ["たかさご(生)", "かさご 生"],
+    ["ごまさば(生)", "まさば 生"],
+    ["やなぎまつたけ(生)", "まつたけ 生"],
     // Letters inside an accented Latin word that do not reach its end (FOOD-20): the é is a letter of the word.
-    // A hiragana word's ending shorter than three letters still does not cross (FOOD-20).
-    ["あわび(くろあわび・生)", "わび 生"],
-    ["めばちまぐろ(赤身・生)", "ろ赤身"],
-    // Nor does a three-letter hiragana ending run on over a later word's start only.
-    ["なつみかん(缶詰)", "みかん缶"],
     ["Carrot, glacé", "ac"],
     ["Marrons glacés (candied chestnuts)", "ac"],
     ["Vegetable consommé soup", "omm"],
