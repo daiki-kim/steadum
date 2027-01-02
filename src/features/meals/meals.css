@@ -276,6 +276,11 @@
   word-break: auto-phrase;
 }
 
+/* The amount and each short figure of an entry's line keep together; the line wraps only after a separator. */
+.ml-entry__figure {
+  white-space: nowrap;
+}
+
 .ml-pending-edit {
   margin: 0;
   color: var(--color-tertiary);

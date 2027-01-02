@@ -91,9 +91,15 @@ describe("correctionBody", () => {
 
   it("names the candidate a new amount came from, and no candidate without a new amount (FOOD-14)", () => {
     expect(correctionBody(entry, { quantity: 200, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, quantity: 200, servingId: "pack" });
-    // The server takes a candidate only with an amount (the same amount would be no change).
-    expect(correctionBody(entry, { quantity: 110, meal: "dinner", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, meal: "dinner" });
-    expect(correctionBody(entry, { quantity: 110, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toBeNull();
+    // A marked entry at the portion's grams is unchanged by taking the portion again.
+    const marked = { ...entry, portionEstimate: true };
+    expect(correctionBody(marked, { quantity: 110, meal: "dinner", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, meal: "dinner" });
+    expect(correctionBody(marked, { quantity: 110, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toBeNull();
+  });
+
+  it("sends the amount with the portion taken on a record typed at the same grams, so the saved record gets 約 as the pressed chip shows", () => {
+    expect(correctionBody(entry, { quantity: 110, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, quantity: 110, servingId: "pack" });
+    expect(correctionBody(entry, { quantity: 110, meal: "lunch", localDate: "2026-06-10" })).toBeNull();
   });
 });
 

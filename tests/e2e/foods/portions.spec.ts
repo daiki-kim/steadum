@@ -160,9 +160,79 @@ test.describe("a table food's page", () => {
   });
 });
 
+/** The entry rows' meta lines as laid out: the text of each line box, in order. */
+async function metaLines(page: Page) {
+  return page.locator(".ml-entry .ui-list-row__meta").evaluateAll((metas) =>
+    metas.map((meta) => {
+      const lines: { top: number; text: string }[] = [];
+      const walker = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getBoundingClientRect();
+          if (rect.width === 0) continue;
+          const line = lines.find((candidate) => Math.abs(candidate.top - rect.top) < 4);
+          if (line) line.text += text[i];
+          else lines.push({ top: rect.top, text: text[i]! });
+        }
+      }
+      return lines.map((line) => line.text.trim());
+    }),
+  );
+}
+
+for (const locale of ["ja", "en"] as const) {
+  test(`${locale}: a record typed at the portion's grams opens with the portion not taken, and taking it gives the record 約`, async ({ page, context }) => {
+    const dialog = await openAdd(page, context, locale);
+    await dialog.getByLabel(TEXT[locale].search).fill(TEXT[locale].query);
+    await dialog.getByRole("button", { name: TEXT[locale].select, exact: true }).click();
+    const chosen = dialog.getByRole("group", { name: TEXT[locale].chosen });
+    await chosen.getByLabel(TEXT[locale].amount).fill("100");
+    await chosen.getByRole("button", { name: TEXT[locale].save, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const amount = entryRow(page, TEXT[locale].meal, TEXT[locale].food).locator(".ui-list-row__meta");
+    await expect(amount).toContainText("100 g");
+    await expect(amount).not.toContainText(locale === "ja" ? "約" : "about");
+
+    await entryRow(page, TEXT[locale].meal, TEXT[locale].food).getByRole("button", { name: TEXT[locale].correct }).click();
+    const correction = page.getByRole("dialog", { name: TEXT[locale].correction });
+    const portion = correction.getByRole("button", { name: TEXT[locale].chip, exact: true });
+    // Pressed would claim 約 for a record saved without it.
+    await expect(portion).toHaveAttribute("aria-pressed", "false");
+    await portion.click();
+    await expect(portion).toHaveAttribute("aria-pressed", "true");
+    await correction.getByRole("button", { name: TEXT[locale].saveCorrection }).click();
+    await expect(correction).toHaveCount(0);
+    await expect(amount).toContainText(TEXT[locale].entry);
+    await page.reload();
+    await expect(entryRow(page, TEXT[locale].meal, TEXT[locale].food).locator(".ui-list-row__meta")).toContainText(TEXT[locale].entry);
+  });
+}
+
 for (const width of [320, 344, 360]) {
   test.describe(`narrow portions at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } });
+
+    for (const locale of ["ja", "en"] as const) {
+      test(`${locale}: an entry's amount line wraps only between its figures, never inside 「約 100 g」 or 「C 39.4 g」`, async ({ page, context }) => {
+        const dialog = await openAdd(page, context, locale);
+        await logPortion(dialog, locale);
+        await dialog.getByRole("button", { name: TEXT[locale].save, exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        const meta = entryRow(page, TEXT[locale].meal, TEXT[locale].food).locator(".ui-list-row__meta");
+        await expect(meta).toContainText(TEXT[locale].entry);
+        const lines = (await metaLines(page)).flat();
+        expect(lines.length).toBeGreaterThan(0);
+        // A figure never starts a line without its letter or 約, and a unit never sits alone on one.
+        for (const line of lines) {
+          expect(line, JSON.stringify(lines)).not.toMatch(/^(g|kcal|[\d.]+)(\s|$)/);
+          expect(line, JSON.stringify(lines)).not.toMatch(/(約|about|[PFC]|[\d.]+)$/);
+        }
+      });
+    }
 
     for (const locale of ["ja", "en"] as const) {
       test(`${locale}: the row and the chip with 約 stay inside the dialog`, async ({ page, context }) => {

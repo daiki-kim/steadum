@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { closeAllDbClients } from "@/server/db/client";
 import { foodEntries } from "@/server/db/schema";
-import { catalogId, mextSlug } from "@/server/db/seed";
+import { catalogId, mextSlug, portionServingId } from "@/server/db/seed";
 import { foodRoutes } from "@/server/foods";
 import { mealRoutes } from "@/server/meals";
 
@@ -26,9 +26,9 @@ const ENTRIES = "/api/v1/food-entries";
 const NOT_FOUND = { error: { code: "not_found", message: "Resource not found." } };
 
 const STRAWBERRY = catalogId("food", mextSlug("07012"));
-const STRAWBERRY_PIECE = catalogId("food-serving", `${mextSlug("07012")}:0`); // 1粒 15 g, estimate
+const STRAWBERRY_PIECE = portionServingId("07012", "1粒"); // 15 g, estimate
 const HONEY = catalogId("food", mextSlug("03022"));
-const HONEY_TBSP = catalogId("food-serving", `${mextSlug("03022")}:0`); // 大さじ1 21 g
+const HONEY_TBSP = portionServingId("03022", "大さじ1"); // 21 g
 
 beforeAll(() => {
   vi.stubEnv("DATABASE_URL", testDatabaseUrl());
@@ -99,13 +99,15 @@ describe("POST /api/v1/food-entries with the candidate used (FOOD-14)", () => {
     expect(await stored(mine.id)).toBe(false);
   });
 
-  it("is the same 404 as an unknown food for a candidate of another food or another user's", async () => {
+  it("logs unmarked when the candidate is not one of the food's (gone before an offline add was sent, another food's or another user's), and keeps the 404 of a foreign food", async () => {
     const owner = await createOwner();
     const other = await ownFoodWithServing(await createOwner());
+    // The candidate only decides 約: a missing one never fails the log, and the answer says nothing about the id.
     for (const servingId of [HONEY_TBSP, other.servingId, key()]) {
       const res = await create(owner, { foodId: STRAWBERRY, quantity: 15, servingId });
-      expect(res.status, servingId).toBe(404);
-      expect(res.json).toEqual(NOT_FOUND);
+      expect(res.status, servingId).toBe(201);
+      expect((res.json as unknown as Entry).portionEstimate).toBe(false);
+      expect(await stored((res.json as unknown as Entry).id)).toBe(false);
     }
     const foreignFood = await create(owner, { foodId: other.foodId, quantity: 60, servingId: other.servingId });
     expect(foreignFood.status).toBe(404);
@@ -131,14 +133,15 @@ describe("PATCH /api/v1/food-entries/[id] and the portion mark (FOOD-14)", () =>
     expect((again.json as unknown as Entry).portionEstimate).toBe(true);
   });
 
-  it("takes a candidate only with an amount, and only one of the entry's food", async () => {
+  it("takes a candidate only with an amount, and marks only one of the entry's food", async () => {
     const owner = await createOwner();
     const entry = await log(owner, { foodId: HONEY, quantity: 21 });
     const alone = await patch(owner, entry.id, { version: entry.version, servingId: HONEY_TBSP });
     expect(alone.status).toBe(422);
+    // Another food's candidate (or one deleted since) is no estimate of this entry: the amount is saved, unmarked.
     const foreign = await patch(owner, entry.id, { version: entry.version, quantity: 15, servingId: STRAWBERRY_PIECE });
-    expect(foreign.status).toBe(404);
-    expect(foreign.json).toEqual(NOT_FOUND);
+    expect(foreign.status).toBe(200);
+    expect((foreign.json as unknown as Entry).portionEstimate).toBe(false);
     expect(await stored(entry.id)).toBe(false);
   });
 });

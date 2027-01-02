@@ -329,7 +329,7 @@ describe("FoodPicker", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithIntl(
       <QueryClientProvider client={client}>
-        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110 }} lockFood pickLabel="量を保存" />
+        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110, portionEstimate: true }} lockFood pickLabel="量を保存" />
       </QueryClientProvider>,
     );
     const panel = screen.getByRole("group", { name: "選んだ食品" });
@@ -339,6 +339,26 @@ describe("FoodPicker", () => {
     expect(within(panel).queryByRole("button", { name: "別の食品を選ぶ" })).toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
     expect(onPick).toHaveBeenCalledWith({ food: chicken, quantity: 110, servingId: "pack" });
+  });
+
+  it("does not press an estimated portion for a record whose equal amount was typed, until it is taken (FOOD-14)", async () => {
+    const onPick = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={client}>
+        <FoodPicker onPick={onPick} initial={{ food: chicken, quantity: 110, portionEstimate: false }} lockFood pickLabel="量を保存" />
+      </QueryClientProvider>,
+    );
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    const chip = within(panel).getByRole("button", { name: "1袋 約 110 g" });
+    // Pressed would read 約 while the saved record stays without it.
+    expect(chip).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110 });
+    await userEvent.click(chip);
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(panel).getByRole("button", { name: "量を保存" }));
+    expect(onPick).toHaveBeenLastCalledWith({ food: chicken, quantity: 110, servingId: "pack" });
   });
 });
 
@@ -366,13 +386,13 @@ describe("estimated portions (FOOD-14)", () => {
     expect(within(panel).getByRole("button", { name: "1袋 (40 g)" })).toBeInTheDocument();
   });
 
-  it("hands over the user's own candidate too: the server decides what is an estimate", async () => {
+  it("hands over only an estimated portion: the user's own candidate fills the amount but names no candidate", async () => {
     vi.stubGlobal("fetch", respond({ items: [own], hasMore: false }));
     const onPick = renderPicker();
     await userEvent.click(await screen.findByRole("button", { name: "自作グラノーラを選ぶ" }));
     const panel = screen.getByRole("group", { name: "選んだ食品" });
     await userEvent.click(within(panel).getByRole("button", { name: "1袋(40 g)" }));
     await userEvent.click(within(panel).getByRole("button", { name: "追加する" }));
-    expect(onPick).toHaveBeenCalledWith({ food: own, quantity: 40, servingId: "bag" });
+    expect(onPick).toHaveBeenCalledWith({ food: own, quantity: 40 });
   });
 });

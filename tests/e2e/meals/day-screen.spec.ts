@@ -335,7 +335,8 @@ test.describe("correcting and deleting", () => {
     const dialog = editDialog(page);
     await expect(dialog.getByLabel("摂取量")).toHaveValue("110");
     await expect(dialog.getByRole("button", { name: "別の食品を選ぶ" })).toHaveCount(0);
-    await expect(dialog.getByRole("button", { name: /1袋/ })).toHaveAttribute("aria-pressed", "true");
+    // Logged as typed grams, so the estimated 1袋 of the same grams is not shown as taken (FOOD-14).
+    await expect(dialog.getByRole("button", { name: /1袋/ })).toHaveAttribute("aria-pressed", "false");
     await dialog.getByRole("radio", { name: "夕食" }).click();
     await dialog.getByLabel("摂取量").fill("55");
     await expect(nutrient(dialog.locator(".fd-preview"), "カロリー")).toHaveText("58 kcal");

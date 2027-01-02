@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { catalogServingRows, catalogId, mextSlug } from "@/server/db/seed";
+import { catalogServingRows, catalogId, defaultSeedData, mextSlug, portionServingId } from "@/server/db/seed";
 import { mextData } from "@/server/db/seed-data/mext";
 import { formatMextPortions, mextPortions, seedPortionContext, validateMextPortions, type PortionContext } from "@/server/db/seed-data/mext-portions";
 import { MEXT_TWINS } from "@/server/db/seed-data/twins";
@@ -106,11 +106,12 @@ describe("the committed portions (FOOD-14)", () => {
     expect(EVERYDAY_FOOD_REFS.length).toBeGreaterThanOrEqual(300);
     expect(new Set(EVERYDAY_FOOD_REFS).size).toBe(EVERYDAY_FOOD_REFS.length);
     const tableRefs = new Set(mextData.foods.map((food) => food.ref));
-    const withPortions = new Map(mextPortions.foods.map((entry) => [entry.ref, entry.portions.length]));
-    for (const ref of EVERYDAY_FOOD_REFS) {
-      expect(tableRefs.has(ref), ref).toBe(true);
-      expect(withPortions.get(ref) ?? 0, ref).toBeGreaterThanOrEqual(1);
-    }
+    expect(EVERYDAY_FOOD_REFS.filter((ref) => !tableRefs.has(ref))).toEqual([]);
+    // A twin's portions are the seed food's; every other food's come from the portions file.
+    const twinOf = new Map(Object.entries(MEXT_TWINS).map(([slug, ref]) => [ref, slug]));
+    const withCandidates = new Set(catalogServingRows().map((row) => row.foodId));
+    const foodIdOf = (ref: string) => catalogId("food", twinOf.get(ref) ?? mextSlug(ref));
+    expect(EVERYDAY_FOOD_REFS.filter((ref) => !withCandidates.has(foodIdOf(ref)))).toEqual([]);
   });
 
   it("become estimate candidates of their table food in the seed, beside the seed's own portions", () => {
@@ -125,9 +126,31 @@ describe("the committed portions (FOOD-14)", () => {
         seeded.map((row) => ({ kind: row.kind, label: row.label, labelEn: row.labelEn, quantity: row.quantity, position: row.position, provenance: row.provenance })),
         entry.ref,
       ).toEqual(entry.portions.map((p, position) => ({ kind: p.kind, label: p.label, labelEn: p.labelEn, quantity: p.grams, position, provenance: "estimate" })));
-      expect(seeded.map((row) => row.id)).toEqual(entry.portions.map((_, position) => catalogId("food-serving", `${mextSlug(entry.ref)}:${position}`)));
+      expect(seeded.map((row) => row.id)).toEqual(entry.portions.map((p) => portionServingId(entry.ref, p.label)));
     }
     expect(Object.values(MEXT_TWINS).some((ref) => mextPortions.foods.some((entry) => entry.ref === ref))).toBe(false);
     expect(rows.every((row) => row.provenance === "estimate")).toBe(true);
+  });
+
+  it("name a portion only: no 「(可食部)」 (every portion is edible grams) and no dry weight on a cooked food's", () => {
+    const labels = catalogServingRows().flatMap((row) => [row.label, row.labelEn ?? ""]);
+    expect(labels.filter((label) => /可食部|edible|乾麺|dry\)/.test(label))).toEqual([]);
+  });
+
+  it("key a portion's id by its food and label, so reordering or dropping another portion keeps it", () => {
+    const honey = catalogId("food", mextSlug("03022"));
+    const tbsp = { kind: "serving" as const, label: "大さじ1", labelEn: "1 tbsp", grams: 21 };
+    const tsp = { kind: "serving" as const, label: "小さじ1", labelEn: "1 tsp", grams: 7 };
+    const idsOf = (portions: (typeof tbsp)[]) =>
+      new Map(
+        catalogServingRows({ ...defaultSeedData, portions: { about: "test", foods: [{ ref: "03022", portions }] } })
+          .filter((row) => row.foodId === honey)
+          .map((row) => [row.label, row.id]),
+      );
+    const both = idsOf([tbsp, tsp]);
+    expect(both.get("小さじ1")).toBe(portionServingId("03022", "小さじ1"));
+    expect(idsOf([tsp, tbsp]).get("小さじ1")).toBe(both.get("小さじ1"));
+    expect(idsOf([tsp]).get("小さじ1")).toBe(both.get("小さじ1"));
+    expect(both.get("大さじ1")).not.toBe(both.get("小さじ1"));
   });
 });

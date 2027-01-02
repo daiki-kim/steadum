@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
@@ -72,7 +72,7 @@ function EditBody({ entry, draft, today, busy, error, onSave, onUnchanged, live 
           setDateError(null);
         }}
       />
-      <FoodPicker initial={{ food, quantity: draft.quantity }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
+      <FoodPicker initial={{ food, quantity: draft.quantity, portionEstimate: entry.portionEstimate }} lockFood onPick={onPick} pickLabel={t("edit.save")} busy={busy} />
       {error ? <p className="ui-field__error">{error}</p> : null}
     </div>
   );
@@ -180,13 +180,18 @@ export function EntryRow({
       }
       meta={
         <>
-          {/* An estimated portion's grams read 約 (FOOD-14). */}
-          {entry.portionEstimate ? tPortion("amount", { quantity: quantity(entry.quantity), unit }) : t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+          {/* An estimated portion's grams read 約 (FOOD-14). The amount and each figure keep together
+              (ml-entry__figure, nowrap): the line wraps only after a separator, never inside 「約 100 g」 or 「C 39.4 g」. */}
+          <span className="ml-entry__figure">
+            {entry.portionEstimate ? tPortion("amount", { quantity: quantity(entry.quantity), unit }) : t("entry.amount", { quantity: quantity(entry.quantity), unit })}
+          </span>
           {SHORT_KEYS.map((key) => (
-            <span key={key} data-nutrient={key}>
-              {" · "}
-              {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
-            </span>
+            <Fragment key={key}>
+              {"\u00a0· "}
+              <span className="ml-entry__figure" data-nutrient={key}>
+                {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
+              </span>
+            </Fragment>
           ))}
         </>
       }

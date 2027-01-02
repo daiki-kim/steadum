@@ -204,7 +204,7 @@ describe("GET /api/v1/account/export", () => {
     await db.update(foods).set({ name: "改名した食品", calories: 999 }).where(eq(foods.ownerId, me.id));
     await db
       .update(foodEntries)
-      .set({ basisCalories: 100, basisProteinG: 10, basisFatG: 5, basisCarbG: 3 })
+      .set({ basisCalories: 100, basisProteinG: 10, basisFatG: 5, basisCarbG: 3, portionEstimate: true })
       .where(eq(foodEntries.ownerId, me.id));
 
     const { data } = await exportOf(me.id);
@@ -221,6 +221,8 @@ describe("GET /api/v1/account/export", () => {
       basisCalories: 100,
       localDate: "2026-11-01",
       meal: "breakfast",
+      // Logged from an estimated portion (FOOD-14): the mark is part of the snapshot.
+      portionEstimate: true,
     });
 
     const ownFoods = data.foods as { name: string; servings: { label: string; quantity: number }[] }[];

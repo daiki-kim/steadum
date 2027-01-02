@@ -169,7 +169,8 @@ export function AddDialog({
           quantity,
           meal,
           localDate: date,
-          ...(servingId === undefined ? {} : { servingId, portionEstimate: food.servings.some((serving) => serving.id === servingId && serving.provenance === "estimate") }),
+          // The picker names only an estimated portion at its grams (FOOD-14).
+          ...(servingId === undefined ? {} : { servingId, portionEstimate: true }),
         })
       }
       // Nothing found: create it, with the search text as its name, then come back to this day and meal (UX-3).

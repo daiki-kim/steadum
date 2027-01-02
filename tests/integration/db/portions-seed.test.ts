@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { closeAllDbClients } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { foodServings } from "@/server/db/schema";
-import { catalogId, defaultSeedData, mextSlug, runSeed } from "@/server/db/seed";
+import { catalogId, defaultSeedData, mextSlug, portionServingId, runSeed } from "@/server/db/seed";
 import { mextPortions } from "@/server/db/seed-data/mext-portions";
 import { foodRoutes } from "@/server/foods";
 
@@ -67,7 +67,7 @@ describe("natural portions in the common catalog (FOOD-14)", () => {
     const res = await get(owner, STRAWBERRY);
     expect(res.status).toBe(200);
     expect((res.json as unknown as { servings: unknown[] }).servings).toEqual([
-      { id: catalogId("food-serving", `${mextSlug("07012")}:0`), kind: "serving", label: "1粒", labelEn: "1 strawberry", quantity: 15, provenance: "estimate" },
+      { id: portionServingId("07012", "1粒"), kind: "serving", label: "1粒", labelEn: "1 strawberry", quantity: 15, provenance: "estimate" },
     ]);
     const created = await call(foodApi.create, "/api/v1/foods", {
       method: "POST",

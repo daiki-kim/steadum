@@ -78,7 +78,8 @@ export function correctionOf(entry: FoodEntry): Correction {
 /** `PATCH /api/v1/food-entries/[id]`: the version and the changed values only; `null` when nothing changed. */
 export function correctionBody(entry: FoodEntry, correction: Correction): ({ version: number } & Partial<Correction>) | null {
   const changes: Partial<Correction> = {};
-  if (correction.quantity !== entry.quantity) {
+  // A portion taken on a record typed at the same grams is a change too: the record gets 約 (FOOD-14).
+  if (correction.quantity !== entry.quantity || (correction.servingId !== undefined && !entry.portionEstimate)) {
     changes.quantity = correction.quantity;
     if (correction.servingId !== undefined) changes.servingId = correction.servingId;
   }

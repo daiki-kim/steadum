@@ -75,10 +75,11 @@ async function refuseFuture(db: Executor, ownerId: string, localDate: string): P
 }
 
 /**
- * Whether `quantity` is the grams of the estimated portion `servingId` of food `foodId` (FOOD-14): the
- * candidate must be one of that food's (so it is common or the owner's own, as the food is), else the same
- * 404 as an unknown food. Its row is read `FOR SHARE` like the food, so the mark matches the candidate as
- * committed. A candidate of the user's own, or an amount changed after choosing one, is no estimate.
+ * Whether `quantity` is the grams of the estimated portion `servingId` of food `foodId` (FOOD-14). The
+ * candidate only decides 「約」: one that is not that food's (deleted before an offline add was sent, another
+ * food's, another user's) is no estimate, never an error, so the log goes through and the answer says nothing
+ * about the id. Its row is read `FOR SHARE` like the food, so the mark matches the candidate as committed.
+ * A candidate of the user's own, or an amount changed after choosing one, is no estimate.
  */
 async function isEstimatedPortion(db: Executor, foodId: string, servingId: string | undefined, quantity: number): Promise<boolean> {
   if (servingId === undefined) return false;
@@ -87,7 +88,7 @@ async function isEstimatedPortion(db: Executor, foodId: string, servingId: strin
     .from(foodServings)
     .where(and(eq(foodServings.id, servingId), eq(foodServings.foodId, foodId)))
     .for("share");
-  if (!serving) throw notFound();
+  if (!serving) return false;
   return serving.provenance === "estimate" && serving.quantity === quantity;
 }
 
@@ -180,7 +181,6 @@ export async function updateFoodEntry(db: Executor, ownerId: string, id: string,
   // keeps the amount keeps the mark.
   let portion: { portionEstimate?: boolean } = {};
   if (values.quantity !== undefined) {
-    if (servingId !== undefined && stored.foodId === null) throw notFound();
     portion = { portionEstimate: stored.foodId === null ? false : await isEstimatedPortion(db, stored.foodId, servingId, values.quantity) };
   }
   const row = await updateVersioned({

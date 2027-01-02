@@ -277,9 +277,17 @@ export function typicalCatalogServingRows(): (typeof foodServings.$inferInsert)[
 }
 
 /**
+ * The id of table food `ref`'s natural portion `label` (FOOD-14): keyed by the label, not the position, so
+ * reordering or dropping one portion keeps the others' ids (labels are unique per food, validateMextPortions).
+ */
+export function portionServingId(ref: string, label: string): string {
+  return catalogId("food-serving", `${mextSlug(ref)}:${label}`);
+}
+
+/**
  * The common foods' conversion candidates, every one an estimate (DESIGN-8 3.4): the seed foods' own (a twin
  * keeps them), then the drafted natural portions of the other table foods (FOOD-14), each with an id derived
- * from its food's slug and position. A portion for a 食品番号 the tables lack, or for a twin, stops the seed.
+ * from its food's slug and label (portionServingId). A portion for a 食品番号 the tables lack, or for a twin, stops the seed.
  */
 export function catalogServingRows(data: SeedData = defaultSeedData): (typeof foodServings.$inferInsert)[] {
   const seeded = typicalCatalogServingRows();
@@ -290,7 +298,7 @@ export function catalogServingRows(data: SeedData = defaultSeedData): (typeof fo
     if (twins.has(entry.ref)) throw new Error(`mext-2023.portions.json: 食品番号 ${entry.ref} is a seed twin, which keeps the seed's portions`);
     const slug = mextSlug(entry.ref);
     return entry.portions.map((portion, position) => ({
-      id: catalogId("food-serving", `${slug}:${position}`),
+      id: portionServingId(entry.ref, portion.label),
       ownerId: null,
       foodId: catalogId("food", slug),
       kind: portion.kind,
