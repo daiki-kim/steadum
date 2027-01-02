@@ -40,6 +40,11 @@ RUN mkdir -p .next/cache && chown node:node .next/cache
 # above are the same for every tag.
 ARG RELEASE_TAG=""
 ENV RELEASE_TAG=${RELEASE_TAG}
+# The in-app changelog (CHANGELOG-1): the noted release tags, written by
+# deploy/release/changelog.mjs into the build context "changelog" that every
+# build passes (build-image.sh; prod-local.sh passes []). A build without that
+# context fails: "changelog" is then read as an image name that does not exist.
+COPY --from=changelog --chown=root:root changelog.json /app/changelog.json
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
