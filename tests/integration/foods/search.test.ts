@@ -438,6 +438,15 @@ describe("words, not letters (FOOD-19)", () => {
     expect(await searchNames(await createOwner(), q)).toContain(name);
   });
 
+  it.each([
+    ["thigh", "スイートチョコレート(カカオ増量)"],
+    ["ラー油", "にら(油いため)"],
+  ])("「%s」 does not list %s: an English or hiragana word's ending does not run on over a bracket or comma", async (q, name) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names, names.join(",")).not.toContain(name);
+  });
+
   it("「ham」 does not list ハンバーグ (hamburg steak), and 「hamburg」 still does", async () => {
     const owner = await createOwner();
     const names = await searchNames(owner, "ham");

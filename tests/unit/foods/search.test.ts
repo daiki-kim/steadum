@@ -165,16 +165,16 @@ describe("searchParts", () => {
     });
   });
 
-  it("lets a match from inside a word cross a bracket only to a later word's end, so no 「ツナ」 runs from デーツ into なつめやし", () => {
+  it("lets a match from inside a kanji or katakana word cross a bracket only to a later word's end, so no 「ツナ」 runs from デーツ into なつめやし", () => {
     expect(searchParts("デーツ(なつめやし・乾)")).toEqual({
-      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/|なつめやし#乾#^乾|乾/",
+      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/^乾|乾/",
       inner: "|でつ|乾",
     });
   });
 
   it("runs an English word's rest on over spaces, and moves a plural s into the rest", () => {
     expect(searchParts("Cooked white rice")).toEqual({ parts: "^cookedwhiterice|cooked/whiterice^whiterice|white/rice^rice|rice/", inner: "" });
-    expect(searchParts("Soybeans, yellow")).toEqual({ parts: "^soybeansyellow|soybean/s|soybean#syellow#|soybean#yellow#^yellow|yellow/", inner: "" });
+    expect(searchParts("Soybeans, yellow")).toEqual({ parts: "^soybeansyellow|soybean/s^yellow|yellow/", inner: "" });
   });
 
   it("makes 「の」 a word of its own, so the word before it ends there", () => {
@@ -206,9 +206,9 @@ describe("searchParts with searchPartsPatterns", () => {
     ["鶏卵(全卵・生)", "卵 生"],
     ["サラダチキン(プレーン)", "チキン プレーン"],
     ["ポテトチップス(うすしお)", "チップス うすしお"],
-    ["Soybeans, yellow", "bean yellow"],
-    ["Soybeans, yellow", "beans yellow"],
-  ])("finds %s for 「%s」: from a word's start over the bracket, or from inside a word to a later word's end", (term, query) => {
+    ["ライム(果汁・生)", "ム果汁"],
+    ["Spinach, summer harvest, raw", "harvest raw"],
+  ])("finds %s for 「%s」: from a word's start over the bracket, or from inside a kanji or katakana word to a later word's end", (term, query) => {
     expect(partsMatch(term, query)).toBe(true);
   });
 
@@ -217,7 +217,19 @@ describe("searchParts with searchPartsPatterns", () => {
     ["ポテトチップス(うすしお)", "すし"],
     ["ポテトチップス(うすしお)", "チップス うす"],
     ["Steamed bun", "tea"],
-  ])("does not find %s for 「%s」: a match from inside a word ends at a word's end past its part", (term, query) => {
+    // A hiragana or English word's ending, then a later word: no crossing (FOOD-19 review).
+    ["にら(油いため)", "ラー油"],
+    ["Spinach, summer harvest, raw", "straw"],
+    ["Chicken skin, breast, raw", "straw"],
+    ["Dark chocolate, sweet, high cacao", "thigh"],
+    ["Chum salmon, mefun (salted kidney)", "unsalted"],
+    ["goat's milk", "oats"],
+    ["Canned tuna, in water, light meat", "ain"],
+    ["Soybeans, yellow", "bean yellow"],
+    // A word of one hiragana letter (cut off by と, or after a kanji) does not start a crossing match.
+    ["ししとう(油いため)", "う油"],
+    ["松前漬け(しょうゆ漬)", "けし"],
+  ])("does not find %s for 「%s」: only a kanji or katakana word's ending, or a word's start longer than one letter, runs on past its part", (term, query) => {
     expect(partsMatch(term, query)).toBe(false);
   });
 });

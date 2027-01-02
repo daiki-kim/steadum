@@ -53,7 +53,8 @@ function fold(text: string): string {
 const CONTINUES = /^[ー〜~々ゝゞヽヾ]$/u;
 /** Punctuation, symbols, spaces and the like: they end a part of a term (the long-vowel mark is a letter here). */
 const SEPARATOR = /^[\p{P}\p{S}\p{Z}\p{C}\p{M}]$/u;
-const LATIN = /^[a-z0-9]$/u;
+/** English letters and digits, accented ones too (the é of consommé and glacés does not cut a word). */
+const LATIN = /^[\p{Script=Latin}0-9]$/u;
 
 type Script = "hiragana" | "particle" | "katakana" | "kanji" | "latin" | "other";
 
@@ -85,14 +86,15 @@ function scriptOf(c: string): Script {
  * - start at a word's start, anywhere, and run on to the end of the term, over brackets and marks
  *   (「むね肉 皮なし」 in 鶏むね肉(皮なし・生));
  * - start inside any word when it runs at least to that word's end, a plural s aside, so it is the word's last
- *   part (かけ|そば, ゆで|たまご, sword|fish, soy|beans), and then run on to the end of the part, or past it
- *   over brackets and marks only to the end of a later word (「チキン プレーン」 in サラダチキン(プレーン), but
- *   no 「ツナ」 in デーツ(なつめやし), whose な is only the start of a word);
+ *   part (かけ|そば, ゆで|たまご, sword|fish, soy|beans), and then run on to the end of the part; from a kanji
+ *   or katakana word also past it, over brackets and marks, to the end of a later word (「チキン プレーン」 in
+ *   サラダチキン(プレーン), but no 「ツナ」 in デーツ(なつめやし), whose な is only the start of a word). A hiragana
+ *   or English ending never crosses: 「ラー油」 is not in にら(油いため), 「straw」 not in 「Spinach, harvest, raw」;
  * - lie anywhere inside a kanji or katakana word (鶏卵 has 卵, チキンカレーライス has カレー: compounds).
  *
  * Stored as two texts, `normalizeSearch` form, matched with plain `strpos` (`searchPartsPatterns`). `parts` holds
  * for each word `^<word and all after it>`, `|<word>/<rest of its part>` (a plural s moves to the rest) and
- * `|<word>#<after it, up to a later word's end>#` for each word ending after its part; `inner` holds
+ * `|<word>#<after it, up to a later word's end>#` for each later word of a kanji or katakana word; `inner` holds
  * `|<word>` for each kanji or katakana word. `^`, `|`, `/` and `#` never occur in a normalized text.
  */
 export function searchParts(text: string): { parts: string; inner: string } {
@@ -126,14 +128,17 @@ export function searchParts(text: string): { parts: string; inner: string } {
     const mustEnd = script === "latin" && chars[wordEnd - 1] === "s" && wordEnd - start > 1 ? wordEnd - 1 : wordEnd;
     const word = normalized(start, mustEnd);
     if (word === "") continue;
-    add(parts, `^${normalized(start, chars.length)}`);
+    // A single hiragana or English letter (the け of 漬け, the う cut off by と in ししとう) runs only to its part's end.
+    const crosses = script === "kanji" || script === "katakana" || wordEnd - start > 1;
+    add(parts, `^${normalized(start, crosses ? chars.length : partEnd)}`);
     add(parts, `|${word}/${normalized(mustEnd, partEnd)}`);
+    // Past its part only from a kanji or katakana word, where a match may lie anywhere (`inner`): a hiragana or
+    // English ending is too often a few letters of another word (にら + 油 for 「ラー油」, harvest + raw for 「straw」).
+    if (script !== "kanji" && script !== "katakana") continue;
+    add(inner, `|${word}`);
     for (const later of words) {
-      if (later[3] <= partEnd) continue;
-      // A plural s may be typed or left off here too: 「bean yellow」 and 「beans yellow」 in 「Soybeans, yellow」.
-      for (const from of new Set([mustEnd, wordEnd])) add(parts, `|${word}#${normalized(from, later[1])}#`);
+      if (later[3] > partEnd) add(parts, `|${word}#${normalized(wordEnd, later[1])}#`);
     }
-    if (script === "kanji" || script === "katakana") add(inner, `|${word}`);
   }
   return { parts: parts.join(""), inner: inner.join("") };
 }
