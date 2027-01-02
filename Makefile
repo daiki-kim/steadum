@@ -121,9 +121,15 @@ release:
 # Create the annotated release tag vX.Y.Z on HEAD (which must be origin/main)
 # and push only that tag (REL-3). The release workflow on GitHub then builds
 # and pushes the image and creates the GitHub Release. Deploys nothing.
+# NOTES is the user-facing notes file ([ja] required, [en] optional) that
+# becomes the tag message and the in-app changelog, or "none" (CHANGELOG-1);
+# deploy/release/draft-notes.sh drafts it. The notes are shown and the tag is
+# created after a "y", or at once with YES=1.
+NOTES ?= tmp/release-notes.md
+YES ?=
 .PHONY: tag
 tag:
-	deploy/release/tag.sh "$(VERSION)"
+	NOTES="$(NOTES)" YES="$(YES)" deploy/release/tag.sh "$(VERSION)"
 
 # Deploy the released tag vX.Y.Z (REL-4): resolve it to the digest its GitHub
 # Release recorded (steadum-image.env), check that the digest resolves, then
