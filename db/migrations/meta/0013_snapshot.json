@@ -1,5 +1,5 @@
 {
-  "id": "ccb89069-1786-43a2-8e2f-ea6db8e0a502",
+  "id": "a0e46d2e-36a5-4bde-9f59-775ea5f023c8",
   "prevId": "18d6289a-2b90-4434-9169-aaa995014b5c",
   "version": "7",
   "dialect": "postgresql",
@@ -1355,10 +1355,17 @@
         },
         "parts": {
           "name": "parts",
-          "type": "text[]",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'::text[]"
+          "default": "''"
+        },
+        "inner_words": {
+          "name": "inner_words",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "kind": {
           "name": "kind",

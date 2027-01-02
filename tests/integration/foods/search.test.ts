@@ -124,13 +124,13 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
             .values({ ownerId: null, catalogSlug: `test-${normalizeSearch(name)}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
             .returning({ id: foods.id });
           await tx.insert(foodSearchTerms).values([
-            { foodId: row!.id, term: name, normalized: normalizeSearch(name), spelled: spellSearch(name), parts: searchParts(name), kind: "name" },
+            { foodId: row!.id, term: name, normalized: normalizeSearch(name), spelled: spellSearch(name), ...searchParts(name), kind: "name" },
             ...aliases.map((alias) => ({
               foodId: row!.id,
               term: alias,
               normalized: normalizeSearch(alias),
               spelled: spellSearch(alias),
-              parts: searchParts(alias),
+              ...searchParts(alias),
               kind: aliasKind,
             })),
           ]);
@@ -170,7 +170,7 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
             term: text,
             normalized: normalizeSearch(text),
             spelled: spellSearch(text),
-            parts: searchParts(text),
+            ...searchParts(text),
             kind,
           });
           await tx.insert(foodSearchTerms).values([term(name, "name"), ...(alias ? [term(alias, "official_alias")] : [])]);
@@ -384,6 +384,16 @@ describe("words, not letters (FOOD-19)", () => {
     expect(names.filter((name) => name.startsWith("デーツ"))).toEqual([]);
   });
 
+  it("「ツナ」 still finds a food through any substring of the table's wording or a reading, after every drafted-name match", async () => {
+    // DESIGN.md: official names, 別名 and readings keep plain substring matching, ranked last (7):
+    // ナタデココ by its official 「ココナッツ　ナタデココ」, 小松菜 by こまつな.
+    const names = await searchNames(await createOwner(), "ツナ");
+    const lastDrafted = names.findLastIndex((name) => name.includes("ツナ"));
+    for (const name of ["ナタデココ", "小松菜(生)"]) {
+      expect(names.indexOf(name), name).toBeGreaterThan(lastDrafted);
+    }
+  });
+
   it("「egg」 does not match なす (eggplant), and 「eggp」 still does", async () => {
     const owner = await createOwner();
     const names = await searchNames(owner, "egg");
@@ -404,7 +414,7 @@ describe("words, not letters (FOOD-19)", () => {
             .insert(foods)
             .values({ ownerId: null, catalogSlug: `test-${name}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
             .returning({ id: foods.id });
-          await tx.insert(foodSearchTerms).values({ foodId: row!.id, term: nameEn, normalized: normalizeSearch(nameEn), spelled: spellSearch(nameEn), parts: searchParts(nameEn), kind: "en" });
+          await tx.insert(foodSearchTerms).values({ foodId: row!.id, term: nameEn, normalized: normalizeSearch(nameEn), spelled: spellSearch(nameEn), ...searchParts(nameEn), kind: "en" });
           return row!.id;
         };
         const both = await common(`Egg and eggplant ${tok}`);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catalogFoods } from "@/server/db/seed-data/foods";
 import { mextData } from "@/server/db/seed-data/mext";
 import { aliasTerms, officialSearchText, speciesNameApplies } from "@/server/db/seed-data/search-terms";
-import { ENGLISH_COMPOUNDS, normalizeSearch, searchParts, spellSearch } from "@/shared/search";
+import { ENGLISH_COMPOUNDS, normalizeSearch, searchParts, searchPartsPatterns, spellSearch } from "@/shared/search";
 
 /** FOOD-12 (DESIGN-8 3.5): one normalization for the stored terms, own foods' keys and the query. */
 describe("normalizeSearch", () => {
@@ -146,56 +146,38 @@ describe("aliasTerms", () => {
 
 /**
  * FOOD-19: where a substring match may start, so a query matches words and not letters that straddle two
- * of them. The helper reads an entry the way the search does (`termRank`): the query runs on from the
- * entry's start and covers at least its `<must>`.
+ * of them. These pin the stored form; the integration tests (tests/integration/foods/search.test.ts) prove
+ * the matching against the seeded catalog.
  */
 describe("searchParts", () => {
-  const matchesInside = (text: string, query: string) => {
-    const q = normalizeSearch(query);
-    return searchParts(text).some((part) => part.replace(" ", "").startsWith(q) && q.length >= part.indexOf(" "));
-  };
-
-  it("writes each place as <must> <rest>, normalized, without the term's own start", () => {
-    expect(searchParts("かけそば")).toEqual(["けそば ", "そば ", "ば "]);
-    expect(searchParts("鶏卵(全卵・生)")).toEqual([" 卵", " 全卵", " 生"]);
-    expect(searchParts("Cooked white rice")).toContain(" whiterice");
-    expect(searchParts("Cooked white rice")).toContain(" rice");
+  it("writes each word as |<word>/<rest of its part>, and each kanji or katakana word once more in inner", () => {
+    expect(searchParts("鶏卵(全卵・生)")).toEqual({ parts: "|鶏卵/|全卵/|生/", inner: "|鶏卵|全卵|生" });
+    expect(searchParts("チキンカレーライス")).toEqual({ parts: "|ちきんかれらいす/", inner: "|ちきんかれらいす" });
   });
 
-  it("never starts a match inside a hiragana word unless it runs to the word's end", () => {
-    expect(matchesInside("ポテトチップス(うすしお)", "すし")).toBe(false);
-    expect(matchesInside("ポテトチップス(うすしお)", "しお")).toBe(true);
-    expect(matchesInside("ざるそば", "そば")).toBe(true);
-    expect(matchesInside("ゆでたまご", "たまご")).toBe(true);
-    expect(matchesInside("おいかわ(生)", "いか")).toBe(false);
+  it("keeps a hiragana word whole, so a match inside it must reach its end: no すし in うすしお", () => {
+    expect(searchParts("ポテトチップス(うすしお)")).toEqual({ parts: "|ぽてとちっぷす/|うすしお/", inner: "|ぽてとちっぷす" });
   });
 
-  it("never starts a match inside an English word unless it runs to the word's end, a plural s aside", () => {
-    expect(matchesInside("Steamed rice", "tea")).toBe(false);
-    expect(matchesInside("Strawberries, dried", "raw")).toBe(false);
-    expect(matchesInside("Swordfish, raw", "fish")).toBe(true);
-    expect(matchesInside("Soybeans, yellow", "bean")).toBe(true);
-    expect(matchesInside("Soybeans, yellow", "beans")).toBe(true);
+  it("ends a word's rest at a bracket or mark, so no match runs from デーツ into なつめやし", () => {
+    expect(searchParts("デーツ(なつめやし・乾)")).toEqual({ parts: "|でつ/|なつめやし/|乾/", inner: "|でつ|乾" });
   });
 
-  it("starts a match anywhere in a kanji or katakana word (compounds), and at each word of a name", () => {
-    expect(matchesInside("鶏卵(全卵・生)", "卵")).toBe(true);
-    expect(matchesInside("チキンカレーライス", "カレー")).toBe(true);
-    expect(matchesInside("チキンカレーライス", "かれー")).toBe(true);
-    expect(matchesInside("鶏むね肉(皮なし)", "むね肉")).toBe(true);
-    expect(matchesInside("Cooked white rice", "white rice")).toBe(true);
+  it("runs an English word's rest on over spaces, and moves a plural s into the rest", () => {
+    expect(searchParts("Cooked white rice")).toEqual({ parts: "|cooked/whiterice|white/rice|rice/", inner: "" });
+    expect(searchParts("Soybeans, yellow")).toEqual({ parts: "|soybean/s|yellow/", inner: "" });
   });
 
-  it("makes 「の」 and 「と」 words of their own, so the word before them ends there", () => {
-    expect(matchesInside("じゃがいものポタージュ", "いも")).toBe(true);
-    expect(matchesInside("味噌汁(じゃがいもと玉ねぎ)", "いも")).toBe(true);
-    expect(matchesInside("鶏のから揚げ", "から揚げ")).toBe(true);
+  it("makes 「の」 a word of its own, so the word before it ends there", () => {
+    expect(searchParts("じゃがいものポタージュ").parts).toBe("|じゃがいも/のぽたじゅ|の/ぽたじゅ|ぽたじゅ/");
   });
+});
 
-  it("never lets a match run over a bracket, comma or other mark", () => {
-    expect(matchesInside("デーツ(なつめやし・乾)", "ツナ")).toBe(false);
-    expect(matchesInside("Egg white, raw", "whiteraw")).toBe(false);
-    expect(matchesInside("デーツ(なつめやし・乾)", "なつめ")).toBe(true);
+describe("searchPartsPatterns", () => {
+  it("looks for a word start, every split past a word's end, and kana or kanji inside a word", () => {
+    expect(searchPartsPatterns("すし")).toEqual({ parts: ["|すし", "す/し", "すし/"], inner: "すし" });
+    // English is never inside a kanji or katakana word.
+    expect(searchPartsPatterns("a")).toEqual({ parts: ["|a", "a/"], inner: null });
   });
 });
 

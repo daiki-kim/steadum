@@ -6,7 +6,7 @@ import { nutrientSources, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { ownerToday } from "@/server/targets";
 import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type DishComponent, type Food, type FoodServing } from "@/shared/foods";
-import { ENGLISH_COMPOUNDS, normalizeSearch, spellSearch } from "@/shared/search";
+import { ENGLISH_COMPOUNDS, normalizeSearch, searchPartsPatterns, spellSearch } from "@/shared/search";
 import { addDays } from "@/shared/time";
 
 import { gramLimitErrors, type CreateFood, type ListFoodsQuery, type ServingInput, type UpdateFood } from "./schema";
@@ -113,8 +113,8 @@ export const RECENT_USE_DAYS = 90;
  * `qs`): exact 1, prefix 2, substring 3; then those that match only once the marks are gone: exact 4, prefix
  * 5, substring 6 (FOOD-13: 「カレー」 is no exact or prefix match of かれい).
  *
- * A substring counts only where a word of the term starts, or inside a word as its last part (`parts`,
- * `searchParts`, FOOD-19): 「すし」 is not in 「うすしお」, 「tea」 not in 「steamed」. The table's own wording
+ * A substring of a drafted name (name, alias, English) counts only where a word of the term starts, inside a
+ * word as its last part, or inside a kanji or katakana word (`parts`, `inner`: `searchParts`, FOOD-19): 「すし」 is not in 「うすしお」, 「tea」 not in 「steamed」. The table's own wording
  * (its official name and 別名) is there to be found by its start, after the drafted names: its prefix ranks
  * 3 (6 once the marks are gone), so 「ツナ」 lists the ツナ缶 before このしろ, whose 別名 is つなし (FOOD-19).
  * A substring inside the table's wording or the drafted reading ranks last, 7: 「ツナ」 inside 「こまつな」 is
@@ -130,11 +130,17 @@ function termRank(q: string, qs: string): SQL<number> {
     WHEN starts_with(${t.spelled}, ${qs}) THEN 2
     WHEN ${t.normalized} = ${q} THEN 4 WHEN starts_with(${t.normalized}, ${q}) THEN 5
     WHEN ${t.kind} = 'reading' THEN 7
-    WHEN EXISTS (
-      SELECT 1 FROM unnest(${t.parts}) AS p(part)
-      WHERE starts_with(replace(p.part, ' ', ''), ${q}) AND char_length(${q}) >= strpos(p.part, ' ') - 1
-    ) THEN CASE WHEN strpos(${t.spelled}, ${qs}) > 0 THEN 3 ELSE 6 END
+    WHEN ${partsMatch(q)} THEN CASE WHEN strpos(${t.spelled}, ${qs}) > 0 THEN 3 ELSE 6 END
     END`;
+}
+
+/** Whether `q` matches a term at one of its `searchParts` places: one `strpos` per pattern (FOOD-19). */
+function partsMatch(q: string): SQL {
+  const t = foodSearchTerms;
+  const patterns = searchPartsPatterns(q);
+  const checks = patterns.parts.map((pattern) => sql`strpos(${t.parts}, ${pattern}) > 0`);
+  if (patterns.inner !== null) checks.push(sql`strpos(${t.inner}, ${patterns.inner}) > 0`);
+  return sql.join(checks, sql` OR `);
 }
 
 /**

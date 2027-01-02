@@ -255,11 +255,13 @@ export const foodSearchTerms = pgTable(
      */
     spelled: text("spelled").notNull().default(""),
     /**
-     * `searchParts(term)` (FOOD-19): where inside the term a substring match may start (a word's start,
-     * inside a kanji or katakana word, or a hiragana or English word's last part), each `<must> <rest>`.
-     * The seed writes it ('{}' only between the migration and the seed that runs right after it).
+     * `searchParts(term).parts` (FOOD-19): each word of a drafted name (name, alias, English) as
+     * `|<word>/<rest>`, so a substring match starts at a word or runs past a word's end; with `inner`, the
+     * kanji and katakana words a match may lie inside. Matched with plain `strpos`. '' for the table's
+     * names and readings (they match any substring) and between the migration and the seed that runs after it.
      */
-    parts: text("parts").array().notNull().default(sql`'{}'::text[]`),
+    parts: text("parts").notNull().default(""),
+    inner: text("inner_words").notNull().default(""),
     kind: text("kind", { enum: FOOD_SEARCH_TERM_KINDS }).notNull(),
   },
   (t) => [

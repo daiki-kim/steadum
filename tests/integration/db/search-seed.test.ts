@@ -84,13 +84,11 @@ describe("search terms as spelled and without group headers (FOOD-13)", () => {
     expect(rows).toContainEqual({ term: "カレー", kind: "alias", spelled: "かれー" });
   });
 
-  it("store each term's parts (FOOD-19): where a substring match may start", async () => {
-    const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, parts: foodSearchTerms.parts }).from(foodSearchTerms);
-    for (const row of rows.filter((row) => row.kind !== "official")) expect(row.parts, row.term).toEqual(searchParts(row.term));
-    // The official name without its group headers, as it is searched.
-    const official = rows.find((row) => row.kind === "official" && row.term === "こめ　［水稲めし］　精白米　うるち米")!;
-    expect(official.parts).toEqual(searchParts("こめ 精白米 うるち米"));
-    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toContain("しお ");
+  it("store each drafted name's parts and inner words (FOOD-19), and none for the table's names and readings", async () => {
+    const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, parts: foodSearchTerms.parts, inner: foodSearchTerms.inner }).from(foodSearchTerms);
+    const drafted = ["name", "alias", "en"];
+    for (const row of rows) expect({ parts: row.parts, inner: row.inner }, row.term).toEqual(drafted.includes(row.kind) ? searchParts(row.term) : { parts: "", inner: "" });
+    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toBe("|ぽてとちっぷす/|うすしお/");
   });
 
   it("search no dairy row by its ＜牛乳及び乳製品＞ header", async () => {

@@ -70,27 +70,28 @@ function scriptOf(c: string): Script {
 }
 
 /**
- * Where inside `text` a substring match may start, and how much it must cover (FOOD-19), so a query
- * matches the words of a name, not letters that straddle two of them: 「すし」 is not in
- * 「ポテトチップス(うすしお)」 (う|すし|お), 「tea」 not in 「steamed」, 「ツナ」 not in 「デーツ(なつめやし)」.
+ * Where inside `text` a substring match may start, and how far it must run (FOOD-19), so a query matches
+ * the words of a name, not letters that straddle two of them: 「すし」 is not in 「ポテトチップス(うすしお)」
+ * (う|すし|お), 「tea」 not in 「steamed」, 「ツナ」 not in 「デーツ(なつめやし)」.
  *
  * A term is cut into parts at brackets, commas and other marks (a space only between two English words
  * does not cut, so 「whiterice」 still runs on in 「Cooked white rice」), and each part into words where the
  * script changes, the particles 「の」「と」 being words of their own (ポテトチップス is one katakana word;
- * 鶏|むね|肉, じゃがいも|の|ポタージュ). A match may start
- * - at the start of a part or of a word, anywhere;
- * - at any character of a kanji or katakana word, anywhere (鶏卵 has 卵, チキンカレー has カレー: compounds);
- * - inside a hiragana or English word only when it runs at least to that word's end, a plural s aside, so
- *   it is the word's last part (かけ|そば, ゆで|たまご, sword|fish, soy|beans) and not its middle.
+ * 鶏|むね|肉, じゃがいも|の|ポタージュ). A match may
+ * - start at a word's start, anywhere;
+ * - start inside any word when it runs at least to that word's end, a plural s aside, so it is the word's last
+ *   part (かけ|そば, ゆで|たまご, sword|fish, soy|beans), and may run on to the end of the part;
+ * - lie anywhere inside a kanji or katakana word (鶏卵 has 卵, チキンカレーライス has カレー: compounds).
  *
- * Each place is one entry, `normalizeSearch` form: `<must> <rest>`, where the query must cover at least
- * `<must>` (empty at a word start) and may run on into `<rest>` (to the end of the part). The term's own
- * start is left out (that is a prefix match). In the text's order, each once.
+ * Stored as two texts, `normalizeSearch` form, matched with plain `strpos` (`searchPartsPatterns`):
+ * `parts` holds `|<word>/<rest>` for each word (`<rest>`: the part after it; a plural s moves to it), and
+ * `inner` holds `|<word>` for each kanji or katakana word. `|` and `/` never occur in a normalized text.
  */
-export function searchParts(text: string): string[] {
+export function searchParts(text: string): { parts: string; inner: string } {
   const chars = [...text.normalize("NFKC").toLowerCase()];
   const normalized = (from: number, to: number) => normalizeSearch(chars.slice(from, to).join(""));
   const parts: string[] = [];
+  const inner: string[] = [];
   let at = 0;
   while (at < chars.length) {
     while (at < chars.length && SEPARATOR.test(chars[at]!)) at++;
@@ -107,21 +108,28 @@ export function searchParts(text: string): string[] {
       else words.push([i, i + 1, script]);
     }
     for (const [start, wordEnd, script] of words) {
-      for (let i = start; i < wordEnd; i++) {
-        if (i === 0 || CONTINUES.test(chars[i]!)) continue;
-        let mustEnd = i;
-        if (i > start && (script === "hiragana" || script === "latin")) {
-          // Inside the word: the match runs to its end (a plural s need not be typed).
-          mustEnd = script === "latin" && chars[wordEnd - 1] === "s" && wordEnd - 1 > i ? wordEnd - 1 : wordEnd;
-        }
-        const must = normalized(i, mustEnd);
-        const entry = `${must} ${normalized(mustEnd, end)}`;
-        if (entry.trim() !== "" && !parts.includes(entry)) parts.push(entry);
-      }
+      // A plural s need not be typed: the word ends before it, and the s runs on with the rest.
+      const mustEnd = script === "latin" && chars[wordEnd - 1] === "s" && wordEnd - start > 1 ? wordEnd - 1 : wordEnd;
+      const word = normalized(start, mustEnd);
+      if (word === "") continue;
+      const entry = `|${word}/${normalized(mustEnd, end)}`;
+      if (!parts.includes(entry)) parts.push(entry);
+      if ((script === "kanji" || script === "katakana") && !inner.includes(`|${word}`)) inner.push(`|${word}`);
     }
     at = end;
   }
-  return parts;
+  return { parts: parts.join(""), inner: inner.join("") };
+}
+
+/**
+ * What a normalized query `q` is looked for in a term's `searchParts` (FOOD-19): in `parts`, `|<q>` (from a
+ * word's start) and `<head>/<tail>` for each split with a non-empty head (from inside a word, past its end);
+ * in `inner`, `q` itself, only when it holds a kanji or kana (`inner` holds nothing else).
+ */
+export function searchPartsPatterns(q: string): { parts: string[]; inner: string | null } {
+  const chars = [...q];
+  const spans = chars.map((_, j) => `${chars.slice(0, j + 1).join("")}/${chars.slice(j + 1).join("")}`);
+  return { parts: [`|${q}`, ...spans], inner: /^[a-z0-9]*$/u.test(q) ? null : q };
 }
 
 /**

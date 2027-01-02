@@ -204,7 +204,7 @@
 }
 
 /* The 目安 line under the list: apart from the last ingredient, and the section gap before the next heading. */
-.fd-components__note {
+.fd-source.fd-components__note {
   margin: 8px 0 16px;
 }
 
