@@ -29,9 +29,10 @@ export const E2E_SESSION_SECRET = "e2e5e55105ec2e7a0123456789abcdef0123456789abc
 export const E2E_ALLOWED_EMAIL = "owner@steadum.invalid";
 /** GIS is initialized with this client id; tests replace the GIS script itself. */
 export const E2E_GOOGLE_CLIENT_ID = "e2e-client.apps.googleusercontent.com";
-/** BETA-1: the policy pages' contact address and effective date, set on the main server only (the db-down server shows the pages without them). */
+/** BETA-1: the policy pages' contact address, set on the main server only (the db-down server shows the pages without it). */
 export const E2E_CONTACT_EMAIL = "contact@steadum.invalid";
-export const E2E_POLICY_DATE = "2026-12-01";
+/** POLICY-1: a date left in an old .env, set on the main server to show that the pages ignore it. */
+export const E2E_STALE_POLICY_DATE = "2026-12-01";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -136,7 +137,7 @@ export default async function globalSetup() {
       RELEASE_TAG: E2E_RELEASE_TAG,
       UI_FIXTURES: "1",
       STEADUM_CONTACT_EMAIL: E2E_CONTACT_EMAIL,
-      STEADUM_POLICY_DATE: E2E_POLICY_DATE,
+      STEADUM_POLICY_DATE: E2E_STALE_POLICY_DATE,
       // The browsers' proxy, as Caddy is production's: a test may name its own client address in
       // X-Forwarded-For, so its refused sign-ins have a budget of their own (support/client-address.ts, FIX-31).
       STEADUM_TRUSTED_PROXY_IPS: "127.0.0.1",

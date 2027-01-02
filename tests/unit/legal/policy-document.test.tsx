@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { PolicyDocument } from "@/features/legal";
 
@@ -10,8 +10,11 @@ import { renderWithIntl } from "../../support/render";
  * BETA-1: the contact section names the address from STEADUM_CONTACT_EMAIL
  * when one is set (and that the operator's name is given on request through
  * it), and keeps the INV-4 wording otherwise. The effective date line shows
- * only with STEADUM_POLICY_DATE. The terms say the service is a free beta.
+ * the committed date (POLICY-1), replaced here by a fixed one so the format is
+ * pinned whatever the current date is. The terms say the service is a free beta.
  */
+vi.mock("@/features/legal/policy-version", () => ({ POLICY_EFFECTIVE_DATE: "2026-12-01", POLICY_TEXT_SHA256: "not-checked-here" }));
+
 const ADDRESS = "contact@steadum.invalid";
 
 function contact() {
@@ -66,12 +69,12 @@ describe("the contact section (BETA-1)", () => {
   });
 });
 
-describe("the effective date (BETA-1)", () => {
+describe("the effective date (BETA-1, POLICY-1)", () => {
   it.each([
     ["ja", "施行日: 2026年12月1日"],
     ["en", "Effective date: December 1, 2026"],
-  ] as const)("shows STEADUM_POLICY_DATE after the sections (%s)", (locale, text) => {
-    const { container } = renderWithIntl(<PolicyDocument doc="terms" back="login" effectiveDate="2026-12-01" />, { locale, timeZone: "Pacific/Kiritimati" });
+  ] as const)("shows the committed date after the sections (%s)", (locale, text) => {
+    const { container } = renderWithIntl(<PolicyDocument doc="terms" back="login" />, { locale, timeZone: "Pacific/Kiritimati" });
     const line = container.querySelector(".legal-date");
     expect(line).toHaveTextContent(text);
     // After the sections, before the links: never between the title and the sections (copy rule 1).
@@ -79,15 +82,14 @@ describe("the effective date (BETA-1)", () => {
   });
 
   it("is a time element with the machine-readable date", () => {
-    const { container } = renderWithIntl(<PolicyDocument doc="privacy" back="login" effectiveDate="2026-12-01" />, { timeZone: "Pacific/Pago_Pago" });
+    const { container } = renderWithIntl(<PolicyDocument doc="privacy" back="login" />, { timeZone: "Pacific/Pago_Pago" });
     expect(container.querySelector(".legal-date time")).toHaveAttribute("dateTime", "2026-12-01");
     expect(container.querySelector(".legal-date")).toHaveTextContent("2026年12月1日");
   });
 
-  it("is left out when unset", () => {
-    const { container } = renderWithIntl(<PolicyDocument doc="privacy" back="login" />);
-    expect(container.querySelector(".legal-date")).toBeNull();
-    expect(container.textContent).not.toContain("施行日");
+  it("is there with a contact address too", () => {
+    const { container } = renderWithIntl(<PolicyDocument doc="privacy" back="login" contactEmail={ADDRESS} />, { locale: "en" });
+    expect(container.querySelector(".legal-date")).toHaveTextContent("Effective date: December 1, 2026");
   });
 });
 

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
-import { E2E_CONTACT_EMAIL } from "../global-setup";
+import { POLICY_EFFECTIVE_DATE } from "../../../src/features/legal/policy-version";
+import { E2E_CONTACT_EMAIL, E2E_STALE_POLICY_DATE } from "../global-setup";
 import { multiSentenceLines } from "../support/copy";
 import { signIn } from "../support/login";
 
@@ -31,7 +32,7 @@ const COPY = {
     contact: "お問い合わせ",
     medical: "医療診断、治療、専門家の助言の代わりにはなりません。",
     operator: "運営者の氏名は、お問い合わせいただければお知らせします。",
-    effective: "施行日: 2026年12月1日",
+    effective: "施行日: ",
     noContact: { privacy: "このポリシーについてのお問い合わせは、Steadum の運営者が受け付けます。", terms: "この規約についてのお問い合わせは、Steadum の運営者が受け付けます。" },
     beta: "Steadum はベータ版で、現在は無料で提供しています。",
   },
@@ -48,7 +49,7 @@ const COPY = {
     contact: "Contact",
     medical: "They do not replace medical diagnosis, treatment or professional advice.",
     operator: "The operator's name is disclosed on request through this address.",
-    effective: "Effective date: December 1, 2026",
+    effective: "Effective date: ",
     noContact: { privacy: "Questions about this policy are handled by the operator of Steadum.", terms: "Questions about these terms are handled by the operator of Steadum." },
     beta: "Steadum is in beta and free to use for now.",
   },
@@ -60,6 +61,24 @@ const PAGES = [
 ] as const;
 
 const LOCALES: Locale[] = ["ja", "en"];
+
+/**
+ * The line the pages show under the sections: the committed date (POLICY-1),
+ * spelled as a long date in the page's language. The exact spelling is pinned
+ * in tests/unit/legal/policy-document.test.tsx with a fixed date.
+ */
+function effectiveLine(locale: Locale): string {
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${POLICY_EFFECTIVE_DATE}T00:00:00Z`));
+  return `${COPY[locale].effective}${date}`;
+}
+
+/** The effective date line shows the committed date, whatever STEADUM_POLICY_DATE the server has (POLICY-1). */
+async function expectCommittedDate(page: Page, locale: Locale) {
+  const date = page.locator(".legal-date");
+  await expect(date).toHaveText(effectiveLine(locale));
+  await expect(date).toBeVisible();
+  await expect(date.locator("time")).toHaveAttribute("datetime", POLICY_EFFECTIVE_DATE);
+}
 
 /** The language of a visitor without a session (the login screen's cookie). */
 async function useLocaleCookie(context: BrowserContext, locale: Locale) {
@@ -126,7 +145,7 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("listitem").filter({ hasText: copy.beta })).toBeVisible();
     });
 
-    test("with STEADUM_CONTACT_EMAIL and STEADUM_POLICY_DATE, both pages name the address, the operator on request and the date (BETA-1)", async ({ page, context }) => {
+    test("with STEADUM_CONTACT_EMAIL, both pages name the address and the operator on request, and show the committed date, not STEADUM_POLICY_DATE (BETA-1, POLICY-1)", async ({ page, context }) => {
       await useLocaleCookie(context, locale);
       for (const doc of PAGES) {
         await page.goto(doc.path);
@@ -143,10 +162,8 @@ for (const locale of LOCALES) {
         expect(look.color).toBe(look.body);
         expect(look.line).toBe("underline");
         await expect(contact.getByRole("listitem").nth(1)).toHaveText(copy.operator);
-        const date = page.locator(".legal-date");
-        await expect(date).toHaveText(copy.effective);
-        await expect(date).toBeVisible();
-        await expect(date.locator("time")).toHaveAttribute("datetime", "2026-12-01");
+        expect(POLICY_EFFECTIVE_DATE).not.toBe(E2E_STALE_POLICY_DATE);
+        await expectCommittedDate(page, locale);
       }
     });
 
@@ -235,7 +252,7 @@ test("both pages open while the database is down (nothing on them depends on it)
 
 // The db-down server runs without STEADUM_CONTACT_EMAIL and STEADUM_POLICY_DATE (tests/e2e/global-setup.ts).
 for (const locale of LOCALES) {
-  test(`without the contact and date settings, the pages keep the operator sentence and show no date (BETA-1, ${locale})`, async ({ browser }) => {
+  test(`without the contact setting, the pages keep the operator sentence and still show the committed date (BETA-1, POLICY-1, ${locale})`, async ({ browser }) => {
     const context = await browser.newContext({ baseURL: process.env.E2E_DB_DOWN_BASE_URL! });
     await context.addCookies([{ name: "steadum_locale", value: locale, url: process.env.E2E_DB_DOWN_BASE_URL! }]);
     const page = await context.newPage();
@@ -246,7 +263,7 @@ for (const locale of LOCALES) {
       await expect(contact.locator("p")).toBeVisible();
       await expect(contact.getByRole("listitem")).toHaveCount(0);
       await expect(contact.getByRole("link")).toHaveCount(0);
-      await expect(page.locator(".legal-date")).toHaveCount(0);
+      await expectCommittedDate(page, locale);
     }
     await context.close();
   });
