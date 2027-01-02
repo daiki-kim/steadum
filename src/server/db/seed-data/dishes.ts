@@ -53,6 +53,8 @@ const PORTION_KEYS = ["label", "labelEn"];
 const COMPONENT_KEYS = ["food", "grams"];
 export const DISH_COMPONENTS_MAX = 30;
 export const DISH_ALIASES_MAX = 4;
+/** A cooked weight over this many times its components' grams is a typing mistake (the wateriest soup is about 3.5). */
+export const DISH_WATER_RATIO_MAX = 4;
 export const DISH_ALIASES_EN_MAX = 3;
 const SLUG = /^dish-[a-z0-9]+(-[a-z0-9]+)*$/;
 const HIRAGANA = /^[ぁ-ゖー]+$/u;
@@ -89,7 +91,8 @@ function gramsError(grams: unknown): string | null {
  * component or more than DISH_COMPONENTS_MAX; a component that is not a table
  * food of the catalog (unknown, typical, another dish), or repeats; grams out
  * of an amount's bounds; a cooked weight under half of its components' grams
- * (a typing mistake: nothing loses half its weight by cooking here).
+ * (nothing loses half its weight by cooking here) or over DISH_WATER_RATIO_MAX
+ * times them (no soup adds that much water): both are typing mistakes.
  */
 export function validateDishes(raw: unknown, context: DishContext): string[] {
   const errors: string[] = [];
@@ -181,6 +184,8 @@ export function validateDishes(raw: unknown, context: DishContext): string[] {
     const rounded = Math.round(sum * 1000) / 1000;
     if (!totalError && summed && (entry.grams as number) * 2 < rounded) {
       errors.push(`${label}.grams: ${entry.grams as number} g is less than half of its components' ${rounded} g`);
+    } else if (!totalError && summed && (entry.grams as number) > rounded * DISH_WATER_RATIO_MAX) {
+      errors.push(`${label}.grams: ${entry.grams as number} g is more than ${DISH_WATER_RATIO_MAX} times its components' ${rounded} g`);
     }
   });
   return errors;

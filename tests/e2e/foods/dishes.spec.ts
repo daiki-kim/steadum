@@ -54,7 +54,7 @@ const TEXT = {
     components: "Ingredients",
     rice: "Cooked white rice",
     topping: null,
-    note: "Steadum estimated these values from the table values and grams of its ingredients.",
+    note: "Steadum's estimate from its ingredients' table values and grams.",
     kind: "Type",
   },
 } as const;
@@ -69,7 +69,7 @@ async function signInAs(page: Page, context: Parameters<typeof signIn>[0], local
 
 async function expectNoOverflow(page: Page, scope: Locator) {
   const overflow = await scope.evaluate((el) => {
-    const wide = [el, ...el.querySelectorAll(".ui-list-row, .ui-list-row__meta, .ui-list-row__badges, .fd-chips, .ui-chip, .fd-serving")].filter((node) => node.scrollWidth > node.clientWidth + 1);
+    const wide = [el, ...el.querySelectorAll(".ui-list-row, .ui-list-row__meta, .ui-list-row__badges, .fd-chips, .ui-chip, .fd-serving, .fd-component")].filter((node) => node.scrollWidth > node.clientWidth + 1);
     return { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, wide: wide.map((node) => node.className) };
   });
   expect(overflow).toEqual({ page: 0, wide: [] });
@@ -127,6 +127,12 @@ for (const width of [320, 344, 360, 390, 1280]) {
         await expect(components.getByRole("listitem").nth(0)).toHaveText(`${TEXT[locale].rice}250 g`);
         if (TEXT[locale].topping) await expect(components.getByRole("listitem").nth(1)).toContainText(TEXT[locale].topping!);
         await expect(components.getByRole("listitem").nth(1)).toContainText("180 g");
+        // One line per ingredient: the grams sit on the name's line, at the row's right edge.
+        const first = components.getByRole("listitem").nth(0);
+        const [row, label, grams] = await Promise.all([first.boundingBox(), first.locator(".fd-component__name").boundingBox(), first.locator(".fd-component__grams").boundingBox()]);
+        expect(Math.abs(label!.y + label!.height - (grams!.y + grams!.height))).toBeLessThan(2);
+        expect(Math.abs(row!.x + row!.width - (grams!.x + grams!.width))).toBeLessThan(1);
+        expect(row!.height).toBeLessThan(2 * grams!.height);
         await expect(page.getByText(TEXT[locale].note, { exact: true })).toBeVisible();
         // An estimate is shown at the usual precision (133 kcal), not to the computed decimals (132.98).
         await expect(page.locator('.fd-nutrients [data-nutrient="calories"] .fd-value')).toHaveText("133 kcal");

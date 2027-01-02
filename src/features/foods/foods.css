@@ -191,6 +191,36 @@
   font-weight: var(--weight-strong);
 }
 
+/* A recipe dish's ingredients (FOOD-16): one plain line each on the card's surface, the name left (wrapping at
+   a phrase), its grams right in tabular figures. Not interactive, so no tap-target height. */
+.fd-components {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-component {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.fd-component__name {
+  min-width: 0;
+  word-break: auto-phrase;
+}
+
+.fd-component__grams {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .fd-serving-add {
   padding-top: 8px;
 }

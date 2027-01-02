@@ -311,7 +311,7 @@ for (const size of WIDTHS) {
         const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("親子丼")}`);
         const { items } = (await response.json()) as { items: { id: string; name: string; origin: string }[] };
         await page.goto(`/meals/foods/${items.find((food) => food.origin === "recipe" && food.name === "親子丼")!.id}`);
-        await expect(page.locator(".fd-serving-list").first().locator("li")).toHaveCount(2);
+        await expect(page.locator(".fd-components li")).toHaveCount(2);
         await snapshot(page, `dish-food-${size.name}-${locale}.png`);
       });
 

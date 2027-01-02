@@ -166,7 +166,7 @@ describe("validateDishes (FOOD-16)", () => {
     expect(validateDishes(withDish(0, (d) => (d.components = [])), CONTEXT)).toEqual(["$.dishes[0] (dish-curry-rice).components: 1 to 30 components"]);
   });
 
-  it("keeps grams within an amount's bounds, and the cooked weight at least half the components' grams", () => {
+  it("keeps grams within an amount's bounds, and the cooked weight between half and 4 times the components' grams", () => {
     const component = (grams: unknown) => validateDishes(withDish(0, (d) => ((d.components as Entry[])[0]!.grams = grams)), CONTEXT);
     expect(component(0)).toEqual(["$.dishes[0] (dish-curry-rice).components[0].grams: must be > 0 and at most 100000"]);
     expect(component(0.0005)).toEqual(["$.dishes[0] (dish-curry-rice).components[0].grams: more than 3 decimals"]);
@@ -175,7 +175,9 @@ describe("validateDishes (FOOD-16)", () => {
     expect(total(-1)).toEqual(["$.dishes[0] (dish-curry-rice).grams: must be > 0 and at most 100000"]);
     expect(total(224.999)).toEqual(["$.dishes[0] (dish-curry-rice).grams: 224.999 g is less than half of its components' 450 g"]);
     expect(total(225)).toEqual([]);
-    expect(total(2000)).toEqual([]);
+    // Water added (soups: the highest real ratio is about 3.5) stays under 4 times; past it is a typing mistake.
+    expect(total(1800)).toEqual([]);
+    expect(total(1800.001)).toEqual(["$.dishes[0] (dish-curry-rice).grams: 1800.001 g is more than 4 times its components' 450 g"]);
   });
 
   it("needs a dish- slug and names no other common food or dish has, compared as searches compare them", () => {

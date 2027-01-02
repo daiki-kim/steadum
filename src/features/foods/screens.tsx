@@ -199,7 +199,8 @@ function CommonFoodDetails({ food }: { food: Food }) {
 
 /**
  * What a recipe dish is made of, in recipe order, with each component's grams in one portion, and the line
- * that its values are Steadum's estimate from them (DESIGN-8 3.2, FOOD-16). Plain text rows like the portions.
+ * that its values are Steadum's estimate from them (DESIGN-8 3.2, FOOD-16). One plain line per ingredient, not a
+ * card: nothing in it is a target, and a long recipe must not push the portions far down.
  */
 function DishComponents({ food }: { food: Food }) {
   const t = useTranslations("foodDish");
@@ -209,13 +210,11 @@ function DishComponents({ food }: { food: Food }) {
     <>
       <h3 className="fd-subtitle">{t("components")}</h3>
       {components.length > 0 ? (
-        <ul className="fd-serving-list" aria-label={t("components")}>
+        <ul className="fd-components" aria-label={t("components")}>
           {components.map((component, position) => (
-            <li key={position} className="fd-serving">
-              <div className="fd-serving__body">
-                <span className="fd-serving__label">{foodName(component, locale)}</span>
-                <span className="fd-meta">{t("grams", { grams: component.grams })}</span>
-              </div>
+            <li key={position} className="fd-component">
+              <span className="fd-component__name">{foodName(component, locale)}</span>
+              <span className="fd-component__grams">{t("grams", { grams: component.grams })}</span>
             </li>
           ))}
         </ul>
