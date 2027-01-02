@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { catalogDishComponentRows, catalogFoodRows, catalogId, catalogServingRows, dishServingId, seedDishContext } from "@/server/db/seed";
 import { dishesData, dishNutrients, formatDishes, validateDishes, type DishContext } from "@/server/db/seed-data/dishes";
 import type { CatalogNutrients } from "@/server/db/seed-data/foods";
+import { mextNames } from "@/server/db/seed-data/mext-names";
+import { mextPortions } from "@/server/db/seed-data/mext-portions";
 
 import { EVERYDAY_DISHES } from "./everyday-dishes";
 
@@ -268,6 +270,29 @@ describe("the committed dishes (FOOD-16)", () => {
     const salt = (Number(row.saltG) * dish.grams) / 100;
     expect(salt, String(salt)).toBeGreaterThanOrEqual(2);
     expect(salt, String(salt)).toBeLessThanOrEqual(4.5);
+  });
+
+  // FOOD-20: a table food that is a bowl's topping (の具) offers the amount its bowl uses as its portion, so
+  // logging 「牛丼の具 1人分」 and 「牛丼」 count the same topping.
+  it.each([
+    ["dish-oyakodon", "18030", 250],
+    ["dish-gyudon", "18031", 220],
+  ])("give the topping of %s (食品番号 %s) the grams its bowl uses, %i g, as its first portion", (slug, ref, grams) => {
+    const dish = dishesData.dishes.find((entry) => entry.slug === slug)!;
+    expect(dish.components.find((component) => component.food === `mext-${ref}`)!.grams).toBe(grams);
+    expect(mextPortions.foods.find((entry) => entry.ref === ref)!.portions[0]!.grams).toBe(grams);
+  });
+
+  it("give every topping (の具) a dish uses the dish's grams as its first portion", () => {
+    const toppings = mextNames.foods.filter((food) => food.name.endsWith("の具"));
+    expect(toppings.length).toBeGreaterThan(0);
+    for (const topping of toppings) {
+      for (const dish of dishesData.dishes) {
+        const component = dish.components.find((entry) => entry.food === `mext-${topping.ref}`);
+        if (!component) continue;
+        expect(mextPortions.foods.find((entry) => entry.ref === topping.ref)?.portions[0]?.grams, `${topping.name} in ${dish.slug}`).toBe(component.grams);
+      }
+    }
   });
 
   it("include a dish whose component lacks 糖質 as a dish without 糖質 (味噌汁(大根と油揚げ): 油揚げ has none)", () => {

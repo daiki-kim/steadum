@@ -41,11 +41,19 @@ export function spellSearch(text: string): string {
   return fold(text).replace(LONG_VOWELS, "ー").replace(DROPPED_BUT_LONG_VOWEL, "").replace(LONG_VOWELS, "ー");
 }
 
-/** NFKC, lower case and katakana → hiragana: what both forms share. */
+/** A Latin letter outside ASCII (é, ñ, ç, ø): it may carry an accent. */
+const ACCENTED_LATIN = /(?![a-z])\p{Script=Latin}/gu;
+const MARKS = /\p{M}/gu;
+
+/**
+ * NFKC, lower case, katakana → hiragana, and Latin letters without their accents (FOOD-20: 「consomme」 finds
+ * consommé): what both forms share. Only Latin letters lose their marks: the voicing of が or ぱ stays.
+ */
 function fold(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
+    .replace(ACCENTED_LATIN, (c) => c.normalize("NFD").replace(MARKS, ""))
     .replace(KATAKANA, (c) => String.fromCharCode(c.charCodeAt(0) - KANA_OFFSET));
 }
 
@@ -160,8 +168,9 @@ export function searchPartsPatterns(q: string): { parts: string[]; inner: string
 /**
  * English compound words whose first (or last) word names another food, by that word (FOOD-19): a search
  * for the word alone does not find them, so 「egg」 does not list eggplant (なす) and 「ham」 no hamburg (or
- * hamburger) steak. Reviewed by hand; a compound that is a kind of its word (soybeans, cornflakes, meatballs,
- * swordfish, watermelon for 「melon」) is not listed. `normalizeSearch` form.
+ * hamburger) steak, 「sablé」 (サブレ) no sablefish and 「rosé」 no sucrose (FOOD-20). Reviewed by hand; a
+ * compound that is a kind of its word (soybeans, cornflakes, meatballs, swordfish, watermelon for 「melon」) is
+ * not listed. `normalizeSearch` form.
  */
 export const ENGLISH_COMPOUNDS: Readonly<Record<string, readonly string[]>> = {
   apple: ["pineapple"],
@@ -174,5 +183,7 @@ export const ENGLISH_COMPOUNDS: Readonly<Record<string, readonly string[]>> = {
   oat: ["goat"],
   pea: ["peanut"],
   pine: ["pineapple"],
+  rose: ["sucrose", "dextrose"],
+  sable: ["sablefish"],
   water: ["watercress", "watermelon"],
 };

@@ -38,6 +38,22 @@ describe("normalizeSearch", () => {
     expect(normalizeSearch("")).toBe("");
   });
 
+  it("drops the accents of Latin letters, so 「consomme」 is 「consommé」 (FOOD-20)", () => {
+    expect(normalizeSearch("Vegetable consommé soup")).toBe("vegetableconsommesoup");
+    expect(normalizeSearch("Marrons glacés")).toBe("marronsglaces");
+    expect(normalizeSearch("CRÈME BRÛLÉE")).toBe("cremebrulee");
+    expect(normalizeSearch("Jalapeño, açaí")).toBe("jalapenoacai");
+    // A decomposed é (e, then the combining acute accent) folds the same as the composed one.
+    expect(normalizeSearch(`consomme${String.fromCharCode(0x301)}`)).toBe("consomme");
+  });
+
+  it("keeps kana voicing marks: only Latin letters lose their accents (が is not か, ぱ not は)", () => {
+    expect(normalizeSearch("がっこう")).toBe("がっこう");
+    expect(normalizeSearch("パン")).toBe("ぱん");
+    expect(normalizeSearch("ガ")).not.toBe(normalizeSearch("カ"));
+    expect(normalizeSearch("ﾊﾟﾝ")).toBe("ぱん");
+  });
+
   it("is idempotent over every name and alias of the catalog", () => {
     const texts = [
       ...catalogFoods.flatMap((food) => [food.name, food.nameEn]),
@@ -64,6 +80,11 @@ describe("spellSearch", () => {
 
   it("writes every long-vowel and wave-dash variant, and a run of them, as one ー", () => {
     for (const text of ["コーヒー", "ｺｰﾋｰ", "コ〜ヒ〜", "コ～ヒ～", "コ~ヒ~", "コーーヒー"]) expect(spellSearch(text), text).toBe("こーひー");
+  });
+
+  it("drops the accents of Latin letters like normalizeSearch (FOOD-20)", () => {
+    expect(spellSearch("Consommé")).toBe("consomme");
+    expect(spellSearch("ガーリック")).toBe("がーりっく");
   });
 
   it("folds and drops like normalizeSearch otherwise, and is idempotent", () => {
@@ -208,6 +229,13 @@ describe("searchParts with searchPartsPatterns", () => {
     ["ポテトチップス(うすしお)", "チップス うすしお"],
     ["ライム(果汁・生)", "ム果汁"],
     ["Spinach, summer harvest, raw", "harvest raw"],
+    // Accented Latin words (FOOD-20): the accent is no word break, and a query with or without it finds the word.
+    ["Vegetable consommé soup", "consomme"],
+    ["Vegetable consommé soup", "consommé"],
+    ["Vegetable consommé soup", "consommé soup"],
+    ["Carrot, glacé", "glacé"],
+    ["Carrot, glacé", "glace"],
+    ["Marrons glacés (candied chestnuts)", "glacé"],
   ])("finds %s for 「%s」: from a word's start over the bracket, or from inside a kanji or katakana word to a later word's end", (term, query) => {
     expect(partsMatch(term, query)).toBe(true);
   });
@@ -229,6 +257,21 @@ describe("searchParts with searchPartsPatterns", () => {
     // A word of one hiragana letter (cut off by と, or after a kanji) does not start a crossing match.
     ["ししとう(油いため)", "う油"],
     ["松前漬け(しょうゆ漬)", "けし"],
+    // A hiragana word's ending, however long, does not cross into its bracket (FOOD-20 review): the ending is
+    // often another food's whole name (まだい in あまだい, うなぎ in やつめうなぎ, ぶどう in うみぶどう).
+    ["あまだい(生)", "まだい 生"],
+    ["あまだい(水煮)", "まだい 水煮"],
+    ["やつめうなぎ(生)", "うなぎ 生"],
+    ["うみぶどう(生)", "ぶどう 生"],
+    ["にしまあじ(生)", "しまあじ 生"],
+    ["たかさご(生)", "かさご 生"],
+    ["ごまさば(生)", "まさば 生"],
+    ["やなぎまつたけ(生)", "まつたけ 生"],
+    // Letters inside an accented Latin word that do not reach its end (FOOD-20): the é is a letter of the word.
+    ["Carrot, glacé", "ac"],
+    ["Marrons glacés (candied chestnuts)", "ac"],
+    ["Vegetable consommé soup", "omm"],
+    ["Vegetable consommé soup", "onsomm soup"],
   ])("does not find %s for 「%s」: only a kanji or katakana word's ending, or a word's start longer than one letter, runs on past its part", (term, query) => {
     expect(partsMatch(term, query)).toBe(false);
   });

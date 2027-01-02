@@ -480,6 +480,63 @@ describe("words, not letters (FOOD-19)", () => {
   });
 });
 
+describe("accents and hiragana word endings (FOOD-20)", () => {
+  it.each([
+    ["sablé", "サブレ", "ぎんだら"],
+    ["rosé", "ワイン(ロゼ)", "糖"],
+  ])("「%s」 finds %s and no food through an English compound (sablefish, sucrose, dextrose)", async (q, name, other) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names).toContain(name);
+    expect(names.filter((found) => found.includes(other) || found.startsWith("ラムネ")), names.join(",")).toEqual([]);
+  });
+
+  it.each([
+    ["consomme", "野菜のコンソメスープ"],
+    ["consommé", "野菜のコンソメスープ"],
+    ["glace", "にんじん(グラッセ)"],
+    ["glacé", "マロングラッセ"],
+  ])("「%s」 finds %s: a query with or without the accent finds the accented English name", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  it("「ac」 does not list the glacé foods: the é is a letter of the word, not its end", async () => {
+    const names = await searchNames(await createOwner(), "ac");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => name.includes("グラッセ")), names.join(",")).toEqual([]);
+  });
+
+  // FOOD-19 review: queries that start inside a hiragana word and run into its bracket, still found through an
+  // alias or the table's wording.
+  it.each([
+    ["さばふらい", "まさば(フライ)"],
+    ["とうびし 生", "ひし(とうびし・生)"],
+  ])("「%s」 finds %s", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  // FOOD-20 review: a hiragana word's ending never crosses into its bracket, because the ending is often another
+  // food's whole name; the query names one food and must not list only a different one.
+  it.each([
+    ["まだい 生", "あまだい(生)"],
+    ["まだい 水煮", "あまだい(水煮)"],
+    ["うなぎ 生", "やつめうなぎ(生)"],
+    ["ぶどう 生", "うみぶどう(生)"],
+    ["しまあじ 生", "にしまあじ(生)"],
+    ["かさご 生", "たかさご(生)"],
+    ["まさば 生", "ごまさば(生)"],
+    ["まさば 水煮", "ごまさば(水煮)"],
+    ["まさば 焼き", "ごまさば(焼き)"],
+    ["まつたけ 生", "やなぎまつたけ(生)"],
+  ])("「%s」 does not list %s", async (q, name) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names, names.join(",")).not.toContain(name);
+  });
+
+  it("「かさご 生」 still finds かさご(生), from its word's start", async () => {
+    expect(await searchNames(await createOwner(), "かさご 生")).toContain("かさご(生)");
+  });
+});
+
 describe("recent use in the list (FOOD-12)", () => {
   // 05:00 UTC on 2026-06-11 is still 2026-06-10 in the owner's zone (America/Los_Angeles), while it is
   // already 2026-06-11 in UTC and on a host in Asia/Tokyo: a window from either of those dates starts a day late.
