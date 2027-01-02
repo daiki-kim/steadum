@@ -13,11 +13,6 @@ import { useSessionQuery } from "./session-query";
 
 import "./settings.css";
 
-export type SettingsIndexProps = {
-  /** The 管理 row (spec 12.1), rendered by the server page for the admin only: its own card. */
-  adminRow?: ReactNode;
-};
-
 /** A value line: a no-break space that keeps the row's height while its read is on its way, nothing once it failed. */
 function valueLine(pending: boolean, value: string | null): ReactNode {
   if (value !== null) return value;
@@ -28,7 +23,7 @@ function valueLine(pending: boolean, value: string | null): ReactNode {
  * `/settings` (spec 4.3, 12.1, DESIGN-6): the categories as rows in three untitled cards, each row one link
  * to its page with the current value under its name; then the §15 privacy line and the policy links.
  */
-export function SettingsIndex({ adminRow = null }: SettingsIndexProps) {
+export function SettingsIndex() {
   const t = useTranslations();
   const format = useFormatter();
   const profile = useProfileQuery();
@@ -65,11 +60,6 @@ export function SettingsIndex({ adminRow = null }: SettingsIndexProps) {
           <ListRow title={t("accountDeletion.title")} href="/settings/delete-account" chevron />
         </List>
       </Card>
-      {adminRow ? (
-        <Card>
-          <List>{adminRow}</List>
-        </Card>
-      ) : null}
       <div>
         <p className="settings-privacy">{t("settings.privacy")}</p>
         <PolicyLinks align="start" />

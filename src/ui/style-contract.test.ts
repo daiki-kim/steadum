@@ -1572,7 +1572,7 @@ function overshootingEasings(css: string): string[] {
 const PRESS_SCALES: Array<{ value: string; parts: RegExp }> = [
   { value: "scale(var(--press-scale))", parts: /^\.ui-button(?:--[a-z]+)?:active|^\.ui-save-status__action:active|^\.ui-unsent__action:active/ },
   { value: "scale(var(--press-scale-small))", parts: /^\.ui-segment__option:active|^\.ui-area-nav__link:active|^\.ui-chip:active/ },
-  { value: "scale(0.9)", parts: /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$/ },
+  { value: "scale(0.9)", parts: /^\.ui-bottom-nav \.ui-nav__link:active \.ui-nav__icon$|^\.ui-chrome-nav__link:active \.ui-nav__icon$/ },
 ];
 /** The "Press:" rows of the DESIGN.md Motion table, each part they name (a parenthesised list names parts too). */
 function pressPartsNamed(md: string): string[] {

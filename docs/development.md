@@ -47,7 +47,7 @@ make up
 | `RELEASE_TAG` | Reported by `GET /api/v1/version` as `tag` when it is `vX.Y.Z`, otherwise `null`. Baked into images built by the release workflow ([deployment.md](deployment.md#tagged-releases-github-actions)) |
 | `DEV_LOGIN` | `1` enables the development login (development server only) |
 | `STEADUM_ALLOWED_EMAILS` | Comma-separated addresses allowed to sign in, compared case-insensitively: the allowlist's first entries (each is added to the database allowlist when it signs in). No admin rights. Without `STEADUM_ADMIN_EMAIL`, the first one is the development login's account |
-| `STEADUM_ADMIN_EMAIL` | The one admin address (exactly one; more is refused). It may sign in, issue and revoke invites and read the allowlist on the admin screen (`/admin`, linked from Settings) or through `/api/v1/admin/*`, and is the development login's account. Add it to an existing `.env` by hand (`dev@steadum.local`) |
+| `STEADUM_ADMIN_EMAIL` | The one admin address (exactly one; more is refused). It may sign in, issue and revoke invites and read the allowlist in the admin console (`/admin`, linked from the admin's top bar and sidebar) or through `/api/v1/admin/*`, and is the development login's account. Add it to an existing `.env` by hand (`dev@steadum.local`) |
 | `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
 | `SESSION_SECRET` | Optional outside production; a fixed development value is used when unset |
 | `STEADUM_CONTACT_EMAIL`, `STEADUM_POLICY_DATE` | Optional: the contact address and the effective date (`YYYY-MM-DD`) that `/privacy` and `/terms` show. Empty keeps the generic contact sentence and no date line; a set but invalid value is ignored the same way, with one warning at server start naming the variable (never its value). E2E sets synthetic values on its main server only |
@@ -72,13 +72,13 @@ An account that is not the admin, not in `STEADUM_ALLOWED_EMAILS`, not on the al
 
 ### Invites and the allowlist
 
-Other accounts join through an invite link. The admin (`STEADUM_ADMIN_EMAIL`; the development login by default) manages them on the admin screen: Settings → 管理 / Admin (`/admin`).
+Other accounts join through an invite link. The admin (`STEADUM_ADMIN_EMAIL`; the development login by default) manages them in the admin console: the shield icon in the top bar on a phone, or 管理 / Admin at the foot of the sidebar on a desktop (`/admin`, which opens `/admin/invites`; `/admin/allowlist` is the second section).
 
 - **Issue**: 招待リンクを発行 / Create invite link, optionally bound to one address (API: `POST /api/v1/admin/invites` with `{}` or `{ "email": "..." }`). The link, `/invite#<token>`, is shown only right after it is issued, with a copy button: the database keeps only the token's hash. A lost link is revoked and a new one issued.
 - **Revoke**: 取り消す / Revoke on an active link (API: `DELETE /api/v1/admin/invites/<id>` with `{ "version": n }`).
 - **Allowlist**: the accounts that may sign in, by address and registration date (API: `GET /api/v1/admin/allowlist`).
 - **Using a link**: the token is in the URL fragment, so no request line or access log carries it. The `/invite` page posts it to `POST /api/v1/auth/invite`, which keeps it in an httpOnly cookie, clears the fragment and goes to `/login`. The next Google sign-in uses the invite (once, within 7 days, unless revoked) and puts the account on the allowlist. Trying it end to end needs the real Google sign-in above with a second Google account.
-- **Everyone else**: every `/api/v1/admin/*` address answers with the same JSON 404 as an `/api/v1` address that does not exist, and `/admin` with the same not-found page as any unknown address. Settings shows its entry to the admin only.
+- **Everyone else**: every `/api/v1/admin/*` address answers with the same JSON 404 as an `/api/v1` address that does not exist, and every `/admin/**` address with the same not-found page as any unknown address. Only the admin's pages carry the console link.
 
 ## Make targets
 

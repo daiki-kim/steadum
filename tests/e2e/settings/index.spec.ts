@@ -7,8 +7,8 @@ import { backToList, categoryRow, ownerToday, patchProfile, putBodyRecord, SETTI
 
 /**
  * The Settings list (DESIGN-6) against the production build: each category is a row that opens its own page,
- * with the current value under its name. Every test signs in as its own user (the admin's address, so the
- * 管理 row is there too: a member's list is in admin.spec.ts).
+ * with the current value under its name. Every test signs in as its own user (the admin's address: the admin
+ * console is reached from the chrome, not from this list, DESIGN-9).
  */
 
 const ORDER: SettingsPage[] = ["locale", "metabolism", "guide", "account", "export", "deleteAccount"];
@@ -24,18 +24,18 @@ test("each category row shows its current value and opens its page, which leads 
   await signIn(context);
   await openList(page);
   await expect(page).toHaveTitle("設定 | Steadum");
-  // Six categories in three groups of rows, then 管理 for the admin (spec 12.1), each group a card with no title.
-  await expect(rows(page).locator(".ui-list-row__title")).toHaveText([...ORDER.map((key) => SETTINGS_PAGES[key].ja), "管理"]);
+  // Six categories in two groups of rows, each group a card with no title; no 管理 row, for the admin either (DESIGN-9).
+  await expect(rows(page).locator(".ui-list-row__title")).toHaveText(ORDER.map((key) => SETTINGS_PAGES[key].ja));
   const cards = page.locator("#main .ui-card");
-  await expect(cards).toHaveCount(3);
-  expect(await cards.evaluateAll((all) => all.map((card) => card.querySelectorAll(".ui-list-row").length))).toEqual([3, 3, 1]);
+  await expect(cards).toHaveCount(2);
+  expect(await cards.evaluateAll((all) => all.map((card) => card.querySelectorAll(".ui-list-row").length))).toEqual([3, 3]);
   await expect(page.locator("#main .ui-card__title")).toHaveCount(0);
 
   // A first sign-in in Japanese: the language and the zone, nothing calculated, this session's email.
   await expect(valueOf(page, "言語とタイムゾーン")).toHaveText("日本語 · Asia/Tokyo");
   await expect(valueOf(page, "BMR・TDEE")).toHaveText("未計算");
   await expect(valueOf(page, "アカウント")).toHaveText(E2E_ALLOWED_EMAIL);
-  for (const name of ["はじめのガイド", "データのエクスポート", "退会", "管理"]) await expect(valueOf(page, name)).toHaveCount(0);
+  for (const name of ["はじめのガイド", "データのエクスポート", "退会"]) await expect(valueOf(page, name)).toHaveCount(0);
 
   // Each row is one link named by its whole text (the visible name first, WCAG 2.5.3), to its own page.
   for (const key of ORDER) {
@@ -93,7 +93,7 @@ test.describe("the list and its pages in English", () => {
     await patchProfile(page, { locale: "en" });
     await page.goto("/settings");
     await expect(page.getByRole("heading", { level: 1, name: "Settings", exact: true })).toBeVisible();
-    await expect(rows(page).locator(".ui-list-row__title")).toHaveText([...ORDER.map((key) => SETTINGS_PAGES[key].en), "Admin"]);
+    await expect(rows(page).locator(".ui-list-row__title")).toHaveText(ORDER.map((key) => SETTINGS_PAGES[key].en));
     await expect(valueOf(page, "Language and time zone")).toHaveText("English · Asia/Tokyo");
     await expect(valueOf(page, "BMR & TDEE")).toHaveText("Not calculated");
     await categoryRow(page, "BMR & TDEE").getByRole("link").click();
@@ -174,7 +174,7 @@ test("with the profile unreadable the list still opens every page without a valu
   await expect(valueOf(page, "アカウント")).toHaveText(E2E_ALLOWED_EMAIL);
   await expect(valueOf(page, "言語とタイムゾーン")).toHaveCount(0, { timeout: 20_000 });
   await expect(valueOf(page, "BMR・TDEE")).toHaveCount(0);
-  await expect(rows(page)).toHaveCount(7);
+  await expect(rows(page)).toHaveCount(6);
   await categoryRow(page, "言語とタイムゾーン").getByRole("link").click();
   await expect(page).toHaveURL(/\/settings\/locale$/);
   await expect(page.locator("#main .ui-unavailable")).toBeVisible({ timeout: 20_000 });

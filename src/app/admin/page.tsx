@@ -1,27 +1,10 @@
-import type { Metadata } from "next";
-import { NextIntlClientProvider } from "next-intl";
-import { getMessages, getTranslations } from "next-intl/server";
-
-import { AdminScreen } from "@/features/admin";
+import { redirect } from "next/navigation";
 
 import { adminPageGate } from "./guard";
 
-/** The title is told to the admin only (./guard.ts); without the check it would name the screen to anyone. */
-export async function generateMetadata(): Promise<Metadata> {
-  if ((await adminPageGate()) !== "admin") return {};
-  const t = await getTranslations("admin");
-  return { title: `${t("title")} | Steadum` };
-}
-
-/**
- * `/admin` (spec 4.4, 12.1): invite links and the allowlist. The root layout
- * leaves the admin screen's words out of every page's client catalog; only
- * this page, which the gate shows to the admin alone, hands them over.
- */
+/** `/admin`: the console's first section (DESIGN-9), once the gate has let the admin through; anyone else gets the not-found. */
 export default async function AdminPage() {
-  return (
-    <NextIntlClientProvider messages={await getMessages()}>
-      <AdminScreen />
-    </NextIntlClientProvider>
-  );
+  if ((await adminPageGate()) === "admin") redirect("/admin/invites");
+  // The session could not be checked: the layout shows the connection error with a retry.
+  return null;
 }
