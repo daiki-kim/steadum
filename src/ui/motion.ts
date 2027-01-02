@@ -13,7 +13,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
  * contract checks the two agree). Each is drawn by the Moments parts of src/ui; feature code names a moment,
  * never an expressive token.
  */
-export const MOMENTS = Object.freeze(["intro-step", "intro-payoff", "first-records-complete"] as const);
+export const MOMENTS = Object.freeze(["intro-step", "intro-payoff", "first-record", "first-records-complete"] as const);
 export type Moment = (typeof MOMENTS)[number];
 
 /** --motion-exit in milliseconds. */

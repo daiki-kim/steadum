@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { useArrivalMark } from "@/client/arrival-mark";
 import type { QueueSnapshot } from "@/client/mutation-queue";
 import { takePendingStart } from "@/client/pending-start";
 import { useMutationQueue } from "@/client/provider";
@@ -16,7 +17,8 @@ import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
 import { MetaParts, sessionHref, sessionStats, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useCardioTimeText, useRecordCounts, useStart } from "@/features/workouts/session";
-import { Button, Card, DashboardLayout, EmptyState, FrameNotices, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
+import type { MenuExpansion } from "@/shared/menus";
+import { Button, Card, DashboardLayout, EmptyState, FirstRecordMark, FrameNotices, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -99,8 +101,16 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
   const t = useTranslations("today");
   const tMeals = useTranslations("meals");
   const tMenus = useTranslations("mealMenus");
+  const tFirst = useTranslations("firstRecord");
   const day = useFoodDay(date);
   const dateText = useDayText();
+  // A menu added from this screen's dialog as the owner's first food record (MOTION-3): marked under its meal's
+  // slot, for the day it was added to.
+  const firstRecord = useArrivalMark((job, data) => {
+    if (!job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX)) return null;
+    const expansion = data as MenuExpansion;
+    return `${expansion.localDate}:${expansion.meal}`;
+  });
   // Menu adds made here (or elsewhere) the server has not taken yet: each with its day, meal, state, retry and discard.
   const expansions = usePendingExpansions();
 
@@ -120,6 +130,7 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
               <li key={status.meal} className="td-meal-status__item" data-meal={status.meal} data-logged={status.count > 0}>
                 <span className="td-meal-status__name">{tMeals(`meal.${status.meal}`)}</span>
                 <span className="td-meal-status__value">{status.count > 0 ? t("meals.logged", { count: status.count }) : t("meals.notLogged")}</span>
+                {firstRecord === `${date}:${status.meal}` ? <FirstRecordMark>{tFirst("meal")}</FirstRecordMark> : null}
               </li>
             ))}
           </ul>

@@ -48,6 +48,7 @@ export {
   type HeatmapMonth,
 } from "./contribution-grid";
 export { PulseLine, type PulseLineProps } from "./pulse-line";
+export { FirstRecordMark } from "./first-record-mark";
 export { Reveal, type RevealProps } from "./reveal";
 export { Stepper, type StepperProps } from "./stepper";
 export { PressFeedback } from "./press-feedback";

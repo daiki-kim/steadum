@@ -422,8 +422,8 @@ describe("PressFeedback (M8)", () => {
 
 describe("MOMENTS", () => {
   // DESIGN.md Motion > Moments: the expressive tier's allow-list (the style contract reads it against DESIGN.md).
-  it("lists the three moments, and cannot be extended at run time", () => {
-    expect([...MOMENTS]).toEqual(["intro-step", "intro-payoff", "first-records-complete"]);
+  it("lists the four moments (E4 first-record since MOTION-3), and cannot be extended at run time", () => {
+    expect([...MOMENTS]).toEqual(["intro-step", "intro-payoff", "first-record", "first-records-complete"]);
     expect(Object.isFrozen(MOMENTS)).toBe(true);
     expect(() => (MOMENTS as unknown as string[]).push("goal-reached")).toThrow(TypeError);
   });

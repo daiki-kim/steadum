@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
+import { firstOfKindOf } from "@/client/arrival-mark";
 import type { SaveState } from "@/client/save-state";
 import { useSaveField } from "@/client/use-save-field";
 import type { BodyRecord } from "@/shared/body";
 import { compareDate, isValidLocalDate } from "@/shared/time";
-import { Button } from "@/ui";
+import { Button, FirstRecordMark } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { BodyFields, useBodyDraftValidator, useBodyFieldErrors } from "./body-fields";
@@ -64,6 +65,9 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
 
   const [checked, setChecked] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // The last save made here was the owner's first body record (MOTION-3): the mark under the form while it stays.
+  const [firstRecord, setFirstRecord] = useState(false);
+  const tFirst = useTranslations("firstRecord");
   useEffect(() => {
     onConfirmingChange?.(confirming);
   }, [confirming, onConfirmingChange]);
@@ -82,9 +86,12 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
     invalidates: [[...BODY_QUERY_KEY]],
     onSaved: (saved) => {
       setChecked(false);
+      setFirstRecord(firstOfKindOf(saved));
       // The saved record (with its new version) is the day's record at once, so
       // an immediate second entry asks before overwriting it instead of conflicting.
-      storeSavedRecord(queryClient, saved as BodyRecord);
+      const { firstOfKind, ...record } = saved as BodyRecord & { firstOfKind?: boolean };
+      void firstOfKind;
+      storeSavedRecord(queryClient, record);
     },
   });
   const errors = useBodyFieldErrors(field.draft, checked, field.fieldErrors);
@@ -181,6 +188,7 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
       <Button type="submit" block busy={checking}>
         {checking ? t("entry.checking") : t("entry.submit")}
       </Button>
+      {firstRecord ? <FirstRecordMark>{tFirst("body")}</FirstRecordMark> : null}
       <ConfirmDialog
         open={confirming}
         title={t("entry.overwriteTitle", { date: fmt.date(date) })}
