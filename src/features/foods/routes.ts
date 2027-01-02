@@ -23,15 +23,22 @@ export function tidyFoodName(text: string): string {
   return text.replace(/\s+/gu, " ").trim().slice(0, FOOD_NAME_MAX);
 }
 
+/** The query key of the food a new one is copied from (FOOD-18). */
+const COPY_OF = "copy";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const isMeal = (value: string | null): value is Meal => value !== null && (MEALS as readonly string[]).includes(value);
 
 /**
  * `/meals/foods/new`, with the search text that found nothing as the name
  * (`?name=`) and, from "Add food", the day and meal to go back to
- * (`?date=&meal=`). The hand-over is in the URL so a reload keeps it.
+ * (`?date=&meal=`). `copyOf` (`?copy=`) is a food whose values the form
+ * starts from ("Copy to my foods", FOOD-18). The hand-over is in the URL so a
+ * reload keeps it.
  */
-export function newFoodHref(options: { name?: string; returnTo?: ReturnToAdd | null } = {}): string {
+export function newFoodHref(options: { name?: string; returnTo?: ReturnToAdd | null; copyOf?: string } = {}): string {
   const params = new URLSearchParams();
+  if (options.copyOf) params.set(COPY_OF, options.copyOf);
   const name = tidyFoodName(options.name ?? "");
   if (name) params.set("name", name);
   if (options.returnTo) {
@@ -46,10 +53,12 @@ export function newFoodHref(options: { name?: string; returnTo?: ReturnToAdd | n
  * What `newFoodHref` handed over, read back from the URL. A malformed day or
  * meal, or a day after `today` (nothing can be logged there, spec 7.4), is no return.
  */
-export function newFoodContext(params: Pick<URLSearchParams, "get">, today: string): { name: string; returnTo: ReturnToAdd | null } {
+export function newFoodContext(params: Pick<URLSearchParams, "get">, today: string): { name: string; returnTo: ReturnToAdd | null; copyOf: string | null } {
   const date = params.get("date");
   const meal = params.get("meal");
+  const copyOf = params.get(COPY_OF);
   return {
+    copyOf: copyOf !== null && UUID.test(copyOf) ? copyOf : null,
     name: tidyFoodName(params.get("name") ?? ""),
     returnTo: date !== null && isValidLocalDate(date) && compareDate(date, today) <= 0 && isMeal(meal) ? { date, meal } : null,
   };
@@ -58,7 +67,6 @@ export function newFoodContext(params: Pick<URLSearchParams, "get">, today: stri
 /** The query keys of the day screen that reopen "Add food" on a food (after creating it, UX-3). */
 const RESUME_FOOD = "addFood";
 const RESUME_MEAL = "meal";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The day of `returnTo`, asked to open "Add food" for its meal on the amount step of `foodId`. */
 export function resumeAddHref(returnTo: ReturnToAdd, foodId: string): string {

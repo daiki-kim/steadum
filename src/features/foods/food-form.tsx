@@ -59,6 +59,10 @@ export type FoodFormProps =
       mode: "create";
       /** The name to start from (the search text that found nothing, UX-3). */
       initialName?: string;
+      /** The whole draft to start from (a copy of a common food, FOOD-18); wins over `initialName`. */
+      initialDraft?: FoodDraft;
+      /** The save slot (default `foods:create`): a copy has its own, so an unsent create never replaces it. */
+      slot?: string;
       /** Where to go once created (default: the new food's screen). */
       onCreated?: (food: Food) => void;
     }
@@ -285,9 +289,9 @@ export function FoodForm(props: FoodFormProps) {
   const label = food ? t("form.editLabel", { name: food.name }) : t("form.createLabel");
 
   const field = useSaveField<FoodDraft, Food | null>({
-    slot: food ? `foods:${food.id}:edit` : "foods:create",
+    slot: food ? `foods:${food.id}:edit` : props.mode === "create" && props.slot ? props.slot : "foods:create",
     label,
-    value: food ? draftFromFood(food) : props.mode === "create" && props.initialName ? { ...EMPTY_DRAFT, name: props.initialName } : EMPTY_DRAFT,
+    value: food ? draftFromFood(food) : props.mode === "create" ? (props.initialDraft ?? (props.initialName ? { ...EMPTY_DRAFT, name: props.initialName } : EMPTY_DRAFT)) : EMPTY_DRAFT,
     // The version is that of the food the draft was started from (FIX-1).
     record: food,
     recordOf: food ? (representation) => representation as Food : undefined,

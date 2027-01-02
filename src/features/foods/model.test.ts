@@ -5,6 +5,7 @@ import { FOOD_SEARCH_MAX, type Food } from "@/shared/foods";
 import {
   activeBasis,
   convertedCalories,
+  copyDraft,
   draftFromFood,
   EMPTY_DRAFT,
   filtersFromSearchParams,
@@ -57,6 +58,66 @@ describe("names", () => {
     expect(foodName({ ...food, nameEn: null }, "en")).toBe("サラダチキン(プレーン)");
     expect(servingLabel(food.servings[0]!, "en")).toBe("1 pack");
     expect(servingLabel({ ...food.servings[0]!, labelEn: null }, "en")).toBe("1袋");
+  });
+});
+
+describe("copyDraft (FOOD-18: a common food copied to the user's own)", () => {
+  const table: Food = {
+    ...food,
+    name: "ごはん(精白米)",
+    nameEn: "Cooked white rice",
+    kind: "ingredient",
+    origin: "table",
+    sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: null },
+    calories: 156,
+    proteinG: 2.5,
+    fatG: 0.3,
+    carbG: 37.1,
+    sugarG: 35.6,
+    fiberG: 1.5,
+    saltG: null,
+    servings: [
+      { id: "s1", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 },
+      { id: "s2", kind: "package", label: "おにぎり1個", labelEn: null, quantity: 100.5 },
+    ],
+  };
+
+  it("fills every value per 100 as shown, the derived sugar included, and keeps a missing one empty (no data, never 0)", () => {
+    const draft = copyDraft(table, "ja");
+    expect(draft.nutrients).toEqual({ calories: "156", proteinG: "2.5", fatG: "0.3", carbG: "37.1", sugarG: "35.6", fiberG: "1.5", saltG: "" });
+    expect(draft.baseUnit).toBe("g");
+    expect(draft.basis).toEqual(EMPTY_DRAFT.basis);
+    expect(draft.basis?.mode).toBe("per100");
+  });
+
+  it("takes the name and candidate labels in the UI language and copies every candidate in order", () => {
+    expect(copyDraft(table, "ja").name).toBe("ごはん(精白米)");
+    expect(copyDraft(table, "en").name).toBe("Cooked white rice");
+    const servings = copyDraft(table, "en").servings;
+    expect(servings.map(({ kind, label, quantity }) => ({ kind, label, quantity }))).toEqual([
+      { kind: "serving", label: "1 bowl", quantity: "150" },
+      { kind: "package", label: "おにぎり1個", quantity: "100.5" },
+    ]);
+    expect(new Set(servings.map((serving) => serving.key)).size).toBe(2);
+  });
+
+  it("is sent as a plain own-food create: no provenance, origin or source id in the body", () => {
+    const body = toCreateBody(copyDraft(table, "ja"));
+    expect(body).toEqual({
+      name: "ごはん(精白米)",
+      baseUnit: "g",
+      calories: 156,
+      proteinG: 2.5,
+      fatG: 0.3,
+      carbG: 37.1,
+      sugarG: 35.6,
+      fiberG: 1.5,
+      saltG: null,
+      servings: [
+        { kind: "serving", label: "茶碗1杯", quantity: 150 },
+        { kind: "package", label: "おにぎり1個", quantity: 100.5 },
+      ],
+    });
   });
 });
 
