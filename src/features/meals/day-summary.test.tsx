@@ -2,7 +2,7 @@
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { Nutrients } from "@/shared/foods";
+import type { Nutrients, NutrientSources } from "@/shared/foods";
 import { MEALS, scaleNutrients, sumNutrients, type FoodDay, type FoodEntry } from "@/shared/nutrition";
 
 import { renderWithIntl } from "../../../tests/support/render";
@@ -12,8 +12,10 @@ import { DaySummary } from "./day-summary";
 const GAPS: Nutrients = { calories: null, proteinG: 20, fatG: 0, carbG: null, sugarG: null, fiberG: null, saltG: 0.5 };
 const RICE: Nutrients = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 };
 
+const NO_SOURCES: NutrientSources = { calories: null, proteinG: null, fatG: null, carbG: null, sugarG: null, fiberG: null, saltG: null };
+
 function entry(id: string, basis: Nutrients): FoodEntry {
-  return { ...scaleNutrients(basis, 100), id, localDate: "2026-06-10", meal: "lunch", foodId: null, name: id, nameEn: null, unit: "g", quantity: 100, basis, version: 1 };
+  return { ...scaleNutrients(basis, 100), id, localDate: "2026-06-10", meal: "lunch", foodId: null, name: id, nameEn: null, unit: "g", quantity: 100, basis, sources: NO_SOURCES, version: 1 };
 }
 
 function day(entries: FoodEntry[]): FoodDay {

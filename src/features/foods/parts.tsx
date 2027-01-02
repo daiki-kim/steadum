@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
-import { NUTRIENT_KEYS, type FoodBaseUnit, type NutrientKey, type Nutrients } from "@/shared/foods";
+import { citesTables, NUTRIENT_KEYS, type FoodBaseUnit, type NutrientKey, type Nutrients, type NutrientSources } from "@/shared/foods";
 import { Badge } from "@/ui";
 
 import { formatNutrient, type Food } from "./model";
@@ -36,9 +36,24 @@ export function NutrientValue({ value, nutrient, exact = false }: { value: numbe
  * "No data". `exact` shows stored per-100 values to their precision.
  * `variant`: `tiles` (a food's page and the picker's preview) or `lines`, plain label and value lines on the
  * surface the list sits on (a meal entry's details: no third surface level, FIX-30; one list, FIX-32).
+ * `sources`: a value computed in code from other values (`derived`, 糖質) carries the muted tag 「算出」
+ * under it; no other value is tagged (DESIGN-8 3.4, FOOD-15).
  */
-export function NutrientList({ values, exact = false, label, variant = "tiles" }: { values: Nutrients; exact?: boolean; label?: string; variant?: "tiles" | "lines" }) {
+export function NutrientList({
+  values,
+  sources,
+  exact = false,
+  label,
+  variant = "tiles",
+}: {
+  values: Nutrients;
+  sources?: NutrientSources;
+  exact?: boolean;
+  label?: string;
+  variant?: "tiles" | "lines";
+}) {
   const t = useTranslations("foods");
+  const origin = useTranslations("foodOrigin");
   return (
     <dl className={variant === "lines" ? "fd-nutrients fd-nutrients--lines" : "fd-nutrients"} aria-label={label}>
       {NUTRIENT_KEYS.map((key) => (
@@ -46,6 +61,7 @@ export function NutrientList({ values, exact = false, label, variant = "tiles" }
           <dt>{t(`nutrient.${key}`)}</dt>
           <dd>
             <NutrientValue value={values[key]} nutrient={key} exact={exact} />
+            {values[key] !== null && sources?.[key] === "derived" ? <span className="fd-derived">{origin("tag.derived")}</span> : null}
           </dd>
         </div>
       ))}
@@ -83,13 +99,30 @@ export function FoodBadges({ food }: { food: Pick<Food, "origin" | "archived"> }
   );
 }
 
-/** Whether `food`'s values come from the MEXT tables (directly, or through a recipe's components). */
-export function usesTableValues(food: Pick<Food, "origin">): boolean {
-  return food.origin === "table" || food.origin === "recipe";
-}
-
-/** The citation line the tables require wherever their values are shown (DESIGN-8 3.7): muted, never a link. */
+/**
+ * The citation line the tables require wherever their values are shown (DESIGN-8 3.7): muted, never a link.
+ * Callers show it iff `citesTables` holds for the values on screen (FOOD-15).
+ */
 export function TableSource() {
   const t = useTranslations("foodOrigin");
   return <p className="fd-source">{t("source.mext")}</p>;
+}
+
+/**
+ * A common food page's source lines under its nutrients (DESIGN-8 3.4, 3.7): the tables' citation iff a value
+ * rests on them, then, on a table food, what Steadum added to the tables' values (糖質, names, portions), and
+ * 「代表的な表示値」 for typical label values. Nothing for a food whose values are all the user's own.
+ */
+export function FoodSources({ food }: { food: Pick<Food, "origin" | "sources"> }) {
+  const t = useTranslations("foodOrigin");
+  const cited = citesTables(food.sources);
+  const typical = NUTRIENT_KEYS.some((key) => food.sources[key] === "typical");
+  if (!cited && !typical) return null;
+  return (
+    <div className="fd-sources">
+      {cited ? <TableSource /> : null}
+      {cited && food.origin === "table" ? <p className="fd-source">{t("source.added")}</p> : null}
+      {typical ? <p className="fd-source">{t("source.typical")}</p> : null}
+    </div>
+  );
 }

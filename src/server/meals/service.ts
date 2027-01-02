@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 
 import type { Database } from "@/server/db/client";
 import { foodEntries, foods } from "@/server/db/schema";
+import { sourceColumnsOf, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { getTargetForDate, ownerToday } from "@/server/targets";
 import type { Nutrients } from "@/shared/foods";
@@ -58,6 +59,7 @@ function present(row: EntryRow): FoodEntry {
     fiberG: row.fiberG,
     saltG: row.saltG,
     basis: basisOf(row),
+    sources: sourcesOf(row),
     version: row.version,
   };
 }
@@ -78,7 +80,7 @@ async function refuseFuture(db: Executor, ownerId: string, localDate: string): P
  * another owner's or an unknown id is the same 404. The food row is read
  * `FOR SHARE`, so a concurrent edit of it either commits first (and is the
  * snapshot) or waits until this entry is in (lessons). The name, unit, per-100
- * basis and the nutrients for the quantity are copied onto the entry.
+ * basis, the nutrients for the quantity and their sources are copied onto the entry.
  */
 export async function createFoodEntry(db: Executor, ownerId: string, values: CreateEntry): Promise<FoodEntry> {
   await refuseFuture(db, ownerId, values.localDate);
@@ -111,6 +113,8 @@ export async function createFoodEntry(db: Executor, ownerId: string, values: Cre
       quantity: values.quantity,
       ...scaleNutrients(basis, values.quantity),
       ...basisColumns(basis),
+      // Scaling keeps where a value came from (FOOD-15).
+      ...sourceColumnsOf(food),
       // Entries logged in one transaction (a menu expansion) keep their order.
       createdAt: sql`clock_timestamp()`,
       updatedAt: sql`clock_timestamp()`,

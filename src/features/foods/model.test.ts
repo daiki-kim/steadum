@@ -29,6 +29,7 @@ const food: Food = {
   nameEn: "Ready-to-eat chicken breast, plain",
   kind: "product",
   origin: "typical",
+  sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
   baseUnit: "g",
   calories: 105,
   proteinG: 23.8,

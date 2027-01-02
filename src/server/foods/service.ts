@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql, type SQL 
 
 import type { Database } from "@/server/db/client";
 import { foodEntries, foodSearchTerms, foods, foodServings } from "@/server/db/schema";
-import { nutrientSources } from "@/server/db/tables/meals";
+import { nutrientSources, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { ownerToday } from "@/server/targets";
 import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
@@ -45,6 +45,7 @@ function present(row: FoodRow, servings: ServingRow[]): Food {
     nameEn: row.nameEn,
     kind: row.kind,
     origin: row.origin,
+    sources: sourcesOf(row),
     baseUnit: row.baseUnit,
     calories: row.calories,
     proteinG: row.proteinG,

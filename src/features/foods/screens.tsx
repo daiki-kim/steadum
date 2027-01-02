@@ -11,7 +11,7 @@ import { PageError } from "@/ui/save";
 import { FoodBrowser } from "./food-browser";
 import { FoodForm } from "./food-form";
 import { filtersToSearchParams, foodName, servingLabel, type Food, type FoodFilters } from "./model";
-import { FoodBadges, NutrientList, usePer100 } from "./parts";
+import { FoodBadges, FoodSources, NutrientList, usePer100 } from "./parts";
 import { FOODS_KEY, foodPath, useFood } from "./queries";
 import { foodHref, FOODS_HREF, newFoodHref, resumeAddHref, type ReturnToAdd } from "./routes";
 import { ServingsEditor } from "./servings-editor";
@@ -105,7 +105,10 @@ function FoodArchive({ food }: { food: Food }) {
   );
 }
 
-/** A common food: read-only names, unit, nutrients (missing ones as "No data") and candidates. */
+/**
+ * A common food: read-only names, unit, nutrients (missing ones as "No data", a derived one tagged 「算出」)
+ * with their source lines, and candidates.
+ */
 function CommonFoodDetails({ food }: { food: Food }) {
   const t = useTranslations("foods");
   const locale = useLocale();
@@ -129,7 +132,8 @@ function CommonFoodDetails({ food }: { food: Food }) {
         ))}
       </dl>
       <h3 className="fd-subtitle">{t("detail.nutrients", { per: per100(food.baseUnit) })}</h3>
-      <NutrientList values={food} exact label={t("detail.nutrients", { per: per100(food.baseUnit) })} />
+      <NutrientList values={food} sources={food.sources} exact label={t("detail.nutrients", { per: per100(food.baseUnit) })} />
+      <FoodSources food={food} />
       <h3 className="fd-subtitle">{t("detail.servings")}</h3>
       {food.servings.length === 0 ? (
         <Notice plain>{t("servings.none")}</Notice>

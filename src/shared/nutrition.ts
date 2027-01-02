@@ -7,7 +7,7 @@
  * Bounds: see B-021.
  */
 
-import { CALORIES_DECIMALS, GRAMS_DECIMALS, NUTRIENT_KEYS, type FoodBaseUnit, type NutrientKey, type Nutrients } from "./foods";
+import { CALORIES_DECIMALS, GRAMS_DECIMALS, NUTRIENT_KEYS, type FoodBaseUnit, type NutrientKey, type Nutrients, type NutrientSources } from "./foods";
 
 /** The fixed meal slots in display order (spec 7.4). Same values as the `food_entries.meal` CHECK. */
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -137,6 +137,8 @@ export type FoodEntry = Nutrients & {
   unit: FoodBaseUnit;
   quantity: number;
   basis: Nutrients;
+  /** The food's value sources when it was logged (FOOD-15); all `null` on entries logged before. */
+  sources: NutrientSources;
   version: number;
 };
 

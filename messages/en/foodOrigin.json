@@ -5,6 +5,11 @@
     "estimate": "Estimate"
   },
   "source": {
-    "mext": "Source: Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT"
+    "mext": "Source: Standard Tables of Food Composition in Japan (8th rev., 2023 suppl.), MEXT",
+    "added": "Sugar, display names and portions added by Steadum",
+    "typical": "Typical label values"
+  },
+  "tag": {
+    "derived": "calculated"
   }
 }
