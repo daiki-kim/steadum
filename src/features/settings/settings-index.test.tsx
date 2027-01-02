@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppDataProvider } from "@/client/provider";
@@ -39,10 +39,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderIndex(adminRow: React.ReactNode = null, locale: "ja" | "en" = "ja") {
+function renderIndex(locale: "ja" | "en" = "ja") {
   return renderWithIntl(
     <AppDataProvider owner="user-a">
-      <SettingsIndex adminRow={adminRow} />
+      <SettingsIndex />
     </AppDataProvider>,
     { locale },
   );
@@ -54,7 +54,7 @@ const rowOf = (name: string) => screen.getByRole("link", { name: new RegExp(`^${
 describe("SettingsIndex (DESIGN-6)", () => {
   it("lists the categories in three cards of rows in order, each a link to its page with a chevron", async () => {
     fetchMock.mockImplementation(answer());
-    renderIndex(<li data-testid="admin-row">admin</li>);
+    renderIndex();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("設定");
     expect(rows().map((link) => [link.querySelector(".ui-list-row__title")?.textContent, link.getAttribute("href")])).toEqual([
       ["言語とタイムゾーン", "/settings/locale"],
@@ -66,19 +66,19 @@ describe("SettingsIndex (DESIGN-6)", () => {
     ]);
     for (const link of rows()) expect(link.querySelector("svg.ui-list-row__chevron")).not.toBeNull();
     const cards = [...document.querySelectorAll(".ui-card")];
-    expect(cards.map((card) => card.querySelectorAll(".ui-list-row").length)).toEqual([3, 3, 0]);
-    // The third card holds what the server passed for the admin, and no card has a title.
-    expect(within(cards[2] as HTMLElement).getByTestId("admin-row")).toBeInTheDocument();
+    // Two cards (the admin console is reached from the chrome, DESIGN-9), and no card has a title.
+    expect(cards.map((card) => card.querySelectorAll(".ui-list-row").length)).toEqual([3, 3]);
     expect(document.querySelectorAll(".ui-card__title")).toHaveLength(0);
     // The privacy line and the policy links close the list.
     expect(screen.getByText("記録は本人だけが閲覧でき、公開・広告・ランキングには使いません。")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "規約とポリシー" })).toBeInTheDocument();
   });
 
-  it("gives no admin card to anyone the server did not pass a row for", async () => {
+  it("has no 管理 row or link to the admin console (DESIGN-9: it moved to the chrome)", async () => {
     fetchMock.mockImplementation(answer());
-    renderIndex(null);
+    renderIndex();
     expect(document.querySelectorAll(".ui-card")).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "管理" })).toBeNull();
     expect(document.body.innerHTML).not.toContain("/admin");
   });
 
@@ -104,7 +104,7 @@ describe("SettingsIndex (DESIGN-6)", () => {
 
   it("names the rows and values in English", async () => {
     fetchMock.mockImplementation(answer({ profile: { ...PROFILE, locale: "en" } }));
-    renderIndex(null, "en");
+    renderIndex("en");
     expect(await screen.findByRole("link", { name: /^Language and time zone\s*English · Asia\/Tokyo$/ })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /^BMR & TDEE\s*TDEE 2,509 kcal\/day$/ })).toBeInTheDocument();
     expect(rows().map((link) => link.querySelector(".ui-list-row__title")?.textContent)).toEqual(["Language and time zone", "BMR & TDEE", "Getting started", "Account", "Data export", "Delete account"]);

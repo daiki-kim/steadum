@@ -7,7 +7,7 @@ import { tapSpacingViolations } from "../support/tap-targets";
 import { fixLists, invite, LONG } from "./support";
 
 /**
- * The admin screen's layout (INV-3) in both locales from the narrowest phone
+ * The admin console's layout (INV-3, DESIGN-9) in both locales from the narrowest phone
  * to the desktop: nothing runs past the screen (a long address included), no
  * button clips its label, the create button floats within thumb reach on a
  * phone, and tap targets keep their spacing. The lists are fixed responses,
@@ -33,6 +33,47 @@ async function overflowing(page: Page): Promise<string[]> {
 
 const WIDTHS = [320, 344, 360, 390, 1024, 1280];
 
+/**
+ * The console link in the chrome (DESIGN-9 §9), on a console page (current): below 1024px a 44px icon link
+ * 8px from the top bar's right edge with the 20x2px bar on the bar's bottom edge, the logo still whole at
+ * the left; from 1024px a 44px row in the sidebar foot, pinned to the sidebar's bottom under its line.
+ */
+async function chromeGeometry(page: Page, width: number) {
+  if (width < 1024) {
+    const header = (await page.locator(".ui-mobile-header").boundingBox())!;
+    const link = page.locator(".ui-mobile-header__end .ui-chrome-nav__link");
+    await expect(link).toHaveAttribute("aria-current", "true");
+    const box = (await link.boundingBox())!;
+    expect([box.width, box.height]).toEqual([44, 44]);
+    expect(header.x + header.width - (box.x + box.width)).toBeCloseTo(8, 0);
+    const brand = (await page.locator(".ui-mobile-header .ui-brand").boundingBox())!;
+    expect(brand.x + brand.width).toBeLessThanOrEqual(box.x);
+    const bar = await link.evaluate((el) => {
+      const after = getComputedStyle(el, "::after");
+      const rect = el.getBoundingClientRect();
+      return { width: after.width, height: after.height, bottom: rect.bottom - parseFloat(after.bottom), left: rect.left + parseFloat(after.left) };
+    });
+    expect([bar.width, bar.height]).toEqual(["20px", "2px"]);
+    // The bar sits on the top bar's bottom edge (above its 1px line), centred under the icon.
+    expect(bar.bottom).toBeCloseTo(header.y + header.height - 1, 0);
+    expect(bar.left + 10).toBeCloseTo(box.x + box.width / 2, 0);
+  } else {
+    const sidebar = (await page.locator(".ui-sidebar").boundingBox())!;
+    const foot = page.locator(".ui-sidebar__foot");
+    const row = foot.getByRole("link");
+    await expect(row).toHaveAttribute("aria-current", "true");
+    const footBox = (await foot.boundingBox())!;
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.height).toBeGreaterThanOrEqual(44);
+    // Pinned to the bottom: the sidebar's 28px padding under it.
+    expect(sidebar.y + sidebar.height - (footBox.y + footBox.height)).toBeCloseTo(28, 0);
+    expect(await foot.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+    // Body text, not the accent: the console is no area.
+    const [color, text] = await row.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
+    expect(color).toBe(text);
+  }
+}
+
 for (const locale of ["ja", "en"] as const) {
   for (const width of WIDTHS) {
     test(`${locale} at ${width}px: nothing overflows, labels fit, the create button is in reach`, async ({ page, context }) => {
@@ -43,12 +84,20 @@ for (const locale of ["ja", "en"] as const) {
         expect(res.ok()).toBe(true);
       }
       await fixLists(page);
-      await page.goto("/admin");
-      await expect(page.locator('[data-invite-id="00000000-0000-4000-8000-000000000005"]')).toBeVisible();
-      await expect(page.locator("#main .ui-list-row")).toHaveCount(7);
+      await page.goto("/admin/allowlist");
+      await expect(page.locator("#main .ui-list-row")).toHaveCount(2);
       await waitForLayoutSettled(page);
       expect(await overflowing(page)).toEqual([]);
       expect(await tapSpacingViolations(page)).toEqual([]);
+      await chromeGeometry(page, width);
+
+      await page.goto("/admin/invites");
+      await expect(page.locator('[data-invite-id="00000000-0000-4000-8000-000000000005"]')).toBeVisible();
+      await expect(page.locator("#main .ui-list-row")).toHaveCount(5);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+      expect(await tapSpacingViolations(page)).toEqual([]);
+      await chromeGeometry(page, width);
 
       const create = page.locator("#main .ui-page__actions .ui-floating-action");
       const box = (await create.boundingBox())!;

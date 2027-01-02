@@ -207,7 +207,8 @@ textarea {
   display: flex;
   align-items: center;
   height: var(--mobile-header-height);
-  padding: 0 16px;
+  /* 8px on the right: the icon links' 44px boxes end 8px from the edge (DESIGN-9). */
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--color-line);
   /* DESIGN.md Layers: chrome (fallbacks after the bottom navigation). */
   background: var(--layer-chrome);
@@ -224,6 +225,55 @@ textarea {
   border-radius: var(--radius-control);
   color: inherit;
   text-decoration: none;
+}
+
+/* The top bar's right group (DESIGN-9): 44px icon links, touching, at the right end; the logo keeps its place. */
+.ui-mobile-header__end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* A chrome link outside the five areas (the admin console, the news bell): a 20px muted icon in a 44px box. */
+.ui-chrome-nav__link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+
+.ui-chrome-nav__link:hover {
+  color: var(--color-text);
+}
+
+/* Press: only the icon shrinks, as on the bottom navigation. */
+.ui-chrome-nav__link .ui-nav__icon {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.ui-chrome-nav__link:active .ui-nav__icon {
+  transform: scale(0.9);
+  transition-duration: var(--motion-press);
+}
+
+/* Current: body text and a 20x2px primary bar on the top bar's bottom edge (the bottom navigation's mark, mirrored). */
+.ui-chrome-nav__link[aria-current] {
+  color: var(--color-text);
+}
+
+.ui-chrome-nav__link[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: calc((var(--tap-target) - 20px) / 2);
+  /* The box is centred in the bar's content (the bar's height less its 1px line). */
+  bottom: calc((var(--tap-target) + 1px - var(--mobile-header-height)) / 2);
+  width: 20px;
+  height: 2px;
+  background: var(--color-primary);
 }
 
 /* Logo (BRAND-1, DESIGN.md Logo): the Calm Pulse mark beside the wordmark. Green only on the peak. */
@@ -461,6 +511,17 @@ textarea {
   .ui-sidebar .ui-nav__link[aria-current="true"] {
     background: var(--color-surface);
     box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+
+  /* The foot block (DESIGN-9): pinned to the bottom under a 1px line; its rows take no area accent. */
+  .ui-sidebar__foot {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .ui-sidebar .ui-nav__link.ui-nav__link--quiet[aria-current] {
+    color: var(--color-text);
   }
 
   .ui-main {

@@ -92,7 +92,8 @@ function gramsError(grams: unknown): string | null {
  * food of the catalog (unknown, typical, another dish), or repeats; grams out
  * of an amount's bounds; a cooked weight under half of its components' grams
  * (nothing loses half its weight by cooking here) or over DISH_WATER_RATIO_MAX
- * times them (no soup adds that much water): both are typing mistakes.
+ * times them (no soup adds that much water): both are typing mistakes; a
+ * cooked weight that is not whole grams (an estimate, read with 「約」).
  */
 export function validateDishes(raw: unknown, context: DishContext): string[] {
   const errors: string[] = [];
@@ -186,6 +187,9 @@ export function validateDishes(raw: unknown, context: DishContext): string[] {
       errors.push(`${label}.grams: ${entry.grams as number} g is less than half of its components' ${rounded} g`);
     } else if (!totalError && summed && (entry.grams as number) > rounded * DISH_WATER_RATIO_MAX) {
       errors.push(`${label}.grams: ${entry.grams as number} g is more than ${DISH_WATER_RATIO_MAX} times its components' ${rounded} g`);
+    } else if (!totalError && !Number.isInteger(entry.grams)) {
+      // The portion reads 「1杯 約 314 g」: an estimate in whole grams, not a weighed 313.6 g (FOOD-19).
+      errors.push(`${label}.grams: ${entry.grams as number} g is not a whole number of grams`);
     }
   });
   return errors;

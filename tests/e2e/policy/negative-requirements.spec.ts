@@ -467,14 +467,14 @@ test.describe("15-1 / 15-5 policy text", () => {
 test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: the admin screen and API", () => {
   const CONTROLS =
     'button, a[href], input, select, textarea, summary, [contenteditable="true"], [role="button"], [role="link"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="tab"]';
-  /** Every control the admin screen offers: back to Settings, create an invite link, revoke one. Anything else is reported. */
+  /** Every control the admin console offers (DESIGN-9): its sections, create an invite link, revoke one. Anything else is reported. */
   const ADMIN_CONTROLS = {
-    ja: [/^←?設定へ戻る$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/],
-    en: [/^←?Back to Settings$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
+    ja: [/^招待$/, /^許可リスト$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/],
+    en: [/^Invites$/, /^Allowlist$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
   } as const;
   const COPY = {
-    ja: { admin: "管理", allowlist: "許可リスト", planted: { suspend: "利用停止", add: "管理者を追加" } },
-    en: { admin: "Admin", allowlist: "Allowlist", planted: { suspend: "Suspend", add: "Add admin" } },
+    ja: { admin: "管理", planted: { suspend: "利用停止", add: "管理者を追加" } },
+    en: { admin: "Admin", planted: { suspend: "Suspend", add: "Add admin" } },
   } as const;
 
   /** Every control of the create-invite dialog, before and after the link is created. Anything else is reported. */
@@ -498,32 +498,37 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     );
   }
 
-  type ScreenAudit = { unexpected: string[]; allowlistRow: string[]; settingsCard: string[] };
+  type ScreenAudit = { unexpected: string[]; allowlistRow: string[]; consoleEntry: string[] };
 
-  /** Loads Settings and /admin with their data shown, and reports every control beyond the invite ones. */
+  /**
+   * Reads the console link in the chrome (the top bar's and the sidebar foot's, DESIGN-9), then the console's
+   * sections with their data shown, and reports every control beyond the invite ones. `plant` runs on the
+   * allowlist before it is read.
+   */
   async function auditScreen(page: Page, locale: "ja" | "en", member: string, inviteId: string, plant?: () => Promise<void>): Promise<ScreenAudit> {
-    const copy = COPY[locale];
     await page.goto("/settings");
-    // The 管理 row's card, the last of the list (DESIGN-6).
-    const card = page.locator("#main .ui-card").last();
-    await expect(card.getByRole("link", { name: copy.admin, exact: true })).toBeVisible();
-    const settingsCard = await controlsIn(card);
-    await page.goto("/admin");
-    const row = page.getByRole("region", { name: copy.allowlist, exact: true }).getByRole("listitem").filter({ hasText: member });
+    await mainText(page);
+    const consoleEntry = await controlsIn(page.locator(".ui-mobile-header__end, .ui-sidebar__foot"));
+    await page.goto("/admin/allowlist");
+    const row = page.locator("#main .ui-card").getByRole("listitem").filter({ hasText: member });
     await expect(row).toBeVisible();
-    await expect(page.locator(`[data-invite-id="${inviteId}"]`)).toBeVisible();
     await mainText(page);
     await plant?.();
+    const allowlistRow = await controlsIn(row);
     const all = await controlsIn(page.locator("#main"));
+    await page.goto("/admin/invites");
+    await expect(page.locator(`[data-invite-id="${inviteId}"]`)).toBeVisible();
+    await mainText(page);
+    all.push(...(await controlsIn(page.locator("#main"))));
     return {
       unexpected: all.filter((name) => !ADMIN_CONTROLS[locale].some((allowed) => allowed.test(name))),
-      allowlistRow: await controlsIn(row),
-      settingsCard,
+      allowlistRow,
+      consoleEntry,
     };
   }
 
   /**
-   * Opens the create-invite dialog on the loaded /admin, records its controls, creates a link (any address),
+   * Opens the create-invite dialog on the loaded /admin/invites, records its controls, creates a link (any address),
    * records the controls of the created state, and closes it. `plant` runs on the created state before it is read.
    */
   async function auditDialog(page: Page, locale: "ja" | "en", plant?: () => Promise<void>) {
@@ -558,7 +563,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
       await setLocale(admin.userId, locale);
       await page.setViewportSize({ width, height: 844 });
       const found = await auditScreen(page, locale, email, invite.id);
-      expect(found, `${locale} ${width}px`).toEqual({ unexpected: [], allowlistRow: [], settingsCard: [COPY[locale].admin] });
+      // The console link, once in the top bar and once in the sidebar foot (one shows at a time), and nothing else.
+      expect(found, `${locale} ${width}px`).toEqual({ unexpected: [], allowlistRow: [], consoleEntry: [COPY[locale].admin, COPY[locale].admin] });
 
       // The check is not blind: a suspend button in the account's row and an add-admin link are both reported.
       const planted = COPY[locale].planted;
@@ -572,7 +578,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
           { email, planted },
         ),
       );
-      expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], settingsCard: [COPY[locale].admin] });
+      expect(caught, `${locale} ${width}px`).toEqual({ unexpected: [planted.suspend, planted.add], allowlistRow: [planted.suspend], consoleEntry: [COPY[locale].admin, COPY[locale].admin] });
 
       // The create-invite dialog, before and after the link is made, offers only its own controls; a planted
       // make-admin button in the created state is reported.
@@ -591,8 +597,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
   });
 
   test("the screens and API routes the admin area serves are the ones audited here (a new one fails until it is checked)", () => {
-    // /admin is the screen audited above; the PAGES probed below must stay unserved.
-    expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin"]);
+    // The console's sections are the screens audited above (/admin only redirects to the first); the PAGES probed below must stay unserved.
+    expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin", "/admin/allowlist", "/admin/invites"]);
     // The allowlist is read-only (GET only, probed below); invites are created and revoked, never turned into admins.
     // News (NEWS-1) is written and deleted, never about accounts; its methods are pinned in tests/integration/admin/no-admin-change.test.ts.
     expect(servedRoutes(join("api", "v1", "admin"), "route.ts")).toEqual([
@@ -665,8 +671,8 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
         { probes, id, email },
       );
 
-    await page.goto("/admin");
-    await expect(page.getByRole("region", { name: "許可リスト", exact: true }).getByRole("listitem").filter({ hasText: email })).toBeVisible();
+    await page.goto("/admin/allowlist");
+    await expect(page.locator("#main .ui-card").getByRole("listitem").filter({ hasText: email })).toBeVisible();
     // The one address of the list that is served is the allowlist itself, read-only: the probe sees the admin's session.
     expect(await served()).toEqual(["GET /api/v1/admin/allowlist 200"]);
     expect(await accountRows()).toEqual(before);

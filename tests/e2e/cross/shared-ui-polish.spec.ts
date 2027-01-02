@@ -78,7 +78,7 @@ test.describe("figures (FIX-26)", () => {
       const address = `first-last-${randomUUID().slice(0, 8)}@steadum.invalid`;
       const res = await page.request.post("/api/v1/admin/invites", { headers: { origin: process.env.E2E_BASE_URL! }, data: { email: address } });
       expect(res.status()).toBe(201);
-      await page.goto("/admin");
+      await page.goto("/admin/invites");
       const invite2 = page.getByRole("listitem").filter({ hasText: address });
       await expect(invite2).toBeVisible();
       const addressDash = await hyphenEm(invite2, "first-last");

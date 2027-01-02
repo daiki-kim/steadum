@@ -16,7 +16,7 @@ test("the admin screen's dialogs issue and revoke one invite each under StrictMo
     if (request.method() === "POST") posts.push(request.url());
     if (request.method() === "DELETE") deletes.push(request.url());
   });
-  await page.goto("/admin");
+  await page.goto("/admin/invites");
   await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
   const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
   await dialog.getByRole("button", { name: "発行する" }).click();

@@ -54,6 +54,7 @@ cleanup() {
     echo "prod-local: failed; recent logs:" >&2
     compose logs --tail 80 >&2 || true
   fi
+  if [[ -n "${changelog_context:-}" ]]; then rm -rf "$changelog_context"; fi
   if [[ "${PROD_LOCAL_KEEP:-0}" == "1" ]]; then
     echo "prod-local: kept running (https://localhost:$port). Remove with:"
     echo "  docker compose -p $project down -v --remove-orphans"
@@ -73,7 +74,12 @@ fail() {
 compose down -v --remove-orphans >/dev/null 2>&1 || true
 
 echo "prod-local: building $image ($(uname -m))"
-docker build -t "$image" "$root"
+# The image needs the changelog build context (CHANGELOG-1); an empty
+# changelog here, as a dev build has no release notes.
+changelog_context="$(mktemp -d)"
+printf '[]\n' >"$changelog_context/changelog.json"
+docker build --build-context "changelog=$changelog_context" -t "$image" "$root"
+rm -rf "$changelog_context"
 
 echo "prod-local: starting caddy + app + db"
 compose up -d --wait --wait-timeout 180

@@ -84,17 +84,58 @@ describe("AppShell", () => {
     }
   });
 
-  it("marks the area a screen outside the five belongs to as current (true, not page), and only when the URL names none", () => {
-    navigation.pathname = "/admin";
+  it("keeps the top bar's right group as an empty slot and draws no sidebar foot when there is nothing to put there", () => {
+    const { container } = renderShell("/today");
+    const end = container.querySelector(".ui-mobile-header > .ui-mobile-header__end");
+    expect(end).not.toBeNull();
+    expect(end!.children).toHaveLength(0);
+    expect(container.querySelector(".ui-sidebar__foot")).toBeNull();
+    expect(container.innerHTML).not.toContain("/admin");
+  });
+
+  it.each([
+    ["ja", "管理"],
+    ["en", "Admin"],
+  ] as const)("puts the admin console link at the right of the top bar and in the sidebar foot when it is given one (%s)", (locale, label) => {
+    navigation.pathname = "/today";
+    const { container } = renderWithIntl(
+      <AppShell adminEntry={{ href: "/admin", label, current: false }}>
+        <h1>本文</h1>
+      </AppShell>,
+      { locale },
+    );
+    // Top bar: after the logo, one 44px icon link whose name is the word (the icon is decorative).
+    const header = container.querySelector(".ui-mobile-header")!;
+    expect([...header.children].map((child) => child.className)).toEqual(["ui-brand", "ui-mobile-header__end"]);
+    const icon = within(header.querySelector(".ui-mobile-header__end") as HTMLElement).getByRole("link");
+    expect(icon).toHaveAttribute("href", "/admin");
+    expect(icon).toHaveAccessibleName(label);
+    expect(icon).toHaveClass("ui-chrome-nav__link");
+    expect(icon.textContent).toBe("");
+    expect(icon.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    // Sidebar: a foot block after the five areas, one row with the visible word.
+    const sidebar = container.querySelector(".ui-sidebar")!;
+    expect(sidebar.lastElementChild).toHaveClass("ui-sidebar__foot");
+    const row = within(sidebar.querySelector(".ui-sidebar__foot") as HTMLElement).getByRole("link");
+    expect(row).toHaveAttribute("href", "/admin");
+    expect(row).toHaveTextContent(label);
+    expect(row).toHaveAccessibleName(label);
+    expect(row).toHaveClass("ui-nav__link", "ui-nav__link--quiet");
+    for (const link of [icon, row]) expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks the console link current (true: inside the console) in both places, and no area", () => {
+    navigation.pathname = "/admin/invites";
     renderWithIntl(
-      <AppShell currentArea="settings">
+      <AppShell adminEntry={{ href: "/admin", label: "管理", current: true }}>
         <h1>本文</h1>
       </AppShell>,
     );
-    for (const nav of screen.getAllByRole("navigation")) {
-      const marked = within(nav).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
-      expect(marked.map((link) => [link.textContent, link.getAttribute("aria-current")])).toEqual([["設定", "true"]]);
-    }
+    const marked = screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
+    expect(marked.map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+      ["/admin", "true"],
+      ["/admin", "true"],
+    ]);
   });
 
   it("puts the meals item in the meal accent area, and no other item (UX-8)", () => {

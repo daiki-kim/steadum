@@ -154,3 +154,13 @@ describe("the committed portions (FOOD-14)", () => {
     expect(both.get("大さじ1")).not.toBe(both.get("小さじ1"));
   });
 });
+
+describe("portion words across forms of one food (FOOD-19)", () => {
+  const labels = (foodId: string) => catalogServingRows().filter((row) => row.foodId === foodId).map((row) => row.label);
+
+  it("name dry and boiled spaghetti's portion with the same word as the noodles and dishes, 「1人前」", () => {
+    expect(labels(catalogId("food", mextSlug("01063")))).toEqual(["1人前"]);
+    expect(labels(catalogId("food", "spaghetti-boiled"))).toEqual(["1人前"]);
+    expect(labels(catalogId("food", mextSlug("01149")))).toEqual(["1人前"]);
+  });
+});

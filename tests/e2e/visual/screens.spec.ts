@@ -321,7 +321,7 @@ for (const size of WIDTHS) {
         const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("親子丼")}`);
         const { items } = (await response.json()) as { items: { id: string; name: string; origin: string }[] };
         const dish = items.find((food) => food.origin === "recipe" && food.name === "親子丼")!;
-        const logged = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: dish.id, localDate: DAY, meal: "dinner", quantity: 430 } });
+        const logged = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: dish.id, localDate: DAY, meal: "dinner", quantity: 500 } });
         expect(logged.status()).toBe(201);
         await page.goto("/meals");
         await expect(page.locator("li.ml-entry .ui-list-row__badges")).toHaveCount(1);
@@ -478,9 +478,14 @@ for (const size of WIDTHS) {
         }
         // Every invite state and a long address, fixed (INV-3).
         await fixLists(page);
-        await page.goto("/admin");
-        await expect(page.locator("#main .ui-list-row")).toHaveCount(7);
-        await snapshot(page, `admin-${size.name}-${locale}.png`);
+        // The console's two sections (DESIGN-9), each under its own area navigation.
+        await page.goto("/admin/invites");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(5);
+        await snapshot(page, `admin-invites-${size.name}-${locale}.png`);
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto("/admin/allowlist");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(2);
+        await snapshot(page, `admin-allowlist-${size.name}-${locale}.png`);
       });
     });
   }

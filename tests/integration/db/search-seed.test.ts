@@ -7,7 +7,7 @@ import * as schema from "@/server/db/schema";
 import { foodSearchTerms, foods } from "@/server/db/schema";
 import { catalogId, catalogSearchTermRows, mextSlug, runSeed } from "@/server/db/seed";
 import { mextNames } from "@/server/db/seed-data/mext-names";
-import { normalizeSearch, spellSearch } from "@/shared/search";
+import { normalizeSearch, searchParts, spellSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb } from "../../support/db";
 import { createTestDatabase, type TestDatabase } from "../../support/test-database";
@@ -82,6 +82,13 @@ describe("search terms as spelled and without group headers (FOOD-13)", () => {
     expect(rows.filter((row) => row.spelled === "")).toEqual([]);
     for (const row of rows.filter((row) => row.kind !== "official")) expect(row.spelled, row.term).toBe(spellSearch(row.term));
     expect(rows).toContainEqual({ term: "カレー", kind: "alias", spelled: "かれー" });
+  });
+
+  it("store each drafted name's parts and inner words (FOOD-19), and none for the table's names and readings", async () => {
+    const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, parts: foodSearchTerms.parts, inner: foodSearchTerms.inner }).from(foodSearchTerms);
+    const drafted = ["name", "alias", "en"];
+    for (const row of rows) expect({ parts: row.parts, inner: row.inner }, row.term).toEqual(drafted.includes(row.kind) ? searchParts(row.term) : { parts: "", inner: "" });
+    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toBe("^ぽてとちっぷすうすしお|ぽてとちっぷす/|ぽてとちっぷす#うすしお#^うすしお|うすしお/");
   });
 
   it("search no dairy row by its ＜牛乳及び乳製品＞ header", async () => {
