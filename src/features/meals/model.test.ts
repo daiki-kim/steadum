@@ -27,6 +27,7 @@ const entry: FoodEntry = {
   basis: { calories: 105, proteinG: 23.8, fatG: 1.2, carbG: 0.3, sugarG: null, fiberG: null, saltG: 1.2 },
   sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
   portionEstimate: false,
+  estimateSnapshot: false,
   calories: 115.5,
   proteinG: 26.18,
   fatG: 1.32,

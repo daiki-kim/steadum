@@ -147,6 +147,7 @@ function FoodArchive({ food }: { food: Food }) {
  */
 function CommonFoodDetails({ food }: { food: Food }) {
   const t = useTranslations("foods");
+  const origin = useTranslations("foodOrigin");
   const portionText = useTranslations("foodPortion");
   const locale = useLocale();
   const per100 = usePer100();
@@ -154,7 +155,8 @@ function CommonFoodDetails({ food }: { food: Food }) {
   const rows: Array<[string, ReactNode]> = [
     [t("form.name"), food.name],
     [t("detail.nameEn"), food.nameEn ?? "—"],
-    [t("detail.kind"), food.kind ? t(`badge.${food.kind}`) : "—"],
+    // A recipe dish is named a dish, as its badge does, rather than a product (FOOD-16).
+    [t("detail.kind"), food.origin === "recipe" ? origin("badge.dish") : food.kind ? t(`badge.${food.kind}`) : "—"],
     [t("detail.baseUnit"), t(`baseUnit.${food.baseUnit}`)],
   ];
   return (
@@ -169,8 +171,10 @@ function CommonFoodDetails({ food }: { food: Food }) {
         ))}
       </dl>
       <h3 className="fd-subtitle">{t("detail.nutrients", { per: per100(food.baseUnit) })}</h3>
-      <NutrientList values={food} sources={food.sources} exact label={t("detail.nutrients", { per: per100(food.baseUnit) })} />
+      {/* A dish's values are an estimate: shown at the usual precision, not to the computed decimals (FOOD-16). */}
+      <NutrientList values={food} sources={food.sources} exact={food.origin !== "recipe"} label={t("detail.nutrients", { per: per100(food.baseUnit) })} />
       <FoodSources food={food} />
+      {food.origin === "recipe" ? <DishComponents food={food} /> : null}
       <h3 className="fd-subtitle">{t("detail.servings")}</h3>
       {food.servings.length === 0 ? (
         <Notice plain>{t("servings.none")}</Notice>
@@ -189,6 +193,33 @@ function CommonFoodDetails({ food }: { food: Food }) {
           ))}
         </ul>
       )}
+    </>
+  );
+}
+
+/**
+ * What a recipe dish is made of, in recipe order, with each component's grams in one portion, and the line
+ * that its values are Steadum's estimate from them (DESIGN-8 3.2, FOOD-16). One plain line per ingredient, not a
+ * card: nothing in it is a target, and a long recipe must not push the portions far down.
+ */
+function DishComponents({ food }: { food: Food }) {
+  const t = useTranslations("foodDish");
+  const locale = useLocale();
+  const components = food.components ?? [];
+  return (
+    <>
+      <h3 className="fd-subtitle">{t("components")}</h3>
+      {components.length > 0 ? (
+        <ul className="fd-components" aria-label={t("components")}>
+          {components.map((component, position) => (
+            <li key={position} className="fd-component">
+              <span className="fd-component__name">{foodName(component, locale)}</span>
+              <span className="fd-component__grams">{t("grams", { grams: component.grams })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="fd-source">{t("note")}</p>
     </>
   );
 }

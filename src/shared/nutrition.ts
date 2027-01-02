@@ -141,6 +141,8 @@ export type FoodEntry = Nutrients & {
   sources: NutrientSources;
   /** The amount is an estimated portion's grams (「約」, FOOD-14): logged from a common food's candidate at its quantity. */
   portionEstimate: boolean;
+  /** The values are Steadum's estimate (「目安」, FOOD-16): logged from a recipe dish. Kept through corrections. */
+  estimateSnapshot: boolean;
   version: number;
 };
 

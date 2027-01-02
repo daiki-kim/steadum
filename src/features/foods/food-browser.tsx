@@ -55,7 +55,8 @@ function FoodRow({ food, action }: { food: Food; action: FoodRowAction }) {
   const per100 = usePer100();
   const portion = usePortionLine(food);
   const name = foodName(food, locale);
-  const calories = formatNutrient(food.calories, "calories", locale, { exact: true });
+  // A recipe dish's values are an estimate: shown at the usual precision, not to the computed decimals (FOOD-16).
+  const calories = formatNutrient(food.calories, "calories", locale, { exact: food.origin !== "recipe" });
   const perHundred = calories === null ? `${per100(food.baseUnit)} ${t("nutrient.calories")} ${t("noData")}` : t("browser.summary", { per: per100(food.baseUnit), calories });
   return (
     <ListRow

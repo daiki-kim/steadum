@@ -304,6 +304,33 @@ export const foodServings = pgTable(
 );
 
 /**
+ * The recipe of a common recipe dish (DESIGN-8 3.2, FOOD-16): the catalog foods one portion is made of, with
+ * their grams, in order. Written by the seed only, from dishes.json; the dish's own row keeps the values
+ * computed from them, so reads never join, and the seed recomputes them on every run (a table update). Common
+ * rows only, so no owner: a component or a dish removed from the catalog takes its rows with it.
+ */
+export const dishComponents = pgTable(
+  "dish_components",
+  {
+    dishFoodId: uuid("dish_food_id")
+      .notNull()
+      .references(() => foods.id, { onDelete: "cascade" }),
+    foodId: uuid("food_id")
+      .notNull()
+      .references(() => foods.id, { onDelete: "cascade" }),
+    grams: amount("grams").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "dish_component_pk", columns: [t.dishFoodId, t.position] }),
+    check("dish_component_grams_positive", sql`${t.grams} > 0`),
+    check("dish_component_position_non_negative", sql`${t.position} >= 0`),
+    check("dish_component_not_itself", sql`${t.dishFoodId} <> ${t.foodId}`),
+    index("dish_components_food_idx").on(t.foodId),
+  ],
+);
+
+/**
  * One food logged to a meal (spec 7.4). Everything needed to show and total
  * the entry is a snapshot, so later catalog edits or archiving change nothing.
  * The plain nutrient columns are the values for `quantity`; `basis_*` are the
@@ -340,6 +367,11 @@ export const foodEntries = pgTable(
      * provenance `estimate` at its quantity. A snapshot like the rest; the day screen shows 「約」.
      */
     portionEstimate: boolean("portion_estimate").notNull().default(false),
+    /**
+     * The food was a recipe dish when logged (FOOD-16): its values are Steadum's estimate from a recipe. A
+     * snapshot like the rest, set by the server from the food's origin; the day screen shows 「目安」.
+     */
+    estimateSnapshot: boolean("estimate_snapshot").notNull().default(false),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

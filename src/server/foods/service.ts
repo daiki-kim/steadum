@@ -1,11 +1,11 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import type { Database } from "@/server/db/client";
-import { foodEntries, foodSearchTerms, foods, foodServings } from "@/server/db/schema";
+import { dishComponents, foodEntries, foodSearchTerms, foods, foodServings } from "@/server/db/schema";
 import { nutrientSources, sourcesOf } from "@/server/db/tables/meals";
 import { HttpError, notFound, updateVersioned, versionConflict, type Transaction } from "@/server/http";
 import { ownerToday } from "@/server/targets";
-import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type Food, type FoodServing } from "@/shared/foods";
+import { FOOD_LIST_LIMIT_MAX, SERVINGS_PER_FOOD_MAX, type DishComponent, type Food, type FoodServing } from "@/shared/foods";
 import { normalizeSearch, spellSearch } from "@/shared/search";
 import { addDays } from "@/shared/time";
 
@@ -38,7 +38,8 @@ function presentServing(row: ServingRow): FoodServing {
   return { id: row.id, kind: row.kind, label: row.label, labelEn: row.labelEn, quantity: row.quantity, provenance: row.provenance };
 }
 
-function present(row: FoodRow, servings: ServingRow[]): Food {
+/** `components` defaults to none: the writes here are of own foods, never recipe dishes. */
+function present(row: FoodRow, servings: ServingRow[], components: DishComponent[] = []): Food {
   return {
     id: row.id,
     name: row.name,
@@ -55,6 +56,7 @@ function present(row: FoodRow, servings: ServingRow[]): Food {
     fiberG: row.fiberG,
     saltG: row.saltG,
     servings: servings.map(presentServing),
+    components,
     common: row.ownerId === null,
     archived: row.archivedAt !== null,
     version: row.version,
@@ -79,7 +81,27 @@ async function withServings(db: Executor, rows: FoodRow[]): Promise<Food[]> {
     list.push(serving);
     byFood.set(serving.foodId, list);
   }
-  return rows.map((row) => present(row, byFood.get(row.id) ?? []));
+  const components = await componentsOf(db, rows);
+  return rows.map((row) => present(row, byFood.get(row.id) ?? [], components.get(row.id) ?? []));
+}
+
+/** The components of the recipe dishes among `rows` (FOOD-16), by dish, in recipe order, with each component's name. */
+async function componentsOf(db: Executor, rows: FoodRow[]): Promise<Map<string, DishComponent[]>> {
+  const byDish = new Map<string, DishComponent[]>();
+  const dishes = rows.filter((row) => row.origin === "recipe").map((row) => row.id);
+  if (dishes.length === 0) return byDish;
+  const found = await db
+    .select({ dishFoodId: dishComponents.dishFoodId, foodId: dishComponents.foodId, name: foods.name, nameEn: foods.nameEn, grams: dishComponents.grams })
+    .from(dishComponents)
+    .innerJoin(foods, eq(foods.id, dishComponents.foodId))
+    .where(inArray(dishComponents.dishFoodId, dishes))
+    .orderBy(asc(dishComponents.dishFoodId), asc(dishComponents.position));
+  for (const { dishFoodId, ...component } of found) {
+    const list = byDish.get(dishFoodId) ?? [];
+    list.push(component);
+    byDish.set(dishFoodId, list);
+  }
+  return byDish;
 }
 
 /** Days of the owner's own use that lift a food in the list, today included (DESIGN-8 3.5). */

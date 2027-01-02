@@ -61,6 +61,7 @@ function present(row: EntryRow): FoodEntry {
     basis: basisOf(row),
     sources: sourcesOf(row),
     portionEstimate: row.portionEstimate,
+    estimateSnapshot: row.estimateSnapshot,
     version: row.version,
   };
 }
@@ -99,7 +100,8 @@ async function isEstimatedPortion(db: Executor, foodId: string, servingId: strin
  * another owner's or an unknown id is the same 404. The food row is read
  * `FOR SHARE`, so a concurrent edit of it either commits first (and is the
  * snapshot) or waits until this entry is in (lessons). The name, unit, per-100
- * basis, the nutrients for the quantity and their sources are copied onto the entry.
+ * basis, the nutrients for the quantity and their sources are copied onto the entry, and
+ * whether its values are an estimate (a recipe dish's, FOOD-16).
  */
 export async function createFoodEntry(db: Executor, ownerId: string, values: CreateEntry): Promise<FoodEntry> {
   await refuseFuture(db, ownerId, values.localDate);
@@ -136,6 +138,8 @@ export async function createFoodEntry(db: Executor, ownerId: string, values: Cre
       // Scaling keeps where a value came from (FOOD-15).
       ...sourceColumnsOf(food),
       portionEstimate,
+      // A recipe dish's values are Steadum's estimate (FOOD-16): the day screen shows 「目安」 from this snapshot.
+      estimateSnapshot: food.origin === "recipe",
       // Entries logged in one transaction (a menu expansion) keep their order.
       createdAt: sql`clock_timestamp()`,
       updatedAt: sql`clock_timestamp()`,

@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { compareDate, formatDay, isValidLocalDate } from "@/shared/time";
-import { Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
+import { Badge, Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
@@ -110,6 +110,7 @@ export function EntryRow({
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const tPortion = useTranslations("foodPortion");
+  const tOrigin = useTranslations("foodOrigin");
   const locale = useLocale();
   const toast = useToast();
   const quantity = useFormatQuantity();
@@ -173,6 +174,8 @@ export function EntryRow({
       leaving={leaving}
       // The kcal stays beside the name's first line, and a long name wraps between phrases (FIX-30).
       title={<span className="ml-food-name">{name}</span>}
+      // Logged from a recipe dish: its values are Steadum's estimate (FOOD-16), in the outline tone like the dish's badge.
+      badges={entry.estimateSnapshot ? <Badge tone="outline">{tOrigin("badge.estimate")}</Badge> : undefined}
       aside={
         <span data-nutrient="calories">
           <NutrientValue value={entry.calories} nutrient="calories" />

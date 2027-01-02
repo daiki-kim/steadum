@@ -155,6 +155,9 @@ export type FoodServing = {
   provenance: ServingProvenance;
 };
 
+/** One component of a recipe dish: the catalog food and its grams in one portion (FOOD-16). */
+export type DishComponent = { foodId: string; name: string; nameEn: string | null; grams: number };
+
 /** A food as `/api/v1/foods` returns it. Nutrients are per 100 of `baseUnit`. */
 export type Food = Nutrients & {
   id: string;
@@ -170,6 +173,11 @@ export type Food = Nutrients & {
   baseUnit: FoodBaseUnit;
   /** In display order. */
   servings: FoodServing[];
+  /**
+   * What a recipe dish is made of (FOOD-16), in recipe order: empty on every other food. Optional because a
+   * food cached on the device before FOOD-16 has none.
+   */
+  components?: DishComponent[];
   /** A shared catalog food (read-only) rather than the user's own. */
   common: boolean;
   archived: boolean;
