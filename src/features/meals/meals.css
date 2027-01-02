@@ -277,7 +277,7 @@
 }
 
 /* The amount and each short figure of an entry's line keep together; the line wraps only after a separator. */
-.ml-entry__figure {
+.ml-amount-figure {
   white-space: nowrap;
 }
 

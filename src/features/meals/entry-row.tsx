@@ -181,14 +181,14 @@ export function EntryRow({
       meta={
         <>
           {/* An estimated portion's grams read 約 (FOOD-14). The amount and each figure keep together
-              (ml-entry__figure, nowrap): the line wraps only after a separator, never inside 「約 100 g」 or 「C 39.4 g」. */}
-          <span className="ml-entry__figure">
+              (ml-amount-figure, nowrap): the line wraps only after a separator, never inside 「約 100 g」 or 「C 39.4 g」. */}
+          <span className="ml-amount-figure">
             {entry.portionEstimate ? tPortion("amount", { quantity: quantity(entry.quantity), unit }) : t("entry.amount", { quantity: quantity(entry.quantity), unit })}
           </span>
           {SHORT_KEYS.map((key) => (
             <Fragment key={key}>
               {"\u00a0· "}
-              <span className="ml-entry__figure" data-nutrient={key}>
+              <span className="ml-amount-figure" data-nutrient={key}>
                 {tFoods(`nutrientShort.${key}`)} <NutrientValue value={entry[key]} nutrient={key} />
               </span>
             </Fragment>
