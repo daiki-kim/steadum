@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Food } from "@/shared/foods";
+import { NUTRIENT_KEYS, type Food, type NutrientSource, type NutrientSources, type Nutrients } from "@/shared/foods";
 
 import { renderWithIntl } from "../../../tests/support/render";
 import { FoodPicker } from "./food-browser";
@@ -17,6 +17,9 @@ import { FoodPicker } from "./food-browser";
  */
 
 const base = { kind: "product", origin: "typical", baseUnit: "g", common: true, archived: false, version: 1 } as const;
+/** Every value from one source, none beside a missing value (as the API returns them). */
+const sourced = (values: Nutrients, source: NutrientSource): NutrientSources =>
+  Object.fromEntries(NUTRIENT_KEYS.map((key) => [key, values[key] === null ? null : source])) as NutrientSources;
 const chicken: Food = {
   ...base,
   id: "chicken",
@@ -29,6 +32,7 @@ const chicken: Food = {
   sugarG: null,
   fiberG: null,
   saltG: 1.2,
+  sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
   servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }],
 };
 const milk: Food = {
@@ -45,6 +49,7 @@ const milk: Food = {
   sugarG: 4.9,
   fiberG: 0,
   saltG: 0.1,
+  sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: "typical", fiberG: "typical", saltG: "typical" },
   servings: [],
 };
 
@@ -81,9 +86,29 @@ afterEach(() => {
 });
 
 describe("FoodBrowser rows (FOOD-12)", () => {
-  const table: Food = { ...chicken, id: "rice", origin: "table", kind: "ingredient", name: "ごはん(精白米)", calories: 156, servings: [{ id: "bowl", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 }] };
-  const dish: Food = { ...chicken, id: "dish", origin: "recipe", name: "鮭おにぎり", calories: 168, servings: [] };
-  const own: Food = { ...chicken, id: "own", origin: "user", kind: null, common: false, name: "パックごはん 200g", calories: null, servings: [{ id: "pack", kind: "package", label: "1パック", labelEn: null, quantity: 200 }] };
+  const riceValues = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 };
+  const table: Food = {
+    ...chicken,
+    ...riceValues,
+    id: "rice",
+    origin: "table",
+    kind: "ingredient",
+    name: "ごはん(精白米)",
+    sources: { ...sourced(riceValues, "table"), sugarG: "derived" },
+    servings: [{ id: "bowl", kind: "serving", label: "茶碗1杯", labelEn: "1 bowl", quantity: 150 }],
+  };
+  const dish: Food = { ...chicken, id: "dish", origin: "recipe", name: "鮭おにぎり", calories: 168, sources: sourced({ ...chicken, calories: 168 }, "recipe"), servings: [] };
+  const own: Food = {
+    ...chicken,
+    id: "own",
+    origin: "user",
+    kind: null,
+    common: false,
+    name: "パックごはん 200g",
+    calories: null,
+    sources: sourced({ ...chicken, calories: null }, "user"),
+    servings: [{ id: "pack", kind: "package", label: "1パック", labelEn: null, quantity: 200 }],
+  };
   const rowOf = (list: HTMLElement, name: string) => within(list).getByRole("button", { name: `${name}を選ぶ` });
   const badges = (row: HTMLElement) => [...row.querySelectorAll(".ui-badge")].map((node) => node.textContent);
 
@@ -119,10 +144,10 @@ describe("FoodBrowser rows (FOOD-12)", () => {
   });
 
   it.each([
-    ["a table food", "table"],
-    ["a recipe dish", "recipe"],
-  ] as const)("cites the tables for %s", async (_, origin) => {
-    vi.stubGlobal("fetch", respond({ items: [own, { ...table, origin }], hasMore: false }));
+    ["a table food", table],
+    ["a recipe dish", dish],
+  ] as const)("cites the tables for %s", async (_, food) => {
+    vi.stubGlobal("fetch", respond({ items: [own, food], hasMore: false }));
     renderPicker();
     await screen.findByRole("list", { name: "食品一覧" });
     expect(screen.getByText("出典: 日本食品標準成分表(八訂)増補2023年")).toHaveClass("fd-source");
@@ -142,6 +167,27 @@ describe("FoodBrowser rows (FOOD-12)", () => {
     const source = within(panel).queryByText("出典: 日本食品標準成分表(八訂)増補2023年");
     if (cited) expect(source).toHaveClass("fd-source");
     else expect(source).toBeNull();
+  });
+
+  it("does not cite the tables under the list when the only table value a row would show (its kcal) is missing (FOOD-15)", async () => {
+    // A table food without kcal shows 「データなし」 in its row: no table value is on screen.
+    vi.stubGlobal("fetch", respond({ items: [{ ...table, calories: null, sources: { ...table.sources, calories: null } }], hasMore: false }));
+    renderPicker();
+    await screen.findByRole("list", { name: "食品一覧" });
+    expect(screen.queryByText("出典: 日本食品標準成分表(八訂)増補2023年")).toBeNull();
+  });
+
+  it("tags only the derived value 「算出」 in the amount step's preview (FOOD-15)", async () => {
+    vi.stubGlobal("fetch", respond({ items: [table], hasMore: false }));
+    renderPicker();
+    const list = await screen.findByRole("list", { name: "食品一覧" });
+    await userEvent.click(rowOf(list, table.name));
+    const panel = screen.getByRole("group", { name: "選んだ食品" });
+    await userEvent.type(within(panel).getByLabelText("摂取量"), "150");
+    const preview = within(panel).getByLabelText("150 g あたりの栄養値");
+    const tagged = [...preview.querySelectorAll(".fd-nutrients__item")].filter((item) => item.querySelector(".fd-derived")).map((item) => item.getAttribute("data-nutrient"));
+    expect(tagged).toEqual(["sugarG"]);
+    expect(preview.querySelector('[data-nutrient="sugarG"] .fd-derived')).toHaveTextContent(/^算出$/);
   });
 });
 

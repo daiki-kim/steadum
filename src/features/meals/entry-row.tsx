@@ -192,7 +192,7 @@ export function EntryRow({
         <details className="ml-nutrients">
           <summary>{t("entry.details")}</summary>
           {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
-          <NutrientList values={entry} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+          <NutrientList values={entry} sources={entry.sources} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
         </details>
       }
       actions={

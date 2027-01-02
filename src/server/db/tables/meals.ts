@@ -88,6 +88,16 @@ function nutrientSourceColumns() {
   } satisfies Record<NutrientSourceKey, unknown>;
 }
 
+/** A row's source columns as the API's per-nutrient `sources` (foods and entries alike). */
+export function sourcesOf(row: Record<NutrientSourceKey, NutrientSource | null>): Record<Nutrient, NutrientSource | null> {
+  return Object.fromEntries(Object.entries(NUTRIENT_SOURCE_KEYS).map(([nutrient, key]) => [nutrient, row[key]])) as Record<Nutrient, NutrientSource | null>;
+}
+
+/** The source columns copied from `row` (an entry's snapshot of its food's sources, FOOD-15). */
+export function sourceColumnsOf(row: Record<NutrientSourceKey, NutrientSource | null>): Record<NutrientSourceKey, NutrientSource | null> {
+  return Object.fromEntries(Object.values(NUTRIENT_SOURCE_KEYS).map((key) => [key, row[key]])) as Record<NutrientSourceKey, NutrientSource | null>;
+}
+
 /**
  * The source columns for the nutrient values in `values`: `source` beside
  * a value, NULL beside a missing one (`null`). A key left out (`undefined`)
@@ -119,6 +129,22 @@ function nutrientSourceChecks(t: NutrientColumns & Record<NutrientSourceKey, PgC
       check(`food_${name}_src_valid`, oneOf(src, NUTRIENT_SOURCES)),
       check(`food_${name}_src_pairs`, sql`(${t[key]} IS NULL) = (${src} IS NULL)`),
       check(`food_${name}_src_owner`, sql`${src} IS NULL OR (${src} = 'user') = (${t.ownerId} IS NOT NULL)`),
+    ];
+  });
+}
+
+/**
+ * Per nutrient of an entry (FOOD-15): the source is one of the known ones and
+ * never sits beside a missing value. An entry logged before FOOD-15 has no
+ * sources at all (NULL = not recorded), so a value may lack one.
+ */
+function entrySourceChecks(t: NutrientColumns & Record<NutrientSourceKey, PgColumn>) {
+  return (Object.keys(NUTRIENT_SQL_NAMES) as (keyof NutrientColumns)[]).flatMap((key) => {
+    const name = NUTRIENT_SQL_NAMES[key];
+    const src = t[NUTRIENT_SOURCE_KEYS[key]];
+    return [
+      check(`food_entry_${name}_src_valid`, oneOf(src, NUTRIENT_SOURCES)),
+      check(`food_entry_${name}_src_has_value`, sql`${src} IS NULL OR ${t[key]} IS NOT NULL`),
     ];
   });
 }
@@ -303,6 +329,11 @@ export const foodEntries = pgTable(
     basisSugarG: grams("basis_sugar_g"),
     basisFiberG: grams("basis_fiber_g"),
     basisSaltG: grams("basis_salt_g"),
+    /**
+     * The food's value sources at logging time (FOOD-15): scaling keeps a value's source, so the 算出 tag
+     * and the tables' citation follow the snapshot. NULL on entries logged before FOOD-15.
+     */
+    ...nutrientSourceColumns(),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -312,6 +343,7 @@ export const foodEntries = pgTable(
     check("food_entry_unit_valid", oneOf(t.unitSnapshot, BASE_UNITS)),
     check("food_entry_quantity_positive", sql`${t.quantity} > 0`),
     ...nonNegativeNutrientChecks("food_entry", t),
+    ...entrySourceChecks(t),
     index("food_entries_owner_date_idx").on(t.ownerId, t.localDate),
     index("food_entries_food_idx").on(t.foodId),
   ],

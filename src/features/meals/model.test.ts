@@ -25,6 +25,7 @@ const entry: FoodEntry = {
   unit: "g",
   quantity: 110,
   basis: { calories: 105, proteinG: 23.8, fatG: 1.2, carbG: 0.3, sugarG: null, fiberG: null, saltG: 1.2 },
+  sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
   calories: 115.5,
   proteinG: 26.18,
   fatG: 1.32,
@@ -64,6 +65,11 @@ describe("entryAsFood", () => {
     expect(food).toMatchObject({ name: entry.name, nameEn: entry.nameEn, baseUnit: "g", common: true, ...entry.basis });
     expect(food.servings).toHaveLength(1);
     expect(entryAsFood(entry)).toMatchObject({ servings: [], common: false });
+  });
+
+  it("keeps the snapshot's value sources, not the live food's (FOOD-15: the tag and the citation follow the values shown)", () => {
+    const derived = { ...entry, sources: { ...entry.sources, carbG: "table", sugarG: "derived" } } as const;
+    expect(entryAsFood(derived, { common: true, servings: [], origin: "typical" }).sources).toEqual(derived.sources);
   });
 
   it("takes common-ness from the live food, not from having an English name", () => {

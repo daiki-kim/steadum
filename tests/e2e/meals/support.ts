@@ -106,7 +106,9 @@ export const entryRow = (page: Page, mealName: string, food: string) => meal(pag
  */
 export async function clearEntryNutrients(entryId: string, columns: readonly ("calories" | "carb_g" | "protein_g" | "fat_g")[]) {
   for (const column of columns) {
-    await db()`UPDATE food_entries SET ${db()(column)} = NULL, ${db()(`basis_${column}`)} = NULL WHERE id = ${entryId}`;
+    // A missing value has no source either (FOOD-15: food_entry_*_src_has_value).
+    const source = `${column.replace(/_g$/, "")}_src`;
+    await db()`UPDATE food_entries SET ${db()(column)} = NULL, ${db()(`basis_${column}`)} = NULL, ${db()(source)} = NULL WHERE id = ${entryId}`;
   }
 }
 

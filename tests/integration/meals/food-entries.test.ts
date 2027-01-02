@@ -10,6 +10,7 @@ import { createFoodEntry, mealRoutes, updateFoodEntry } from "@/server/meals";
 import { MEALS } from "@/shared/nutrition";
 
 import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
+import { expectConstraintViolation } from "../db/fixtures";
 import { call, createOwner, testAuth } from "../http/support";
 
 const db = getTestDb();
@@ -131,6 +132,7 @@ describe("POST /api/v1/food-entries", () => {
       fiberG: 2.25,
       saltG: 0,
       basis: { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 },
+      sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" },
       version: 1,
     });
     const row = await storedEntry((res.json as unknown as Entry).id);
@@ -604,6 +606,73 @@ describe("snapshots (spec 7.4, 17.2)", () => {
     await tx1;
     const entry = await tx2;
     expect(entry).toMatchObject({ name: "編集後", calories: 300, basis: { calories: 300 } });
+  });
+});
+
+describe("value sources (FOOD-15)", () => {
+  const TABLE_RICE = { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" };
+
+  it("copies the food's value sources onto the entry: a table food's, with its derived sugar", async () => {
+    const owner = await createOwner();
+    const entry = await log(owner, { foodId: RICE, quantity: 150 });
+    expect(entry.sources).toEqual(TABLE_RICE);
+    const [row] = await db.select().from(foodEntries).where(eq(foodEntries.id, entry.id));
+    expect(row).toMatchObject({ caloriesSrc: "table", sugarSrc: "derived", saltSrc: "table" });
+  });
+
+  it("keeps no source beside a missing value, and user on an own food's values", async () => {
+    const owner = await createOwner();
+    expect((await log(owner, { foodId: ONIGIRI })).sources).toEqual({
+      calories: "typical",
+      proteinG: "typical",
+      fatG: "typical",
+      carbG: "typical",
+      sugarG: null,
+      fiberG: null,
+      saltG: "typical",
+    });
+    const food = await ownFood(owner);
+    expect((await log(owner, { foodId: food.id })).sources).toEqual({ calories: "user", proteinG: "user", fatG: "user", carbG: "user", sugarG: "user", fiberG: null, saltG: "user" });
+  });
+
+  it("keeps the snapshot's sources through a quantity correction and after the food's sources change", async () => {
+    const owner = await createOwner();
+    const food = await ownFood(owner);
+    const entry = await log(owner, { foodId: food.id });
+    // The food loses its sugar after logging: the entry keeps what it was logged with.
+    await db.update(foods).set({ sugarG: null, sugarSrc: null }).where(eq(foods.id, food.id));
+    const res = await patch(owner, entry.id, { version: entry.version, quantity: 250 });
+    expect(res.status).toBe(200);
+    expect((res.json as unknown as Entry).sources).toEqual(entry.sources);
+    const day = await call(routes.day, `${DAYS}/2026-06-01`, { owner, params: { date: "2026-06-01" } });
+    const listed = (day.json as unknown as { meals: { entries: Entry[] }[] }).meals.flatMap((meal) => meal.entries);
+    expect(listed.find((e) => e.id === entry.id)!.sources).toEqual(entry.sources);
+  });
+
+  it("answers an entry logged before FOOD-15 (no sources recorded) with every source null", async () => {
+    const owner = await createOwner();
+    const entry = await log(owner, { foodId: RICE });
+    await db
+      .update(foodEntries)
+      .set({ caloriesSrc: null, proteinSrc: null, fatSrc: null, carbSrc: null, sugarSrc: null, fiberSrc: null, saltSrc: null })
+      .where(eq(foodEntries.id, entry.id));
+    const day = await call(routes.day, `${DAYS}/2026-06-01`, { owner, params: { date: "2026-06-01" } });
+    const listed = (day.json as unknown as { meals: { entries: Entry[] }[] }).meals.flatMap((meal) => meal.entries);
+    expect(listed.find((e) => e.id === entry.id)!.sources).toEqual({ calories: null, proteinG: null, fatG: null, carbG: null, sugarG: null, fiberG: null, saltG: null });
+  });
+
+  it("refuses a source beside a missing value, and an unknown source (CHECK)", async () => {
+    const owner = await createOwner();
+    const entry = await log(owner, { foodId: ONIGIRI });
+    // Only sugar changes: its value is missing, so a source beside it is refused.
+    await expectConstraintViolation(() => db.update(foodEntries).set({ sugarSrc: "typical" }).where(eq(foodEntries.id, entry.id)), "food_entry_sugar_src_has_value", "23514");
+    await expectConstraintViolation(
+      () => db.execute(sql`UPDATE food_entries SET calories_src = 'guess' WHERE id = ${entry.id}`),
+      "food_entry_calories_src_valid",
+      "23514",
+    );
+    // A value without a source stays allowed (entries logged before FOOD-15).
+    await db.update(foodEntries).set({ saltSrc: null }).where(eq(foodEntries.id, entry.id));
   });
 });
 

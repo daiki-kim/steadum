@@ -3,12 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
-import { FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
+import { citesTables, FOOD_LIST_LIMIT_MAX, NUTRIENT_KEYS } from "@/shared/foods";
 import { ENTRY_QUANTITY_DECIMALS, ENTRY_QUANTITY_MAX, scaleNutrients } from "@/shared/nutrition";
 import { Button, Checkbox, Chip, EmptyState, List, ListRow, Loading, Notice, NumberField, TextField, Unavailable, type EmptyStateAction } from "@/ui";
 
 import { foodName, formatNutrient, NO_FILTERS, parseAmount, quantityError, servingLabel, type Food, type FoodFilters } from "./model";
-import { FoodBadges, NutrientList, TableSource, usePer100, usesTableValues } from "./parts";
+import { FoodBadges, NutrientList, TableSource, usePer100 } from "./parts";
 import { useFoodSearch } from "./queries";
 
 import "./foods.css";
@@ -107,7 +107,8 @@ export function FoodBrowser({ filters, onFiltersChange, action, allowArchived = 
             ))}
           </List>
         )}
-        {items.some(usesTableValues) ? <TableSource /> : null}
+        {/* A row shows the food's kcal (per 100 and per portion): the line follows iff one of those rests on the tables. */}
+        {items.some((food) => citesTables(food.sources, ["calories"])) ? <TableSource /> : null}
       </>
     );
   }
@@ -240,11 +241,11 @@ function FoodPortion({
       />
       {amount !== null && error === null ? (
         <div className="fd-preview">
-          <NutrientList values={scaleNutrients(food, amount)} label={t("picker.preview", { quantity: formattedAmount, unit })} />
+          <NutrientList values={scaleNutrients(food, amount)} sources={food.sources} label={t("picker.preview", { quantity: formattedAmount, unit })} />
           {NUTRIENT_KEYS.some((key) => food[key] === null) ? <p className="ui-field__hint">{t("picker.noDataNote")}</p> : null}
         </div>
       ) : null}
-      {usesTableValues(food) ? <TableSource /> : null}
+      {citesTables(food.sources) ? <TableSource /> : null}
       <div className="fd-actions">
         <Button onClick={confirm} busy={busy} disabled={disabled}>
           {pickLabel ?? t("picker.add")}

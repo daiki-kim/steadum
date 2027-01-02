@@ -14,7 +14,7 @@ import { Badge, Button, Dialog, FormSubmitBar, ListItem, NumberField, TextField,
 import { ConflictNotice } from "@/ui/save";
 
 import { addItem, draftFromMenu, draftItemFromFood, draftTotals, EMPTY_DRAFT, itemsChanged, menuPath, MENUS_API, moveItem, toCreateBody, toUpdateBody, validateDraft, type DraftErrors, type Menu, type MenuDraft } from "./model";
-import { MenuTotals } from "./parts";
+import { MenuTableSource, MenuTotals } from "./parts";
 import { menuDetailKey, MENUS_KEY } from "./queries";
 import { menuHref } from "./routes";
 
@@ -189,6 +189,7 @@ export function MenuForm(props: MenuFormProps) {
         <div className="mn-amounts__totals">
           <p className="ui-field__label">{t("form.totals")}</p>
           <MenuTotals totals={draftTotals(draft.items)} label={t("form.totals")} />
+          <MenuTableSource items={draft.items} />
         </div>
 
         {field.conflict ? (

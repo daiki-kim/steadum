@@ -4,7 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { useOwnerToday } from "@/client/use-owner-today";
 
+import { TableSource } from "@/features/foods";
 import { formatNutrient } from "@/features/foods/model";
+import { citesTables, type NutrientSources } from "@/shared/foods";
 import type { NutrientTotals } from "@/shared/nutrition";
 
 import "./menus.css";
@@ -47,6 +49,14 @@ export function MenuTotals({ totals, label }: { totals: NutrientTotals; label?: 
       })}
     </dl>
   );
+}
+
+/**
+ * The tables' citation under menu totals (FOOD-15, DESIGN-8 3.7): shown iff a value the totals add up (kcal
+ * and PFC) of one of `items` rests on the tables. Callers pass the foods behind the totals on screen.
+ */
+export function MenuTableSource({ items }: { items: readonly { sources: NutrientSources }[] }) {
+  return items.some((item) => citesTables(item.sources, MENU_TOTAL_KEYS)) ? <TableSource /> : null;
 }
 
 /**

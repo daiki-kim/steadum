@@ -17,7 +17,7 @@ import { MenuAdder } from "./menu-adder";
  */
 
 const RICE = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 };
-const items = [{ id: "i1", foodId: "rice", name: "ごはん(精白米)", nameEn: "Cooked white rice", unit: "g" as const, quantity: 150, basis: RICE, common: true, archived: false }];
+const items = [{ id: "i1", foodId: "rice", name: "ごはん(精白米)", nameEn: "Cooked white rice", unit: "g" as const, quantity: 150, basis: RICE, sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" } as const, common: true, archived: false }];
 const MENU: Menu = { id: "m1", name: "朝定食", note: "", items, totals: menuTotals(items), archived: false, version: 1 };
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

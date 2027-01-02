@@ -132,6 +132,7 @@ describe("POST /api/v1/custom-menus", () => {
           unit: "g",
           quantity: 150,
           basis: { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 },
+          sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" },
           common: true,
           archived: false,
         },
@@ -169,6 +170,16 @@ describe("POST /api/v1/custom-menus", () => {
     expect(menu.totals.sugarG).toEqual({ value: 35.6, complete: false });
     expect(menu.totals.fiberG).toEqual({ value: 1.5, complete: false });
     expect(menu.totals.calories).toEqual({ value: 348.5, complete: true });
+  });
+
+  it("carries each food's value sources, an own food's as user (FOOD-15: the menu screens cite the tables from them)", async () => {
+    const owner = await createOwner();
+    const own = await ownFood(owner);
+    const menu = await createMenu(owner, { items: [{ foodId: ONIGIRI, quantity: 110 }, { foodId: own.id, quantity: 100 }] });
+    expect(menu.items.map((item) => item.sources)).toEqual([
+      { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
+      { calories: "user", proteinG: "user", fatG: "user", carbG: "user", sugarG: "user", fiberG: null, saltG: "user" },
+    ]);
   });
 
   it("defaults the note to empty", async () => {

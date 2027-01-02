@@ -1,5 +1,5 @@
 {
-  "id": "70d82631-acf7-4b1d-bdb0-45826a04f925",
+  "id": "d72b083d-7f75-4939-88a4-e05a275d7f49",
   "prevId": "bf2adb7e-9637-4b5a-9e9a-5cb24bc4435e",
   "version": "7",
   "dialect": "postgresql",
@@ -976,6 +976,48 @@
           "primaryKey": false,
           "notNull": false
         },
+        "calories_src": {
+          "name": "calories_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protein_src": {
+          "name": "protein_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fat_src": {
+          "name": "fat_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carb_src": {
+          "name": "carb_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sugar_src": {
+          "name": "sugar_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fiber_src": {
+          "name": "fiber_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "salt_src": {
+          "name": "salt_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -1107,6 +1149,62 @@
         "food_entry_salt_non_negative": {
           "name": "food_entry_salt_non_negative",
           "value": "\"food_entries\".\"salt_g\" >= 0"
+        },
+        "food_entry_calories_src_valid": {
+          "name": "food_entry_calories_src_valid",
+          "value": "\"food_entries\".\"calories_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_calories_src_has_value": {
+          "name": "food_entry_calories_src_has_value",
+          "value": "\"food_entries\".\"calories_src\" IS NULL OR \"food_entries\".\"calories\" IS NOT NULL"
+        },
+        "food_entry_protein_src_valid": {
+          "name": "food_entry_protein_src_valid",
+          "value": "\"food_entries\".\"protein_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_protein_src_has_value": {
+          "name": "food_entry_protein_src_has_value",
+          "value": "\"food_entries\".\"protein_src\" IS NULL OR \"food_entries\".\"protein_g\" IS NOT NULL"
+        },
+        "food_entry_fat_src_valid": {
+          "name": "food_entry_fat_src_valid",
+          "value": "\"food_entries\".\"fat_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_fat_src_has_value": {
+          "name": "food_entry_fat_src_has_value",
+          "value": "\"food_entries\".\"fat_src\" IS NULL OR \"food_entries\".\"fat_g\" IS NOT NULL"
+        },
+        "food_entry_carb_src_valid": {
+          "name": "food_entry_carb_src_valid",
+          "value": "\"food_entries\".\"carb_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_carb_src_has_value": {
+          "name": "food_entry_carb_src_has_value",
+          "value": "\"food_entries\".\"carb_src\" IS NULL OR \"food_entries\".\"carb_g\" IS NOT NULL"
+        },
+        "food_entry_sugar_src_valid": {
+          "name": "food_entry_sugar_src_valid",
+          "value": "\"food_entries\".\"sugar_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_sugar_src_has_value": {
+          "name": "food_entry_sugar_src_has_value",
+          "value": "\"food_entries\".\"sugar_src\" IS NULL OR \"food_entries\".\"sugar_g\" IS NOT NULL"
+        },
+        "food_entry_fiber_src_valid": {
+          "name": "food_entry_fiber_src_valid",
+          "value": "\"food_entries\".\"fiber_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_fiber_src_has_value": {
+          "name": "food_entry_fiber_src_has_value",
+          "value": "\"food_entries\".\"fiber_src\" IS NULL OR \"food_entries\".\"fiber_g\" IS NOT NULL"
+        },
+        "food_entry_salt_src_valid": {
+          "name": "food_entry_salt_src_valid",
+          "value": "\"food_entries\".\"salt_src\" IN ('table', 'derived', 'recipe', 'user', 'typical')"
+        },
+        "food_entry_salt_src_has_value": {
+          "name": "food_entry_salt_src_has_value",
+          "value": "\"food_entries\".\"salt_src\" IS NULL OR \"food_entries\".\"salt_g\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
@@ -1132,13 +1230,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "spelled": {
-          "name": "spelled",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "kind": {
           "name": "kind",

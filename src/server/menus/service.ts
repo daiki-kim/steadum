@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import type { Database } from "@/server/db/client";
 import { customMenuItems, customMenus, foods } from "@/server/db/schema";
+import { sourcesOf } from "@/server/db/tables/meals";
 import { createFoodEntry } from "@/server/meals";
 import { HttpError, notFound, updateVersioned, type Transaction } from "@/server/http";
 import { menuTotals, type Menu, type MenuExpansion, type MenuItem } from "@/shared/menus";
@@ -50,6 +51,7 @@ async function itemsByMenu(db: Executor, ownerId: string, menuIds: string[]): Pr
         fiberG: food.fiberG,
         saltG: food.saltG,
       },
+      sources: sourcesOf(food),
       common: food.ownerId === null,
       archived: food.archivedAt !== null,
     });
