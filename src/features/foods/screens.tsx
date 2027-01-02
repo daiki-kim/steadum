@@ -10,7 +10,7 @@ import { PageError } from "@/ui/save";
 
 import { FoodBrowser } from "./food-browser";
 import { FoodForm } from "./food-form";
-import { filtersToSearchParams, foodName, servingLabel, type Food, type FoodFilters } from "./model";
+import { copyDraft, filtersToSearchParams, foodName, servingLabel, type Food, type FoodFilters } from "./model";
 import { FoodBadges, FoodSources, NutrientList, usePer100 } from "./parts";
 import { FOODS_KEY, foodPath, useFood } from "./queries";
 import { foodHref, FOODS_HREF, newFoodHref, resumeAddHref, type ReturnToAdd } from "./routes";
@@ -72,9 +72,10 @@ export function FoodCatalogScreen({ initialFilters }: { initialFilters: FoodFilt
  * meal on the new food's amount step. The day replaces this screen
  * in the history, so "Back" does not come back to an emptied form.
  */
-export function NewFoodScreen({ name = "", returnTo = null }: { name?: string; returnTo?: ReturnToAdd | null }) {
+export function NewFoodScreen({ name = "", returnTo = null, copyOf = null }: { name?: string; returnTo?: ReturnToAdd | null; copyOf?: string | null }) {
   const t = useTranslations("foods");
   const router = useRouter();
+  if (copyOf) return <CopyFoodScreen id={copyOf} />;
   return (
     <Page
       layout="form"
@@ -85,6 +86,41 @@ export function NewFoodScreen({ name = "", returnTo = null }: { name?: string; r
       <Card>
         <FoodForm mode="create" initialName={name} onCreated={returnTo ? (created) => router.replace(resumeAddHref(returnTo, created.id)) : undefined} />
       </Card>
+    </Page>
+  );
+}
+
+/**
+ * `/meals/foods/new?copy=<id>` ("Copy to my foods", FOOD-18): the new-food
+ * form filled with the food's values per 100, so a user who disagrees with a
+ * common value corrects their own copy. It is created like any own food
+ * (every value `user`); the food it came from is not touched. The created
+ * food replaces this screen in the history, so "Back" returns to the food
+ * copied rather than to a form that would copy it again.
+ */
+function CopyFoodScreen({ id }: { id: string }) {
+  const t = useTranslations("foods");
+  const tCopy = useTranslations("foodCopy");
+  const locale = useLocale();
+  const router = useRouter();
+  const query = useFood(id);
+  const source = query.data ?? null;
+  const slot = `foods:copy:${id}`;
+  // Named after the food once read; while it loads or when it is not found, the one way back is the catalog.
+  return (
+    <Page
+      layout="form"
+      back={source ? { href: foodHref(id), label: tCopy("back", { name: foodName(source, locale) }) } : { href: FOODS_HREF, label: t("backToCatalog") }}
+      title={source ? tCopy("title", { name: foodName(source, locale) }) : t("newTitle")}
+      notices={<RefusedChanges slotPrefix={slot} />}
+    >
+      <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: FOODS_HREF, backLabel: t("backToCatalog") }}>
+        {(source) => (
+          <Card>
+            <FoodForm mode="create" slot={slot} initialDraft={copyDraft(source, locale)} onCreated={(created) => router.replace(foodHref(created.id))} />
+          </Card>
+        )}
+      </ResourceView>
     </Page>
   );
 }
@@ -165,6 +201,7 @@ function CommonFoodDetails({ food }: { food: Food }) {
  */
 export function FoodDetailScreen({ id }: { id: string }) {
   const t = useTranslations("foods");
+  const tCopy = useTranslations("foodCopy");
   const locale = useLocale();
   const query = useFood(id);
   const food = query.data ?? null;
@@ -174,6 +211,8 @@ export function FoodDetailScreen({ id }: { id: string }) {
       back={{ href: FOODS_HREF, label: t("backToCatalog") }}
       title={food ? foodName(food, locale) : t("detailTitle")}
       meta={food ? <FoodBadges food={food} /> : null}
+      // A common food cannot be edited: its one action is a copy the user can change (FOOD-18), at thumb reach on a phone.
+      primary={food?.common ? <FloatingAction href={newFoodHref({ copyOf: food.id })}>{tCopy("action")}</FloatingAction> : undefined}
       notices={<RefusedChanges slotPrefix={`foods:${id}:`} />}
     >
       <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: FOODS_HREF, backLabel: t("backToCatalog") }}>

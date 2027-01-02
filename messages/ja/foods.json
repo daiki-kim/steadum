@@ -131,7 +131,7 @@
     "archivedNote": "新しい記録の検索には出ません"
   },
   "detail": {
-    "commonNote": "共通の食品は編集できません。",
+    "commonNote": "共通の食品は、自作にコピーすると編集できます。",
     "nameEn": "英語名",
     "kind": "分類",
     "baseUnit": "基準単位",

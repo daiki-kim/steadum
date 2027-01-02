@@ -27,18 +27,32 @@ describe("newFoodHref / newFoodContext", () => {
   it("round-trips the tidied name and the add it came from", () => {
     const href = newFoodHref({ name: " 手作り  プリン ", returnTo: { date: "2026-06-13", meal: "lunch" } });
     const params = new URL(href, "http://x").searchParams;
-    expect(newFoodContext(params, "2026-06-15")).toEqual({ name: "手作り プリン", returnTo: { date: "2026-06-13", meal: "lunch" } });
+    expect(newFoodContext(params, "2026-06-15")).toEqual({ name: "手作り プリン", returnTo: { date: "2026-06-13", meal: "lunch" }, copyOf: null });
   });
 
   it("returns to today, but not to a day after today (no records can be added there)", () => {
     expect(newFoodContext(new URLSearchParams("date=2026-06-15&meal=lunch"), "2026-06-15").returnTo).toEqual({ date: "2026-06-15", meal: "lunch" });
-    expect(newFoodContext(new URLSearchParams("name=a&date=2026-06-16&meal=lunch"), "2026-06-15")).toEqual({ name: "a", returnTo: null });
+    expect(newFoodContext(new URLSearchParams("name=a&date=2026-06-16&meal=lunch"), "2026-06-15")).toEqual({ name: "a", returnTo: null, copyOf: null });
   });
 
   it("ignores a malformed day or meal (no return), and tidies a typed-in name", () => {
-    expect(newFoodContext(new URLSearchParams("name=%20a%20%20b&date=2026-02-30&meal=lunch"), "2026-06-15")).toEqual({ name: "a b", returnTo: null });
-    expect(newFoodContext(new URLSearchParams("date=2026-06-13&meal=brunch"), "2026-06-15")).toEqual({ name: "", returnTo: null });
-    expect(newFoodContext(new URLSearchParams("date=2026-06-13"), "2026-06-15")).toEqual({ name: "", returnTo: null });
+    expect(newFoodContext(new URLSearchParams("name=%20a%20%20b&date=2026-02-30&meal=lunch"), "2026-06-15")).toEqual({ name: "a b", returnTo: null, copyOf: null });
+    expect(newFoodContext(new URLSearchParams("date=2026-06-13&meal=brunch"), "2026-06-15")).toEqual({ name: "", returnTo: null, copyOf: null });
+    expect(newFoodContext(new URLSearchParams("date=2026-06-13"), "2026-06-15")).toEqual({ name: "", returnTo: null, copyOf: null });
+  });
+});
+
+describe("newFoodHref / newFoodContext: a copy of a food (FOOD-18)", () => {
+  it("names the food to copy and reads it back", () => {
+    const href = newFoodHref({ copyOf: ID });
+    expect(href).toBe(`/meals/foods/new?copy=${ID}`);
+    expect(newFoodContext(new URL(href, "http://x").searchParams, "2026-06-15")).toEqual({ name: "", returnTo: null, copyOf: ID });
+  });
+
+  it("reads no copy from a missing or malformed id", () => {
+    expect(newFoodContext(new URLSearchParams(""), "2026-06-15").copyOf).toBeNull();
+    expect(newFoodContext(new URLSearchParams("copy=nope"), "2026-06-15").copyOf).toBeNull();
+    expect(newFoodContext(new URLSearchParams(`copy=${ID}x`), "2026-06-15").copyOf).toBeNull();
   });
 });
 

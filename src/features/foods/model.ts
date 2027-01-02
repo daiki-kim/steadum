@@ -138,6 +138,22 @@ export function draftFromFood(food: Food): FoodDraft {
   return { name: food.name, baseUnit: food.baseUnit, nutrients, servings: [] };
 }
 
+/**
+ * The create form's draft for a copy of `food` as the user's own (FOOD-18):
+ * the name and candidate labels in the UI language, every value per 100 as
+ * the food's page shows it (a derived one included, no data kept empty) and
+ * its candidates in order. The create request carries no provenance, so
+ * every value saved is the user's.
+ */
+export function copyDraft(food: Food, locale: string): FoodDraft {
+  return {
+    ...draftFromFood(food),
+    name: foodName(food, locale),
+    servings: food.servings.map((serving) => ({ key: `copy-${serving.id}`, kind: serving.kind, label: servingLabel(serving, locale), quantity: String(serving.quantity) })),
+    basis: PER_100_BASIS,
+  };
+}
+
 export type NameError = "required" | "tooLong";
 export type ServingErrors = Partial<{ label: NameError; quantity: AmountError }>;
 /** `tooLarge`: a per-serving value that is past the per-100 bound once converted (FOOD-17). */
