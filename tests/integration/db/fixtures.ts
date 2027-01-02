@@ -13,6 +13,7 @@ import {
   foodServings,
   foods,
   idempotencyRecords,
+  newsReadStates,
   nutritionTargets,
   onboardingStates,
   profiles,
@@ -164,6 +165,7 @@ export async function createUserWithEverything(db: Database) {
   await db.insert(nutritionTargets).values({ ownerId, effectiveFrom: "2026-11-01", calories: 2200, proteinG: 140, fatG: 60, carbG: 260 });
   await db.insert(bodyRecords).values({ ownerId, localDate: "2026-11-01", weightKg: 70.2, bodyFatPercent: 18.5 });
   await db.insert(bodyGoals).values({ ownerId, targetWeightKg: 68, status: "active", startWeightKg: 70.2 });
+  await db.insert(newsReadStates).values({ ownerId, seenAt: new Date("2026-11-02T00:00:00.000Z") });
   await db.insert(idempotencyRecords).values({
     ownerId,
     routeKey: "POST /api/v1/food-entries",

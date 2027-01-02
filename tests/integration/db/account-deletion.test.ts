@@ -1,7 +1,7 @@
 import { count, eq, getTableName, isNull } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { exercises, foods, ownedTables, users } from "@/server/db/schema";
+import { exercises, foods, newsReadStates, ownedTables, users } from "@/server/db/schema";
 import { closeTestDb, getTestDb } from "../../support/db";
 import { createUserWithEverything } from "./fixtures";
 
@@ -35,6 +35,9 @@ describe("deleting a user (withdrawal)", () => {
 
     const after = await ownedRowCounts(leaving.id);
     expect(Object.values(after).every((n) => n === 0), JSON.stringify(after)).toBe(true);
+    // The news read state (NEWS-1) goes with the user; the news items themselves have no owner.
+    expect(before[getTableName(newsReadStates)]).toBe(1);
+    expect(after[getTableName(newsReadStates)]).toBe(0);
     expect(await ownedRowCounts(staying.id)).toEqual(before);
 
     const [commonAfter] = await db.select({ n: count() }).from(exercises).where(isNull(exercises.ownerId));

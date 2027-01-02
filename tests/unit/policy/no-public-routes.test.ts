@@ -184,8 +184,8 @@ describe("no public, shared or ranking addresses (spec 15-1)", () => {
       }
     }
     expect(answered).toEqual([]);
-    // Three route files, each exporting every method, so this is not vacuous.
-    expect(checked).toBe(3 * METHODS.length);
+    // Five route files (invites, invites/[id], allowlist, news, news/[id]), each exporting every method, so this is not vacuous.
+    expect(checked).toBe(5 * METHODS.length);
   });
 
   it("every handler of every API route answers 401 without a session, but for the listed data-free routes", async () => {

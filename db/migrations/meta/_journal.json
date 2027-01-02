@@ -92,6 +92,13 @@
       "when": 1798861335751,
       "tag": "0012_dish_components",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798876308800,
+      "tag": "0013_news",
+      "breakpoints": true
     }
   ]
 }
