@@ -156,8 +156,6 @@ const animations = (page: Page) =>
       .map((animation) => ({
         name: (animation as CSSAnimation).animationName,
         target: ((animation.effect as KeyframeEffect | null)?.target as Element | null)?.closest("svg")?.getAttribute("class") ?? "",
-        // The first-record mark's own line (E4, MOTION-3), drawn in the same moment under Today's meal slot.
-        firstRecord: ((animation.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-testid="first-record-mark"]') !== null,
         end: Number(animation.effect?.getComputedTiming().endTime ?? 0),
       })),
   );
@@ -373,10 +371,10 @@ test("ja: E5 plays once when the card completes while mounted (one Pulse line dr
 
   await addMenuFromToday(page, "ONB7 夕食");
   await expect(status(page)).toHaveText(COPY.ja.complete);
-  const lines = (await animations(page)).filter(({ target }) => target === "ui-pulse");
-  // The same add is the owner's first food record: E4 draws its own line under the dinner slot (MOTION-3), apart from the card's.
-  expect(lines.filter(({ firstRecord }) => firstRecord)).toHaveLength(1);
-  const playing = lines.filter(({ firstRecord }) => !firstRecord);
+  // The same add is the owner's first food record, but while the card is up it is Today's one acknowledgement:
+  // no first-record mark (E4, MOTION-3) under the meals.
+  await expect(page.getByTestId("first-record-mark")).toHaveCount(0);
+  const playing = (await animations(page)).filter(({ target }) => target === "ui-pulse");
   // The phrase is in while the line is still drawing: it does not wait for the moment.
   expect(playing).toHaveLength(1);
   expect(playing[0]!.name).toBe("ui-pulse-draw");
@@ -387,6 +385,19 @@ test("ja: E5 plays once when the card completes while mounted (one Pulse line dr
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState === "finished"));
   await page.waitForTimeout(200);
   expect((await animations(page)).filter(({ target }) => target === "ui-pulse")).toEqual([]);
+});
+
+test("ja: while the card is up, a first body record saved on Today's body card shows no first-record mark (E4, MOTION-3)", async ({ page }) => {
+  await signedUp(page, { focus: null });
+  await page.goto("/today");
+  await waitForTodayLoaded(page);
+  await expect(card(page)).toBeVisible();
+  const body = page.getByTestId("today-body");
+  await body.getByLabel("体重").fill("70.5");
+  await body.getByRole("button", { name: "記録する", exact: true }).click();
+  await expect(page.getByTestId("today-weight")).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByTestId("first-record-mark")).toHaveCount(0);
 });
 
 test("ja: a card that mounts complete shows the line drawn and nothing animates", async ({ page }) => {

@@ -57,7 +57,7 @@ function SessionRow({ session, firstRecord = false }: { session: WorkoutSession;
       ]}
       badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
     >
-      {firstRecord ? <FirstRecordMark>{tFirst("session")}</FirstRecordMark> : null}
+      {firstRecord ? <FirstRecordMark reveal>{tFirst("session")}</FirstRecordMark> : null}
     </ListRow>
   );
 }

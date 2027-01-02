@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { QueueJob } from "./mutation-queue";
+import { useMutationQueue } from "./provider";
 import { useQueueSuccess } from "./use-queue-success";
 
 /*
@@ -18,16 +19,35 @@ export function firstOfKindOf(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { firstOfKind?: unknown }).firstOfKind === true;
 }
 
+/** The answer without its `firstOfKind` flag: the record as the caches hold it. */
+export function withoutFirstOfKind<T extends object>(data: T): Omit<T, "firstOfKind"> {
+  const record = { ...data } as Record<string, unknown>;
+  delete record.firstOfKind;
+  return record as Omit<T, "firstOfKind">;
+}
+
+export type ArrivalMarkOptions = {
+  /** A later save of the part (`keyOf` not null) that is not the first takes the mark down (a form saving again). */
+  clearOnLaterSave?: boolean;
+};
+
 /**
- * The key of the record the calling part's user just saved as the first of its kind (by `keyOf`, from a save
- * of the queue the part sees land while it is mounted), or null. It stays for as long as the part does.
+ * The key of the record the calling part's user just saved as the first of its kind (by `keyOf`), or null. Only
+ * a job queued while the part is mounted counts: a job already in the queue when it mounted was made on another
+ * screen (or an earlier mount), even one that shares its slot (a menu add on Meals and on Today, the body form on
+ * Today and on the body screen), so its answer marks nothing here. The mark stays for as long as the part does.
  */
-export function useArrivalMark(keyOf: (job: QueueJob, data: unknown) => string | null): string | null {
+export function useArrivalMark(keyOf: (job: QueueJob, data: unknown) => string | null, options: ArrivalMarkOptions = {}): string | null {
+  const queue = useMutationQueue();
+  // Job ids are never reused: any job not here at the first render was queued while this part was mounted.
+  const [before] = useState(() => new Set(queue.jobs().map((job) => job.id)));
   const [mark, setMark] = useState<string | null>(null);
   useQueueSuccess((job, data) => {
-    if (!firstOfKindOf(data)) return;
+    if (before.has(job.id)) return;
     const key = keyOf(job, data);
-    if (key !== null) setMark(key);
+    if (key === null) return;
+    if (firstOfKindOf(data)) setMark(key);
+    else if (options.clearOnLaterSave) setMark(null);
   });
   return mark;
 }

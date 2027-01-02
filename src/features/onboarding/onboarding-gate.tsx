@@ -32,6 +32,15 @@ export function useOnboardingHints(): Hints {
   return useContext(HintsContext);
 }
 
+/**
+ * Whether Today's 最初の記録 card (E5) is up: while it is, it is Today's one acknowledgement of a first record
+ * (AI-16), so Today's parts show no first-record mark of their own (E4, MOTION-3). AreaHint shows the card iff
+ * "today" is an undismissed hint.
+ */
+export function useFirstRecordsCardShown(): boolean {
+  return useOnboardingHints().hints.includes("today");
+}
+
 export const INTRO_PATH = "/api/v1/onboarding/intro";
 
 const TODAY_HREF = "/today";

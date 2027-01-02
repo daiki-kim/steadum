@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { firstOfKindOf } from "@/client/arrival-mark";
+import { useArrivalMark, withoutFirstOfKind } from "@/client/arrival-mark";
 import type { SaveState } from "@/client/save-state";
 import { useSaveField } from "@/client/use-save-field";
 import type { BodyRecord } from "@/shared/body";
@@ -34,6 +34,11 @@ export type BodyRecordFormProps = {
    * follows the clock (the Today screen, B-042) can hold its day meanwhile.
    */
   onConfirmingChange?: (open: boolean) => void;
+  /**
+   * Whether a save answered as the owner's first body record shows the first-record mark under the form
+   * (MOTION-3, default true). Today turns it off while its 最初の記録 card is up.
+   */
+  markFirstRecord?: boolean;
 };
 
 /**
@@ -46,7 +51,7 @@ export type BodyRecordFormProps = {
  * are page errors (spec 13): a screen that uses this form on its own (the
  * Today screen, B-042) also renders `<BodyRefusedChanges />` near its top.
  */
-export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: BodyRecordFormProps) {
+export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange, markFirstRecord = true }: BodyRecordFormProps) {
   const t = useTranslations("body");
   const fmt = useBodyFormat();
   const queryClient = useQueryClient();
@@ -65,8 +70,9 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
 
   const [checked, setChecked] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  // The last save made here was the owner's first body record (MOTION-3): the mark under the form while it stays.
-  const [firstRecord, setFirstRecord] = useState(false);
+  // The last save this form sent was the owner's first body record (MOTION-3): the mark under the form while it
+  // stays. A save of the same slot sent from another screen's form (Today and the body screen share it) marks nothing.
+  const firstRecord = useArrivalMark((job) => (markFirstRecord && job.slot === bodyEntrySlot(date) ? "body" : null), { clearOnLaterSave: true }) !== null;
   const tFirst = useTranslations("firstRecord");
   useEffect(() => {
     onConfirmingChange?.(confirming);
@@ -86,12 +92,9 @@ export function BodyRecordForm({ today, date: fixedDate, onConfirmingChange }: B
     invalidates: [[...BODY_QUERY_KEY]],
     onSaved: (saved) => {
       setChecked(false);
-      setFirstRecord(firstOfKindOf(saved));
       // The saved record (with its new version) is the day's record at once, so
       // an immediate second entry asks before overwriting it instead of conflicting.
-      const { firstOfKind, ...record } = saved as BodyRecord & { firstOfKind?: boolean };
-      void firstOfKind;
-      storeSavedRecord(queryClient, record);
+      storeSavedRecord(queryClient, withoutFirstOfKind(saved as BodyRecord & { firstOfKind?: boolean }));
     },
   });
   const errors = useBodyFieldErrors(field.draft, checked, field.fieldErrors);

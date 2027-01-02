@@ -203,11 +203,15 @@ export function EntryRow({
         </>
       }
       body={
-        <details className="ml-nutrients">
-          <summary>{t("entry.details")}</summary>
-          {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
-          <NutrientList values={entry} sources={entry.sources} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
-        </details>
+        <>
+          {/* The first-record mark (MOTION-3) right under the row's figures, before its details and actions. */}
+          {firstRecord ? <FirstRecordMark>{tFirst("meal")}</FirstRecordMark> : null}
+          <details className="ml-nutrients">
+            <summary>{t("entry.details")}</summary>
+            {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
+            <NutrientList values={entry} sources={entry.sources} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+          </details>
+        </>
       }
       actions={
         canEdit ? (
@@ -263,7 +267,6 @@ export function EntryRow({
         </>
       }
     >
-      {firstRecord ? <FirstRecordMark>{tFirst("meal")}</FirstRecordMark> : null}
       {/* Why the food cannot be changed is the dialog's description, not a standing line (DESIGN.md Copy, FIX-30). */}
       <Dialog
         open={editing}

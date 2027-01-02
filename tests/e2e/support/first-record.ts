@@ -101,7 +101,8 @@ export async function addRice(page: Page, locale: Locale, quantity = "150") {
   await expect(dialog).toHaveCount(0);
 }
 
-export const entryRows = (page: Page, locale: Locale) => page.getByRole("region", { name: COPY[locale].breakfast, exact: true }).locator("li.ml-entry");
+export const entryRows = (page: Page, locale: Locale, meal: "breakfast" | "dinner" = "breakfast") =>
+  page.getByRole("region", { name: COPY[locale][meal], exact: true }).locator("li.ml-entry");
 
 
 /** A menu of one food (150 g of rice), to add from Today's dialog. */
@@ -113,20 +114,64 @@ export async function menuOfRice(page: Page, name: string) {
 }
 
 /** Adds menu `name` to today's dinner from Today's own menu dialog. */
-export async function addMenuFromToday(page: Page, locale: Locale, name: string) {
-  const meals = page.getByTestId("today-meals");
-  await meals.getByRole("button", { name: COPY[locale].menus }).click();
+export async function addMenuFromToday(page: Page, locale: Locale, name: string, close = false) {
+  await page.getByTestId("today-meals").getByRole("button", { name: COPY[locale].menus }).click();
+  await addMenuInDialog(page, locale, name, close);
+}
+
+/** Adds menu `name` to dinner from the meals day's menu dialog. */
+export async function addMenuFromMeals(page: Page, locale: Locale, name: string, close = false) {
+  await page.getByRole("button", { name: COPY[locale].menus, exact: true }).locator("visible=true").first().click();
+  await addMenuInDialog(page, locale, name, close);
+}
+
+async function addMenuInDialog(page: Page, locale: Locale, name: string, close = false) {
   const dialog = page.getByRole("dialog", { name: COPY[locale].menus });
   await dialog.getByRole("button", { name: locale === "ja" ? `「${name}」を選ぶ` : `Choose “${name}”` }).click();
   await dialog.getByRole("radio", { name: COPY[locale].dinner }).click();
   await dialog.getByRole("button", { name: COPY[locale].addMenu }).click();
+  // The dialog waits for the answer; `close` leaves it while the add is still on its way.
+  if (close) await dialog.getByRole("button", { name: locale === "ja" ? "閉じる" : "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
 
-/** Records `weight` on the body form (today, or the form's chosen date). */
-export async function recordWeight(page: Page, locale: Locale, weight: string, date?: string) {
-  const form = page.getByTestId("body-record-form");
+/** Records `weight` on the body form (today, or the form's chosen date); `scope` narrows it to one screen's part. */
+export async function recordWeight(page: Page, locale: Locale, weight: string, date?: string, scope: Locator = page.locator("#main")) {
+  const form = scope.getByTestId("body-record-form");
   if (date) await form.getByLabel(COPY[locale].date).fill(date);
   await form.getByLabel(COPY[locale].weight).fill(weight);
   await form.getByRole("button", { name: COPY[locale].record, exact: true }).click();
 }
+
+/**
+ * Holds every non-GET request to `url` on its way until `release` (the job stays "sending" in the page's queue):
+ * a save that lands after the screen that sent it was left. `reached` resolves once the first one is held.
+ */
+export async function holdRequests(page: Page, url: string) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let arrived!: () => void;
+  const reached = new Promise<void>((resolve) => (arrived = resolve));
+  await page.route(url, async (route) => {
+    if (route.request().method() === "GET") return route.fallback();
+    arrived();
+    await held;
+    await route.continue();
+  });
+  return { reached, release };
+}
+
+/** The widths of the lines the mark's phrase takes (its text's line boxes, top to bottom). */
+export const phraseLines = (scope: Locator) =>
+  mark(scope)
+    .locator("p")
+    .evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = new Map<number, number>();
+      for (const rect of range.getClientRects()) {
+        const top = Math.round(rect.top);
+        lines.set(top, (lines.get(top) ?? 0) + rect.width);
+      }
+      return [...lines.entries()].sort(([a], [b]) => a - b).map(([, width]) => width);
+    });

@@ -11,13 +11,17 @@ import {
   SESSION_ARRIVAL_HOLD_MS,
   useArrivalMark,
   useSessionArrival,
+  withoutFirstOfKind,
 } from "./arrival-mark";
 import type { QueueJob } from "./mutation-queue";
 
 /** The queue's success listeners, as the provider hands them to `useQueueSuccess`. */
 const listeners = vi.hoisted(() => new Set<(job: QueueJob, data: unknown) => void>());
+/** The jobs in the queue (what `queue.jobs()` answers): those made before a part mounted. */
+const queued = vi.hoisted(() => [] as QueueJob[]);
 vi.mock("./provider", () => ({
   useMutationQueue: () => ({
+    jobs: () => queued,
     onSuccess: (listener: (job: QueueJob, data: unknown) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -25,14 +29,23 @@ vi.mock("./provider", () => ({
   }),
 }));
 
-const job = (slot: string) => ({ slot }) as QueueJob;
-const land = (slot: string, data: unknown) => act(() => listeners.forEach((listener) => listener(job(slot), data)));
+let nextId = 0;
+const job = (slot: string, id = `j${(nextId += 1)}`) => ({ id, slot }) as QueueJob;
+const land = (slot: string, data: unknown, id?: string) => act(() => listeners.forEach((listener) => listener(job(slot, id), data)));
 
 afterEach(() => {
   const left = peekSessionArrival();
   if (left !== null) dropSessionArrival(left);
   listeners.clear();
+  queued.length = 0;
   vi.restoreAllMocks();
+});
+
+describe("withoutFirstOfKind", () => {
+  it("drops the flag from an answer and keeps the record as it was", () => {
+    expect(withoutFirstOfKind({ id: "a", version: 2, firstOfKind: true })).toEqual({ id: "a", version: 2 });
+    expect(withoutFirstOfKind({ id: "a" })).toEqual({ id: "a" });
+  });
 });
 
 describe("firstOfKindOf", () => {
@@ -126,6 +139,30 @@ describe("useArrivalMark: the mark where the save was made", () => {
     const seen: (string | null)[] = [];
     render(<Screen seen={seen} />);
     land("edit:1", { id: "e1", firstOfKind: true });
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it("a save queued before the screen mounted (made on another screen that shares its slot) marks nothing when it lands here", () => {
+    queued.push(job("add:other", "early"));
+    const seen: (string | null)[] = [];
+    render(<Screen seen={seen} />);
+    land("add:other", { id: "e1", firstOfKind: true }, "early");
+    expect(seen.at(-1)).toBeNull();
+    // A save made after the mount (this screen's own) still marks.
+    land("add:mine", { id: "e2", firstOfKind: true });
+    expect(seen.at(-1)).toBe("e2");
+  });
+
+  it("with clearOnLaterSave, a later save of the part that is not first takes the mark down", () => {
+    const seen: (string | null)[] = [];
+    function Form() {
+      seen.push(useArrivalMark(keyOf, { clearOnLaterSave: true }));
+      return null;
+    }
+    render(<Form />);
+    land("add:1", { id: "e1", firstOfKind: true });
+    expect(seen.at(-1)).toBe("e1");
+    land("add:2", { id: "e2", firstOfKind: false });
     expect(seen.at(-1)).toBeNull();
   });
 
