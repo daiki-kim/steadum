@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte, ne, sql } from "drizzle-orm";
 
 import { bodyRecords } from "@/server/db/schema";
 import { updateVersioned, validationFailed, versionConflict } from "@/server/http";
@@ -66,6 +66,11 @@ export async function listRecords(
  *
  * A date after today in the owner's time zone is refused (422 on `date`), as
  * for meals (spec 7.4).
+ *
+ * `firstOfKind` (MOTION-3): a created record is the first of its kind when the
+ * owner has no record of another day. It is read in this transaction without a
+ * per-owner lock, so two creates of different days whose transactions overlap
+ * can both be first (the weaker rule). An update is never first.
  */
 export async function saveRecord(
   db: Executor,
@@ -74,7 +79,7 @@ export async function saveRecord(
   values: BodyRecordValues,
   expectedVersion: number | null,
   now: Date = new Date(),
-): Promise<{ record: BodyRecord; created: boolean }> {
+): Promise<{ record: BodyRecord; created: boolean; firstOfKind: boolean }> {
   const today = await ownerToday(db, ownerId, now);
   if (compareDate(date, today) > 0) throw validationFailed({ date: "Must not be after today." });
   const owned = ownedOn(ownerId, date);
@@ -91,7 +96,7 @@ export async function saveRecord(
       load: () => loadOwned(db, ownerId, date),
       represent: presentRecord,
     });
-    return { record: presentRecord(row), created: false };
+    return { record: presentRecord(row), created: false, firstOfKind: false };
   }
 
   const [row] = await db
@@ -99,10 +104,20 @@ export async function saveRecord(
     .values({ ownerId, localDate: date, ...values })
     .onConflictDoNothing({ target: [bodyRecords.ownerId, bodyRecords.localDate] })
     .returning();
-  if (row) return { record: presentRecord(row), created: true };
+  if (row) return { record: presentRecord(row), created: true, firstOfKind: !(await hasRecordBesides(db, ownerId, date)) };
   const [existing] = await db.select().from(bodyRecords).where(owned);
   if (!existing) throw new Error("body record vanished after a conflicting insert");
   throw versionConflict(presentRecord(existing));
+}
+
+/** Whether the owner has a record of a day other than `date`. */
+async function hasRecordBesides(db: Executor, ownerId: string, date: string): Promise<boolean> {
+  const other = db
+    .select({ one: sql`1` })
+    .from(bodyRecords)
+    .where(and(eq(bodyRecords.ownerId, ownerId), ne(bodyRecords.localDate, date)));
+  const [found] = await db.execute<{ found: boolean }>(sql`SELECT EXISTS (${other}) AS found`);
+  return found?.found === true;
 }
 
 /**

@@ -53,8 +53,11 @@ export type Menu = {
 
 export type MenuList = { items: Menu[] };
 
-/** `POST /api/v1/custom-menus/[id]/food-entries` → 201: the entries created, one per food, in menu order. */
-export type MenuExpansion = { localDate: string; meal: Meal; entries: FoodEntry[] };
+/**
+ * `POST /api/v1/custom-menus/[id]/food-entries` → 201: the entries created, one per food, in menu order, and whether
+ * they are the owner's first food record (MOTION-3).
+ */
+export type MenuExpansion = { localDate: string; meal: Meal; entries: FoodEntry[]; firstOfKind: boolean };
 
 /**
  * Totals of a menu's foods at the given amounts (spec 7.5): each food's

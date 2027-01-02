@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
 import { customMenuItems, customMenus, foods } from "@/server/db/schema";
 import { sourcesOf } from "@/server/db/tables/meals";
-import { createFoodEntry } from "@/server/meals";
+import { createFoodEntry, hasFoodEntries } from "@/server/meals";
 import { HttpError, notFound, updateVersioned, type Transaction } from "@/server/http";
 import { menuTotals, type Menu, type MenuExpansion, type MenuItem } from "@/shared/menus";
 
@@ -206,9 +206,11 @@ export async function expandMenu(db: Executor, ownerId: string, id: string, body
     quantities = sent;
   }
 
+  // The expansion is one add: the first record of its kind when the owner had no food entry before it (MOTION-3).
+  const firstOfKind = !(await hasFoodEntries(db, ownerId));
   const entries = [];
   for (const item of items) {
     entries.push(await createFoodEntry(db, ownerId, { foodId: item.foodId, localDate: body.localDate, meal: body.meal, quantity: quantities.get(item.id)! }));
   }
-  return { localDate: body.localDate, meal: body.meal, entries };
+  return { localDate: body.localDate, meal: body.meal, entries, firstOfKind };
 }

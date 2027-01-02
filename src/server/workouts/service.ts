@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 
+import { setHasResultSql } from "@/server/aggregates/contributions";
 import type { Database } from "@/server/db/client";
 import {
   exercises,
@@ -425,6 +426,32 @@ async function hasRecordedWorkingSet(db: Executor, ownerId: string, sessionId: s
 }
 
 /**
+ * Whether `ownerId` has a completed session other than `sessionId` with a working set that has a result: what the
+ * workout map counts (spec 11.2, `setHasResultSql`), as Today's 最初の記録 reads it.
+ */
+async function hasOtherCompletedRecord(db: Executor, ownerId: string, sessionId: string): Promise<boolean> {
+  const other = db
+    .select({ one: sql`1` })
+    .from(workoutSets)
+    .innerJoin(
+      workoutSessionExercises,
+      and(eq(workoutSessionExercises.id, workoutSets.sessionExerciseId), eq(workoutSessionExercises.ownerId, ownerId)),
+    )
+    .innerJoin(workoutSessions, and(eq(workoutSessions.id, workoutSessionExercises.sessionId), eq(workoutSessions.ownerId, ownerId)))
+    .where(
+      and(
+        eq(workoutSets.ownerId, ownerId),
+        sql`${workoutSessions.id} <> ${sessionId}`,
+        eq(workoutSessions.status, "completed"),
+        eq(workoutSets.kind, "working"),
+        setHasResultSql,
+      ),
+    );
+  const [row] = await db.execute<{ found: boolean }>(sql`SELECT EXISTS (${other}) AS found`);
+  return row?.found === true;
+}
+
+/**
  * How far ahead of the server clock a corrected time may be: a client clock
  * that runs slightly fast must not turn "now" into a 422.
  */
@@ -454,15 +481,36 @@ function futureTimes(times: { startedAt?: string; endedAt?: string }, now: numbe
  *   completion time, WK-6); the CHECK constraint refuses an end on an active
  *   session (422 on the field). `durationSeconds` sets (or, `null`, clears)
  *   the entered duration; completing never sets one.
+ * - `firstOfKind` (MOTION-3) is true only when this request moved the session
+ *   from active to completed and the owner has no other completed session
+ *   with a working set that has a result. Re-sending `status: "completed"`
+ *   to a completed session, and every other edit, is false. It is read in
+ *   this transaction without a per-owner lock (the weaker rule: two sessions
+ *   completed in overlapping transactions can both be first).
  */
-export async function updateSession(db: Executor, ownerId: string, id: string, changes: UpdateSession): Promise<WorkoutSession> {
+export async function updateSession(
+  db: Executor,
+  ownerId: string,
+  id: string,
+  changes: UpdateSession,
+): Promise<WorkoutSession & { firstOfKind: boolean }> {
   const { version, status, exerciseOrder, startedAt, endedAt, ...values } = changes;
   const future = futureTimes({ startedAt, endedAt });
   if (Object.keys(future).length > 0) throw validationFailed(future);
   const end =
     endedAt !== undefined ? new Date(endedAt) : status === "completed" ? sql`COALESCE(${workoutSessions.endedAt}, now())` : undefined;
-  return updateVersioned({
+  let firstOfKind = false;
+  const session = await updateVersioned({
     update: async () => {
+      // The status before this request, read under the row lock the UPDATE below takes anyway.
+      const [before] =
+        status === "completed"
+          ? await db
+              .select({ status: workoutSessions.status })
+              .from(workoutSessions)
+              .where(and(sessionOwnedBy(ownerId, id), eq(workoutSessions.version, version)))
+              .for("update")
+          : [];
       const [updated] = await db
         .update(workoutSessions)
         .set({
@@ -482,11 +530,13 @@ export async function updateSession(db: Executor, ownerId: string, id: string, c
         });
       }
       if (exerciseOrder !== undefined) await reorderEntries(db, ownerId, id, exerciseOrder);
+      firstOfKind = before?.status === "active" && !(await hasOtherCompletedRecord(db, ownerId, id));
       return readSession(db, ownerId, id);
     },
     load: () => readSession(db, ownerId, id),
     represent: (latest) => latest,
   });
+  return { ...session, firstOfKind };
 }
 
 /**
