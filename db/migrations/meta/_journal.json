@@ -64,6 +64,13 @@
       "when": 1798833225685,
       "tag": "0008_food_search",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798846210265,
+      "tag": "0009_food_search_spelled",
+      "breakpoints": true
     }
   ]
 }

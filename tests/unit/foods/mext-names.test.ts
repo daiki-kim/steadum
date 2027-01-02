@@ -88,6 +88,21 @@ describe("validateMextNames (FOOD-13)", () => {
     ]);
   });
 
+  it("rejects a table food drafted with a seed twin's name, the error on that food, wherever it sorts", () => {
+    // 01002 sorts before the twin 01088: the twin's names are taken before any entry is read.
+    expect(validateMextNames(withEntry(1, (e) => (e.name = "ごはん 精白米")), CONTEXT)).toEqual([
+      "$.foods[1] (01002).name: 「ごはん 精白米」 is also the name of seed twin 01088",
+    ]);
+    expect(validateMextNames(withEntry(1, (e) => (e.nameEn = "cooked white rice")), CONTEXT)).toEqual([
+      "$.foods[1] (01002).nameEn: 「cooked white rice」 is also the name of seed twin 01088",
+    ]);
+    // A twin sorting first (01001 here) is no different.
+    const twinFirst: NameContext = { ...CONTEXT, twins: new Map([["01001", { name: "アマランサス(玄穀)", nameEn: "Amaranth, whole grain" }]]) };
+    expect(validateMextNames(withEntry(1, (e) => (e.name = "アマランサス（玄穀）")), twinFirst)).toEqual([
+      "$.foods[1] (01002).name: 「アマランサス（玄穀）」 is also the name of seed twin 01001",
+    ]);
+  });
+
   it("keeps a seed twin's names as the seed has them", () => {
     expect(validateMextNames(withEntry(2, (e) => (e.name = "白米ごはん")), CONTEXT)).toEqual([
       "$.foods[2] (01088): a seed twin keeps the seed's names (ごはん(精白米) / Cooked white rice)",

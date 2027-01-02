@@ -23,9 +23,28 @@ const DROPPED = /[\p{P}\p{S}\p{Z}\p{C}\p{M}ー]/gu;
  * normalizes to "".
  */
 export function normalizeSearch(text: string): string {
+  return fold(text).replace(DROPPED, "");
+}
+
+/** Long-vowel marks and the wave dashes written for them (ー, ｰ, 〜, ～, ~), before they are kept as one ー. */
+const LONG_VOWELS = /[ー〜~]+/gu;
+const DROPPED_BUT_LONG_VOWEL = /[\p{P}\p{S}\p{Z}\p{C}\p{M}]/gu;
+
+/**
+ * `text` as `normalizeSearch` has it, but with its long-vowel marks kept (each
+ * run as one ー), FOOD-13. Matching always uses `normalizeSearch`, so 「ぶろっこり」
+ * still finds ブロッコリー (DESIGN-8 3.5); this form only ranks a term that also
+ * matches as spelled before one that matches only once the marks are gone, so
+ * 「カレー」 lists the curries before かれい and 「ビール」 the beers before のびる.
+ */
+export function spellSearch(text: string): string {
+  return fold(text).replace(LONG_VOWELS, "ー").replace(DROPPED_BUT_LONG_VOWEL, "").replace(LONG_VOWELS, "ー");
+}
+
+/** NFKC, lower case and katakana → hiragana: what both forms share. */
+function fold(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(KATAKANA, (c) => String.fromCharCode(c.charCodeAt(0) - KANA_OFFSET))
-    .replace(DROPPED, "");
+    .replace(KATAKANA, (c) => String.fromCharCode(c.charCodeAt(0) - KANA_OFFSET));
 }

@@ -80,6 +80,13 @@ export function validateMextNames(raw: unknown, context: NameContext): string[] 
     names.set(normalizeSearch(other.name), "another common food");
     namesEn.set(normalizeSearch(other.nameEn), "another common food");
   }
+  // A twin keeps the seed's names, so they are taken before any entry is read: a table food drafted with a
+  // twin's name fails whether it sorts before or after the twin.
+  const twinLabel = (ref: string) => `seed twin ${ref}`;
+  for (const [ref, twin] of context.twins) {
+    names.set(normalizeSearch(twin.name), twinLabel(ref));
+    namesEn.set(normalizeSearch(twin.nameEn), twinLabel(ref));
+  }
   let previous = "";
   entries.forEach((entry: unknown, i) => {
     const at = `$.foods[${i}]`;
@@ -103,8 +110,8 @@ export function validateMextNames(raw: unknown, context: NameContext): string[] 
       const normalized = normalizeSearch(value);
       if (normalized === "") errors.push(`${label}.${key}: nothing searchable`);
       const taken = (key === "name" ? names : namesEn).get(normalized);
-      if (taken !== undefined) errors.push(`${label}.${key}: 「${value}」 is also the name of ${taken}`);
-      else if (!context.twins.has(ref)) (key === "name" ? names : namesEn).set(normalized, ref);
+      if (taken !== undefined && taken !== twinLabel(ref)) errors.push(`${label}.${key}: 「${value}」 is also the name of ${taken}`);
+      else if (taken === undefined) (key === "name" ? names : namesEn).set(normalized, ref);
     }
     const twin = context.twins.get(ref);
     if (twin && (e.name !== twin.name || e.nameEn !== twin.nameEn)) errors.push(`${label}: a seed twin keeps the seed's names (${twin.name} / ${twin.nameEn})`);

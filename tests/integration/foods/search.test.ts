@@ -7,7 +7,7 @@ import { nutrientSources } from "@/server/db/tables/meals";
 import { catalogId, mextSlug } from "@/server/db/seed";
 import { foodRoutes, listFoods } from "@/server/foods";
 import { FOOD_LIST_LIMIT_MAX } from "@/shared/foods";
-import { normalizeSearch } from "@/shared/search";
+import { normalizeSearch, spellSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
 import { call, createOwner, testAuth } from "../http/support";
@@ -111,21 +111,21 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
     expect(cola).toContain(TABLE_COLA);
   });
 
-  it("ranks a common food by its best term: an exact 別名 before a shorter name's prefix, before a substring", async () => {
+  it("ranks a common food by its best term: an exact 別名 before a shorter name's prefix, before a substring, before one inside the table's wording", async () => {
     const owner = await createOwner();
     const tok = token();
     // Inside a transaction that is rolled back, so no other test sees these common foods.
     const ids = await db
       .transaction(async (tx) => {
-        const common = async (name: string, aliases: string[] = []) => {
+        const common = async (name: string, aliases: string[] = [], aliasKind: "official_alias" | "official" = "official_alias") => {
           const values = { name, nameEn: name, kind: "ingredient" as const, baseUnit: "g" as const, ...CORE };
           const [row] = await tx
             .insert(foods)
             .values({ ownerId: null, catalogSlug: `test-${normalizeSearch(name)}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
             .returning({ id: foods.id });
           await tx.insert(foodSearchTerms).values([
-            { foodId: row!.id, term: name, normalized: normalizeSearch(name), kind: "name" },
-            ...aliases.map((alias) => ({ foodId: row!.id, term: alias, normalized: normalizeSearch(alias), kind: "official_alias" as const })),
+            { foodId: row!.id, term: name, normalized: normalizeSearch(name), spelled: spellSearch(name), kind: "name" },
+            ...aliases.map((alias) => ({ foodId: row!.id, term: alias, normalized: normalizeSearch(alias), spelled: spellSearch(alias), kind: aliasKind })),
           ]);
           return row!.id;
         };
@@ -134,8 +134,11 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
         const exact = await common(`${tok}xxxxxx`, [tok]);
         const prefix = await common(`${tok}xx`);
         const substring = await common(`y${tok}`);
+        // FOOD-13: a substring inside the table's own wording only (its official name) ranks after a
+        // substring of a name, though its name is shorter: 「ツナ」 inside 「こまつな　葉　生」 is no real match.
+        const insideOfficial = await common(`${tok.slice(0, 3)}`, [`こまつな${tok}は`], "official");
         const found = (await listFoods(tx, owner, { q: tok })).items.map((food) => food.id);
-        throw new Rollback([found, [exact, prefix, substring]]);
+        throw new Rollback([found, [exact, prefix, substring, insideOfficial]]);
       })
       .catch((error: unknown) => {
         if (error instanceof Rollback) return error.value;
@@ -235,6 +238,91 @@ describe("the everyday form first (FOOD-13)", () => {
     // Many egg foods match: the order, not a lone match, puts the raw egg first.
     expect(eggs.length).toBeGreaterThan(5);
     for (const q of ["たまご", "玉子", "egg"]) expect((await search(owner, q))[0], q).toBe(EGG);
+  });
+});
+
+/** The names `q` lists for a new owner, in order. */
+async function searchNames(owner: string, q: string) {
+  const res = await call(routes.list, `${PATH}?q=${encodeURIComponent(q)}`, { owner });
+  expect(res.status).toBe(200);
+  return (res.json!.items as Item[]).map((item) => item.name);
+}
+
+describe("the typical food before the table's at an equal match (FOOD-13)", () => {
+  // The hand-written typical foods carry an everyday serving (コップ1杯, 1本); at an equal rank they list
+  // before the table's rows, and their everyday words (TYPICAL_TERMS) make them match as well as those do.
+  // Before: 「牛乳」 listed 牛乳(普通牛乳) 27th, behind every dairy row headed ＜牛乳及び乳製品＞.
+  it.each([
+    ["牛乳", "milk"],
+    ["milk", "milk"],
+    ["豆乳", "soy-milk-plain"],
+    ["soy milk", "soy-milk-plain"],
+    ["ツナ缶", "canned-tuna-water"],
+    ["ツナ", "canned-tuna-water"],
+    ["緑茶", "green-tea-bottled"],
+    ["ちくわ", "chikuwa"],
+    ["チョコ", "milk-chocolate"],
+    ["ポテトチップス", "potato-chips-salted"],
+    ["缶コーヒー", "canned-coffee-low-sugar"],
+    ["さば缶", "canned-mackerel-water"],
+    ["カップ麺", "cup-noodles-soy"],
+    ["鶏のから揚げ", "fried-chicken-karaage"],
+  ])("「%s」 lists the typical %s first", async (q, slug) => {
+    const owner = await createOwner();
+    const found = await search(owner, q);
+    expect(found[0]).toBe(catalogId("food", slug));
+    // The table's rows still match: the order, not a lone match, puts the typical food first.
+    expect(found.length, q).toBeGreaterThan(1);
+  });
+
+  it("「豆乳」 lists the two typical soy milks first, the table's after", async () => {
+    const names = await searchNames(await createOwner(), "豆乳");
+    expect(names.slice(0, 2)).toEqual(["豆乳(無調整)", "調製豆乳"]);
+    expect(names).toEqual(expect.arrayContaining(["無調整豆乳", "豆乳(調製)"]));
+  });
+});
+
+describe("spelled with its long-vowel mark (FOOD-13)", () => {
+  // Matching drops ー (「ぶろっこり」 still finds ブロッコリー), but a term that also matches as spelled ranks first:
+  // 「カレー」 is no exact or prefix match of かれい, 「ビール」 none of のびる.
+  it("「カレー」 lists the curries, then かれい", async () => {
+    const names = await searchNames(await createOwner(), "カレー");
+    const curries = names.filter((name) => name.includes("カレー"));
+    // Every curry before every flatfish (干しかれい, まがれい, …): none matches as spelled.
+    expect(names.slice(0, curries.length), names.join(",")).toEqual(curries);
+    expect(names.some((name) => /[かが]れい/u.test(name)), names.join(",")).toBe(true);
+  });
+
+  it("「ビール」 lists the beers, then のびる", async () => {
+    const names = await searchNames(await createOwner(), "ビール");
+    expect(names[0]).toBe("ビール(淡色)");
+    expect(names.indexOf("のびる(生)")).toBeGreaterThan(names.filter((name) => name.includes("ビール")).length - 1);
+  });
+
+  it("still finds ブロッコリー without the mark", async () => {
+    const names = await searchNames(await createOwner(), "ぶろっこり");
+    expect(names[0]).toBe("ブロッコリー(生)");
+  });
+});
+
+describe("fish names (FOOD-13)", () => {
+  it("「サーモン」 lists the Atlantic salmon series under one name", async () => {
+    const names = await searchNames(await createOwner(), "サーモン");
+    expect(names[0]).toMatch(/^アトランティックサーモン\(/u);
+    expect(names.filter((name) => name.startsWith("たいせいようさけ"))).toEqual([]);
+  });
+
+  it("「さけ」 lists the chum salmon first, not its roe: 「さけ（標準和名）」 names the fish", async () => {
+    const names = await searchNames(await createOwner(), "さけ");
+    expect(names[0]).toBe("しろさけ(生)");
+    const lastSalmon = names.findLastIndex((name) => name.startsWith("しろさけ("));
+    for (const roe of ["イクラ", "すじこ"]) expect(names.indexOf(roe), roe).toBeGreaterThan(lastSalmon);
+  });
+
+  it("「ツナ」 lists 小松菜 (こまつな) after every ツナ food: a substring inside the table's wording ranks last", async () => {
+    const names = await searchNames(await createOwner(), "ツナ");
+    const komatsuna = names.findIndex((name) => name.startsWith("小松菜"));
+    expect(komatsuna).toBeGreaterThan(names.findLastIndex((name) => name.includes("ツナ")));
   });
 });
 

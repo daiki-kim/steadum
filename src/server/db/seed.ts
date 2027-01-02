@@ -6,7 +6,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 
 import * as schema from "./schema";
-import { normalizeSearch } from "@/shared/search";
+import { normalizeSearch, spellSearch } from "@/shared/search";
 
 import { exercises, foodSearchTerms, foodServings, foodSources, foods } from "./schema";
 import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
@@ -15,7 +15,8 @@ import { catalogExercises } from "./seed-data/exercises";
 import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
 import { mextData, type MextData, type MextFood } from "./seed-data/mext";
 import { mextNames, type MextName, type MextNames } from "./seed-data/mext-names";
-import { aliasTerms } from "./seed-data/search-terms";
+import { aliasTerms, officialSearchText, speciesNameApplies } from "./seed-data/search-terms";
+import { TYPICAL_TERMS } from "./seed-data/typical-terms";
 import { MEXT_TWINS } from "./seed-data/twins";
 
 /** Fixed namespace for Steadum catalog ids (a random v4 UUID, chosen once; never change it). */
@@ -212,8 +213,10 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
 /**
  * What each common food is found by (DESIGN-8 3.5): its name, English name,
  * the table's name, the drafted reading and everyday aliases (FOOD-13), the
- * names in its 別名 (`aliasTerms`) and the drafted English aliases, each once
- * per normalized form; the first kind in that order names a shared form.
+ * names in its 別名 (`aliasTerms`, without a species' 和名 on its products),
+ * the drafted English aliases, and a typical food's everyday words
+ * (`TYPICAL_TERMS`), each once per normalized form; the first kind in that
+ * order names a shared form.
  */
 export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof foodSearchTerms.$inferInsert)[] {
   const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
@@ -221,24 +224,32 @@ export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof
   return catalogFoodRows(data).flatMap((row) => {
     const table = row.sourceRef ? byRef.get(row.sourceRef) : undefined;
     const drafted = row.sourceRef ? nameOf(row.sourceRef) : undefined;
+    const typical = row.origin === "typical" ? TYPICAL_TERMS[row.catalogSlug!] : undefined;
     const each = (kind: FoodSearchTermKind, terms: readonly string[] = []) => terms.map((term): [FoodSearchTermKind, string] => [kind, term]);
     const candidates: [FoodSearchTermKind, string | null | undefined][] = [
       ["name", row.name],
       ["en", row.nameEn],
+      // Searched without its group headers (`officialSearchText`), stored as the table has it.
       ["official", row.officialName],
       ["reading", drafted?.reading],
       ...each("alias", drafted?.aliases),
-      ...each("official_alias", (table?.aliases ?? []).flatMap(aliasTerms)),
+      ...each(
+        "official_alias",
+        (table?.aliases ?? []).filter((alias) => speciesNameApplies(alias, table!.officialName, row.name)).flatMap(aliasTerms),
+      ),
       ...each("en", drafted?.aliasesEn),
+      ...each("alias", typical?.aliases),
+      ...each("en", typical?.aliasesEn),
     ];
     const seen = new Set<string>();
     const terms: (typeof foodSearchTerms.$inferInsert)[] = [];
     for (const [kind, term] of candidates) {
       if (!term) continue;
-      const normalized = normalizeSearch(term);
+      const searched = kind === "official" ? officialSearchText(term) : term;
+      const normalized = normalizeSearch(searched);
       if (normalized === "" || seen.has(normalized)) continue;
       seen.add(normalized);
-      terms.push({ foodId: row.id!, term: term.trim(), normalized, kind });
+      terms.push({ foodId: row.id!, term: term.trim(), normalized, spelled: spellSearch(searched), kind });
     }
     return terms;
   });
@@ -268,7 +279,7 @@ async function seedSearchTerms(tx: SeedTx, rows: (typeof foodSearchTerms.$inferI
     await tx
       .insert(foodSearchTerms)
       .values(chunk)
-      .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "kind"]) });
+      .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "spelled", "kind"]) });
   }
   const keep = rows.map((row) => `${row.foodId} ${row.normalized}`);
   // One array parameter, not one per term (about 4,000 of them).

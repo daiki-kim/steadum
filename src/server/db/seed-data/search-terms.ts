@@ -6,6 +6,29 @@
  * or describe the name. `aliasTerms` keeps only the names.
  */
 
+/**
+ * The table's group headers in an official name: ＜魚類＞, （さけ・ます類）, ［その他］. They name the
+ * group, not the food, so they are left out of the official name's search form (FOOD-13): with them every
+ * dairy row started with 「牛乳及び乳製品」 and matched 「牛乳」 as a prefix.
+ */
+const GROUP_HEADER = /＜[^＞]*＞|（[^）]*類）|［[^］]*］/gu;
+
+/** `officialName` without its group headers, as the official term is searched (「＜魚類＞　（さけ・ます類）　しろさけ　生」 → 「しろさけ　生」). */
+export function officialSearchText(officialName: string): string {
+  return officialName.replace(GROUP_HEADER, " ").replace(/[\s　]+/gu, " ").trim();
+}
+
+/**
+ * Whether a 別名 is the (standard) Japanese name of the species, 「さけ（標準和名）」. It names the fish or
+ * the seaweed, so it is a term only of a food whose name still names the species: not of イクラ, すじこ or
+ * 鮭節, which 「さけ」 should not list first (FOOD-13).
+ */
+export function speciesNameApplies(alias: string, officialName: string, name: string): boolean {
+  if (!/（(?:標準)?和名）$/u.test(alias)) return true;
+  const species = officialSearchText(officialName).split(" ")[0] ?? "";
+  return species !== "" && name.includes(species);
+}
+
 /** Bracketed text that is a note about the alias, not another name for the food. */
 const NOTE = /和名|小型魚|大型魚|関西|関東|もの|基準|含む|場合/;
 /** Two names in one alias. */
