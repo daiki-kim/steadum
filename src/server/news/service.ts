@@ -71,7 +71,7 @@ export async function listNews(tx: Transaction, ownerId: string, now: Date, fall
   };
 }
 
-/** `GET /api/v1/news/status`: published items newer than the baseline, capped. One indexed count; reads only. */
+/** `GET /api/v1/news/status`: published items newer than the baseline, capped. One count; reads only. */
 export async function unreadCount(tx: Transaction, ownerId: string, now: Date): Promise<number> {
   const capped = tx
     .select({ one: sql`1` })

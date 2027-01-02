@@ -349,14 +349,16 @@ describe("nutrition targets in the export (DESIGN-7)", () => {
 });
 
 describe("session durations in the export (WK-6)", () => {
-  it("carries each session's stored durationSeconds (null = not entered) since version 6", async () => {
+  it("carries each session's stored durationSeconds (null = not entered) under version 6", async () => {
     const me = await createUserWithEverything(db);
     const startedAt = new Date("2026-12-01T10:00:00Z");
     const endedAt = new Date("2026-12-01T10:01:00Z");
     const entered = await createSession(db, me.id, { status: "completed", startedAt, endedAt, durationSeconds: 2700 });
     const notEntered = await createSession(db, me.id, { status: "completed", startedAt, endedAt });
     const { data } = await exportOf(me.id);
-    expect(data.schemaVersion).toBe(7);
+    // durationSeconds arrived in version 6 (WK-6); later versions keep it (7 is NEWS-1's).
+    expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
+    expect(EXPORT_SCHEMA_VERSION).toBeGreaterThanOrEqual(6);
     const sessions = data.workoutSessions as { id: string; durationSeconds: unknown }[];
     expect(sessions.find((s) => s.id === entered.id)?.durationSeconds).toBe(2700);
     // The stored value, not the displayed one and not end − start (60 s).

@@ -160,6 +160,16 @@ describe("GET /api/v1/news and /api/v1/news/status", () => {
     ]);
   });
 
+  it("without a profile, speaks the language of the steadum_locale cookie", async () => {
+    const bare = await createUser(testDb.db());
+    await insertNews(testDb.db(), { publishedAt: at(T0, -minutes(1)), titleJa: "題", bodyJa: "本文", titleEn: "Title", bodyEn: "Body" });
+    const read = (cookie?: string) =>
+      call(routes.list.GET, "/api/v1/news", { owner: bare.id, headers: cookie ? { cookie } : {} }).then((res) => (res.json!.items as { title: string }[])[0]!.title);
+    expect(await read("a=b; steadum_locale=en")).toBe("Title");
+    expect(await read("steadum_locale=fr")).toBe("題");
+    expect(await read()).toBe("題");
+  });
+
   it("GET never writes the read state (asserted on the table)", async () => {
     const fresh = await userAt(at(T0, -minutes(30)));
     await insertNews(testDb.db(), { publishedAt: at(T0, -minutes(1)) });
