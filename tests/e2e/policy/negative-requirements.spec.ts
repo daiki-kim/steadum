@@ -600,7 +600,14 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     // The console's sections are the screens audited above (/admin only redirects to the first); the PAGES probed below must stay unserved.
     expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin", "/admin/allowlist", "/admin/invites"]);
     // The allowlist is read-only (GET only, probed below); invites are created and revoked, never turned into admins.
-    expect(servedRoutes(join("api", "v1", "admin"), "route.ts")).toEqual(["/api/v1/admin/allowlist", "/api/v1/admin/invites", "/api/v1/admin/invites/[id]"]);
+    // News (NEWS-1) is written and deleted, never about accounts; its methods are pinned in tests/integration/admin/no-admin-change.test.ts.
+    expect(servedRoutes(join("api", "v1", "admin"), "route.ts")).toEqual([
+      "/api/v1/admin/allowlist",
+      "/api/v1/admin/invites",
+      "/api/v1/admin/invites/[id]",
+      "/api/v1/admin/news",
+      "/api/v1/admin/news/[id]",
+    ]);
   });
 
   test("the admin's own session gets 404 or 405 for every plausible admin, role or suspension address and verb, OPTIONS included; the account is unchanged", async ({ page, context, browser }) => {

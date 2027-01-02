@@ -16,6 +16,7 @@ import {
   foods,
   nutritionTargets,
 } from "./tables/meals";
+import { newsItems, newsReadStates } from "./tables/news";
 import { onboardingStates } from "./tables/onboarding";
 import { authSessions, idempotencyRecords, profiles, users } from "./tables/users";
 import {
@@ -44,6 +45,8 @@ export {
   foods,
   idempotencyRecords,
   invites,
+  newsItems,
+  newsReadStates,
   nutritionTargets,
   onboardingStates,
   profiles,
@@ -84,6 +87,7 @@ export const ownedTables = [
   nutritionTargets,
   bodyRecords,
   bodyGoals,
+  newsReadStates,
 ] as const;
 
 export type OwnedTable = (typeof ownedTables)[number];
@@ -146,3 +150,5 @@ export type BodyRecord = InferSelectModel<typeof bodyRecords>;
 export type NewBodyRecord = InferInsertModel<typeof bodyRecords>;
 export type BodyGoal = InferSelectModel<typeof bodyGoals>;
 export type NewBodyGoal = InferInsertModel<typeof bodyGoals>;
+export type NewsItem = InferSelectModel<typeof newsItems>;
+export type NewsReadState = InferSelectModel<typeof newsReadStates>;

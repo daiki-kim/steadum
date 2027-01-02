@@ -99,6 +99,13 @@
       "when": 1798880399145,
       "tag": "0013_food_search_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798903600697,
+      "tag": "0014_news",
+      "breakpoints": true
     }
   ]
 }

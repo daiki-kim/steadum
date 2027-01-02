@@ -81,7 +81,9 @@ test("the export button downloads one JSON file with every section and no shared
   const data = JSON.parse(await readFile((await file.path())!, "utf8")) as Record<string, unknown>;
   // ONB-3 (schema 5): the onboarding row gained `focus`.
   // WK-6 (schema 6): a session carries its entered durationSeconds.
-  expect(data.schemaVersion).toBe(6);
+  // NEWS-1 (schema 7): the news read state, null until the user opens /news.
+  expect(data.schemaVersion).toBe(7);
+  expect(data.newsReadState).toBeNull();
   expect(Number.isNaN(Date.parse(String(data.exportedAt)))).toBe(false);
   expect(data.profile).toMatchObject({ heightCm: 172.5, activityFactor: 1.55 });
   // SEC-7 (schema 3): no display name; the account's address is this session's.

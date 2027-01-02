@@ -8,6 +8,7 @@ import {
   exportExcludedTables,
   foodEntries,
   foods,
+  newsReadStates,
   nutritionTargets,
   ownedTables,
   profiles,
@@ -138,8 +139,8 @@ describe("GET /api/v1/account/export", () => {
 
     const { data } = await exportOf(me.id);
 
-    // 6 since WK-6: sessions carry `durationSeconds` and end − start no longer means the duration.
-    expect(EXPORT_SCHEMA_VERSION).toBe(6);
+    // 7 since NEWS-1: the read state of the service news (`newsReadState`).
+    expect(EXPORT_SCHEMA_VERSION).toBe(7);
     expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
     expect(data.exportedAt).toBe("2026-11-27T15:30:00.000Z");
     expect(Object.keys(data)).toEqual(
@@ -156,6 +157,7 @@ describe("GET /api/v1/account/export", () => {
         "nutritionTargets",
         "bodyRecords",
         "bodyGoals",
+        "newsReadState",
       ]),
     );
     // `testAuth` signs requests in without a session: there is no address to name (SEC-7).
@@ -336,8 +338,8 @@ describe("nutrition targets in the export (DESIGN-7)", () => {
       carbPct: 55,
     });
     const { data } = await exportOf(me.id);
-    // Adding keys keeps the version (service.ts rule); 6 is WK-6's.
-    expect(data.schemaVersion).toBe(6);
+    // Adding keys keeps the version (service.ts rule); 7 is NEWS-1's.
+    expect(data.schemaVersion).toBe(7);
     const sets = data.nutritionTargets as Record<string, unknown>[];
     expect(sets.map((set) => [set.effectiveFrom, set.proteinG, set.proteinPct, set.fatPct, set.carbPct])).toEqual([
       ["2026-11-01", 140, null, null, null],
@@ -354,10 +356,27 @@ describe("session durations in the export (WK-6)", () => {
     const entered = await createSession(db, me.id, { status: "completed", startedAt, endedAt, durationSeconds: 2700 });
     const notEntered = await createSession(db, me.id, { status: "completed", startedAt, endedAt });
     const { data } = await exportOf(me.id);
-    expect(data.schemaVersion).toBe(6);
+    // durationSeconds arrived in version 6 (WK-6); later versions keep it (7 is NEWS-1's).
+    expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
+    expect(EXPORT_SCHEMA_VERSION).toBeGreaterThanOrEqual(6);
     const sessions = data.workoutSessions as { id: string; durationSeconds: unknown }[];
     expect(sessions.find((s) => s.id === entered.id)?.durationSeconds).toBe(2700);
     // The stored value, not the displayed one and not end − start (60 s).
     expect(sessions.find((s) => s.id === notEntered.id)).toHaveProperty("durationSeconds", null);
+  });
+});
+
+describe("the news read state in the export (NEWS-1)", () => {
+  it("carries newsReadState { seenAt } of the user only, and null without one", async () => {
+    const me = await createUserWithEverything(db);
+    const other = await createUserWithEverything(db);
+    await db.update(newsReadStates).set({ seenAt: new Date("2026-12-24T09:00:00.000Z") }).where(eq(newsReadStates.ownerId, other.id));
+
+    const { data } = await exportOf(me.id);
+    expect(data.schemaVersion).toBe(7);
+    expect(data.newsReadState).toEqual({ seenAt: "2026-11-02T00:00:00.000Z" });
+
+    await db.delete(newsReadStates).where(eq(newsReadStates.ownerId, me.id));
+    expect((await exportOf(me.id)).data.newsReadState).toBeNull();
   });
 });

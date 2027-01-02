@@ -17,9 +17,11 @@ import {
 import * as allowlistRoute from "@/app/api/v1/admin/allowlist/route";
 import * as inviteRoute from "@/app/api/v1/admin/invites/[id]/route";
 import * as invitesRoute from "@/app/api/v1/admin/invites/route";
+import * as newsItemRoute from "@/app/api/v1/admin/news/[id]/route";
+import * as newsRoute from "@/app/api/v1/admin/news/route";
 import { adminRoutes } from "@/server/admin";
 import { closeAllDbClients } from "@/server/db/client";
-import { allowedAccounts, users } from "@/server/db/schema";
+import { allowedAccounts, newsItems, users } from "@/server/db/schema";
 
 import { callAuth } from "../auth/support";
 import {
@@ -36,8 +38,9 @@ import { memberSession, userWithSession } from "./support";
  * suspends an account. Pinned on three layers, each with a planted case that
  * the same check catches:
  *
- * - the admin API serves only its four routes; every other method answers the
- *   admin's own session with the not-found response and changes nothing;
+ * - the admin API serves only its invite, allowlist and news routes (NEWS-1);
+ *   every other method answers the admin's own session with the not-found
+ *   response and changes nothing;
  * - the admin API has no other route file (no users/roles/suspend address);
  * - the schema has nowhere to keep a role or a suspension.
  */
@@ -155,34 +158,53 @@ describe("4.4-2 / 4.4-14 the admin API serves no admin change and no suspension"
       { session: adminToken, body: {} },
     );
     const inviteId = (issued.json as { invite: { id: string } }).invite.id;
+    // A real news item too (NEWS-1), so its address's served methods are told apart from a miss.
+    const [news] = await getTestDb().insert(newsItems).values({ titleJa: "題", bodyJa: "本文", publishedAt: null }).returning();
+    const newsId = news!.id;
     const before = await getTestDb()
       .select()
       .from(allowedAccounts)
       .where(eq(allowedAccounts.ownerId, target.id));
-    const served = {
-      allowlist: await servedMethods(
-        allowlistRoute,
-        "/api/v1/admin/allowlist",
-        {},
-        target,
-      ),
-      invites: await servedMethods(
-        invitesRoute,
-        "/api/v1/admin/invites",
-        {},
-        target,
-      ),
-      invite: await servedMethods(
-        inviteRoute,
-        `/api/v1/admin/invites/${inviteId}`,
-        { id: inviteId },
-        target,
-      ),
-    };
+    // The news row goes even when a call throws, so no other test sees it.
+    const served = await (async () => {
+      try {
+        return {
+          allowlist: await servedMethods(
+            allowlistRoute,
+            "/api/v1/admin/allowlist",
+            {},
+            target,
+          ),
+          invites: await servedMethods(
+            invitesRoute,
+            "/api/v1/admin/invites",
+            {},
+            target,
+          ),
+          invite: await servedMethods(
+            inviteRoute,
+            `/api/v1/admin/invites/${inviteId}`,
+            { id: inviteId },
+            target,
+          ),
+          news: await servedMethods(newsRoute, "/api/v1/admin/news", {}, target),
+          newsItem: await servedMethods(
+            newsItemRoute,
+            `/api/v1/admin/news/${newsId}`,
+            { id: newsId },
+            target,
+          ),
+        };
+      } finally {
+        await getTestDb().delete(newsItems).where(eq(newsItems.id, newsId));
+      }
+    })();
     expect(served).toEqual({
       allowlist: ["GET"],
       invites: ["GET", "POST"],
       invite: ["DELETE"],
+      news: ["GET", "POST"],
+      newsItem: ["GET", "PATCH", "DELETE"],
     });
     // Nothing the bodies asked for happened to the account.
     expect(
@@ -223,6 +245,8 @@ describe("4.4-2 / 4.4-14 the admin API serves no admin change and no suspension"
       "allowlist/route.ts",
       "invites/[id]/route.ts",
       "invites/route.ts",
+      "news/[id]/route.ts",
+      "news/route.ts",
     ]);
 
     const planted = await mkdtemp(join(tmpdir(), "GAP-15-admin-routes-"));

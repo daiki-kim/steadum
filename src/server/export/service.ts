@@ -11,6 +11,7 @@ import {
   foodEntries,
   foodServings,
   foods,
+  newsReadStates,
   nutritionTargets,
   onboardingStates,
   profiles,
@@ -44,8 +45,11 @@ import { normalizeTimeZone, todayIn } from "@/shared/time";
  * (null = not entered; a cardio-only session then counts its cardio time),
  * and `endedAt - startedAt` no longer means the duration: the start is
  * editable and may even be after `endedAt` (the completion time).
+ * 7 (NEWS-1): `newsReadState` (`{ seenAt }` or null), how far the user has
+ * read the service news. The news items themselves are service content and
+ * are not exported.
  */
-export const EXPORT_SCHEMA_VERSION = 6;
+export const EXPORT_SCHEMA_VERSION = 7;
 
 /**
  * The owned tables the export reads. Together with `exportExcludedTables`
@@ -69,6 +73,7 @@ export const exportedTables: readonly OwnedTable[] = [
   nutritionTargets,
   bodyRecords,
   bodyGoals,
+  newsReadStates,
 ];
 
 type Executor = Database | Transaction;
@@ -191,6 +196,10 @@ export async function buildExport(db: Executor, ownerId: string, now: Date, sess
     .from(bodyGoals)
     .where(eq(bodyGoals.ownerId, ownerId))
     .orderBy(asc(bodyGoals.startedAt), asc(bodyGoals.id));
+  const [newsReadState] = await db
+    .select({ seenAt: newsReadStates.seenAt })
+    .from(newsReadStates)
+    .where(eq(newsReadStates.ownerId, ownerId));
 
   const exercisesByTemplate = groupBy(templateExercises, (row) => row.templateId);
   const exercisesBySession = groupBy(sessionExercises, (row) => row.sessionId);
@@ -233,6 +242,7 @@ export async function buildExport(db: Executor, ownerId: string, now: Date, sess
       nutritionTargets: targets.map((row) => withoutOwner(row)),
       bodyRecords: records.map((row) => withoutOwner(row)),
       bodyGoals: goals.map((row) => withoutOwner(row)),
+      newsReadState: newsReadState ? { seenAt: newsReadState.seenAt } : null,
     },
   };
 }
