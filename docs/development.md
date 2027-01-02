@@ -50,7 +50,7 @@ make up
 | `STEADUM_ADMIN_EMAIL` | The one admin address (exactly one; more is refused). It may sign in, issue and revoke invites and read the allowlist on the admin screen (`/admin`, linked from Settings) or through `/api/v1/admin/*`, and is the development login's account. Add it to an existing `.env` by hand (`dev@steadum.local`) |
 | `GOOGLE_CLIENT_ID` | An OAuth client ID, to try the real Google sign-in locally. Empty hides the Google button |
 | `SESSION_SECRET` | Optional outside production; a fixed development value is used when unset |
-| `STEADUM_CONTACT_EMAIL`, `STEADUM_POLICY_DATE` | Optional: the contact address and the effective date (`YYYY-MM-DD`) that `/privacy` and `/terms` show. Empty keeps the generic contact sentence and no date line; a set but invalid value is ignored the same way, with one warning at server start naming the variable (never its value). E2E sets synthetic values on its main server only |
+| `STEADUM_CONTACT_EMAIL` | Optional: the contact address that `/privacy` and `/terms` show. Empty keeps the generic contact sentence; a set but invalid value is ignored the same way, with one warning at server start naming the variable (never its value). E2E sets a synthetic value on its main server only. The effective date is not an environment variable ([Policy text](#policy-text-and-its-effective-date)); a `STEADUM_POLICY_DATE` left in `.env` is ignored |
 
 ## Sign in
 
@@ -131,6 +131,10 @@ UI text lives in `messages/` and is merged per locale by `src/i18n/messages.ts`:
 - `messages/<locale>/<namespace>.json`: one file per feature; the file name is the top-level namespace (`messages/en/workouts.json` is `useTranslations("workouts")`). Add new text here, in both `ja` and `en`. Namespaces are camelCase and must not repeat a top-level key of `messages/<locale>.json`.
 
 `npm run i18n:generate` writes `src/i18n/namespaces.generated.ts` (git-ignored), which imports the namespace files. It runs on `npm ci` and before `dev`, `build`, `typecheck`, `test` and `test:int`. If you create a namespace file while `npm run dev` is running, run it by hand. The unit tests check that `ja` and `en` have the same keys and no empty strings, and the message types come from the merged catalog, so a missing key is a type error.
+
+### Policy text and its effective date
+
+The privacy policy and the terms are the `privacy`, `terms` and `contactEmail` parts of `messages/ja/legal.json` and `messages/en/legal.json`. Their effective date and a SHA-256 of that text are committed in `src/features/legal/policy-version.ts`, and `tests/unit/legal/policy-version.test.ts` fails when the text no longer matches the hash. In the PR that changes the text, set `POLICY_EFFECTIVE_DATE` to the planned release day and `POLICY_TEXT_SHA256` to the hash the failing test prints. Other keys of `legal.json` (the links, the back links, the date label) are not part of the hash.
 
 ## Food tables (MEXT)
 

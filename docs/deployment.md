@@ -52,9 +52,10 @@ Compose reads `/opt/steadum/.env`; the app container only receives the variables
 | `STEADUM_ADMIN_EMAIL` | The one admin's Google address (exactly one; the container refuses to start with more). It may sign in, issue invite links and read the allowlist (Settings → Admin, `/admin`). Empty means no admin |
 | `GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in, read at runtime. Add `https://<your domain>` as an authorized JavaScript origin of that client |
 | `STEADUM_CONTACT_EMAIL` | Optional. The address `/privacy` and `/terms` give for questions, disclosure requests and complaints; the operator's name is given on request through it. Unset (or not a single address): the pages keep a generic contact sentence; a value that is set but not one address is also logged as one warning at startup (the variable's name, never its value). Read per request, so a change needs only `docker compose up -d app` |
-| `STEADUM_POLICY_DATE` | Optional. The date the current policies took effect, `YYYY-MM-DD`, shown under both pages. Unset (or not a calendar date): no date line; a value that is set but not a calendar date is logged as one warning at startup. Update it whenever the policy text changes |
 | `AWS_S3_BUCKET` | Backup bucket. Not passed to any container |
 | `STEADUM_IMAGE`, `RELEASE_SHA` | The digest-pinned image and its commit. `make release` rewrites them; do not edit them by hand |
+
+The effective date under `/privacy` and `/terms` ships with the image (`src/features/legal/policy-version.ts`), so a release that changes the policy text needs no host edit. `STEADUM_POLICY_DATE` is no longer read: `compose.yaml` does not pass it to the app, so a `STEADUM_POLICY_DATE=` line left in `/opt/steadum/.env` is ignored and can be deleted.
 
 Secret rules, checked by the container before it touches the database (it refuses to start otherwise, and the error never quotes the value):
 

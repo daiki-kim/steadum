@@ -71,7 +71,6 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
       # Optional, read per request by /privacy and /terms (BETA-1).
       STEADUM_CONTACT_EMAIL: ${STEADUM_CONTACT_EMAIL:-}
-      STEADUM_POLICY_DATE: ${STEADUM_POLICY_DATE:-}
       SESSION_SECRET: ${SESSION_SECRET:?required}
     # Not published on the host: the backend network is internal, so host-side
     # checks go through `docker compose exec app` (or Caddy).
