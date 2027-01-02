@@ -19,7 +19,6 @@ export type AllowedAccount = { email: string; createdAt: string };
 /** `POST /api/v1/admin/invites`: the invite and its link's path (`/invite#<token>`), the only time the token is told. */
 export type CreatedInvite = { invite: Invite; path: string };
 
-export const ADMIN_HREF = "/admin";
 export const INVITES_PATH = "/api/v1/admin/invites";
 export const ALLOWLIST_PATH = "/api/v1/admin/allowlist";
 export const invitePath = (id: string) => `${INVITES_PATH}/${id}`;

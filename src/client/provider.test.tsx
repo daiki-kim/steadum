@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${path}`);
   },
 }));
-vi.mock("@/server/auth", () => ({ getPageSession: async () => auth.session }));
+vi.mock("@/server/auth", () => ({ getPageSession: async () => auth.session, isAdminEmail: () => false }));
 vi.mock("@/server/auth/page-session", () => ({ loginPathFor: () => "/login" }));
 // An account with nothing of the first-run onboarding (ONB-2) left to show.
 vi.mock("@/server/db/client", () => ({ getDb: () => ({}) }));

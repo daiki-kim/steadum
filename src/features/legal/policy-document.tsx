@@ -4,6 +4,7 @@ import { BackLink } from "@/ui";
 
 import { BrandRow } from "./brand-row";
 import { PolicyLinks, type PolicyDocumentKind } from "./policy-links";
+import { POLICY_EFFECTIVE_DATE } from "./policy-version";
 
 import "./legal.css";
 
@@ -18,8 +19,6 @@ export type PolicyDocumentProps = {
   back: "login" | "settings";
   /** From `STEADUM_CONTACT_EMAIL` (BETA-1): the contact section names it; without it the section keeps its sentence. */
   contactEmail?: string;
-  /** From `STEADUM_POLICY_DATE` (BETA-1, YYYY-MM-DD): shown as the effective date after the sections. */
-  effectiveDate?: string;
 };
 
 /**
@@ -30,8 +29,9 @@ export type PolicyDocumentProps = {
  * sections come in the order of the message catalog (`legal.<doc>.sections`),
  * so the text can be reworded or reordered there alone. With a contact
  * address (BETA-1), the contact section's points come from `legal.contactEmail`.
+ * The effective date after the sections is the committed one (POLICY-1).
  */
-export function PolicyDocument({ doc, back, contactEmail, effectiveDate }: PolicyDocumentProps) {
+export function PolicyDocument({ doc, back, contactEmail }: PolicyDocumentProps) {
   const t = useTranslations("legal");
   const format = useFormatter();
   const sections = t.raw(`${doc}.sections` as RawKey) as Record<string, Section>;
@@ -74,14 +74,12 @@ export function PolicyDocument({ doc, back, contactEmail, effectiveDate }: Polic
             );
           })}
         </div>
-        {effectiveDate ? (
-          <p className="legal-date">
-            {t.rich("effectiveDate", {
-              date: format.dateTime(new Date(`${effectiveDate}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" }),
-              time: (chunks) => <time dateTime={effectiveDate}>{chunks}</time>,
-            })}
-          </p>
-        ) : null}
+        <p className="legal-date">
+          {t.rich("effectiveDate", {
+            date: format.dateTime(new Date(`${POLICY_EFFECTIVE_DATE}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" }),
+            time: (chunks) => <time dateTime={POLICY_EFFECTIVE_DATE}>{chunks}</time>,
+          })}
+        </p>
         <PolicyLinks current={doc} />
       </article>
     </main>

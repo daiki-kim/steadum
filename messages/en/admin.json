@@ -1,6 +1,10 @@
 {
-  "title": "Admin",
-  "backToSettings": "Back to Settings",
+  "entry": "Admin",
+  "nav": {
+    "label": "Admin sections",
+    "invites": "Invites",
+    "allowlist": "Allowlist"
+  },
   "invites": {
     "title": "Invite links",
     "listLabel": "Invite links",

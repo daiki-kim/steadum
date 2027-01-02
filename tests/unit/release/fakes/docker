@@ -24,7 +24,9 @@
 #                          default steadum_v1)
 #   FAKE_DUMP_FAIL         database names whose pg_dump fails
 #   FAKE_DUMP_INCOMPLETE   database names whose dump lacks the end marker
-#   FAKE_BUILD_STATUS      exit status of `docker buildx build`
+#   FAKE_BUILD_STATUS      exit status of `docker buildx build`; the build
+#                          copies the changelog.json of its
+#                          `--build-context changelog=DIR` to $FAKE_LOG.changelog
 #   FAKE_IMAGETOOLS_STATUS exit status of `docker buildx imagetools inspect`
 #   FAKE_IMAGETOOLS_DIGEST digest it reports for --format (default: the
 #                          digest of the inspected repository@sha256:... ref)
@@ -139,6 +141,9 @@ case "${1:-}" in
     [[ "$status" == 0 ]] || exit "$status"
     prev=""
     for arg in "$@"; do
+      if [[ "$prev" == --build-context && "$arg" == changelog=* ]]; then
+        cp "${arg#changelog=}/changelog.json" "$FAKE_LOG.changelog"
+      fi
       if [[ "$prev" == --metadata-file ]]; then
         printf '{"containerimage.digest":"sha256:%s","image.name":"x"}\n' "$(printf 'a%.0s' {1..64})" >"$arg"
       fi

@@ -241,7 +241,7 @@ test.describe("reduced motion (inventory: all screens)", () => {
 
   test("on every screen with an animation of its own (navigation, buttons, list rows), nothing moves with prefers-reduced-motion", async ({ page, context }) => {
     await signIn(context);
-    for (const path of ["/today", "/workouts", "/workouts/exercises", "/workouts/templates", "/meals", "/meals/foods", "/progress", "/settings", "/admin"]) {
+    for (const path of ["/today", "/workouts", "/workouts/exercises", "/workouts/templates", "/meals", "/meals/foods", "/progress", "/settings", "/admin/invites"]) {
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.goto(path);
       await expect(page.locator("#main .ui-loading")).toHaveCount(0);

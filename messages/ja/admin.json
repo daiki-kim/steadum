@@ -1,6 +1,10 @@
 {
-  "title": "管理",
-  "backToSettings": "設定へ戻る",
+  "entry": "管理",
+  "nav": {
+    "label": "管理のメニュー",
+    "invites": "招待",
+    "allowlist": "許可リスト"
+  },
   "invites": {
     "title": "招待リンク",
     "listLabel": "招待リンクの一覧",
