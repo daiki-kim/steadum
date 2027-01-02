@@ -2320,6 +2320,34 @@ html:has(.ui-action-bar) {
   stroke-dashoffset: 0;
 }
 
+/*
+ * The first-record mark (src/ui/first-record-mark.tsx, Moments E4): under the row just saved, the 120px Pulse line
+ * from the text start, then one fixed phrase in the muted small text. The row's area sets the line's accent.
+ */
+.ui-first-record {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ui-first-record__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  /* A wrap falls between phrases (ja), never leaving one character alone on a line. */
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* A mark revealed on arrival stops clear of the save's toast as well: the page's scroll padding already clears the
+   floating button and the navigation; the toasts sit 8px above the button's room and are one tap target tall. */
+@media (max-width: 1023.98px) {
+  .ui-first-record[data-reveal] {
+    scroll-margin-bottom: calc(var(--tap-target) + 40px);
+  }
+}
+
 /* Stepper (src/ui/stepper.tsx): done and current segments filled, upcoming in the outline colour; the count says it in text. */
 .ui-stepper {
   display: flex;

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 
+import { useArrivalMark } from "@/client/arrival-mark";
 import type { QueueSnapshot } from "@/client/mutation-queue";
 import { useMutationQueue } from "@/client/provider";
 import { useDayText } from "@/client/use-day-text";
@@ -11,6 +12,7 @@ import { useOwnerToday, useUserTimeZone } from "@/client/use-owner-today";
 import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges } from "@/client/use-save-field";
 import { citesTables } from "@/shared/foods";
+import type { MenuExpansion } from "@/shared/menus";
 import { defaultMealFor, type FoodDay, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { dayNavigation } from "@/shared/time";
 import { Button, DayNav, EmptyState, FrameNotices, List, Loading, LogLayout, Notice, Unavailable, useDialogPresence, useListPresence, type PresenceRow } from "@/ui";
@@ -51,6 +53,13 @@ function RefusedChanges() {
 }
 
 const NO_ENTRIES: readonly FoodEntry[] = [];
+
+/** The entry a food save of this screen marks as the first record (an add's entry, or a menu's last one). */
+function firstFoodRecordOf(job: { slot: string }, data: unknown): string | null {
+  if (job.slot.startsWith(ADD_SLOT_PREFIX)) return (data as FoodEntry).id;
+  if (job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX)) return (data as MenuExpansion).entries.at(-1)?.id ?? null;
+  return null;
+}
 const entryKey = (entry: FoodEntry) => entry.id;
 
 function MealSection({
@@ -63,6 +72,7 @@ function MealSection({
   canAdd,
   onAdd,
   onAddMenu,
+  firstRecord,
 }: {
   section: FoodDay["meals"][number];
   /** The section's entries, with those the user just added or removed marked (DESIGN.md Motion). */
@@ -74,6 +84,8 @@ function MealSection({
   canAdd: boolean;
   onAdd: (meal: Meal) => void;
   onAddMenu: (meal: Meal) => void;
+  /** The entry under which the first-record mark shows (MOTION-3), or null. */
+  firstRecord: string | null;
 }) {
   const t = useTranslations("meals");
   const tMenus = useTranslations("mealMenus");
@@ -104,7 +116,7 @@ function MealSection({
       ) : (
         <List aria-label={t("section.listLabel", { meal })}>
           {rows.map(({ key, item, entered, leaving }) => (
-            <EntryRow key={key} entry={item} today={today} canEdit entered={entered} leaving={leaving} />
+            <EntryRow key={key} entry={item} today={today} canEdit entered={entered} leaving={leaving} firstRecord={key === firstRecord} />
           ))}
           {pending.map((add) => (
             <PendingAddRow key={add.slot} slot={add.slot} draft={add.draft} />
@@ -201,6 +213,9 @@ export function MealDayScreen({
       if (deleted) presence.markRemoved(deleted);
     }
   });
+  // The owner's first food record, made on this screen while it is shown: marked under its row, or under the last
+  // row of a menu's entries (MOTION-3). A save that lands after the screen was left marks nothing.
+  const firstRecord = useArrivalMark(firstFoodRecordOf);
   const [dialogSlot, setDialogSlot] = useState<string | null>(null);
   // The dialogs stay mounted while they leave, so they run their exit (DESIGN.md Motion).
   const addPresence = useDialogPresence(adding);
@@ -273,6 +288,7 @@ export function MealDayScreen({
                 canAdd={canAdd}
                 onAdd={startAdd}
                 onAddMenu={startMenuAdd}
+                firstRecord={firstRecord}
               />
             ))}
           </div>

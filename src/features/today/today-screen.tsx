@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { useArrivalMark } from "@/client/arrival-mark";
 import type { QueueSnapshot } from "@/client/mutation-queue";
 import { takePendingStart } from "@/client/pending-start";
 import { useMutationQueue } from "@/client/provider";
@@ -15,8 +16,10 @@ import { BodyGoalPanel } from "@/features/goals";
 import { ContributionMaps } from "@/features/heatmap";
 import { DaySummary, MEALS_HREF, mealsHref, PendingExpansionRow, useFoodDay, usePendingExpansions } from "@/features/meals";
 import { MENU_EXPAND_SLOT_PREFIX, MenuAddDialog } from "@/features/menus";
+import { useFirstRecordsCardShown } from "@/features/onboarding";
 import { MetaParts, sessionHref, sessionStats, START_SLOT, StartConflict, startTrigger, TemplateList, useActiveSession, useCardioTimeText, useRecordCounts, useStart } from "@/features/workouts/session";
-import { Button, Card, DashboardLayout, EmptyState, FrameNotices, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
+import type { MenuExpansion } from "@/shared/menus";
+import { Button, Card, DashboardLayout, EmptyState, FirstRecordMark, FrameNotices, List, Loading, Section, Unavailable, useDialogPresence } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { mealStatuses } from "./model";
@@ -99,8 +102,13 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
   const t = useTranslations("today");
   const tMeals = useTranslations("meals");
   const tMenus = useTranslations("mealMenus");
+  const tFirst = useTranslations("firstRecord");
   const day = useFoodDay(date);
   const dateText = useDayText();
+  // A menu added from this screen's dialog as the owner's first food record (MOTION-3): marked under the meal
+  // slots, for the day it was added to. Not while the 最初の記録 card is up: that card is the acknowledgement then.
+  const cardShown = useFirstRecordsCardShown();
+  const firstRecord = useArrivalMark((job, data) => (cardShown || !job.slot.startsWith(MENU_EXPAND_SLOT_PREFIX) ? null : (data as MenuExpansion).localDate));
   // Menu adds made here (or elsewhere) the server has not taken yet: each with its day, meal, state, retry and discard.
   const expansions = usePendingExpansions();
 
@@ -126,6 +134,8 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
         ) : (
           <EmptyState title={t("meals.emptyTitle")} headingLevel={4} />
         )}
+        {/* One line across the card under the four slots (a half-width slot would wrap the phrase). */}
+        {logged && firstRecord === date ? <FirstRecordMark>{tFirst("meal")}</FirstRecordMark> : null}
         {day.isError ? <Unavailable headingLevel={4} onRetry={() => void day.refetch()} /> : null}
       </div>
     );
@@ -167,6 +177,8 @@ function MealsCard({ date, onAddMenu }: { date: string; onAddMenu: () => void })
 /** Today's weight and body fat % with their input (spec 5.1). */
 function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChange: (open: boolean) => void }) {
   const t = useTranslations("today");
+  // The 最初の記録 card is Today's acknowledgement of a first record while it is up (MOTION-3).
+  const cardShown = useFirstRecordsCardShown();
   const format = useFormatter();
   const record = useQuery({ queryKey: bodyDayKey(date), queryFn: () => fetchBodyDay(date) });
   const number = (value: number) => format.number(value, { maximumFractionDigits: 2 });
@@ -191,7 +203,7 @@ function BodyCard({ date, onConfirmingChange }: { date: string; onConfirmingChan
       ) : (
         <EmptyState title={t("body.emptyTitle")} headingLevel={4} />
       )}
-      <BodyRecordForm today={date} date={date} onConfirmingChange={onConfirmingChange} />
+      <BodyRecordForm today={date} date={date} onConfirmingChange={onConfirmingChange} markFirstRecord={!cardShown} />
     </Card>
   );
 }

@@ -139,6 +139,8 @@
 
 .td-meal-status__item {
   display: grid;
+  /* A slot beside one with the first-record mark (MOTION-3) keeps its lines at the top. */
+  align-content: start;
   gap: 2px;
   padding: 10px 12px;
   border-radius: var(--radius-control);

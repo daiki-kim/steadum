@@ -3,7 +3,7 @@ import { z } from "zod";
 import { created, defineRoute, idParam, noContent, ok, type AuthResolver, type ConstraintMap } from "@/server/http";
 
 import { createEntrySchema, dayParams, deleteEntrySchema, updateEntrySchema } from "./schema";
-import { createFoodEntry, deleteFoodEntry, getFoodDay, updateFoodEntry } from "./service";
+import { createFoodEntry, deleteFoodEntry, getFoodDay, hasFoodEntries, updateFoodEntry } from "./service";
 
 const constraints: ConstraintMap = {
   food_entry_quantity_positive: { field: "quantity", message: "Must be greater than 0." },
@@ -17,7 +17,8 @@ const params = z.object({ id: idParam });
  * their own; the route files pass `sessionAuth`.
  *
  * - `POST /api/v1/food-entries { foodId, localDate, meal, quantity }` → 201,
- *   the entry with its snapshot. A day after the owner's today is 422
+ *   the entry with its snapshot, and `firstOfKind`: whether the owner had no
+ *   food entry before it (MOTION-3, the weaker rule of `hasFoodEntries`). A day after the owner's today is 422
  *   `future_date`; another owner's food is the same 404 as an unknown one.
  * - `PATCH /api/v1/food-entries/[id] { version, localDate?, meal?, quantity? }`
  *   → the corrected entry (same row, so `version` chains per path).
@@ -30,7 +31,10 @@ export function mealRoutes(auth: AuthResolver) {
     idempotent: true,
     body: createEntrySchema,
     constraints,
-    handler: async ({ user, body, tx }) => created(await createFoodEntry(tx, user.id, body)),
+    handler: async ({ user, body, tx }) => {
+      const firstOfKind = !(await hasFoodEntries(tx, user.id));
+      return created({ ...(await createFoodEntry(tx, user.id, body)), firstOfKind });
+    },
   });
 
   const update = defineRoute({

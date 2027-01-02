@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useSaveAction, useSaveField } from "@/client/use-save-field";
 import { MEALS, type FoodEntry, type Meal } from "@/shared/nutrition";
 import { compareDate, formatDay, isValidLocalDate } from "@/shared/time";
-import { Badge, Button, Dialog, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
+import { Badge, Button, Dialog, FirstRecordMark, ListRow, Loading, SegmentedControl, TextField, useToast } from "@/ui";
 import { ConfirmDialog, ConflictNotice, SaveStatus } from "@/ui/save";
 
 import { FoodPicker, foodName, formatNutrient, NutrientList, NutrientValue, useFood, type Food } from "../foods";
@@ -99,6 +99,7 @@ export function EntryRow({
   canEdit,
   entered = false,
   leaving = false,
+  firstRecord = false,
 }: {
   entry: FoodEntry;
   today: string;
@@ -106,11 +107,14 @@ export function EntryRow({
   /** Logged by the user in this tab, or deleted by them (DESIGN.md Motion, `useListPresence`). */
   entered?: boolean;
   leaving?: boolean;
+  /** The add that logged this entry was the owner's first food record: the mark under the row (MOTION-3). */
+  firstRecord?: boolean;
 }) {
   const t = useTranslations("meals");
   const tFoods = useTranslations("foods");
   const tPortion = useTranslations("foodPortion");
   const tOrigin = useTranslations("foodOrigin");
+  const tFirst = useTranslations("firstRecord");
   const locale = useLocale();
   const toast = useToast();
   const quantity = useFormatQuantity();
@@ -199,11 +203,15 @@ export function EntryRow({
         </>
       }
       body={
-        <details className="ml-nutrients">
-          <summary>{t("entry.details")}</summary>
-          {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
-          <NutrientList values={entry} sources={entry.sources} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
-        </details>
+        <>
+          {/* The first-record mark (MOTION-3) right under the row's figures, before its details and actions. */}
+          {firstRecord ? <FirstRecordMark>{tFirst("meal")}</FirstRecordMark> : null}
+          <details className="ml-nutrients">
+            <summary>{t("entry.details")}</summary>
+            {/* Plain label and value lines on the row's own surface (FIX-30): the foods' list in its lines form (FIX-32). */}
+            <NutrientList values={entry} sources={entry.sources} variant="lines" label={t("entry.detailsLabel", { name, quantity: quantity(entry.quantity), unit })} />
+          </details>
+        </>
       }
       actions={
         canEdit ? (

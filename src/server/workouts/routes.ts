@@ -96,6 +96,8 @@ export function workoutSessionRoutes(auth: AuthResolver) {
       },
     }),
 
+    // Every answer carries `firstOfKind` (MOTION-3): true only when this request completed the owner's first
+    // session with a recorded working set; false on any other change, including a repeated completion.
     update: defineRoute({
       auth,
       idempotent: true,

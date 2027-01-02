@@ -88,11 +88,11 @@ describe("PUT /body-records/[date] — one record per local date (spec 8.1)", ()
     const owner = await ownerIn("UTC");
     const withFat = await put(owner, "2026-06-10", { weightKg: 70.25, bodyFatPercent: 18.5, version: null });
     expect(withFat.status).toBe(201);
-    expect(withFat.json).toEqual({ date: "2026-06-10", weightKg: 70.25, bodyFatPercent: 18.5, version: 1 });
+    expect(withFat.json).toEqual({ date: "2026-06-10", weightKg: 70.25, bodyFatPercent: 18.5, version: 1, firstOfKind: true });
 
     const withoutFat = await put(owner, "2026-06-09", { weightKg: 71, bodyFatPercent: null, version: null });
     expect(withoutFat.status).toBe(201);
-    expect(withoutFat.json).toEqual({ date: "2026-06-09", weightKg: 71, bodyFatPercent: null, version: 1 });
+    expect(withoutFat.json).toEqual({ date: "2026-06-09", weightKg: 71, bodyFatPercent: null, version: 1, firstOfKind: false });
   });
 
   it("refuses a re-entry for a day that has a record unless it names that record's version (confirm, then update)", async () => {
@@ -109,7 +109,7 @@ describe("PUT /body-records/[date] — one record per local date (spec 8.1)", ()
 
     const confirmed = await put(owner, "2026-06-10", { weightKg: 69.5, bodyFatPercent: null, version: 1 });
     expect(confirmed.status).toBe(200);
-    expect(confirmed.json).toEqual({ date: "2026-06-10", weightKg: 69.5, bodyFatPercent: null, version: 2 });
+    expect(confirmed.json).toEqual({ date: "2026-06-10", weightKg: 69.5, bodyFatPercent: null, version: 2, firstOfKind: false });
     expect(await rowsOf(owner)).toEqual([{ date: "2026-06-10", weightKg: 69.5, bodyFatPercent: null, version: 2 }]);
   });
 

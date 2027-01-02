@@ -3,9 +3,10 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 
+import { useSessionArrival } from "@/client/arrival-mark";
 import { useDurationText } from "@/features/workouts/history";
 import { compareDate, dayNavigation } from "@/shared/time";
-import { Badge, Button, Card, DayNav, EmptyState, FloatingAction, FrameNotices, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
+import { Badge, Button, Card, DayNav, EmptyState, FirstRecordMark, FloatingAction, FrameNotices, List, ListRow, Loading, LogLayout, Unavailable } from "@/ui";
 import { PageError, SaveStatus } from "@/ui/save";
 
 import { useCardioTimeText, useRecordCounts } from "./counts";
@@ -19,8 +20,9 @@ import { useToday } from "./time";
 
 import "./session.css";
 
-function SessionRow({ session }: { session: WorkoutSession }) {
+function SessionRow({ session, firstRecord = false }: { session: WorkoutSession; firstRecord?: boolean }) {
   const t = useTranslations("workouts.day");
+  const tFirst = useTranslations("firstRecord");
   const ts = useTranslations("workouts.session");
   const format = useFormatter();
   const stats = sessionStats(session);
@@ -54,7 +56,9 @@ function SessionRow({ session }: { session: WorkoutSession }) {
         />,
       ]}
       badges={<Badge tone={session.status === "active" ? "accent" : undefined}>{session.status === "active" ? ts("status.active") : ts("status.completed")}</Badge>}
-    />
+    >
+      {firstRecord ? <FirstRecordMark reveal>{tFirst("session")}</FirstRecordMark> : null}
+    </ListRow>
   );
 }
 
@@ -91,6 +95,8 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
   const conflict = startConflictOf(startJobs, START_SLOT);
   const busy = start.state === "saving" || start.state === "retrying";
   const activeSession = active.data ?? null;
+  // The session whose completion opened this screen, when it was the owner's first (MOTION-3): marked under its row.
+  const arrival = useSessionArrival();
 
   const primary = isPast ? (
     // The job of a past day's screen is logging that day, with or without a session in progress.
@@ -169,7 +175,7 @@ export function WorkoutDayScreen({ date: fixedDate, today: serverToday }: { date
           ) : (
             <List ordered aria-label={t("listTitle")}>
               {sessions.data.map((session) => (
-                <SessionRow key={session.id} session={session} />
+                <SessionRow key={session.id} session={session} firstRecord={session.id === arrival} />
               ))}
             </List>
           )}

@@ -27,7 +27,8 @@ const params = z.object({ id: idParam });
  * - `PATCH /[id] { version, name?, note?, items?, archived? }` → edit /
  *   archive / restore. A stale `version` is 409.
  * - `POST /[id]/food-entries { localDate, meal, items?: [{ itemId, quantity }] }`
- *   → 201 `{ localDate, meal, entries }`, one entry per food in one transaction.
+ *   → 201 `{ localDate, meal, entries, firstOfKind }`, one entry per food in one
+ *   transaction; `firstOfKind` as for `POST /api/v1/food-entries` (MOTION-3).
  */
 export function menuRoutes(auth: AuthResolver) {
   const list = defineRoute({

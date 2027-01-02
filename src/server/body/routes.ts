@@ -20,7 +20,8 @@ const constraints: ConstraintMap = {
  * - `GET /trend?from=&to=` → points and the start, latest and change of the period.
  * - `GET /[date]` → the day's record, else 404 (also for a malformed date).
  * - `PUT /[date]` `{ weightKg, bodyFatPercent, version }` → 201 created /
- *   200 updated. `version: null` on a day that has a record (an unconfirmed
+ *   200 updated, the record with `firstOfKind` (MOTION-3: created while the
+ *   owner had no other record; an update is never first). `version: null` on a day that has a record (an unconfirmed
  *   re-entry) and a stale version are 409 `version_conflict` with the record.
  *   A future date is 422.
  * - `DELETE /[date]` `{ version }` → 204. `version` (required) is the version the
@@ -63,7 +64,8 @@ export function bodyRecordRoutes(auth: AuthResolver) {
       handler: async ({ user, params, body, tx }) => {
         const { version, ...values } = body;
         const saved = await saveRecord(tx, user.id, params.date, values, version);
-        return saved.created ? created(saved.record) : ok(saved.record);
+        const answer = { ...saved.record, firstOfKind: saved.firstOfKind };
+        return saved.created ? created(answer) : ok(answer);
       },
     }),
     DELETE: defineRoute({

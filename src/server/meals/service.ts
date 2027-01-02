@@ -94,6 +94,16 @@ async function isEstimatedPortion(db: Executor, foodId: string, servingId: strin
 }
 
 /**
+ * Whether `ownerId` has any food entry (MOTION-3: an add is the first record of its kind when none exists before
+ * it, on every create path). Read in the create's own transaction, without a per-owner lock: two creates whose
+ * transactions overlap can both see none, so both can answer `firstOfKind: true` (the weaker rule).
+ */
+export async function hasFoodEntries(db: Executor, ownerId: string): Promise<boolean> {
+  const [row] = await db.execute<{ found: boolean }>(sql`SELECT EXISTS (${db.select({ one: sql`1` }).from(foodEntries).where(eq(foodEntries.ownerId, ownerId))}) AS found`);
+  return row?.found === true;
+}
+
+/**
  * Logs `quantity` of food `foodId` to `ownerId`'s meal (spec 7.4).
  *
  * The food must be a common one or the owner's own (archived included);

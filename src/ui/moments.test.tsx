@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PulseLine, Reveal, Stepper } from "./index";
+import { FirstRecordMark, PulseLine, Reveal, Stepper } from "./index";
 
 /**
  * MOTION-2: the Moments parts (DESIGN.md Motion > Moments). A part plays only when asked (play), and renders its
@@ -61,6 +61,26 @@ describe("PulseLine", () => {
     motion(true);
     const reduced = render(<PulseLine play />);
     expect(reduced.container.querySelector("svg")!.hasAttribute("data-play")).toBe(false);
+  });
+});
+
+describe("FirstRecordMark (E4)", () => {
+  it("draws the 120px Pulse line once, above its phrase, as it mounts", () => {
+    motion(false);
+    const { container } = render(<FirstRecordMark>Your first meal record.</FirstRecordMark>);
+    const mark = container.querySelector(".ui-first-record")!;
+    const [line, phrase] = [...mark.children];
+    expect(line!.getAttribute("class")).toBe("ui-pulse");
+    expect(line!.getAttribute("width")).toBe("120");
+    expect(line!.hasAttribute("data-play")).toBe(true);
+    expect(phrase!.textContent).toBe("Your first meal record.");
+  });
+
+  it("renders a static line and the phrase under reduced motion", () => {
+    motion(true);
+    const { container } = render(<FirstRecordMark>最初の食事の記録です</FirstRecordMark>);
+    expect(container.querySelector("svg.ui-pulse")!.hasAttribute("data-play")).toBe(false);
+    expect(screen.getByText("最初の食事の記録です")).toBeTruthy();
   });
 });
 

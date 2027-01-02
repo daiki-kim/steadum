@@ -6,6 +6,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 
 import { useMutationQueue } from "@/client/provider";
+import { firstOfKindOf, handSessionArrival } from "@/client/arrival-mark";
 import { useQueueSuccess } from "@/client/use-queue-success";
 import { useRefusedChanges, useSaveAction, useSaveField } from "@/client/use-save-field";
 import { ExercisePicker, NEW_EXERCISE_HREF, type Exercise } from "@/features/exercises";
@@ -397,7 +398,9 @@ function SessionBody({ session }: { session: WorkoutSession }) {
     label: t("complete.label"),
     request: () => ({ method: "PATCH", path: sessionPath(session.id), body: { version: latest.current.version, status: "completed" } }),
     invalidates: SESSION_INVALIDATES,
-    onSaved: () => {
+    onSaved: (data) => {
+      // The owner's first completed session: the day it opens marks its row (MOTION-3), handed over in memory.
+      if (firstOfKindOf(data)) handSessionArrival(session.id);
       toast.show(t("complete.done"));
       router.push(workoutDayHref(date));
     },

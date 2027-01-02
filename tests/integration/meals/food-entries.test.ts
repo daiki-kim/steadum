@@ -80,10 +80,13 @@ function create(owner: string, body: unknown, idempotencyKey = key()) {
   return call(routes.create, ENTRIES, { method: "POST", owner, key: idempotencyKey, body });
 }
 
+/** Logs an entry and returns it as the other answers show it (without the create's own `firstOfKind`, MOTION-3). */
 async function log(owner: string, body: Record<string, unknown>): Promise<Entry> {
   const res = await create(owner, { localDate: "2026-06-01", meal: "lunch", quantity: 100, ...body });
   expect(res.status).toBe(201);
-  return res.json as unknown as Entry;
+  const { firstOfKind, ...entry } = res.json as unknown as Entry & { firstOfKind: boolean };
+  expect(typeof firstOfKind).toBe("boolean");
+  return entry;
 }
 
 function patch(owner: string, id: string, body: unknown) {
@@ -138,6 +141,8 @@ describe("POST /api/v1/food-entries", () => {
       // A table food's values are no estimate (FOOD-16).
       estimateSnapshot: false,
       version: 1,
+      // The owner's first food entry (MOTION-3).
+      firstOfKind: true,
     });
     const row = await storedEntry((res.json as unknown as Entry).id);
     expect(row).toMatchObject({

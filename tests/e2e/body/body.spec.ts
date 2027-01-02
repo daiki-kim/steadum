@@ -51,7 +51,7 @@ test.describe("body records API (production build, real session)", () => {
     expect(await again.json()).toMatchObject({ error: { code: "version_conflict", current: { weightKg: 70.5, version: 1 } } });
     const updated = await putRecord(page, today, { weightKg: 70, bodyFatPercent: null, version: 1 });
     expect(updated.status()).toBe(200);
-    expect(await updated.json()).toEqual({ date: today, weightKg: 70, bodyFatPercent: null, version: 2 });
+    expect(await updated.json()).toEqual({ date: today, weightKg: 70, bodyFatPercent: null, version: 2, firstOfKind: false });
 
     const future = await putRecord(page, shift(today, 1), { weightKg: 70, bodyFatPercent: null, version: null });
     expect(future.status()).toBe(422);
