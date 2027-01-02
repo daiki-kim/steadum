@@ -85,6 +85,13 @@
       "when": 1798852901467,
       "tag": "0011_entry_portion_estimate",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798861335751,
+      "tag": "0012_dish_components",
+      "breakpoints": true
     }
   ]
 }

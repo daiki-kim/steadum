@@ -1,0 +1,5 @@
+{
+  "components": "材料",
+  "grams": "{grams} g",
+  "note": "栄養値は、材料の成分表の値と量から Steadum が計算した目安です。"
+}

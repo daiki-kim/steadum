@@ -8,10 +8,11 @@ import postgres from "postgres";
 import * as schema from "./schema";
 import { normalizeSearch, spellSearch } from "@/shared/search";
 
-import { exercises, foodSearchTerms, foodServings, foodSources, foods } from "./schema";
+import { dishComponents, exercises, foodSearchTerms, foodServings, foodSources, foods } from "./schema";
 import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
 import type { FoodSearchTermKind, NutrientSource } from "./tables/enums";
 import { catalogExercises } from "./seed-data/exercises";
+import { dishesData, dishNutrients, type Dish, type DishContext, type Dishes } from "./seed-data/dishes";
 import { catalogFoods, type CatalogFood, type CatalogNutrients } from "./seed-data/foods";
 import { mextData, type MextData, type MextFood } from "./seed-data/mext";
 import { mextNames, type MextName, type MextNames } from "./seed-data/mext-names";
@@ -72,11 +73,11 @@ function chunks<T>(rows: T[]): T[][] {
 
 /**
  * What the seed writes besides the hand-written catalogs: the MEXT tables (FOOD-11), their display names
- * (FOOD-13) and natural portions (FOOD-14).
+ * (FOOD-13) and natural portions (FOOD-14), and the recipe dishes made of them (FOOD-16).
  */
-export type SeedData = { mext: MextData; names: MextNames; portions: MextPortions };
+export type SeedData = { mext: MextData; names: MextNames; portions: MextPortions; dishes: Dishes };
 
-export const defaultSeedData: SeedData = { mext: mextData, names: mextNames, portions: mextPortions };
+export const defaultSeedData: SeedData = { mext: mextData, names: mextNames, portions: mextPortions, dishes: dishesData };
 
 export function catalogExerciseRows(): (typeof exercises.$inferInsert)[] {
   return catalogExercises.map((exercise) => ({
@@ -170,6 +171,12 @@ export function typicalCatalogFoodRows(): (typeof foods.$inferInsert)[] {
  * portions), then every other table food as `mext-<食品番号>`.
  */
 export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods.$inferInsert)[] {
+  const base = tableCatalogFoodRows(data);
+  return [...base, ...dishFoodRows(data, base)];
+}
+
+/** The seed foods and the table foods: everything but the recipe dishes, which are made of them. */
+function tableCatalogFoodRows(data: SeedData): (typeof foods.$inferInsert)[] {
   const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
   const sourceId = foodSourceRow(data).id!;
   const twinRefs = new Set<string>();
@@ -215,6 +222,83 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
 }
 
 /**
+ * Each dish's components as catalog rows (FOOD-16); a component that is no table food of the catalog (unknown,
+ * typical, another dish) stops the seed before anything is written.
+ */
+function dishComponentFoods(dish: Dish, bySlug: ReadonlyMap<string, typeof foods.$inferInsert>) {
+  return dish.components.map((component) => {
+    const food = bySlug.get(component.food);
+    if (!food) throw new Error(`dishes.json: ${dish.slug} names ${component.food}, which is not a catalog food`);
+    if (food.origin !== "table") throw new Error(`dishes.json: ${dish.slug} names ${component.food}, which is not a table food (${food.origin})`);
+    return { food, grams: component.grams };
+  });
+}
+
+const nutrientsOf = (row: typeof foods.$inferInsert): CatalogNutrients => ({
+  calories: row.calories ?? null,
+  proteinG: row.proteinG ?? null,
+  fatG: row.fatG ?? null,
+  carbG: row.carbG ?? null,
+  sugarG: row.sugarG ?? null,
+  fiberG: row.fiberG ?? null,
+  saltG: row.saltG ?? null,
+});
+
+/**
+ * The recipe dishes as common foods (DESIGN-8 3.2, FOOD-16): `origin = 'recipe'`, their per-100 g values
+ * computed from the rows of their components (`dishNutrients`), so each seed run recomputes them from the
+ * tables it writes, every value's source `recipe` (a value a component lacks is missing, with no source).
+ * Prepared dishes, like the tables' group 18: kind `product`.
+ */
+function dishFoodRows(data: SeedData, base: readonly (typeof foods.$inferInsert)[]): (typeof foods.$inferInsert)[] {
+  const bySlug = new Map(base.map((row) => [row.catalogSlug!, row]));
+  return data.dishes.dishes.map((dish) => {
+    const values = dishNutrients(
+      dishComponentFoods(dish, bySlug).map(({ food, grams }) => ({ nutrients: nutrientsOf(food), grams })),
+      dish.grams,
+    );
+    return {
+      id: catalogId("food", dish.slug),
+      ownerId: null,
+      catalogSlug: dish.slug,
+      name: dish.name,
+      nameEn: dish.nameEn,
+      searchKey: normalizeSearch(dish.name),
+      kind: "product" as const,
+      baseUnit: "g" as const,
+      ...values,
+      origin: "recipe" as const,
+      sourceId: null,
+      sourceRef: null,
+      officialName: null,
+      ...nutrientSources(values, "recipe"),
+    };
+  });
+}
+
+/** The rows of `dish_components` (FOOD-16): each dish's components in order, by the components' catalog ids. */
+export function catalogDishComponentRows(data: SeedData = defaultSeedData): (typeof dishComponents.$inferInsert)[] {
+  const bySlug = new Map(tableCatalogFoodRows(data).map((row) => [row.catalogSlug!, row]));
+  return data.dishes.dishes.flatMap((dish) =>
+    dishComponentFoods(dish, bySlug).map(({ food, grams }, position) => ({ dishFoodId: catalogId("food", dish.slug), foodId: food.id!, grams, position })),
+  );
+}
+
+/** What a dish is checked against (validate-dishes): the seed and table foods with their origins and names. */
+export function seedDishContext(data: SeedData = defaultSeedData): DishContext {
+  const base = tableCatalogFoodRows(data);
+  return {
+    foods: new Map(base.map((row) => [row.catalogSlug!, { origin: row.origin }])),
+    otherNames: base.map((row) => ({ name: row.name, nameEn: row.nameEn! })),
+  };
+}
+
+/** The id of dish `slug`'s portion `label` (FOOD-16), keyed by the label like a table food's portion. */
+export function dishServingId(slug: string, label: string): string {
+  return catalogId("food-serving", `${slug}:${label}`);
+}
+
+/**
  * What each common food is found by (DESIGN-8 3.5): its name, English name,
  * the table's name, the drafted reading and everyday aliases (FOOD-13), the
  * names in its 別名 (`aliasTerms`, without a species' 和名 on its products),
@@ -225,9 +309,11 @@ export function catalogFoodRows(data: SeedData = defaultSeedData): (typeof foods
 export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof foodSearchTerms.$inferInsert)[] {
   const byRef = new Map(data.mext.foods.map((food) => [food.ref, food]));
   const nameOf = namesByRef(data);
+  const dishBySlug = new Map(data.dishes.dishes.map((dish) => [dish.slug, dish]));
   return catalogFoodRows(data).flatMap((row) => {
     const table = row.sourceRef ? byRef.get(row.sourceRef) : undefined;
-    const drafted = row.sourceRef ? nameOf(row.sourceRef) : undefined;
+    // A dish's reading and aliases are drafted with its recipe (FOOD-16).
+    const drafted = row.sourceRef ? nameOf(row.sourceRef) : row.origin === "recipe" ? dishBySlug.get(row.catalogSlug!) : undefined;
     const typical = row.origin === "typical" ? TYPICAL_TERMS[row.catalogSlug!] : undefined;
     const each = (kind: FoodSearchTermKind, terms: readonly string[] = []) => terms.map((term): [FoodSearchTermKind, string] => [kind, term]);
     const candidates: [FoodSearchTermKind, string | null | undefined][] = [
@@ -309,10 +395,34 @@ export function catalogServingRows(data: SeedData = defaultSeedData): (typeof fo
       provenance: "estimate" as const,
     }));
   });
-  return [...seeded, ...table];
+  // A dish's one natural portion, an estimate like every common candidate (FOOD-16).
+  const dishes = data.dishes.dishes.map((dish) => ({
+    id: dishServingId(dish.slug, dish.portion.label),
+    ownerId: null,
+    foodId: catalogId("food", dish.slug),
+    kind: "serving" as const,
+    label: dish.portion.label,
+    labelEn: dish.portion.labelEn,
+    quantity: dish.grams,
+    position: 0,
+    provenance: "estimate" as const,
+  }));
+  return [...seeded, ...table, ...dishes];
 }
 
 type SeedTx = Parameters<Parameters<ReturnType<typeof drizzle<typeof schema>>["transaction"]>[0]>[0];
+
+/** Upserts the dishes' components and deletes the ones the data no longer gives (FOOD-16). */
+async function seedDishComponents(tx: SeedTx, rows: (typeof dishComponents.$inferInsert)[]): Promise<void> {
+  const keep = rows.map((row) => `${row.dishFoodId} ${row.position}`);
+  await tx.delete(dishComponents).where(sql`(${dishComponents.dishFoodId}::text || ' ' || ${dishComponents.position}::text) <> ALL(${sql.param(keep)}::text[])`);
+  for (const chunk of chunks(rows)) {
+    await tx
+      .insert(dishComponents)
+      .values(chunk)
+      .onConflictDoUpdate({ target: [dishComponents.dishFoodId, dishComponents.position], ...upsertSet(dishComponents, ["foodId", "grams"]) });
+  }
+}
 
 /** Upserts the common foods' terms and deletes the ones the data no longer gives (FOOD-12). */
 async function seedSearchTerms(tx: SeedTx, rows: (typeof foodSearchTerms.$inferInsert)[]): Promise<void> {
@@ -427,13 +537,14 @@ export async function runSeed(url: string, data: SeedData = defaultSeedData): Pr
             ...upsertSet(foodServings, ["kind", "label", "labelEn", "quantity", "provenance"]),
           });
       }
+      await seedDishComponents(tx, catalogDishComponentRows(data));
       await seedSearchTerms(tx, catalogSearchTermRows(data));
       await refreshOwnSearchKeys(tx);
     });
     // Fresh planner statistics for the tables just written: without them a new database (every
     // container's first start, every test run) estimates one food and the catalog search (a join of
     // the foods with ~13,000 terms) runs as a nested loop, ~10× slower (FOOD-13).
-    await client`ANALYZE foods, food_search_terms, food_servings, food_sources`;
+    await client`ANALYZE foods, food_search_terms, food_servings, food_sources, dish_components`;
   } finally {
     await client.end();
   }

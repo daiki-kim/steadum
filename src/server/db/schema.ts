@@ -8,6 +8,7 @@ import { bodyGoals, bodyRecords } from "./tables/body";
 import {
   customMenuItems,
   customMenus,
+  dishComponents,
   foodEntries,
   foodSearchTerms,
   foodServings,
@@ -34,6 +35,7 @@ export {
   bodyRecords,
   customMenuItems,
   customMenus,
+  dishComponents,
   exercises,
   foodEntries,
   foodSearchTerms,
