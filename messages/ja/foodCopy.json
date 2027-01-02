@@ -1,4 +1,5 @@
 {
   "action": "自作にコピー",
-  "back": "食品へ戻る"
+  "title": "{name}のコピー",
+  "back": "{name}へ戻る"
 }

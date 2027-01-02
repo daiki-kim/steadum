@@ -1,4 +1,5 @@
 {
   "action": "Copy to my foods",
-  "back": "Back to the food"
+  "title": "Copy of {name}",
+  "back": "Back to {name}"
 }

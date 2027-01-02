@@ -138,7 +138,7 @@ test.describe("food details", () => {
     await page.goto("/meals/foods?q=サラダチキン");
     await rows(page).first().getByRole("link").click();
     await expect(page.getByRole("heading", { level: 1, name: "サラダチキン(プレーン)" })).toBeVisible();
-    await expect(page.getByText("共通の食品は編集できません。")).toBeVisible();
+    await expect(page.getByText("共通の食品は、自作にコピーすると編集できます。")).toBeVisible();
     await expect(page.getByText("Ready-to-eat chicken breast, plain")).toBeVisible();
     const main = page.getByRole("main");
     await expect(nutrient(main, "カロリー")).toHaveText("105 kcal");

@@ -291,7 +291,9 @@ export function FoodForm(props: FoodFormProps) {
   const field = useSaveField<FoodDraft, Food | null>({
     slot: food ? `foods:${food.id}:edit` : props.mode === "create" && props.slot ? props.slot : "foods:create",
     label,
-    value: food ? draftFromFood(food) : props.mode === "create" ? (props.initialDraft ?? (props.initialName ? { ...EMPTY_DRAFT, name: props.initialName } : EMPTY_DRAFT)) : EMPTY_DRAFT,
+    value: food ? draftFromFood(food) : props.mode === "create" && props.initialName ? { ...EMPTY_DRAFT, name: props.initialName } : EMPTY_DRAFT,
+    // A copy starts as input, not as a saved value: 作成する sends it even untouched (FOOD-18).
+    initialDraft: props.mode === "create" ? props.initialDraft : undefined,
     // The version is that of the food the draft was started from (FIX-1).
     record: food,
     recordOf: food ? (representation) => representation as Food : undefined,

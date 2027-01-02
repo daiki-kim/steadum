@@ -74,6 +74,12 @@ export type UseSaveFieldOptions<V, R = undefined> = {
   /** The value the server holds, as last read. */
   value: V;
   /**
+   * Input to start from as if the user had typed it (a create form prefilled
+   * from another record, FOOD-18): `submit` sends it even untouched, or typed
+   * back to it. Read on the first render only.
+   */
+  initialDraft?: V;
+  /**
    * The server record `value` was read from (an edit form's resource). From
    * the first `setDraft` until the typed input is let go of (`discard`, "use
    * latest", "keep mine", or `clearOnSaved` once saved), the hook holds on to
@@ -151,7 +157,7 @@ export function useSaveField<V, R = undefined>(options: UseSaveFieldOptions<V, R
   const { queue, jobs, saved } = useSlot(options.slot);
   const equals = options.equals ?? jsonEquals;
 
-  const [local, setLocal] = useState<{ v: V } | null>(null);
+  const [local, setLocal] = useState<{ v: V } | null>(() => (options.initialDraft === undefined ? null : { v: options.initialDraft }));
   const [localError, setLocalError] = useState<string | null>(null);
   // The latest value the user adopted from a conflict, until the server value catches up.
   const [adopted, setAdopted] = useState<{ v: V } | null>(null);

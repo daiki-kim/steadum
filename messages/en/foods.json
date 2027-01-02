@@ -131,7 +131,7 @@
     "archivedNote": "Not in searches for new records"
   },
   "detail": {
-    "commonNote": "Common foods cannot be edited.",
+    "commonNote": "Copy a common food to your foods to edit it.",
     "nameEn": "English name",
     "kind": "Type",
     "baseUnit": "Base unit",

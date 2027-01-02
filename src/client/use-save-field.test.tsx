@@ -74,6 +74,51 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function PrefilledName({ initialDraft }: { initialDraft: string }) {
+  const field = useSaveField({
+    slot: "foods:copy",
+    label: "食品",
+    value: "",
+    initialDraft,
+    validate: (draft) => (draft.trim() === "" ? "名称を入力してください" : null),
+    toRequest: (draft) => ({ method: "POST", path: "/api/v1/foods", body: { name: draft } }),
+    clearOnSaved: true,
+  });
+  return (
+    <div>
+      <TextField label="名称" value={field.draft} onChange={(event) => field.setDraft(event.target.value)} />
+      <button type="button" onClick={field.submit}>
+        作成
+      </button>
+    </div>
+  );
+}
+
+describe("useSaveField with initialDraft (FOOD-18: a prefilled create)", () => {
+  it("shows the prefilled input and sends it on an untouched submit", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <PrefilledName initialDraft="ごはん(精白米)" />));
+    expect(screen.getByLabelText("名称")).toHaveValue("ごはん(精白米)");
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.job.request.body).toEqual({ name: "ごはん(精白米)" });
+  });
+
+  it("sends the prefilled input typed back to as it was", async () => {
+    const { send, calls } = scripted();
+    const queue = new MutationQueue({ send, storage: memoryStorage() });
+    renderWithIntl(withQueue(queue, <PrefilledName initialDraft="ごはん" />));
+    const input = screen.getByLabelText("名称");
+    await userEvent.type(input, "x");
+    await userEvent.type(input, "{Backspace}");
+    expect(input).toHaveValue("ごはん");
+    await userEvent.click(screen.getByRole("button", { name: "作成" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.job.request.body).toEqual({ name: "ごはん" });
+  });
+});
+
 describe("useSaveField", () => {
   it("goes idle → editing → saving → saved", async () => {
     const { send, calls } = scripted();

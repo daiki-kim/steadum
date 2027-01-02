@@ -104,9 +104,16 @@ function CopyFoodScreen({ id }: { id: string }) {
   const locale = useLocale();
   const router = useRouter();
   const query = useFood(id);
+  const source = query.data ?? null;
   const slot = `foods:copy:${id}`;
+  // Named after the food once read; while it loads or when it is not found, the one way back is the catalog.
   return (
-    <Page layout="form" back={{ href: foodHref(id), label: tCopy("back") }} title={t("newTitle")} notices={<RefusedChanges slotPrefix={slot} />}>
+    <Page
+      layout="form"
+      back={source ? { href: foodHref(id), label: tCopy("back", { name: foodName(source, locale) }) } : { href: FOODS_HREF, label: t("backToCatalog") }}
+      title={source ? tCopy("title", { name: foodName(source, locale) }) : t("newTitle")}
+      notices={<RefusedChanges slotPrefix={slot} />}
+    >
       <ResourceView query={query} notFound={{ title: t("detail.notFoundTitle"), backHref: FOODS_HREF, backLabel: t("backToCatalog") }}>
         {(source) => (
           <Card>
