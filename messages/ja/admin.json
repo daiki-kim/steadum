@@ -3,7 +3,8 @@
   "nav": {
     "label": "管理のメニュー",
     "invites": "招待",
-    "allowlist": "許可リスト"
+    "allowlist": "許可リスト",
+    "news": "お知らせ"
   },
   "invites": {
     "title": "招待リンク",
@@ -52,5 +53,61 @@
     "listLabel": "許可リストのアカウント",
     "emptyTitle": "登録済みのアカウントはありません",
     "registered": "登録 {date}"
+  },
+  "news": {
+    "title": "お知らせ",
+    "listLabel": "お知らせの一覧",
+    "create": "お知らせを作成",
+    "emptyTitle": "お知らせはまだありません",
+    "state": {
+      "published": "✓ 公開中",
+      "scheduled": "予約",
+      "draft": "下書き"
+    },
+    "back": "お知らせ一覧へ戻る",
+    "newTitle": "お知らせを作成",
+    "editTitle": "お知らせを編集",
+    "notFoundTitle": "お知らせが見つかりません",
+    "form": {
+      "createLabel": "新しいお知らせ",
+      "editLabel": "お知らせ「{title}」",
+      "ja": "日本語",
+      "en": "English",
+      "title": "タイトル",
+      "body": "本文",
+      "titleOptional": "タイトル(任意)",
+      "bodyOptional": "本文(任意)",
+      "formatHelp": "空行で段落、「- 」で箇条書き",
+      "publishing": "公開",
+      "status": "状態",
+      "draft": "下書き",
+      "publish": "公開",
+      "when": "公開日時 ({zone})",
+      "whenDate": "公開日",
+      "whenTime": "公開時刻",
+      "whenHelp": "空欄なら保存した時点で公開",
+      "errors": {
+        "required": "入力してください",
+        "tooLong": "{max} 文字以内で入力してください",
+        "enPair": "タイトルと本文の両方を入力してください",
+        "whenPast": "現在より後の日時を指定してください",
+        "whenIncomplete": "日付と時刻の両方を入力してください",
+        "server": "保存できない値があります(入力を見直してください)。"
+      },
+      "summary": "{title} · {state}",
+      "save": "保存",
+      "submit": "作成する",
+      "created": "お知らせを作成しました"
+    },
+    "delete": {
+      "title": "削除",
+      "action": "このお知らせを削除",
+      "label": "お知らせの削除",
+      "confirmTitle": "このお知らせを削除しますか",
+      "confirmBody": "{title} を削除します(元に戻せません)。",
+      "confirm": "削除する",
+      "done": "お知らせを削除しました",
+      "mine": "削除する"
+    }
   }
 }

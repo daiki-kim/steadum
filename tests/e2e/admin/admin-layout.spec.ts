@@ -4,7 +4,7 @@ import { expect, test } from "../fixtures";
 import { waitForLayoutSettled } from "../support/layout";
 import { signIn } from "../support/login";
 import { tapSpacingViolations } from "../support/tap-targets";
-import { fixLists, invite, LONG } from "./support";
+import { fixLists, fixNews, invite, LONG, NEWS_ID } from "./support";
 
 /**
  * The admin console's layout (INV-3, DESIGN-9) in both locales from the narrowest phone
@@ -137,6 +137,48 @@ for (const locale of ["ja", "en"] as const) {
       expect(await overflowing(page)).toEqual([]);
       await dialog.locator('button[type="submit"]').click();
       await expect(page.locator("dialog[open] input[readonly]")).toHaveValue(/#A{43}$/);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+    });
+  }
+}
+
+/** The news screens (NEWS-2) at every width in both locales: the list, the edit form with its errors, the delete confirm. */
+for (const locale of ["ja", "en"] as const) {
+  for (const width of WIDTHS) {
+    test(`news ${locale} at ${width}px: nothing overflows, labels fit, the save bar and the confirm stay inside`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(context);
+      if (locale === "en") {
+        const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": crypto.randomUUID() }, data: { version: 1, locale: "en" } });
+        expect(res.ok()).toBe(true);
+      }
+      await fixNews(page);
+      await page.goto("/admin/news");
+      await expect(page.locator("#main .ui-list-row")).toHaveCount(4);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+      expect(await tapSpacingViolations(page)).toEqual([]);
+      // The console's three sections fit their bar (the longest label included).
+      for (const link of await page.locator("#main .ui-area-nav a").all()) expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+      await page.goto(`/admin/news/${NEWS_ID}`);
+      await expect(page.locator('#main input[type="time"]')).toHaveValue("09:00");
+      // Both English fields emptied but the title: the body's error; an earlier time: the pair's error.
+      await page.locator("#main textarea").nth(1).fill("");
+      await page.locator('#main input[type="date"]').fill("2020-01-01");
+      await page.locator('#main button[type="submit"]').click();
+      await expect(page.locator("#main .ui-field__error")).toHaveCount(2);
+      await waitForLayoutSettled(page);
+      expect(await overflowing(page)).toEqual([]);
+      expect(await tapSpacingViolations(page)).toEqual([]);
+      // The date and the time share a row from 360px on, and never leave the card.
+      const date = (await page.locator('#main input[type="date"]').boundingBox())!;
+      const time = (await page.locator('#main input[type="time"]').boundingBox())!;
+      if (width >= 360) expect(Math.abs(date.y - time.y)).toBeLessThan(1);
+
+      await page.locator("#main .ui-button--danger").click();
+      await expect(page.locator("dialog[open]")).toBeVisible();
       await waitForLayoutSettled(page);
       expect(await overflowing(page)).toEqual([]);
     });

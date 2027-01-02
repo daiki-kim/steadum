@@ -95,7 +95,7 @@ async function whatLoads(page: Page, path: string, ready: Locator) {
  * link's word is looked for as markup (`>管理<`, `"管理"`): the bare word is inside other words
  * every page may carry (the policy's 管理者).
  */
-const NEEDLES = ["/api/v1/admin", "/admin", "招待リンクを発行", "管理のメニュー", ">管理<", '"管理"', "Create invite link", "Admin sections", ">Admin<", '"Admin"'];
+const NEEDLES = ["/api/v1/admin", "/admin", "招待リンクを発行", "お知らせを作成", "お知らせ一覧へ戻る", "Create news", "管理のメニュー", ">管理<", '"管理"', "Create invite link", "Admin sections", ">Admin<", '"Admin"'];
 function leaks({ html, scripts }: { html: string; scripts: { url: string; body: string }[] }): string[] {
   const found: string[] = [];
   for (const needle of NEEDLES) {
@@ -127,7 +127,7 @@ test.describe("who can reach the admin console (spec 4.4, DESIGN-9)", () => {
     await expect(page).toHaveTitle("招待リンク | Steadum");
     // The console's sections, 招待 current; no area of the five is current, the console link is.
     const sections = page.getByRole("navigation", { name: "管理のメニュー" });
-    await expect(sections.getByRole("link")).toHaveText(["招待", "許可リスト"]);
+    await expect(sections.getByRole("link")).toHaveText(["招待", "許可リスト", "お知らせ"]);
     await expect(sections.getByRole("link", { name: "招待" })).toHaveAttribute("aria-current", "page");
     for (const nav of await page.getByRole("navigation", { name: "メインナビゲーション" }).all()) await expect(nav.locator("a[aria-current]")).toHaveCount(0);
     await expect(topBarLink(page)).toHaveAttribute("aria-current", "true");
@@ -221,6 +221,13 @@ test.describe("who can reach the admin console (spec 4.4, DESIGN-9)", () => {
     const invites = await whatLoads(page, "/admin", page.locator("#main .ui-card"));
     expect(leaks(invites).some((found) => found.startsWith("script") && found.endsWith("/api/v1/admin"))).toBe(true);
     expect(leaks(invites)).toContain("html: 管理のメニュー");
+    // The news words (NEWS-2) are on the admin's news pages, in both languages, so finding none elsewhere means something.
+    const news = await whatLoads(page, "/admin/news/new", page.locator("#main .ui-card").first());
+    expect(leaks(news)).toEqual(expect.arrayContaining(["html: お知らせを作成", "html: お知らせ一覧へ戻る"]));
+    const res = await page.request.patch("/api/v1/profile", { headers: { origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() }, data: { version: 1, locale: "en" } });
+    expect(res.ok()).toBe(true);
+    const newsEn = await whatLoads(page, "/admin/news", page.locator("#main .ui-card").first());
+    expect(leaks(newsEn)).toContain("html: Create news");
   });
 
   test("a signed-in account that is not the admin gets for /admin exactly what an unknown address gets", async ({ page, context }) => {
@@ -630,7 +637,7 @@ test.describe("English", () => {
     await expect(page).toHaveURL(/\/admin\/invites$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invite links");
     await expect(page).toHaveTitle("Invite links | Steadum");
-    await expect(page.getByRole("navigation", { name: "Admin sections" }).getByRole("link")).toHaveText(["Invites", "Allowlist"]);
+    await expect(page.getByRole("navigation", { name: "Admin sections" }).getByRole("link")).toHaveText(["Invites", "Allowlist", "News"]);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator(".ui-sidebar__foot").getByRole("link", { name: "Admin", exact: true })).toHaveAttribute("aria-current", "true");
     const row = inviteRow(page, invite.id);

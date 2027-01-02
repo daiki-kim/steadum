@@ -57,6 +57,10 @@ const PAGES_OUTSIDE_APP = new Set([
   // DESIGN-9: the console's sections, under the same layout.
   "admin/invites/page.tsx",
   "admin/allowlist/page.tsx",
+  // NEWS-2: the console's news section, behind the same layout.
+  "admin/news/page.tsx",
+  "admin/news/new/page.tsx",
+  "admin/news/[id]/page.tsx",
   "ui-fixtures/page.tsx", // 404 unless the E2E server sets UI_FIXTURES=1; shows no user data
   // Spec 15 (INV-4): readable without signing in; static policy text, no user data.
   "(public)/privacy/page.tsx",

@@ -38,6 +38,10 @@ const FRAMED = [
   // DESIGN-9: the admin console's sections.
   "InvitesScreen",
   "AllowlistScreen",
+  // NEWS-2: the console's news list and its create and edit pages.
+  "NewsListScreen",
+  "NewNewsScreen",
+  "EditNewsScreen",
 ];
 /** Screens drawn in a framed screen of their feature (DESIGN-6: a Settings category in SettingsCategoryPage). */
 const FRAMED_IN: Record<string, string> = { LocaleSettings: "SettingsCategoryPage", MetabolismSettings: "SettingsCategoryPage" };
@@ -67,6 +71,8 @@ const RESOURCE_VIEWS = [
   "MetabolismSettings",
   "InvitesScreen",
   "AllowlistScreen",
+  "NewsListScreen",
+  "EditNewsScreen",
 ];
 /** The detail screens whose archive card is the shared ArchiveSection (G3). */
 const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/screens.tsx"];

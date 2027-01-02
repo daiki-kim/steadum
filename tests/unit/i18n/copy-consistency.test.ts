@@ -68,6 +68,8 @@ type DeleteDialog = { title: string; body: string; confirm: string; label: { ja:
 const DELETE = (title: string, body: string, confirm: string, label = { ja: "削除する", en: "Delete" }): DeleteDialog => ({ title, body, confirm, label });
 const CONFIRM_SITES: Record<string, DeleteDialog | "notDelete"> = {
   // INV-3: revoking an invite keeps it, listed as revoked.
+  // NEWS-2: a news item is deleted for good, published or not.
+  "admin/news/news-delete.tsx delete.confirmTitle": DELETE("admin.news.delete.confirmTitle", "admin.news.delete.confirmBody", "admin.news.delete.confirm"),
   "admin/invite-list.tsx confirmTitle": "notDelete",
   "body/body-record-form.tsx entry.overwriteTitle": "notDelete",
   "body/body-record-list.tsx list.deleteTitle": DELETE("body.list.deleteTitle", "body.list.deleteBody", "body.list.deleteConfirm"),
@@ -199,7 +201,7 @@ describe("validation", () => {
   it("every server-refused value error has the UX-4 shape (fact, next step in brackets, 「。」)", () => {
     // Shown under one field only, or also form-wide (then it may cover several values).
     const FIELD = ["body.errors.server", "goals.errors.server", "save.fieldError", "workouts.session.errors.server"];
-    const FORM = ["exercises.form.errors.server", "foods.form.errors.server", "meals.edit.errors.server", "meals.targets.errors.server", "menus.form.errors.server", "templates.form.errors.server"];
+    const FORM = ["admin.news.form.errors.server", "exercises.form.errors.server", "foods.form.errors.server", "meals.edit.errors.server", "meals.targets.errors.server", "menus.form.errors.server", "templates.form.errors.server"];
     expect([...keysMatching(/errors\.server$/), "save.fieldError"].sort()).toEqual([...FIELD, ...FORM].sort());
     for (const key of FIELD) {
       expect(ja.get(key), key).toBe("保存できない値です(入力を見直してください)。");
