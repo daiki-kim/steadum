@@ -7,7 +7,7 @@ import * as schema from "@/server/db/schema";
 import { foodSearchTerms, foods } from "@/server/db/schema";
 import { catalogId, catalogSearchTermRows, mextSlug, runSeed } from "@/server/db/seed";
 import { mextNames } from "@/server/db/seed-data/mext-names";
-import { normalizeSearch, spellSearch } from "@/shared/search";
+import { normalizeSearch, searchParts, spellSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb } from "../../support/db";
 import { createTestDatabase, type TestDatabase } from "../../support/test-database";
@@ -82,6 +82,15 @@ describe("search terms as spelled and without group headers (FOOD-13)", () => {
     expect(rows.filter((row) => row.spelled === "")).toEqual([]);
     for (const row of rows.filter((row) => row.kind !== "official")) expect(row.spelled, row.term).toBe(spellSearch(row.term));
     expect(rows).toContainEqual({ term: "カレー", kind: "alias", spelled: "かれー" });
+  });
+
+  it("store each term's parts (FOOD-19): where a substring match may start", async () => {
+    const rows = await db.select({ term: foodSearchTerms.term, kind: foodSearchTerms.kind, parts: foodSearchTerms.parts }).from(foodSearchTerms);
+    for (const row of rows.filter((row) => row.kind !== "official")) expect(row.parts, row.term).toEqual(searchParts(row.term));
+    // The official name without its group headers, as it is searched.
+    const official = rows.find((row) => row.kind === "official" && row.term === "こめ　［水稲めし］　精白米　うるち米")!;
+    expect(official.parts).toEqual(searchParts("こめ 精白米 うるち米"));
+    expect(rows.find((row) => row.term === "ポテトチップス(うすしお)")!.parts).toContain("しお ");
   });
 
   it("search no dairy row by its ＜牛乳及び乳製品＞ header", async () => {

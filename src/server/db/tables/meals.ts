@@ -254,6 +254,12 @@ export const foodSearchTerms = pgTable(
      * between the migration and the seed that runs right after it).
      */
     spelled: text("spelled").notNull().default(""),
+    /**
+     * `searchParts(term)` (FOOD-19): where inside the term a substring match may start (a word's start,
+     * inside a kanji or katakana word, or a hiragana or English word's last part), each `<must> <rest>`.
+     * The seed writes it ('{}' only between the migration and the seed that runs right after it).
+     */
+    parts: text("parts").array().notNull().default(sql`'{}'::text[]`),
     kind: text("kind", { enum: FOOD_SEARCH_TERM_KINDS }).notNull(),
   },
   (t) => [
