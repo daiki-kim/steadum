@@ -35,18 +35,21 @@ const FRAMED = [
   // DESIGN-6: the Settings list and its category pages.
   "SettingsIndex",
   "SettingsCategoryPage",
+  // DESIGN-9: the admin console's sections.
+  "InvitesScreen",
+  "AllowlistScreen",
 ];
 /** Screens drawn in a framed screen of their feature (DESIGN-6: a Settings category in SettingsCategoryPage). */
 const FRAMED_IN: Record<string, string> = { LocaleSettings: "SettingsCategoryPage", MetabolismSettings: "SettingsCategoryPage" };
 /** Screens with their own layout: the session and the day screens (UX-1), Today and Progress (dashboards). */
 const OWN_LAYOUT = ["SessionScreen", "WorkoutDayScreen", "MealDayScreen", "TodayScreen", "ProgressScreen"];
 /**
- * Parts a page renders on the server and hands to its screen (INV-3: Settings' admin-only 管理 row; ONB-2: the intro's
- * replay; DESIGN-6: the account, export and withdrawal cards of their Settings pages).
+ * Parts a page renders on the server and hands to its screen (ONB-2: the intro's replay; DESIGN-6: the account, export
+ * and withdrawal cards of their Settings pages).
  */
-const SLOTS = ["AdminRow", "OnboardingReplay", "AccountSection", "ExportSection", "DeleteAccountSection"];
-/** Routes of the signed-in app that draw no feature screen. */
-const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx"];
+const SLOTS = ["OnboardingReplay", "AccountSection", "ExportSection", "DeleteAccountSection"];
+/** Routes of the signed-in app that draw no feature screen (`/admin` only redirects to its first section, DESIGN-9). */
+const NOT_SCREENS = ["src/app/(app)/save-fixture/page.tsx", "src/app/admin/page.tsx"];
 /** The screens whose read states come from ResourceView (P5). */
 const RESOURCE_VIEWS = [
   "ExerciseDetailScreen",
@@ -62,6 +65,8 @@ const RESOURCE_VIEWS = [
   "NutritionTargetsScreen",
   "LocaleSettings",
   "MetabolismSettings",
+  "InvitesScreen",
+  "AllowlistScreen",
 ];
 /** The detail screens whose archive card is the shared ArchiveSection (G3). */
 const ARCHIVES = ["src/features/exercises/screens.tsx", "src/features/foods/screens.tsx", "src/features/menus/screens.tsx", "src/features/templates/screens.tsx"];
@@ -79,9 +84,9 @@ function definitionOf(name: string): string {
   return files[0]!;
 }
 
-/** Every route of the signed-in app with the feature screens its page renders. */
+/** Every route of the signed-in app (the admin console included, DESIGN-9) with the feature screens its page renders. */
 function routes(): Array<{ page: string; screens: string[] }> {
-  return tracked("src/app/(app)/").filter((file) => file.endsWith("/page.tsx")).map((page) => {
+  return tracked("src/app/(app)/", "src/app/admin/").filter((file) => file.endsWith("/page.tsx")).map((page) => {
     const source = read(page);
     const imported = [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/features\/[^"]+"/g)].flatMap(([, names]) => names!.split(",").map((name) => name.trim().split(/\s+as\s+/).at(-1)!));
     const screens = [...new Set([...source.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(([, name]) => name!))].filter((name) => imported.includes(name));

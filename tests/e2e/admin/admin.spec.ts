@@ -53,8 +53,14 @@ function inviteRow(page: Page, id: string): Locator {
   return page.locator(`[data-invite-id="${id}"]`);
 }
 
+/** The one card of /admin/invites (the page's title names it, DESIGN-9). */
 function invitesCard(page: Page): Locator {
-  return page.getByRole("region", { name: "招待リンク" });
+  return page.locator("#main .ui-card");
+}
+
+/** The one card of /admin/allowlist. */
+function allowlistCard(page: Page): Locator {
+  return page.locator("#main .ui-card");
 }
 
 /** What a visitor can tell of a page: status, title, the visible text, and whether the app frame is there. */
@@ -84,85 +90,162 @@ async function whatLoads(page: Page, path: string, ready: Locator) {
   return { html: await (await page.request.get(path)).text(), scripts: await Promise.all(scripts) };
 }
 
-/** What of the admin screen a loaded page carries: its address, its API, its words. */
+/**
+ * What of the admin console a loaded page carries: its address, its API, its words. The console
+ * link's word is looked for as markup (`>管理<`, `"管理"`): the bare word is inside other words
+ * every page may carry (the policy's 管理者).
+ */
+const NEEDLES = ["/api/v1/admin", "/admin", "招待リンクを発行", "管理のメニュー", ">管理<", '"管理"', "Create invite link", "Admin sections", ">Admin<", '"Admin"'];
 function leaks({ html, scripts }: { html: string; scripts: { url: string; body: string }[] }): string[] {
-  const needles = ["/api/v1/admin", "/admin", "招待リンクを発行"];
   const found: string[] = [];
-  for (const needle of needles) {
+  for (const needle of NEEDLES) {
     if (html.includes(needle)) found.push(`html: ${needle}`);
     for (const script of scripts) if (script.body.includes(needle)) found.push(`script ${new URL(script.url).pathname}: ${needle}`);
   }
   return found;
 }
 
-test.describe("who can reach the admin screen (spec 4.4)", () => {
-  test("the admin opens it from the 管理 row in Settings", async ({ page, context }) => {
+/** Every address of the console (DESIGN-9), the later sections' (NEWS-2) and an unknown one under it included. */
+const CONSOLE_PATHS = ["/admin", "/admin/invites", "/admin/allowlist", "/admin/news", "/admin/news/new", `/admin/news/${randomUUID()}`, "/admin/no-such-section"];
+
+/** The console link in the top bar's right group (below 1024px) and the 管理 row in the sidebar foot (from 1024px). */
+const topBarLink = (page: Page) => page.locator(".ui-mobile-header .ui-mobile-header__end").getByRole("link", { name: "管理", exact: true });
+const footRow = (page: Page) => page.locator(".ui-sidebar .ui-sidebar__foot").getByRole("link", { name: "管理", exact: true });
+
+test.describe("who can reach the admin console (spec 4.4, DESIGN-9)", () => {
+  test("the admin opens it from the top bar on a phone: /admin goes to 招待, with the console's own navigation", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await signIn(context);
-    await page.goto("/settings");
-    // The last card of the list, one row that is the whole link (DESIGN-6).
-    const card = page.locator("#main .ui-card").last();
-    const entry = card.getByRole("link", { name: "管理", exact: true });
-    await expect(card.locator(".ui-list-row")).toHaveCount(1);
-    await expect(entry).toBeVisible();
-    await entry.click();
-    await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("管理");
-    await expect(page).toHaveTitle("管理 | Steadum");
-    // Inside the app frame under Settings (marked current, not as its page), with the way back to it.
-    for (const nav of await page.getByRole("navigation", { name: "メインナビゲーション" }).all()) {
-      await expect(nav.locator("a[aria-current]")).toHaveText("設定");
-      await expect(nav.locator("a[aria-current]")).toHaveAttribute("aria-current", "true");
-    }
-    await page.getByRole("link", { name: "設定へ戻る" }).click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await page.goto("/today");
+    const link = topBarLink(page);
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "/admin");
+    await expect(link).not.toHaveAttribute("aria-current");
+    await link.click();
+    await expect(page).toHaveURL(/\/admin\/invites$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("招待リンク");
+    await expect(page).toHaveTitle("招待リンク | Steadum");
+    // The console's sections, 招待 current; no area of the five is current, the console link is.
+    const sections = page.getByRole("navigation", { name: "管理のメニュー" });
+    await expect(sections.getByRole("link")).toHaveText(["招待", "許可リスト"]);
+    await expect(sections.getByRole("link", { name: "招待" })).toHaveAttribute("aria-current", "page");
+    for (const nav of await page.getByRole("navigation", { name: "メインナビゲーション" }).all()) await expect(nav.locator("a[aria-current]")).toHaveCount(0);
+    await expect(topBarLink(page)).toHaveAttribute("aria-current", "true");
+    // No way back to Settings: the chrome is always there.
+    await expect(page.getByRole("link", { name: "設定へ戻る" })).toHaveCount(0);
+
+    await sections.getByRole("link", { name: "許可リスト" }).click();
+    await expect(page).toHaveURL(/\/admin\/allowlist$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("許可リスト");
+    await expect(page).toHaveTitle("許可リスト | Steadum");
+    await expect(sections.getByRole("link", { name: "許可リスト" })).toHaveAttribute("aria-current", "page");
+    await expect(topBarLink(page)).toHaveAttribute("aria-current", "true");
+    // The address itself goes to the first section.
+    const response = await page.goto("/admin/invites");
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/admin\/invites$/);
   });
 
-  test("Settings shows a signed-in account that is not the admin no admin entry, in the list or any Settings page, its HTML or any script it loads", async ({ page, context }) => {
-    await signInMember(context);
-    // The list (six rows, two cards) and every category page (DESIGN-6).
-    const loaded = await whatLoads(page, "/settings", page.locator("#main .ui-list-row").nth(5));
+  test("the admin opens it from the 管理 row at the foot of the sidebar on a desktop", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(context);
+    await page.goto("/settings");
+    const row = footRow(page);
+    await expect(row).toBeVisible();
+    await expect(row).toHaveText("管理");
+    await row.click();
+    await expect(page).toHaveURL(/\/admin\/invites$/);
+    await expect(footRow(page)).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(".ui-sidebar nav a[aria-current]")).toHaveCount(0);
+  });
+
+  test("the console link shows a focus outline when reached with Tab, current or not, in the top bar and the sidebar foot", async ({ page, context }) => {
+    await signIn(context);
+    for (const [width, path, current] of [[390, "/today", false], [390, "/admin/invites", true], [1280, "/today", false], [1280, "/admin/allowlist", true]] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const link = width < 1024 ? topBarLink(page) : footRow(page);
+      let reached = false;
+      for (let i = 0; i < 40 && !reached; i++) {
+        await page.keyboard.press("Tab");
+        reached = await link.evaluate((el) => el === document.activeElement);
+      }
+      expect(reached, `${width}px ${path}`).toBe(true);
+      const outline = await link.evaluate((el) => `${getComputedStyle(el).outlineStyle} ${getComputedStyle(el).outlineWidth}`);
+      expect(outline, `${width}px ${path}`).not.toMatch(/^none|\b0px$/);
+      if (current) await expect(link).toHaveAttribute("aria-current", "true");
+      else await expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  test("Settings has no 管理 row, for the admin either", async ({ page, context }) => {
+    await signIn(context);
+    await page.goto("/settings");
     await expect(page.locator("#main .ui-list-row")).toHaveCount(6);
-    await expect(page.locator("#main .ui-card")).toHaveCount(2);
     await expect(page.locator("#main").getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
     await expect(page.locator('#main a[href="/admin"]')).toHaveCount(0);
-    expect(loaded.scripts.length).toBeGreaterThan(3);
-    expect(leaks(loaded)).toEqual([]);
-    for (const path of ["/settings/locale", "/settings/metabolism", "/settings/guide", "/settings/account", "/settings/export", "/settings/delete-account"]) {
-      const page_ = await whatLoads(page, path, page.getByRole("heading", { level: 1 }));
-      await expect(page.locator('#main a[href="/admin"]'), path).toHaveCount(0);
-      expect(leaks(page_), path).toEqual([]);
+  });
+
+  // The chrome is on every screen (DESIGN-9): Today and Workouts are read too, beside Settings.
+  test("Settings shows a signed-in account that is not the admin no admin entry, in the list or any Settings page, its HTML or any script it loads", async ({ page, context }) => {
+    await signInMember(context);
+    const paths: Array<[string, Locator]> = [
+      ["/today", page.getByRole("heading", { level: 1 })],
+      ["/workouts", page.getByRole("heading", { level: 1 })],
+      ["/settings", page.locator("#main .ui-list-row").nth(5)],
+      ...["/settings/locale", "/settings/metabolism", "/settings/guide", "/settings/account", "/settings/export", "/settings/delete-account"].map(
+        (path) => [path, page.getByRole("heading", { level: 1 })] as [string, Locator],
+      ),
+    ];
+    for (const [path, ready] of paths) {
+      const loaded = await whatLoads(page, path, ready);
+      expect(loaded.scripts.length, path).toBeGreaterThan(3);
+      expect(leaks(loaded), path).toEqual([]);
+      await expect(page.locator('a[href^="/admin"]'), path).toHaveCount(0);
+      // The slots are there and empty: the top bar's right group holds nothing, the sidebar has no foot.
+      await expect(page.locator(".ui-mobile-header__end > *"), path).toHaveCount(0);
+      await expect(page.locator(".ui-sidebar__foot"), path).toHaveCount(0);
     }
   });
 
   test("the leak check finds the admin screen where it is: the admin's own /admin and Settings", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await signIn(context);
-    const settings = await whatLoads(page, "/settings", page.locator("#main").getByRole("link", { name: "管理", exact: true }));
-    expect(leaks(settings)).toContain("html: /admin");
-    const admin = await whatLoads(page, "/admin", page.getByRole("region", { name: "許可リスト" }));
-    expect(leaks(admin).some((found) => found.startsWith("script") && found.endsWith("/api/v1/admin"))).toBe(true);
+    // Settings (and every screen) carries the console link in the admin's chrome.
+    const settings = await whatLoads(page, "/settings", topBarLink(page));
+    expect(leaks(settings)).toEqual(expect.arrayContaining(["html: /admin", 'html: "管理"', "html: >管理<"]));
+    const today = await whatLoads(page, "/today", topBarLink(page));
+    expect(leaks(today)).toContain("html: /admin");
+    // /admin (its first section) loads the console's own scripts.
+    const invites = await whatLoads(page, "/admin", page.locator("#main .ui-card"));
+    expect(leaks(invites).some((found) => found.startsWith("script") && found.endsWith("/api/v1/admin"))).toBe(true);
+    expect(leaks(invites)).toContain("html: 管理のメニュー");
   });
 
   test("a signed-in account that is not the admin gets for /admin exactly what an unknown address gets", async ({ page, context }) => {
     await signInMember(context);
     const unknown = await appearance(page, `/no-such-page-${randomUUID().slice(0, 8)}`);
-    const admin = await appearance(page, "/admin");
     expect(unknown.status).toBe(404);
-    expect(admin).toEqual(unknown);
-    // Nothing of the admin screen reached the page, the title included.
-    expect(admin.title).not.toContain("管理");
+    for (const path of CONSOLE_PATHS) {
+      const admin = await appearance(page, path);
+      expect(admin, path).toEqual(unknown);
+      // Nothing of the console reached the page, the title included.
+      expect(admin.title, path).not.toMatch(/管理|招待|許可リスト/);
+    }
   });
 
   test("signed out, or with an expired session, /admin answers as an unknown address", async ({ page, context }) => {
     const unknownPath = `/no-such-page-${randomUUID().slice(0, 8)}`;
-    const signedOut = { unknown: await appearance(page, unknownPath), admin: await appearance(page, "/admin") };
-    expect(signedOut.unknown.status).toBe(404);
-    expect(signedOut.admin).toEqual(signedOut.unknown);
+    const signedOut = await appearance(page, unknownPath);
+    expect(signedOut.status).toBe(404);
+    for (const path of CONSOLE_PATHS) expect(await appearance(page, path), path).toEqual(signedOut);
 
-    // The admin's own account, signed out by expiry: still nothing to tell /admin apart.
+    // The admin's own account, signed out by expiry: still nothing to tell the console apart.
     const admin = await signIn(context);
     await expireSessions(admin.userId);
-    const expired = { unknown: await appearance(page, unknownPath), admin: await appearance(page, "/admin") };
-    expect(expired.admin).toEqual(expired.unknown);
+    const expired = await appearance(page, unknownPath);
+    for (const path of CONSOLE_PATHS) expect(await appearance(page, path), path).toEqual(expired);
   });
 });
 
@@ -173,7 +256,7 @@ test("with the database down, a session at /admin gets the app's connection erro
     const page = await context.newPage();
     // Any session cookie: the server cannot check it.
     await context.addCookies([sessionCookieFor("x".repeat(43), base)]);
-    for (const path of ["/settings", "/admin"]) {
+    for (const path of ["/settings", "/admin", "/admin/invites", "/admin/allowlist"]) {
       await page.goto(base + path);
       await expect(page.locator(".session-unavailable .ui-unavailable")).toBeVisible();
       await expect(page.getByRole("button", { name: "再試行" })).toBeVisible();
@@ -187,7 +270,7 @@ test.describe("invite links", () => {
   test("creates a link for any address, shows it once with a copy button, and lists it as active", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await signIn(context);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
     const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
     await expect(dialog.getByLabel("メールアドレス(任意)")).toBeVisible();
@@ -230,7 +313,7 @@ test.describe("invite links", () => {
 
   test("binds a link to an address; a malformed address is refused next to the field and kept", async ({ page, context }) => {
     await signIn(context);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
     const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
     const field = dialog.getByLabel("メールアドレス(任意)");
@@ -254,7 +337,7 @@ test.describe("invite links", () => {
 
   test("a create whose answer is lost keeps the address, lists the link it may have issued, and is retried from the one button", async ({ page, context }) => {
     await signIn(context);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
     const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
     const email = uniqueEmail("retry");
@@ -289,7 +372,7 @@ test.describe("invite links", () => {
   ] as const) {
     test(`a create answered ${answer.status} says why in its own words, not "no connection", and keeps the address`, async ({ page, context }) => {
       await signIn(context);
-      await page.goto("/admin");
+      await page.goto("/admin/invites");
       await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
       const dialog = page.getByRole("dialog", { name: "招待リンクを発行" });
       const field = dialog.getByLabel("メールアドレス(任意)");
@@ -311,7 +394,7 @@ test.describe("invite links", () => {
     const admin = await signIn(context);
     const email = uniqueEmail("expiry");
     const invite = await issueInvite(page, email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await expect(inviteRow(page, invite.id)).toBeVisible();
     await expireSessions(admin.userId);
     await inviteRow(page, invite.id).getByRole("button", { name: `${email}の招待リンクを取り消す` }).click();
@@ -321,7 +404,7 @@ test.describe("invite links", () => {
     expect(row!.revoked_at).toBeNull();
 
     await signInAgain(context, admin.userId, admin.email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await expect(inviteRow(page, invite.id)).toBeVisible();
     await expireSessions(admin.userId);
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
@@ -334,7 +417,7 @@ test.describe("invite links", () => {
       Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
     });
     await signIn(context);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await page.getByRole("button", { name: "招待リンクを発行" }).first().click();
     await page.getByRole("dialog", { name: "招待リンクを発行" }).getByRole("button", { name: "発行する" }).click();
     const shown = page.getByRole("dialog", { name: "招待リンクを発行しました" });
@@ -356,7 +439,7 @@ test.describe("invite links", () => {
     const email = uniqueEmail("revoke");
     const other = await issueInvite(page, uniqueEmail("keep"));
     const invite = await issueInvite(page, email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     const row = inviteRow(page, invite.id);
     const revoke = row.getByRole("button", { name: `${email}の招待リンクを取り消す` });
 
@@ -392,7 +475,7 @@ test.describe("invite links", () => {
     await signIn(context);
     const email = uniqueEmail("used");
     const invite = await issueInvite(page, email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     const row = inviteRow(page, invite.id);
     await expect(row.getByText("有効", { exact: true })).toBeVisible();
     // Someone signs up with it in the meantime.
@@ -415,7 +498,7 @@ test.describe("invite links", () => {
     await signIn(context);
     const email = uniqueEmail("offline");
     const invite = await issueInvite(page, email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     const row = inviteRow(page, invite.id);
     const keys: string[] = [];
     let release = () => {};
@@ -454,7 +537,7 @@ test.describe("invite links", () => {
     const [expired, revoked] = [await issueInvite(page, uniqueEmail("expired")), await issueInvite(page, uniqueEmail("revoked"))];
     await sql`UPDATE invites SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE id = ${expired.id}`;
     await sql`UPDATE invites SET revoked_at = now(), version = version + 1 WHERE id = ${revoked.id}`;
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     await expect(inviteRow(page, expired.id).getByText("期限切れ", { exact: true })).toBeVisible();
     await expect(inviteRow(page, revoked.id).getByText("取り消し済み", { exact: true })).toBeVisible();
     for (const id of [expired.id, revoked.id]) await expect(inviteRow(page, id).getByRole("button")).toHaveCount(0);
@@ -470,8 +553,8 @@ test.describe("the allowlist", () => {
     await allowlist(member.userId, email);
     await sql`UPDATE allowed_accounts SET created_at = '2026-03-04T03:00:00Z' WHERE owner_id = ${member.userId}`;
     await memberContext.close();
-    await page.goto("/admin");
-    const list = page.getByRole("region", { name: "許可リスト" });
+    await page.goto("/admin/allowlist");
+    const list = allowlistCard(page);
     const row = list.getByRole("listitem").filter({ hasText: email });
     await expect(row).toHaveText(`${email}登録 2026/03/04`);
     await expect(row.getByRole("button")).toHaveCount(0);
@@ -492,8 +575,8 @@ test.describe("dates in the admin's time zone, not the browser's", () => {
     await allowlist(member.userId, email);
     // 00:30 on 4 March in Kiritimati (UTC+14); still 3 March in UTC and in the browser's Pago Pago (UTC-11).
     await sql`UPDATE allowed_accounts SET created_at = '2026-03-03T10:30:00Z' WHERE owner_id = ${member.userId}`;
-    await page.goto("/admin");
-    const row = page.getByRole("region", { name: "許可リスト" }).getByRole("listitem").filter({ hasText: email });
+    await page.goto("/admin/allowlist");
+    const row = allowlistCard(page).getByRole("listitem").filter({ hasText: email });
     await expect(row.locator(".ui-list-row__meta")).toHaveText("登録 2026/03/04");
   });
 });
@@ -506,26 +589,28 @@ test.describe("read states", () => {
     await allowlist(admin.userId, admin.email);
     let fail = true;
     await page.route("**/api/v1/admin/**", (route) => (fail && route.request().method() === "GET" ? route.fulfill({ status: 500, json: { error: { code: "internal", message: "x" } } }) : route.fallback()));
-    await page.goto("/admin");
-    const unavailable = page.locator("#main .ui-unavailable");
-    await expect(unavailable).toHaveCount(2);
-    fail = false;
-    // Each card retries its own list.
-    await unavailable.first().getByRole("button", { name: "再試行" }).click();
-    await expect(unavailable).toHaveCount(1);
-    await unavailable.first().getByRole("button", { name: "再試行" }).click();
-    await expect(unavailable).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "許可リスト" }).getByRole("list")).toBeVisible();
-    await expect(invitesCard(page).getByRole("list")).toBeVisible();
+    // Each section retries its own list.
+    for (const path of ["/admin/invites", "/admin/allowlist"]) {
+      fail = true;
+      await page.goto(path);
+      const unavailable = page.locator("#main .ui-unavailable");
+      await expect(unavailable, path).toHaveCount(1);
+      await expect(unavailable, path).toBeVisible();
+      fail = false;
+      await unavailable.getByRole("button", { name: "再試行" }).click();
+      await expect(unavailable, path).toHaveCount(0);
+      await expect(page.locator("#main .ui-card").getByRole("list"), path).toBeVisible();
+    }
   });
 
   test("empty lists show a heading; the way to create a link is the screen's primary, not a copy in the empty state", async ({ page, context }) => {
     await signIn(context);
     await page.route("**/api/v1/admin/invites", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { invites: [] } }) : route.fallback()));
     await page.route("**/api/v1/admin/allowlist", (route) => route.fulfill({ json: { accounts: [] } }));
-    await page.goto("/admin");
+    await page.goto("/admin/allowlist");
+    await expect(allowlistCard(page).getByRole("heading", { name: "登録済みのアカウントはありません" })).toBeVisible();
+    await page.goto("/admin/invites");
     await expect(invitesCard(page).getByRole("heading", { name: "招待リンクはまだありません" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "許可リスト" }).getByRole("heading", { name: "登録済みのアカウントはありません" })).toBeVisible();
     // FIX-27: the empty state does not repeat the floating 「招待リンクを発行」.
     await expect(invitesCard(page).getByRole("button", { name: "招待リンクを発行" })).toHaveCount(0);
     await page.locator("#main .ui-floating-action").getByText("招待リンクを発行").click();
@@ -539,12 +624,15 @@ test.describe("English", () => {
     await useEnglish(admin.userId);
     const email = uniqueEmail("en");
     const invite = await issueInvite(page, email);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings");
-    await page.locator("#main").getByRole("link", { name: "Admin", exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
-    await expect(page).toHaveTitle("Admin | Steadum");
-    await expect(page.getByRole("region", { name: "Invite links" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Allowlist" })).toBeVisible();
+    await page.locator(".ui-mobile-header__end").getByRole("link", { name: "Admin", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/invites$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invite links");
+    await expect(page).toHaveTitle("Invite links | Steadum");
+    await expect(page.getByRole("navigation", { name: "Admin sections" }).getByRole("link")).toHaveText(["Invites", "Allowlist"]);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator(".ui-sidebar__foot").getByRole("link", { name: "Admin", exact: true })).toHaveAttribute("aria-current", "true");
     const row = inviteRow(page, invite.id);
     await expect(row.locator(".ui-badge")).toHaveText("Active");
     await row.getByRole("button", { name: `Revoke the invite link for ${email}` }).click();
@@ -555,6 +643,10 @@ test.describe("English", () => {
     const shown = page.getByRole("dialog", { name: "Invite link created" });
     await expect(shown.getByLabel("Invite link", { exact: true })).toHaveValue(INVITE_LINK);
     await expect(shown.getByText("This link is shown only now")).toBeVisible();
+    await shown.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("navigation", { name: "Admin sections" }).getByRole("link", { name: "Allowlist" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Allowlist");
+    await expect(page).toHaveTitle("Allowlist | Steadum");
   });
 
   test("failed revokes and creates read in English, in their own words", async ({ page, context }) => {
@@ -562,7 +654,7 @@ test.describe("English", () => {
     await useEnglish(admin.userId);
     const email = uniqueEmail("en-fail");
     const invite = await issueInvite(page, email);
-    await page.goto("/admin");
+    await page.goto("/admin/invites");
     const row = inviteRow(page, invite.id);
     await page.route(`**/api/v1/admin/invites/${invite.id}`, (route) => route.abort("internetdisconnected"));
     await row.getByRole("button", { name: `Revoke the invite link for ${email}` }).click();

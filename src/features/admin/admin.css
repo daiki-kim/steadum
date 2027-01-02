@@ -1,9 +1,4 @@
-/* The admin screen (INV-3): the invites card above the allowlist; the lists take two columns from 1024px. */
-.admin-cards {
-  display: grid;
-  gap: 16px;
-}
-
+/* The invite dialog (INV-3): the address or the link, then the button row. */
 .admin-issue {
   display: grid;
   gap: 16px;

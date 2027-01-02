@@ -478,9 +478,14 @@ for (const size of WIDTHS) {
         }
         // Every invite state and a long address, fixed (INV-3).
         await fixLists(page);
-        await page.goto("/admin");
-        await expect(page.locator("#main .ui-list-row")).toHaveCount(7);
-        await snapshot(page, `admin-${size.name}-${locale}.png`);
+        // The console's two sections (DESIGN-9), each under its own area navigation.
+        await page.goto("/admin/invites");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(5);
+        await snapshot(page, `admin-invites-${size.name}-${locale}.png`);
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto("/admin/allowlist");
+        await expect(page.locator("#main .ui-list-row")).toHaveCount(2);
+        await snapshot(page, `admin-allowlist-${size.name}-${locale}.png`);
       });
     });
   }

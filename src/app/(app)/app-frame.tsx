@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getTimeZone } from "next-intl/server";
+import { getTimeZone, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { AppDataProvider } from "@/client/provider";
 import { UnsentChangesIndicator } from "@/client/unsent-changes-indicator";
 import { AreaHint, OnboardingGate, type IntroData } from "@/features/onboarding";
-import { getPageSession } from "@/server/auth";
+import { getPageSession, isAdminEmail } from "@/server/auth";
 import { loginPathFor } from "@/server/auth/page-session";
 import { getDb } from "@/server/db/client";
 import { safeError } from "@/server/http";
@@ -14,8 +14,7 @@ import type { OnboardingView } from "@/shared/onboarding";
 import { timeZoneChoices } from "@/shared/profile";
 import { todayIn } from "@/shared/time";
 import { FrameNoticeProvider } from "@/ui";
-import { AppShell } from "@/ui/shell/app-shell";
-import type { NavArea } from "@/ui/shell/nav";
+import { AppShell, type ChromeEntry } from "@/ui/shell/app-shell";
 import { ToastProvider } from "@/ui/toast";
 
 import { SessionUnavailable } from "./session-unavailable";
@@ -36,8 +35,10 @@ import { SessionUnavailable } from "./session-unavailable";
  * sees or resends another's unsent input. The unsent notice above every screen
  * reads it (spec 5.2).
  *
- * `currentArea`: the area a screen outside the five belongs to (the admin
- * screen, under Settings), marked current in the navigation.
+ * The admin console link (DESIGN-9, spec 4.4): built here, from the session,
+ * for the admin alone, with its word read on the server (the `admin` catalog
+ * never reaches another client), so no one else's page carries any of it.
+ * `inAdminConsole`: the console's layout marks the link current.
  *
  * First-run onboarding (spec 4.5, ONB-2): the user's stored state is read on
  * every load. While the intro is pending it is shown in place of the app
@@ -45,7 +46,7 @@ import { SessionUnavailable } from "./session-unavailable";
  * screen's notices, under its title row, until it is dismissed (`AreaHint`
  * through `FrameNoticeProvider`).
  */
-export async function AppFrame({ children, currentArea }: { children: ReactNode; currentArea?: NavArea }) {
+export async function AppFrame({ children, inAdminConsole = false }: { children: ReactNode; inAdminConsole?: boolean }) {
   const session = await getPageSession();
   if (session.state === "unavailable") return <SessionUnavailable />;
   if (session.state !== "active") redirect(loginPathFor(session));
@@ -58,11 +59,16 @@ export async function AppFrame({ children, currentArea }: { children: ReactNode;
   }
   // The profile step's zone list and today, only while the intro is to be shown.
   const intro: IntroData | null = onboarding.introPending ? { timeZones: timeZoneChoices(), today: todayIn(await getTimeZone()) } : null;
+  let adminEntry: ChromeEntry | null = null;
+  if (isAdminEmail(session.email)) {
+    const t = await getTranslations("admin");
+    adminEntry = { href: "/admin", label: t("entry"), current: inAdminConsole };
+  }
   return (
     <AppDataProvider key={session.userId} owner={session.userId}>
       <ToastProvider>
         <OnboardingGate view={onboarding} intro={intro}>
-          <AppShell currentArea={currentArea}>
+          <AppShell adminEntry={adminEntry}>
             <UnsentChangesIndicator />
             <FrameNoticeProvider notice={<AreaHint />}>{children}</FrameNoticeProvider>
           </AppShell>
