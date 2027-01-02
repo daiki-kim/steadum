@@ -203,9 +203,11 @@ test.describe("who can reach the admin console (spec 4.4, DESIGN-9)", () => {
       expect(loaded.scripts.length, path).toBeGreaterThan(3);
       expect(leaks(loaded), path).toEqual([]);
       await expect(page.locator('a[href^="/admin"]'), path).toHaveCount(0);
-      // The slots are there and empty: the top bar's right group holds nothing, the sidebar has no foot.
-      await expect(page.locator(".ui-mobile-header__end > *"), path).toHaveCount(0);
-      await expect(page.locator(".ui-sidebar__foot"), path).toHaveCount(0);
+      // The top bar's right group and the sidebar foot hold the news bell alone (NEWS-3).
+      await expect(page.locator(".ui-mobile-header__end > *"), path).toHaveCount(1);
+      await expect(page.locator(".ui-mobile-header__end > a[href='/news']"), path).toHaveCount(1);
+      await expect(page.locator(".ui-sidebar__foot a"), path).toHaveCount(1);
+      await expect(page.locator(".ui-sidebar__foot a[href='/news']"), path).toHaveCount(1);
     }
   });
 

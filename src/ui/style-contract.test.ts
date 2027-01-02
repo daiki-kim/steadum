@@ -1613,6 +1613,10 @@ const PRESS_PARTS: Record<string, Array<{ selector: string; property: "transform
   ],
   "sidebar items": [{ selector: ".ui-sidebar .ui-nav__link:active", property: "background" }],
   "bottom-navigation item": [{ selector: ".ui-bottom-nav .ui-nav__link:active .ui-nav__icon", property: "transform", value: "scale(0.9)" }],
+  // The admin shield and the news bell are the two top-bar icon links (DESIGN-9): one rule presses both.
+  "top-bar icon links": [{ selector: ".ui-chrome-nav__link:active .ui-nav__icon", property: "transform", value: "scale(0.9)" }],
+  "admin shield": [{ selector: ".ui-chrome-nav__link:active .ui-nav__icon", property: "transform", value: "scale(0.9)" }],
+  "news bell": [{ selector: ".ui-chrome-nav__link:active .ui-nav__icon", property: "transform", value: "scale(0.9)" }],
 };
 /** Press rules DESIGN.md asks for that no sheet has (`part: selector { property }`). */
 function missingPresses(list: { file: string; css: string }[]): string[] {
@@ -1952,6 +1956,39 @@ const localShadows = (list: { file: string; css: string }[]) =>
   ruleDeclarationsIn(list, `${VENDOR}box-shadow|text-shadow`)
     .filter((d) => d.value !== "none" && !layers(d.value).every((layer) => LINE.test(layer) || /^var\(--shadow-[a-z-]+\)$/.test(layer)))
     .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+
+/** DESIGN-9 (NEWS-3): the news dot appears and goes with no motion; any transition or animation on it, in any sheet. */
+function newsDotMotion(list: { file: string; css: string }[]): string[] {
+  return ruleDeclarationsIn(list, `${VENDOR}(?:transition|animation)(?:-[a-z-]+)?`)
+    .filter((d) => d.value !== "none" && layers(d.selector).some((part) => /\.ui-news-dot(?![\w-])/.test(part)))
+    .map((d) => `${at(d)} { ${d.property}: ${d.value} }`);
+}
+
+describe("the news dot does not animate (DESIGN-9, NEWS-3)", () => {
+  it("draws the dot in the primary green at the token size, with no transition or animation in any sheet", () => {
+    const own = ruleDeclarationsIn(sheets, "background|width|height").filter((d) => d.selector === ".ui-news-dot");
+    expect(own.map((d) => [d.property, d.value]).sort()).toEqual([
+      ["background", "var(--color-primary)"],
+      ["height", "var(--news-dot-size)"],
+      ["width", "var(--news-dot-size)"],
+    ]);
+    expect(tokens.get("--news-dot-size")).toBe("8px");
+    expect(newsDotMotion(sheets)).toEqual([]);
+  });
+
+  it("catches a transition, an animation and their vendor-prefixed and longhand forms on the dot, wherever it sits", () => {
+    for (const css of [
+      ".ui-news-dot { transition: opacity var(--motion-fast) var(--ease-out); }",
+      ".ui-chrome-nav__link .ui-news-dot { -webkit-animation: pulse var(--motion-base) infinite; }",
+      ".ui-sidebar .ui-news-dot, .x { animation-name: pulse; }",
+      ".ui-news-dot { -webkit-transition-property: transform; }",
+      "@media (prefers-reduced-motion: no-preference) { .ui-news-label .ui-news-dot { transition-duration: var(--motion-fast); } }",
+    ]) {
+      expect(newsDotMotion(one(css)), css).toHaveLength(1);
+    }
+    expect(newsDotMotion(one(".ui-news-dot { transition: none; } .ui-news-dotted { transition: color var(--motion-fast) linear; } .ui-news-label { transition: color var(--motion-fast) linear; }"))).toEqual([]);
+  });
+});
 
 describe("feature screens use only the v2 primitives (DESIGN-4)", () => {
   it("reads every feature stylesheet", () => {

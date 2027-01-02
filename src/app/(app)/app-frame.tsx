@@ -9,6 +9,7 @@ import { getPageSession, isAdminEmail } from "@/server/auth";
 import { loginPathFor } from "@/server/auth/page-session";
 import { getDb } from "@/server/db/client";
 import { safeError } from "@/server/http";
+import { unreadCount } from "@/server/news";
 import { readOnboarding } from "@/server/onboarding";
 import type { OnboardingView } from "@/shared/onboarding";
 import { timeZoneChoices } from "@/shared/profile";
@@ -40,6 +41,11 @@ import { SessionUnavailable } from "./session-unavailable";
  * never reaches another client), so no one else's page carries any of it.
  * `inAdminConsole`: the console's layout marks the link current.
  *
+ * The news bell's unread count (DESIGN-9, NEWS-3) is read here too, so the dot
+ * is right at first paint; a failed read is no count (no dot, the bell reads it
+ * again itself), never an error page. Not read while the intro is shown: the
+ * intro has no chrome.
+ *
  * First-run onboarding (spec 4.5, ONB-2): the user's stored state is read on
  * every load. While the intro is pending it is shown in place of the app
  * (`OnboardingGate`), and each area shows its first-visit hint in the
@@ -64,11 +70,12 @@ export async function AppFrame({ children, inAdminConsole = false }: { children:
     const t = await getTranslations("admin");
     adminEntry = { href: "/admin", label: t("entry"), current: inAdminConsole };
   }
+  const newsUnread = intro ? null : await readNewsUnread(session.userId);
   return (
     <AppDataProvider key={session.userId} owner={session.userId}>
       <ToastProvider>
         <OnboardingGate view={onboarding} intro={intro}>
-          <AppShell adminEntry={adminEntry}>
+          <AppShell adminEntry={adminEntry} newsUnread={newsUnread}>
             <UnsentChangesIndicator />
             <FrameNoticeProvider notice={<AreaHint />}>{children}</FrameNoticeProvider>
           </AppShell>
@@ -76,4 +83,14 @@ export async function AppFrame({ children, inAdminConsole = false }: { children:
       </ToastProvider>
     </AppDataProvider>
   );
+}
+
+/** The unread news count for the bell's first paint, or `null` when it cannot be read. */
+async function readNewsUnread(userId: string): Promise<number | null> {
+  try {
+    return await getDb().transaction((tx) => unreadCount(tx, userId, new Date()));
+  } catch (error) {
+    console.error("[news] unread count lookup failed", safeError(error));
+    return null;
+  }
 }

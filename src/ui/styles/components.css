@@ -276,6 +276,67 @@ textarea {
   background: var(--color-primary);
 }
 
+/* The news bell's unread dot (DESIGN-9): brand green on every area (the bell belongs to none), a shape
+   whose presence is the signal, never animated: it appears and goes with no transition. */
+.ui-news-dot {
+  display: block;
+  flex: none;
+  width: var(--news-dot-size);
+  height: var(--news-dot-size);
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+/* Top bar: over the bell's top right (centre at x 30, y 13 of the 44px box), in an opaque 2px ring of the
+   canvas so it never touches the stroke; absolutely placed, so nothing moves. */
+.ui-chrome-nav__link .ui-news-dot {
+  position: absolute;
+  top: calc(13px - var(--news-dot-size) / 2 - 2px);
+  left: calc(30px - var(--news-dot-size) / 2 - 2px);
+  box-sizing: content-box;
+  border: 2px solid var(--color-bg);
+}
+
+/* Sidebar row: the dot after the label, 8px apart, vertically centred. */
+.ui-news-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* TextBlocks (DESIGN-9 §3.6): news bodies and changelog notes, set as a document. */
+.ui-text-blocks {
+  max-width: 40em;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ui-text-blocks > p,
+.ui-text-blocks > ul {
+  margin: 0;
+}
+
+.ui-text-blocks > * + * {
+  margin-top: 8px;
+}
+
+.ui-text-blocks > ul {
+  padding-left: 1.25em;
+}
+
+/* Links: body text with the grey underline (DESIGN.md Links), same tab. */
+.ui-text-blocks a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: var(--color-link-underline);
+  text-underline-offset: 3px;
+}
+
+.ui-text-blocks a:hover {
+  text-decoration-color: currentColor;
+}
+
 /* Logo (BRAND-1, DESIGN.md Logo): the Calm Pulse mark beside the wordmark. Green only on the peak. */
 .ui-logo {
   display: inline-flex;

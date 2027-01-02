@@ -1,0 +1,36 @@
+/* /news (DESIGN-9 §3.2): articles in one card, split by a 1px line; read, not opened, so no row styling. */
+.news-article {
+  display: grid;
+  gap: 8px;
+  padding-block: 20px;
+}
+
+.news-article:first-child {
+  padding-top: 0;
+}
+
+.news-article:last-child {
+  padding-bottom: 0;
+}
+
+.news-article + .news-article {
+  border-top: 1px solid var(--color-line);
+}
+
+.news-article__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.news-article__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}

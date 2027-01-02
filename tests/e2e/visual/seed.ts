@@ -5,7 +5,7 @@ import postgres from "postgres";
 
 import { addDays, last53Weeks } from "../../../src/shared/time/local-date";
 import { expect } from "../fixtures";
-import { signIn } from "../support/login";
+import { signIn } from "./sign-in";
 
 /**
  * Fixed data of the visual snapshots (B-062). The browser clock is pinned to

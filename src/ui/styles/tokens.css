@@ -72,6 +72,8 @@
   --radius-panel: 10px;
   /* Status chips and dots only. */
   --radius-pill: 999px;
+  /* The news bell's unread dot (DESIGN-9): in --color-primary, 8.03:1 on --color-bg. */
+  --news-dot-size: 8px;
 
   /* Depth (DESIGN.md Tokens): faint dark drops, never a glow. Under a floating surface (the floating action, the
      phone's add bars, toasts); and the deeper one under a dialog or sheet, which sits over the scrim. */
