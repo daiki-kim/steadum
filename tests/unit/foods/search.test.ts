@@ -38,6 +38,22 @@ describe("normalizeSearch", () => {
     expect(normalizeSearch("")).toBe("");
   });
 
+  it("drops the accents of Latin letters, so 「consomme」 is 「consommé」 (FOOD-20)", () => {
+    expect(normalizeSearch("Vegetable consommé soup")).toBe("vegetableconsommesoup");
+    expect(normalizeSearch("Marrons glacés")).toBe("marronsglaces");
+    expect(normalizeSearch("CRÈME BRÛLÉE")).toBe("cremebrulee");
+    expect(normalizeSearch("Jalapeño, açaí")).toBe("jalapenoacai");
+    // A decomposed é (e, then the combining acute accent) folds the same as the composed one.
+    expect(normalizeSearch(`consomme${String.fromCharCode(0x301)}`)).toBe("consomme");
+  });
+
+  it("keeps kana voicing marks: only Latin letters lose their accents (が is not か, ぱ not は)", () => {
+    expect(normalizeSearch("がっこう")).toBe("がっこう");
+    expect(normalizeSearch("パン")).toBe("ぱん");
+    expect(normalizeSearch("ガ")).not.toBe(normalizeSearch("カ"));
+    expect(normalizeSearch("ﾊﾟﾝ")).toBe("ぱん");
+  });
+
   it("is idempotent over every name and alias of the catalog", () => {
     const texts = [
       ...catalogFoods.flatMap((food) => [food.name, food.nameEn]),
@@ -64,6 +80,11 @@ describe("spellSearch", () => {
 
   it("writes every long-vowel and wave-dash variant, and a run of them, as one ー", () => {
     for (const text of ["コーヒー", "ｺｰﾋｰ", "コ〜ヒ〜", "コ～ヒ～", "コ~ヒ~", "コーーヒー"]) expect(spellSearch(text), text).toBe("こーひー");
+  });
+
+  it("drops the accents of Latin letters like normalizeSearch (FOOD-20)", () => {
+    expect(spellSearch("Consommé")).toBe("consomme");
+    expect(spellSearch("ガーリック")).toBe("がーりっく");
   });
 
   it("folds and drops like normalizeSearch otherwise, and is idempotent", () => {
@@ -167,7 +188,7 @@ describe("searchParts", () => {
 
   it("lets a match from inside a kanji or katakana word cross a bracket only to a later word's end, so no 「ツナ」 runs from デーツ into なつめやし", () => {
     expect(searchParts("デーツ(なつめやし・乾)")).toEqual({
-      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/^乾|乾/",
+      parts: "^でつなつめやし乾|でつ/|でつ#なつめやし#|でつ#なつめやし乾#^なつめやし乾|なつめやし/|なつめやし*乾*^乾|乾/",
       inner: "|でつ|乾",
     });
   });
@@ -189,6 +210,13 @@ describe("searchPartsPatterns", () => {
     expect(searchPartsPatterns("すし")).toEqual({ parts: ["^すし", "す/し", "すし/", "す#し#"], inner: "すし" });
     // English is never inside a kanji or katakana word.
     expect(searchPartsPatterns("a")).toEqual({ parts: ["^a", "a/"], inner: null });
+    // Past a hiragana word's end into a later part only with HIRAGANA_CROSS_MIN letters before the cut (FOOD-20).
+    expect(searchPartsPatterns("あわび生").parts).toEqual(["^あわび生", "あ/わび生", "あわ/び生", "あわび/生", "あわび生/", "あ#わび生#", "あわ#び生#", "あわび#生#", "あわび*生*"]);
+    expect(searchPartsPatterns("くろあわび").parts.filter((pattern) => pattern.includes("*"))).toEqual(["くろあ*わび*", "くろあわ*び*"]);
+    // Only a hiragana head: no English, kanji or katakana one, and none shorter than three letters.
+    expect(searchPartsPatterns("cheese").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
+    expect(searchPartsPatterns("赤身まぐろ").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
+    expect(searchPartsPatterns("みか缶").parts.filter((pattern) => pattern.includes("*"))).toEqual([]);
   });
 });
 
@@ -208,6 +236,17 @@ describe("searchParts with searchPartsPatterns", () => {
     ["ポテトチップス(うすしお)", "チップス うすしお"],
     ["ライム(果汁・生)", "ム果汁"],
     ["Spinach, summer harvest, raw", "harvest raw"],
+    // Accented Latin words (FOOD-20): the accent is no word break, and a query with or without it finds the word.
+    ["Vegetable consommé soup", "consomme"],
+    ["Vegetable consommé soup", "consommé"],
+    ["Vegetable consommé soup", "consommé soup"],
+    ["Carrot, glacé", "glacé"],
+    ["Carrot, glacé", "glace"],
+    ["Marrons glacés (candied chestnuts)", "glacé"],
+    // A hiragana word's ending of three letters or more crosses to a later word's end like a kanji one (FOOD-20).
+    ["あわび(くろあわび・生)", "あわび 生"],
+    ["なつみかん(缶詰)", "みかん缶詰"],
+    ["めばちまぐろ(赤身・生)", "まぐろ赤身"],
   ])("finds %s for 「%s」: from a word's start over the bracket, or from inside a kanji or katakana word to a later word's end", (term, query) => {
     expect(partsMatch(term, query)).toBe(true);
   });
@@ -229,6 +268,16 @@ describe("searchParts with searchPartsPatterns", () => {
     // A word of one hiragana letter (cut off by と, or after a kanji) does not start a crossing match.
     ["ししとう(油いため)", "う油"],
     ["松前漬け(しょうゆ漬)", "けし"],
+    // Letters inside an accented Latin word that do not reach its end (FOOD-20): the é is a letter of the word.
+    // A hiragana word's ending shorter than three letters still does not cross (FOOD-20).
+    ["あわび(くろあわび・生)", "わび 生"],
+    ["めばちまぐろ(赤身・生)", "ろ赤身"],
+    // Nor does a three-letter hiragana ending run on over a later word's start only.
+    ["なつみかん(缶詰)", "みかん缶"],
+    ["Carrot, glacé", "ac"],
+    ["Marrons glacés (candied chestnuts)", "ac"],
+    ["Vegetable consommé soup", "omm"],
+    ["Vegetable consommé soup", "onsomm soup"],
   ])("does not find %s for 「%s」: only a kanji or katakana word's ending, or a word's start longer than one letter, runs on past its part", (term, query) => {
     expect(partsMatch(term, query)).toBe(false);
   });

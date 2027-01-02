@@ -41,11 +41,19 @@ export function spellSearch(text: string): string {
   return fold(text).replace(LONG_VOWELS, "ー").replace(DROPPED_BUT_LONG_VOWEL, "").replace(LONG_VOWELS, "ー");
 }
 
-/** NFKC, lower case and katakana → hiragana: what both forms share. */
+/** A Latin letter outside ASCII (é, ñ, ç, ø): it may carry an accent. */
+const ACCENTED_LATIN = /(?![a-z])\p{Script=Latin}/gu;
+const MARKS = /\p{M}/gu;
+
+/**
+ * NFKC, lower case, katakana → hiragana, and Latin letters without their accents (FOOD-20: 「consomme」 finds
+ * consommé): what both forms share. Only Latin letters lose their marks: the voicing of が or ぱ stays.
+ */
 function fold(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
+    .replace(ACCENTED_LATIN, (c) => c.normalize("NFD").replace(MARKS, ""))
     .replace(KATAKANA, (c) => String.fromCharCode(c.charCodeAt(0) - KANA_OFFSET));
 }
 
@@ -57,6 +65,9 @@ const SEPARATOR = /^[\p{P}\p{S}\p{Z}\p{C}\p{M}]$/u;
 const LATIN = /^[\p{Script=Latin}0-9]$/u;
 
 type Script = "hiragana" | "particle" | "katakana" | "kanji" | "latin" | "other";
+
+/** How many of a hiragana word's last letters a match must hold to cross into a later part of the name (FOOD-20). */
+export const HIRAGANA_CROSS_MIN = 3;
 
 /**
  * The particles that join two words in a dish name (じゃがいも|の|ポタージュ, じゃがいも|と|玉ねぎ): words of their own.
@@ -87,15 +98,17 @@ function scriptOf(c: string): Script {
  *   (「むね肉 皮なし」 in 鶏むね肉(皮なし・生));
  * - start inside any word when it runs at least to that word's end, a plural s aside, so it is the word's last
  *   part (かけ|そば, ゆで|たまご, sword|fish, soy|beans), and then run on to the end of the part; from a kanji
- *   or katakana word also past it, over brackets and marks, to the end of a later word (「チキン プレーン」 in
- *   サラダチキン(プレーン), but no 「ツナ」 in デーツ(なつめやし), whose な is only the start of a word). A hiragana
- *   or English ending never crosses: 「ラー油」 is not in にら(油いため), 「straw」 not in 「Spinach, harvest, raw」;
+ *   or katakana word, or from HIRAGANA_CROSS_MIN or more letters of a hiragana word, also past it, over brackets
+ *   and marks, to the end of a later word (「チキン プレーン」 in サラダチキン(プレーン), 「みかん缶詰」 in なつみかん(缶詰),
+ *   but no 「ツナ」 in デーツ(なつめやし), whose な is only the start of a word). A shorter hiragana or any English
+ *   ending never crosses: 「ラー油」 is not in にら(油いため), 「straw」 not in 「Spinach, harvest, raw」;
  * - lie anywhere inside a kanji or katakana word (鶏卵 has 卵, チキンカレーライス has カレー: compounds).
  *
  * Stored as two texts, `normalizeSearch` form, matched with plain `strpos` (`searchPartsPatterns`). `parts` holds
  * for each word `^<word and all after it>`, `|<word>/<rest of its part>` (a plural s moves to the rest) and
- * `|<word>#<after it, up to a later word's end>#` for each later word of a kanji or katakana word; `inner` holds
- * `|<word>` for each kanji or katakana word. `^`, `|`, `/` and `#` never occur in a normalized text.
+ * `|<word>#<after it, up to a later word's end>#` for each later word of a kanji or katakana word (`*` in place of
+ * `#` for a hiragana word of HIRAGANA_CROSS_MIN letters or more); `inner` holds `|<word>` for each kanji or
+ * katakana word. `^`, `|`, `/`, `#` and `*` never occur in a normalized text.
  */
 export function searchParts(text: string): { parts: string; inner: string } {
   const chars = [...text.normalize("NFKC").toLowerCase()];
@@ -132,12 +145,16 @@ export function searchParts(text: string): { parts: string; inner: string } {
     const crosses = script === "kanji" || script === "katakana" || wordEnd - start > 1;
     add(parts, `^${normalized(start, crosses ? chars.length : partEnd)}`);
     add(parts, `|${word}/${normalized(mustEnd, partEnd)}`);
-    // Past its part only from a kanji or katakana word, where a match may lie anywhere (`inner`): a hiragana or
-    // English ending is too often a few letters of another word (にら + 油 for 「ラー油」, harvest + raw for 「straw」).
-    if (script !== "kanji" && script !== "katakana") continue;
-    add(inner, `|${word}`);
+    // Past its part from a kanji or katakana word, where a match may lie anywhere (`inner`), and from the last
+    // HIRAGANA_CROSS_MIN letters or more of a hiragana word (FOOD-20: くろ|あわび(生), なつ|みかん(缶詰)). A shorter
+    // hiragana or any English ending is too often a few letters of another word (にら + 油 for 「ラー油」, harvest +
+    // raw for 「straw」).
+    const compound = script === "kanji" || script === "katakana";
+    if (!compound && !(script === "hiragana" && [...word].length >= HIRAGANA_CROSS_MIN)) continue;
+    if (compound) add(inner, `|${word}`);
+    const mark = compound ? "#" : "*";
     for (const later of words) {
-      if (later[3] > partEnd) add(parts, `|${word}#${normalized(wordEnd, later[1])}#`);
+      if (later[3] > partEnd) add(parts, `|${word}${mark}${normalized(wordEnd, later[1])}${mark}`);
     }
   }
   return { parts: parts.join(""), inner: inner.join("") };
@@ -146,7 +163,8 @@ export function searchParts(text: string): { parts: string; inner: string } {
 /**
  * What a normalized query `q` is looked for in a term's `searchParts` (FOOD-19): in `parts`, `^<q>` (from a
  * word's start), `<head>/<tail>` for each split with a non-empty head (from inside a word, past its end, within
- * its part) and `<head>#<tail>#` for each split with both non-empty (past its part, to a later word's end); in
+ * its part), `<head>#<tail>#` for each split with both non-empty (past its part, to a later word's end) and
+ * `<head>*<tail>*` for each split with a head of HIRAGANA_CROSS_MIN hiragana letters or more (the same from a hiragana word); in
  * `inner`, `q` itself, only when it holds a kanji or kana (`inner` holds nothing else).
  */
 export function searchPartsPatterns(q: string): { parts: string[]; inner: string | null } {
@@ -154,7 +172,11 @@ export function searchPartsPatterns(q: string): { parts: string[]; inner: string
   const split = (j: number, mark: string) => `${chars.slice(0, j).join("")}${mark}${chars.slice(j).join("")}`;
   const within = chars.map((_, j) => split(j + 1, "/"));
   const across = chars.slice(1).map((_, j) => `${split(j + 1, "#")}#`);
-  return { parts: [`^${q}`, ...within, ...across], inner: /^[a-z0-9]*$/u.test(q) ? null : q };
+  // Only a head of hiragana letters can be a hiragana word's ending.
+  const hiraganaHead = chars.findIndex((c) => !/^[ぁ-ゖ]$/u.test(c));
+  const headMax = hiraganaHead === -1 ? chars.length - 1 : Math.min(hiraganaHead, chars.length - 1);
+  const acrossHiragana = Array.from({ length: Math.max(0, headMax - HIRAGANA_CROSS_MIN + 1) }, (_, j) => `${split(j + HIRAGANA_CROSS_MIN, "*")}*`);
+  return { parts: [`^${q}`, ...within, ...across, ...acrossHiragana], inner: /^[a-z0-9]*$/u.test(q) ? null : q };
 }
 
 /**

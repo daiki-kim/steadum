@@ -480,6 +480,41 @@ describe("words, not letters (FOOD-19)", () => {
   });
 });
 
+describe("accents and hiragana word endings (FOOD-20)", () => {
+  it.each([
+    ["consomme", "野菜のコンソメスープ"],
+    ["consommé", "野菜のコンソメスープ"],
+    ["glace", "にんじん(グラッセ)"],
+    ["glacé", "マロングラッセ"],
+  ])("「%s」 finds %s: a query with or without the accent finds the accented English name", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  it("「ac」 does not list the glacé foods: the é is a letter of the word, not its end", async () => {
+    const names = await searchNames(await createOwner(), "ac");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => name.includes("グラッセ")), names.join(",")).toEqual([]);
+  });
+
+  // FOOD-19 review: queries that start inside a hiragana word of a drafted name and run into its bracket.
+  it.each([
+    ["あわび 生", "あわび(くろあわび・生)"],
+    ["あわび 生", "あわび(まだかあわび・生)"],
+    ["あわび 生", "あわび(めがいあわび・生)"],
+    ["まぐろ赤身", "めばちまぐろ(赤身・生)"],
+    ["みかん缶詰", "なつみかん(缶詰)"],
+    ["さばふらい", "まさば(フライ)"],
+    ["とうびし 生", "ひし(とうびし・生)"],
+  ])("「%s」 finds %s", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  it("「わび 生」 does not list the abalones: two letters of a hiragana word do not cross its bracket", async () => {
+    const names = await searchNames(await createOwner(), "わび 生");
+    expect(names.filter((name) => name.startsWith("あわび(")), names.join(",")).toEqual([]);
+  });
+});
+
 describe("recent use in the list (FOOD-12)", () => {
   // 05:00 UTC on 2026-06-11 is still 2026-06-10 in the owner's zone (America/Los_Angeles), while it is
   // already 2026-06-11 in UTC and on a host in Asia/Tokyo: a window from either of those dates starts a day late.
