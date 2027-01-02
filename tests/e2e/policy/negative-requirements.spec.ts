@@ -467,10 +467,13 @@ test.describe("15-1 / 15-5 policy text", () => {
 test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: the admin screen and API", () => {
   const CONTROLS =
     'button, a[href], input, select, textarea, summary, [contenteditable="true"], [role="button"], [role="link"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="tab"]';
-  /** Every control the admin console offers (DESIGN-9): its sections, create an invite link, revoke one. Anything else is reported. */
+  /**
+   * Every control the admin console offers (DESIGN-9): its sections, create an invite link, revoke one, and the
+   * news form's fields (NEWS-2: its title, body, 下書き / 公開 and the create). Anything else is reported.
+   */
   const ADMIN_CONTROLS = {
-    ja: [/^招待$/, /^許可リスト$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/],
-    en: [/^Invites$/, /^Allowlist$/, /^Create invite link$/, /^Revoke the invite link for .+$/],
+    ja: [/^招待$/, /^許可リスト$/, /^お知らせ$/, /^招待リンクを発行$/, /^.+の招待リンクを取り消す$/, /^←?お知らせ一覧へ戻る$/, /^タイトル$/, /^本文$/, /^タイトル\(任意\)$/, /^本文\(任意\)$/, /^下書き$/, /^公開$/, /^公開日$/, /^公開時刻$/, /^作成する$/],
+    en: [/^Invites$/, /^Allowlist$/, /^News$/, /^Create invite link$/, /^Revoke the invite link for .+$/, /^←?Back to news$/, /^Title$/, /^Body$/, /^Title \(optional\)$/, /^Body \(optional\)$/, /^Draft$/, /^Publish$/, /^Publish date$/, /^Publish time$/, /^Create$/],
   } as const;
   const COPY = {
     ja: { admin: "管理", planted: { suspend: "利用停止", add: "管理者を追加" } },
@@ -516,6 +519,13 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
     await plant?.();
     const allowlistRow = await controlsIn(row);
     const all = await controlsIn(page.locator("#main"));
+    // The news form (NEWS-2), 公開 chosen so its time fields show too: the rows of the news list are titles only.
+    await page.goto("/admin/news/new");
+    await expect(page.locator("#main form")).toBeVisible();
+    await page.locator('#main [role="radio"]').nth(1).click();
+    await expect(page.locator('#main input[type="time"]')).toBeVisible();
+    all.push(...(await controlsIn(page.locator("#main"))));
+    // Last, so the dialog audit below starts on it.
     await page.goto("/admin/invites");
     await expect(page.locator(`[data-invite-id="${inviteId}"]`)).toBeVisible();
     await mainText(page);
@@ -598,7 +608,7 @@ test.describe("4.4-2 / 4.4-14 no adding or changing the admin, no suspension: th
 
   test("the screens and API routes the admin area serves are the ones audited here (a new one fails until it is checked)", () => {
     // The console's sections are the screens audited above (/admin only redirects to the first); the PAGES probed below must stay unserved.
-    expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin", "/admin/allowlist", "/admin/invites"]);
+    expect(servedRoutes("admin", "page.tsx")).toEqual(["/admin", "/admin/allowlist", "/admin/invites", "/admin/news", "/admin/news/[id]", "/admin/news/new"]);
     // The allowlist is read-only (GET only, probed below); invites are created and revoked, never turned into admins.
     // News (NEWS-1) is written and deleted, never about accounts; its methods are pinned in tests/integration/admin/no-admin-change.test.ts.
     expect(servedRoutes(join("api", "v1", "admin"), "route.ts")).toEqual([
