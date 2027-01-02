@@ -7,7 +7,7 @@ import { nutrientSources } from "@/server/db/tables/meals";
 import { catalogId, mextSlug } from "@/server/db/seed";
 import { foodRoutes, listFoods } from "@/server/foods";
 import { FOOD_LIST_LIMIT_MAX } from "@/shared/foods";
-import { normalizeSearch, spellSearch } from "@/shared/search";
+import { normalizeSearch, searchParts, spellSearch } from "@/shared/search";
 
 import { closeTestDb, getTestDb, testDatabaseUrl } from "../../support/db";
 import { call, createOwner, testAuth } from "../http/support";
@@ -124,8 +124,15 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
             .values({ ownerId: null, catalogSlug: `test-${normalizeSearch(name)}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
             .returning({ id: foods.id });
           await tx.insert(foodSearchTerms).values([
-            { foodId: row!.id, term: name, normalized: normalizeSearch(name), spelled: spellSearch(name), kind: "name" },
-            ...aliases.map((alias) => ({ foodId: row!.id, term: alias, normalized: normalizeSearch(alias), spelled: spellSearch(alias), kind: aliasKind })),
+            { foodId: row!.id, term: name, normalized: normalizeSearch(name), spelled: spellSearch(name), ...searchParts(name), kind: "name" },
+            ...aliases.map((alias) => ({
+              foodId: row!.id,
+              term: alias,
+              normalized: normalizeSearch(alias),
+              spelled: spellSearch(alias),
+              ...searchParts(alias),
+              kind: aliasKind,
+            })),
           ]);
           return row!.id;
         };
@@ -139,6 +146,41 @@ describe("GET /api/v1/foods?q= (FOOD-12)", () => {
         const insideOfficial = await common(`${tok.slice(0, 3)}`, [`こまつな${tok}は`], "official");
         const found = (await listFoods(tx, owner, { q: tok })).items.map((food) => food.id);
         throw new Rollback([found, [exact, prefix, substring, insideOfficial]]);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Rollback) return error.value;
+        throw error;
+      });
+    expect(ids[0]).toEqual(ids[1]);
+  });
+
+  it("ranks a drafted name's prefix before a prefix of the table's 別名, over the name's length (FOOD-19)", async () => {
+    const owner = await createOwner();
+    const tok = token();
+    const ids = await db
+      .transaction(async (tx) => {
+        const common = async (name: string, alias?: string) => {
+          const values = { name, nameEn: name, kind: "ingredient" as const, baseUnit: "g" as const, ...CORE };
+          const [row] = await tx
+            .insert(foods)
+            .values({ ownerId: null, catalogSlug: `test-${tok}-${normalizeSearch(name)}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
+            .returning({ id: foods.id });
+          const term = (text: string, kind: "name" | "official_alias") => ({
+            foodId: row!.id,
+            term: text,
+            normalized: normalizeSearch(text),
+            spelled: spellSearch(text),
+            ...searchParts(text),
+            kind,
+          });
+          await tx.insert(foodSearchTerms).values([term(name, "name"), ...(alias ? [term(alias, "official_alias")] : [])]);
+          return row!.id;
+        };
+        // The 別名's food has the shorter name, so only the rank puts the drafted name first (このしろ's つなし for ツナ).
+        const byAlias = await common("zz", `${tok}x`);
+        const byName = await common(`${tok}xxxxxx`);
+        const found = (await listFoods(tx, owner, { q: tok })).items.map((food) => food.id);
+        throw new Rollback([found, [byName, byAlias]]);
       })
       .catch((error: unknown) => {
         if (error instanceof Rollback) return error.value;
@@ -323,6 +365,118 @@ describe("fish names (FOOD-13)", () => {
     const names = await searchNames(await createOwner(), "ツナ");
     const komatsuna = names.findIndex((name) => name.startsWith("小松菜"));
     expect(komatsuna).toBeGreaterThan(names.findLastIndex((name) => name.includes("ツナ")));
+  });
+});
+
+describe("words, not letters (FOOD-19)", () => {
+  // A substring match starts where a word of the name starts, or inside a word only as its last part
+  // (かけ|そば, sword|fish); the table's own wording matches by its start after the drafted names do.
+  it("「ツナ」 lists no このしろ in the top 3: its 別名 つなし starts with つな, but that is the table's wording", async () => {
+    const names = await searchNames(await createOwner(), "ツナ");
+    expect(names.slice(0, 3).every((name) => name.includes("ツナ")), names.join(",")).toBe(true);
+    const konoshiro = names.indexOf("このしろ(生)");
+    // Still found, after every food that has ツナ at the start of one of its names.
+    expect(konoshiro, names.join(",")).toBeGreaterThan(names.findLastIndex((name) => name.startsWith("ツナ")));
+  });
+
+  it("「ツナ」 does not match デーツ(なつめやし): the letters straddle a bracket", async () => {
+    const names = await searchNames(await createOwner(), "ツナ");
+    expect(names.filter((name) => name.startsWith("デーツ"))).toEqual([]);
+  });
+
+  it("「ツナ」 still finds a food through any substring of the table's wording or a reading, after every drafted-name match", async () => {
+    // DESIGN.md: official names, 別名 and readings keep plain substring matching, ranked last (7):
+    // ナタデココ by its official 「ココナッツ　ナタデココ」, 小松菜 by こまつな.
+    const names = await searchNames(await createOwner(), "ツナ");
+    const lastDrafted = names.findLastIndex((name) => name.includes("ツナ"));
+    for (const name of ["ナタデココ", "小松菜(生)"]) {
+      expect(names.indexOf(name), name).toBeGreaterThan(lastDrafted);
+    }
+  });
+
+  it("「egg」 does not match なす (eggplant), and 「eggp」 still does", async () => {
+    const owner = await createOwner();
+    const names = await searchNames(owner, "egg");
+    expect(names[0]).toBe("鶏卵(全卵・生)");
+    expect(names.filter((name) => name.includes("なす")), names.join(",")).toEqual([]);
+    expect(await searchNames(owner, "eggp")).toContain("なす(生)");
+  });
+
+  it("keeps an English term that has the word outside the compound too (「Egg and eggplant」 for 「egg」)", async () => {
+    const owner = await createOwner();
+    const tok = token();
+    const ids = await db
+      .transaction(async (tx) => {
+        const common = async (nameEn: string) => {
+          const name = `${tok}-${normalizeSearch(nameEn)}`;
+          const values = { name, nameEn, kind: "ingredient" as const, baseUnit: "g" as const, ...CORE };
+          const [row] = await tx
+            .insert(foods)
+            .values({ ownerId: null, catalogSlug: `test-${name}`, origin: "typical", searchKey: normalizeSearch(name), ...nutrientSources(values, "typical"), ...values })
+            .returning({ id: foods.id });
+          await tx.insert(foodSearchTerms).values({ foodId: row!.id, term: nameEn, normalized: normalizeSearch(nameEn), spelled: spellSearch(nameEn), ...searchParts(nameEn), kind: "en" });
+          return row!.id;
+        };
+        const both = await common(`Egg and eggplant ${tok}`);
+        const compoundOnly = await common(`Eggplant ${tok}`);
+        const found = (await listFoods(tx, owner, { q: "egg", limit: FOOD_LIST_LIMIT_MAX })).items.map((food) => food.id);
+        throw new Rollback([found.filter((id) => id === both || id === compoundOnly), [both]]);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Rollback) return error.value;
+        throw error;
+      });
+    expect(ids[0]).toEqual(ids[1]);
+  });
+
+  it.each([
+    ["むね肉 皮なし", "鶏むね肉(皮なし・生)"],
+    ["全卵 生", "鶏卵(全卵・生)"],
+    ["チキン プレーン", "サラダチキン(プレーン)"],
+    ["チップス うすしお", "ポテトチップス(うすしお)"],
+  ])("「%s」 finds %s: a match runs on over the bracket part of the name", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
+  });
+
+  it.each([
+    ["thigh", "スイートチョコレート(カカオ増量)"],
+    ["ラー油", "にら(油いため)"],
+  ])("「%s」 does not list %s: an English or hiragana word's ending does not run on over a bracket or comma", async (q, name) => {
+    const names = await searchNames(await createOwner(), q);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names, names.join(",")).not.toContain(name);
+  });
+
+  it("「ham」 does not list ハンバーグ (hamburg steak), and 「hamburg」 still does", async () => {
+    const owner = await createOwner();
+    const names = await searchNames(owner, "ham");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => name.startsWith("ハンバーグ")), names.join(",")).toEqual([]);
+    expect(await searchNames(owner, "hamburg")).toContain("ハンバーグ(合いびき)");
+  });
+
+  it("「tea」 does not match steamed foods: the letters sit inside a word", async () => {
+    const names = await searchNames(await createOwner(), "tea");
+    expect(names).not.toContain("肉まん");
+    expect(names.length).toBeGreaterThan(0);
+  });
+
+  it("「すし」 does not match ポテトチップス(うすしお), while 「しお」 (the word's last part) does", async () => {
+    const owner = await createOwner();
+    expect(await searchNames(owner, "すし")).not.toContain("ポテトチップス(うすしお)");
+    expect(await searchNames(owner, "しお")).toContain("ポテトチップス(うすしお)");
+  });
+
+  it.each([
+    ["そば", "ざるそば"],
+    ["うどん", "きつねうどん"],
+    ["カレー", "チキンカレーライス"],
+    ["かれー", "チキンカレーライス"],
+    ["いも", "じゃがいものポタージュ"],
+    ["fish", "めかじき(生)"],
+    ["bean", "納豆"],
+  ])("「%s」 still finds %s (the end of a word, or inside a katakana compound)", async (q, name) => {
+    expect(await searchNames(await createOwner(), q)).toContain(name);
   });
 });
 

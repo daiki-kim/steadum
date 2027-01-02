@@ -219,7 +219,7 @@ function DishComponents({ food }: { food: Food }) {
           ))}
         </ul>
       ) : null}
-      <p className="fd-source">{t("note")}</p>
+      <p className="fd-source fd-components__note">{t("note")}</p>
     </>
   );
 }

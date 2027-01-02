@@ -6,7 +6,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 
 import * as schema from "./schema";
-import { normalizeSearch, spellSearch } from "@/shared/search";
+import { normalizeSearch, searchParts, spellSearch } from "@/shared/search";
 
 import { dishComponents, exercises, foodSearchTerms, foodServings, foodSources, foods } from "./schema";
 import { NUTRIENT_SOURCE_KEYS, nutrientSources } from "./tables/meals";
@@ -339,7 +339,9 @@ export function catalogSearchTermRows(data: SeedData = defaultSeedData): (typeof
       const normalized = normalizeSearch(searched);
       if (normalized === "" || seen.has(normalized)) continue;
       seen.add(normalized);
-      terms.push({ foodId: row.id!, term: term.trim(), normalized, spelled: spellSearch(searched), kind });
+      // Only the drafted names match by their words (FOOD-19); the table's names and readings match any substring.
+      const { parts, inner } = kind === "name" || kind === "alias" || kind === "en" ? searchParts(term) : { parts: "", inner: "" };
+      terms.push({ foodId: row.id!, term: term.trim(), normalized, spelled: spellSearch(searched), parts, inner, kind });
     }
     return terms;
   });
@@ -430,7 +432,7 @@ async function seedSearchTerms(tx: SeedTx, rows: (typeof foodSearchTerms.$inferI
     await tx
       .insert(foodSearchTerms)
       .values(chunk)
-      .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "spelled", "kind"]) });
+      .onConflictDoUpdate({ target: [foodSearchTerms.foodId, foodSearchTerms.normalized], ...upsertSet(foodSearchTerms, ["term", "spelled", "parts", "inner", "kind"]) });
   }
   const keep = rows.map((row) => `${row.foodId} ${row.normalized}`);
   // One array parameter, not one per term (about 4,000 of them).

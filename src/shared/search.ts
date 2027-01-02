@@ -48,3 +48,131 @@ function fold(text: string): string {
     .toLowerCase()
     .replace(KATAKANA, (c) => String.fromCharCode(c.charCodeAt(0) - KANA_OFFSET));
 }
+
+/** Long-vowel and iteration marks: they continue the word they follow and never start one. */
+const CONTINUES = /^[ー〜~々ゝゞヽヾ]$/u;
+/** Punctuation, symbols, spaces and the like: they end a part of a term (the long-vowel mark is a letter here). */
+const SEPARATOR = /^[\p{P}\p{S}\p{Z}\p{C}\p{M}]$/u;
+/** English letters and digits, accented ones too (the é of consommé and glacés does not cut a word). */
+const LATIN = /^[\p{Script=Latin}0-9]$/u;
+
+type Script = "hiragana" | "particle" | "katakana" | "kanji" | "latin" | "other";
+
+/**
+ * The particles that join two words in a dish name (じゃがいも|の|ポタージュ, じゃがいも|と|玉ねぎ): words of their own.
+ * Every hiragana 「の」 and 「と」 counts, inside a word too (こ|の|しろ, さ|と|う, たけ|の|こ): telling the particle
+ * apart needs a dictionary, and the cut only adds places where a match may start (「のしろ」 finds このしろ).
+ */
+const PARTICLES = /^[のと]$/u;
+
+function scriptOf(c: string): Script {
+  if (PARTICLES.test(c)) return "particle";
+  if (/^[ぁ-ゖ]$/u.test(c)) return "hiragana";
+  if (/^[ァ-ヺ]$/u.test(c)) return "katakana";
+  if (/^\p{Script=Han}$/u.test(c)) return "kanji";
+  if (LATIN.test(c)) return "latin";
+  return "other";
+}
+
+/**
+ * Where inside `text` a substring match may start, and how far it must run (FOOD-19), so a query matches
+ * the words of a name, not letters that straddle two of them: 「すし」 is not in 「ポテトチップス(うすしお)」
+ * (う|すし|お), 「tea」 not in 「steamed」, 「ツナ」 not in 「デーツ(なつめやし)」.
+ *
+ * A term is cut into parts at brackets, commas and other marks (a space only between two English words
+ * does not cut, so 「whiterice」 still runs on in 「Cooked white rice」), and each part into words where the
+ * script changes, the particles 「の」「と」 being words of their own (ポテトチップス is one katakana word;
+ * 鶏|むね|肉, じゃがいも|の|ポタージュ). A match may
+ * - start at a word's start, anywhere, and run on to the end of the term, over brackets and marks
+ *   (「むね肉 皮なし」 in 鶏むね肉(皮なし・生));
+ * - start inside any word when it runs at least to that word's end, a plural s aside, so it is the word's last
+ *   part (かけ|そば, ゆで|たまご, sword|fish, soy|beans), and then run on to the end of the part; from a kanji
+ *   or katakana word also past it, over brackets and marks, to the end of a later word (「チキン プレーン」 in
+ *   サラダチキン(プレーン), but no 「ツナ」 in デーツ(なつめやし), whose な is only the start of a word). A hiragana
+ *   or English ending never crosses: 「ラー油」 is not in にら(油いため), 「straw」 not in 「Spinach, harvest, raw」;
+ * - lie anywhere inside a kanji or katakana word (鶏卵 has 卵, チキンカレーライス has カレー: compounds).
+ *
+ * Stored as two texts, `normalizeSearch` form, matched with plain `strpos` (`searchPartsPatterns`). `parts` holds
+ * for each word `^<word and all after it>`, `|<word>/<rest of its part>` (a plural s moves to the rest) and
+ * `|<word>#<after it, up to a later word's end>#` for each later word of a kanji or katakana word; `inner` holds
+ * `|<word>` for each kanji or katakana word. `^`, `|`, `/` and `#` never occur in a normalized text.
+ */
+export function searchParts(text: string): { parts: string; inner: string } {
+  const chars = [...text.normalize("NFKC").toLowerCase()];
+  const normalized = (from: number, to: number) => normalizeSearch(chars.slice(from, to).join(""));
+  // Every word of the term: [start, end, script, end of its part].
+  const words: [number, number, Script, number][] = [];
+  let at = 0;
+  while (at < chars.length) {
+    while (at < chars.length && SEPARATOR.test(chars[at]!)) at++;
+    let end = at;
+    while (end < chars.length && (!SEPARATOR.test(chars[end]!) || (chars[end] === " " && LATIN.test(chars[end - 1] ?? "") && LATIN.test(chars[end + 1] ?? "")))) end++;
+    // The part's words, a space starting a new English word.
+    let last: [number, number, Script, number] | undefined;
+    for (let i = at; i < end; i++) {
+      const c = chars[i]!;
+      if (c === " ") continue;
+      const script = CONTINUES.test(c) && last ? last[2] : scriptOf(c);
+      if (last && last[1] === i && last[2] === script) last[1] = i + 1;
+      else words.push((last = [i, i + 1, script, end]));
+    }
+    at = end;
+  }
+  const parts: string[] = [];
+  const inner: string[] = [];
+  const add = (list: string[], entry: string) => {
+    if (!list.includes(entry)) list.push(entry);
+  };
+  for (const [start, wordEnd, script, partEnd] of words) {
+    // A plural s need not be typed: the word ends before it, and the s runs on with the rest.
+    const mustEnd = script === "latin" && chars[wordEnd - 1] === "s" && wordEnd - start > 1 ? wordEnd - 1 : wordEnd;
+    const word = normalized(start, mustEnd);
+    if (word === "") continue;
+    // A single hiragana or English letter (the け of 漬け, the う cut off by と in ししとう) runs only to its part's end.
+    const crosses = script === "kanji" || script === "katakana" || wordEnd - start > 1;
+    add(parts, `^${normalized(start, crosses ? chars.length : partEnd)}`);
+    add(parts, `|${word}/${normalized(mustEnd, partEnd)}`);
+    // Past its part only from a kanji or katakana word, where a match may lie anywhere (`inner`): a hiragana or
+    // English ending is too often a few letters of another word (にら + 油 for 「ラー油」, harvest + raw for 「straw」).
+    if (script !== "kanji" && script !== "katakana") continue;
+    add(inner, `|${word}`);
+    for (const later of words) {
+      if (later[3] > partEnd) add(parts, `|${word}#${normalized(wordEnd, later[1])}#`);
+    }
+  }
+  return { parts: parts.join(""), inner: inner.join("") };
+}
+
+/**
+ * What a normalized query `q` is looked for in a term's `searchParts` (FOOD-19): in `parts`, `^<q>` (from a
+ * word's start), `<head>/<tail>` for each split with a non-empty head (from inside a word, past its end, within
+ * its part) and `<head>#<tail>#` for each split with both non-empty (past its part, to a later word's end); in
+ * `inner`, `q` itself, only when it holds a kanji or kana (`inner` holds nothing else).
+ */
+export function searchPartsPatterns(q: string): { parts: string[]; inner: string | null } {
+  const chars = [...q];
+  const split = (j: number, mark: string) => `${chars.slice(0, j).join("")}${mark}${chars.slice(j).join("")}`;
+  const within = chars.map((_, j) => split(j + 1, "/"));
+  const across = chars.slice(1).map((_, j) => `${split(j + 1, "#")}#`);
+  return { parts: [`^${q}`, ...within, ...across], inner: /^[a-z0-9]*$/u.test(q) ? null : q };
+}
+
+/**
+ * English compound words whose first (or last) word names another food, by that word (FOOD-19): a search
+ * for the word alone does not find them, so 「egg」 does not list eggplant (なす) and 「ham」 no hamburg (or
+ * hamburger) steak. Reviewed by hand; a compound that is a kind of its word (soybeans, cornflakes, meatballs,
+ * swordfish, watermelon for 「melon」) is not listed. `normalizeSearch` form.
+ */
+export const ENGLISH_COMPOUNDS: Readonly<Record<string, readonly string[]>> = {
+  apple: ["pineapple"],
+  butter: ["butterbur", "butterfish", "butterhead"],
+  egg: ["eggplant"],
+  grape: ["grapefruit"],
+  ham: ["hamburg"],
+  horse: ["horseradish"],
+  jelly: ["jellyfish"],
+  oat: ["goat"],
+  pea: ["peanut"],
+  pine: ["pineapple"],
+  water: ["watercress", "watermelon"],
+};

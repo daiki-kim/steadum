@@ -321,7 +321,7 @@ for (const size of WIDTHS) {
         const response = await page.request.get(`/api/v1/foods?q=${encodeURIComponent("親子丼")}`);
         const { items } = (await response.json()) as { items: { id: string; name: string; origin: string }[] };
         const dish = items.find((food) => food.origin === "recipe" && food.name === "親子丼")!;
-        const logged = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: dish.id, localDate: DAY, meal: "dinner", quantity: 430 } });
+        const logged = await page.request.post("/api/v1/food-entries", { headers: headers(), data: { foodId: dish.id, localDate: DAY, meal: "dinner", quantity: 500 } });
         expect(logged.status()).toBe(201);
         await page.goto("/meals");
         await expect(page.locator("li.ml-entry .ui-list-row__badges")).toHaveCount(1);
