@@ -196,9 +196,16 @@
 .fd-components {
   display: grid;
   gap: 6px;
+  /* A reading width (FOOD-19): at 1280px the grams would otherwise sit a card's width away from their names. */
+  max-width: 28rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The 目安 line under the list: apart from the last ingredient, and the section gap before the next heading. */
+.fd-components__note {
+  margin: 8px 0 16px;
 }
 
 .fd-component {

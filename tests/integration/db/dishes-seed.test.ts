@@ -52,10 +52,10 @@ describe("recipe dishes in the common catalog (FOOD-16)", () => {
   it("hold per 100 g the sum of their components, as summed by hand for three dishes", async () => {
     // tests/unit/foods/dishes.test.ts shows each sum: カレーライス (250 g rice, 200 g beef curry, 450 g),
     // 卵かけごはん (150 g rice, 50 g egg, 5 g soy sauce, 205 g), 冷奴 (150 g silken tofu, 3 g green onion,
-    // 2 g ginger, 0.5 g bonito flakes, 5 g soy sauce, 160.5 g).
+    // 2 g ginger, 0.5 g bonito flakes, 5 g soy sauce, 161 g: whole grams since FOOD-19).
     expect(await valuesOf(CURRY_RICE)).toEqual({ calories: 139.56, proteinG: 2.456, fatG: 4.167, carbG: 24.211, sugarG: 22.978, fiberG: 1.233, saltG: 0.756 });
     expect(await valuesOf(TKG)).toEqual({ calories: 150.63, proteinG: 4.993, fatG: 2.707, carbG: 27.437, sugarG: 26.339, fiberG: 1.098, saltG: 0.451 });
-    expect(await valuesOf(HIYAYAKKO)).toEqual({ calories: 56.61, proteinG: 5.476, fatG: 3.29, carbG: 2.32, sugarG: 1.393, fiberG: 0.927, saltG: 0.455 });
+    expect(await valuesOf(HIYAYAKKO)).toEqual({ calories: 56.44, proteinG: 5.459, fatG: 3.28, carbG: 2.313, sugarG: 1.389, fiberG: 0.924, saltG: 0.454 });
     const [sources] = await db.select({ calories: foods.caloriesSrc, sugar: foods.sugarSrc, salt: foods.saltSrc }).from(foods).where(eq(foods.id, CURRY_RICE));
     expect(sources).toEqual({ calories: "recipe", sugar: "recipe", salt: "recipe" });
   });

@@ -126,7 +126,7 @@ const valid = () => ({
       reading: "たまごかけごはん",
       aliasesEn: ["TKG"],
       portion: { label: "1杯", labelEn: "1 bowl" },
-      grams: 200.5,
+      grams: 201,
       components: [
         { food: "rice-cooked", grams: 150 },
         { food: "egg", grams: 50.5 },
@@ -178,6 +178,15 @@ describe("validateDishes (FOOD-16)", () => {
     // Water added (soups: the highest real ratio is about 3.5) stays under 4 times; past it is a typing mistake.
     expect(total(1800)).toEqual([]);
     expect(total(1800.001)).toEqual(["$.dishes[0] (dish-curry-rice).grams: 1800.001 g is more than 4 times its components' 450 g"]);
+  });
+
+  it("needs the cooked weight in whole grams: the portion reads 「約 314 g」, not a weighed 313.6 g (FOOD-19)", () => {
+    const total = (grams: unknown) => validateDishes(withDish(0, (d) => (d.grams = grams)), CONTEXT);
+    expect(total(450.5)).toEqual(["$.dishes[0] (dish-curry-rice).grams: 450.5 g is not a whole number of grams"]);
+    expect(total(449.999)).toEqual(["$.dishes[0] (dish-curry-rice).grams: 449.999 g is not a whole number of grams"]);
+    expect(total(451)).toEqual([]);
+    // A component keeps its decimals (0.5 g of salt).
+    expect(validateDishes(withDish(0, (d) => ((d.components as Entry[])[0]!.grams = 250.5)), CONTEXT)).toEqual([]);
   });
 
   it("needs a dish- slug and names no other common food or dish has, compared as searches compare them", () => {
@@ -236,6 +245,29 @@ describe("the committed dishes (FOOD-16)", () => {
         dish.components.map((component, position) => ({ dishFoodId: row.id, foodId: catalogId("food", component.food), grams: component.grams, position })),
       );
     }
+  });
+
+  it("give 梅茶漬け a whole number of grams (FOOD-19)", () => {
+    const dish = dishesData.dishes.find((entry) => entry.slug === "dish-ume-chazuke")!;
+    expect(Number.isInteger(dish.grams), String(dish.grams)).toBe(true);
+  });
+
+  // FOOD-19: the rice bowls topped with a group 18 food (the tables' 親子丼の具, 牛飯の具, 八宝菜, 麻婆豆腐) carry
+  // a bowl's worth of it, so salt per bowl is in the common range for a 丼 (2 to 4.5 g), not 1.6 to 1.8 g.
+  it.each([
+    ["dish-oyakodon", "mext-18030"],
+    ["dish-gyudon", "mext-18031"],
+    ["dish-chukadon", "mext-18048"],
+    ["dish-mabo-don", "mext-18049"],
+  ])("give %s a bowl's worth of %s: 200–300 g, 2–4.5 g salt per bowl", (slug, topping) => {
+    const dish = dishesData.dishes.find((entry) => entry.slug === slug)!;
+    const grams = dish.components.find((component) => component.food === topping)!.grams;
+    expect(grams).toBeGreaterThanOrEqual(200);
+    expect(grams).toBeLessThanOrEqual(300);
+    const row = catalogFoodRows().find((food) => food.catalogSlug === slug)!;
+    const salt = (Number(row.saltG) * dish.grams) / 100;
+    expect(salt, String(salt)).toBeGreaterThanOrEqual(2);
+    expect(salt, String(salt)).toBeLessThanOrEqual(4.5);
   });
 
   it("include a dish whose component lacks 糖質 as a dish without 糖質 (味噌汁(大根と油揚げ): 油揚げ has none)", () => {

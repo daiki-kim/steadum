@@ -11,7 +11,7 @@ import { entryRow } from "../meals/support";
  * its page lists what it is made of and says its values are Steadum's
  * estimate, and an entry logged from it shows 「目安」 on the day screen (kept
  * after a reload: the server stores the mark). Against the production build
- * and the seeded dishes (親子丼: 1杯 430 g, 250 g ごはん + 180 g 親子丼の具).
+ * and the seeded dishes (親子丼: 1杯 500 g, 250 g ごはん + 250 g 親子丼の具, FOOD-19).
  */
 
 const headers = () => ({ origin: process.env.E2E_BASE_URL!, "Idempotency-Key": randomUUID() });
@@ -27,7 +27,7 @@ const TEXT = {
     food: "親子丼",
     select: "親子丼を選ぶ",
     chosen: "選んだ食品",
-    chip: "1杯 約 430 g",
+    chip: "1杯 約 500 g",
     save: "朝食に記録する",
     meal: "朝食",
     dish: "料理",
@@ -46,7 +46,7 @@ const TEXT = {
     food: "Oyakodon (chicken and egg rice bowl)",
     select: "Choose Oyakodon (chicken and egg rice bowl)",
     chosen: "Chosen food",
-    chip: "1 bowl about 430 g",
+    chip: "1 bowl about 500 g",
     save: "Log to Breakfast",
     meal: "Breakfast",
     dish: "Dish",
@@ -90,8 +90,8 @@ for (const width of [320, 344, 360, 390, 1280]) {
         const badges = row.locator(".ui-list-row__badges");
         await expect(badges).toHaveText(`${TEXT[locale].dish}${TEXT[locale].estimate}`);
         await expect(badges).toBeVisible();
-        // Its portion reads 約, and its per-100 kcal is an estimate at the usual precision (133, not 132.98).
-        await expect(row.locator(".ui-list-row__meta")).toHaveText(locale === "ja" ? ["1杯 約 430 g 572 kcal", "100g あたり 133 kcal"] : ["1 bowl about 430 g 572 kcal", "Per 100 g 133 kcal"]);
+        // Its portion reads 約, and its per-100 kcal is an estimate at the usual precision (129, not 128.5).
+        await expect(row.locator(".ui-list-row__meta")).toHaveText(locale === "ja" ? ["1杯 約 500 g 643 kcal", "100g あたり 129 kcal"] : ["1 bowl about 500 g 643 kcal", "Per 100 g 129 kcal"]);
         await expectNoOverflow(page, dialog);
         if (width === 320 || width === 390 || width === 1280) await dialog.screenshot({ path: `test-results/FOOD-16-search-${locale}-${width}.png` });
 
@@ -126,17 +126,25 @@ for (const width of [320, 344, 360, 390, 1280]) {
         await expect(components.getByRole("listitem")).toHaveCount(2);
         await expect(components.getByRole("listitem").nth(0)).toHaveText(`${TEXT[locale].rice}250 g`);
         if (TEXT[locale].topping) await expect(components.getByRole("listitem").nth(1)).toContainText(TEXT[locale].topping!);
-        await expect(components.getByRole("listitem").nth(1)).toContainText("180 g");
+        await expect(components.getByRole("listitem").nth(1)).toContainText("250 g");
         // One line per ingredient: the grams sit on the name's line, at the row's right edge.
         const first = components.getByRole("listitem").nth(0);
         const [row, label, grams] = await Promise.all([first.boundingBox(), first.locator(".fd-component__name").boundingBox(), first.locator(".fd-component__grams").boundingBox()]);
         expect(Math.abs(label!.y + label!.height - (grams!.y + grams!.height))).toBeLessThan(2);
         expect(Math.abs(row!.x + row!.width - (grams!.x + grams!.width))).toBeLessThan(1);
         expect(row!.height).toBeLessThan(2 * grams!.height);
-        await expect(page.getByText(TEXT[locale].note, { exact: true })).toBeVisible();
-        // An estimate is shown at the usual precision (133 kcal), not to the computed decimals (132.98).
-        await expect(page.locator('.fd-nutrients [data-nutrient="calories"] .fd-value')).toHaveText("133 kcal");
-        await expect(page.locator('.fd-nutrients [data-nutrient="fatG"] .fd-value')).toHaveText("2.4 g");
+        const note = page.getByText(TEXT[locale].note, { exact: true });
+        await expect(note).toBeVisible();
+        // FOOD-19: a reading width for the list at 1280px (the grams stay near their names), the card's width
+        // on a phone, and space between the last ingredient and the 目安 line.
+        const heading = page.getByRole("heading", { level: 3, name: TEXT[locale].components, exact: true });
+        const [list, noteBox, column] = await Promise.all([components.boundingBox(), note.boundingBox(), heading.boundingBox()]);
+        if (width === 1280) expect(list!.width).toBeLessThanOrEqual(28 * 16 + 0.5);
+        else expect(Math.abs(list!.width - column!.width)).toBeLessThan(1);
+        expect(noteBox!.y - (list!.y + list!.height)).toBeGreaterThanOrEqual(8 - 0.5);
+        // An estimate is shown at the usual precision (129 kcal), not to the computed decimals (128.5).
+        await expect(page.locator('.fd-nutrients [data-nutrient="calories"] .fd-value')).toHaveText("129 kcal");
+        await expect(page.locator('.fd-nutrients [data-nutrient="fatG"] .fd-value')).toHaveText("2.8 g");
         // The kind row names the dish, like its badge.
         const kind = page.locator(".fd-details > div", { has: page.getByText(TEXT[locale].kind, { exact: true }) }).locator("dd");
         await expect(kind).toHaveText(TEXT[locale].dish);
