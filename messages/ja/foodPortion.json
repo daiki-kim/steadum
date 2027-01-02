@@ -1,0 +1,7 @@
+{
+  "amount": "約 {quantity} {unit}",
+  "row": "{label} 約 {quantity} {unit} {calories} kcal",
+  "rowNoData": "{label} 約 {quantity} {unit}",
+  "chip": "{label} 約 {quantity} {unit}",
+  "pending": "{name} 約 {quantity} {unit}(未保存)"
+}

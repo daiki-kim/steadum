@@ -15,7 +15,7 @@ const RICE: Nutrients = { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, 
 const NO_SOURCES: NutrientSources = { calories: null, proteinG: null, fatG: null, carbG: null, sugarG: null, fiberG: null, saltG: null };
 
 function entry(id: string, basis: Nutrients): FoodEntry {
-  return { ...scaleNutrients(basis, 100), id, localDate: "2026-06-10", meal: "lunch", foodId: null, name: id, nameEn: null, unit: "g", quantity: 100, basis, sources: NO_SOURCES, version: 1 };
+  return { ...scaleNutrients(basis, 100), id, localDate: "2026-06-10", meal: "lunch", foodId: null, name: id, nameEn: null, unit: "g", quantity: 100, basis, sources: NO_SOURCES, portionEstimate: false, version: 1 };
 }
 
 function day(entries: FoodEntry[]): FoodDay {

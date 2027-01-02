@@ -38,7 +38,7 @@ const food: Food = {
   sugarG: null,
   fiberG: null,
   saltG: 1.2,
-  servings: [{ id: "s1", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }],
+  servings: [{ id: "s1", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110, provenance: "estimate" }],
   common: true,
   archived: false,
   version: 1,

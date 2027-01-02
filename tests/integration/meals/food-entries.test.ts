@@ -133,6 +133,8 @@ describe("POST /api/v1/food-entries", () => {
       saltG: 0,
       basis: { calories: 156, proteinG: 2.5, fatG: 0.3, carbG: 37.1, sugarG: 35.6, fiberG: 1.5, saltG: 0 },
       sources: { calories: "table", proteinG: "table", fatG: "table", carbG: "table", sugarG: "derived", fiberG: "table", saltG: "table" },
+      // Typed, not taken from an estimated portion (FOOD-14).
+      portionEstimate: false,
       version: 1,
     });
     const row = await storedEntry((res.json as unknown as Entry).id);

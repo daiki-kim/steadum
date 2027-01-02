@@ -1,0 +1,7 @@
+{
+  "amount": "about {quantity} {unit}",
+  "row": "{label} about {quantity} {unit} {calories} kcal",
+  "rowNoData": "{label} about {quantity} {unit}",
+  "chip": "{label} about {quantity} {unit}",
+  "pending": "{name} about {quantity} {unit} (not saved)"
+}

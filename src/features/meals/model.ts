@@ -65,8 +65,11 @@ export function entryAsFood(entry: FoodEntry, live: (Pick<Food, "servings" | "co
   };
 }
 
-/** What a correction can change (spec 7.4): amount, slot and day. */
-export type Correction = { quantity: number; meal: Meal; localDate: string };
+/**
+ * What a correction can change (spec 7.4): amount, slot and day; `servingId` is the candidate a new amount
+ * came from (FOOD-14), so the server can mark an estimated portion's grams.
+ */
+export type Correction = { quantity: number; meal: Meal; localDate: string; servingId?: string };
 
 export function correctionOf(entry: FoodEntry): Correction {
   return { quantity: entry.quantity, meal: entry.meal, localDate: entry.localDate };
@@ -75,7 +78,10 @@ export function correctionOf(entry: FoodEntry): Correction {
 /** `PATCH /api/v1/food-entries/[id]`: the version and the changed values only; `null` when nothing changed. */
 export function correctionBody(entry: FoodEntry, correction: Correction): ({ version: number } & Partial<Correction>) | null {
   const changes: Partial<Correction> = {};
-  if (correction.quantity !== entry.quantity) changes.quantity = correction.quantity;
+  if (correction.quantity !== entry.quantity) {
+    changes.quantity = correction.quantity;
+    if (correction.servingId !== undefined) changes.servingId = correction.servingId;
+  }
   if (correction.meal !== entry.meal) changes.meal = correction.meal;
   if (correction.localDate !== entry.localDate) changes.localDate = correction.localDate;
   return Object.keys(changes).length === 0 ? null : { version: entry.version, ...changes };

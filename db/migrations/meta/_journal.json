@@ -78,6 +78,13 @@
       "when": 1798849046868,
       "tag": "0010_food_search_spelled",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798852901467,
+      "tag": "0011_entry_portion_estimate",
+      "breakpoints": true
     }
   ]
 }

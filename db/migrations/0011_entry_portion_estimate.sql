@@ -1,0 +1,1 @@
+ALTER TABLE "food_entries" ADD COLUMN "portion_estimate" boolean DEFAULT false NOT NULL;

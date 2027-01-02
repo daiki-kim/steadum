@@ -35,7 +35,7 @@ function ownedBy(ownerId: string, id: string): SQL {
 }
 
 function presentServing(row: ServingRow): FoodServing {
-  return { id: row.id, kind: row.kind, label: row.label, labelEn: row.labelEn, quantity: row.quantity };
+  return { id: row.id, kind: row.kind, label: row.label, labelEn: row.labelEn, quantity: row.quantity, provenance: row.provenance };
 }
 
 function present(row: FoodRow, servings: ServingRow[]): Food {

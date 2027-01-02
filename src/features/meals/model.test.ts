@@ -26,6 +26,7 @@ const entry: FoodEntry = {
   quantity: 110,
   basis: { calories: 105, proteinG: 23.8, fatG: 1.2, carbG: 0.3, sugarG: null, fiberG: null, saltG: 1.2 },
   sources: { calories: "typical", proteinG: "typical", fatG: "typical", carbG: "typical", sugarG: null, fiberG: null, saltG: "typical" },
+  portionEstimate: false,
   calories: 115.5,
   proteinG: 26.18,
   fatG: 1.32,
@@ -61,7 +62,7 @@ describe("progressOf", () => {
 
 describe("entryAsFood", () => {
   it("is the logged snapshot: per-100 basis, name and unit, with the live food's candidates when known", () => {
-    const food = entryAsFood(entry, { common: true, servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110 }] });
+    const food = entryAsFood(entry, { common: true, servings: [{ id: "pack", kind: "package", label: "1袋", labelEn: "1 pack", quantity: 110, provenance: "estimate" }] });
     expect(food).toMatchObject({ name: entry.name, nameEn: entry.nameEn, baseUnit: "g", common: true, ...entry.basis });
     expect(food.servings).toHaveLength(1);
     expect(entryAsFood(entry)).toMatchObject({ servings: [], common: false });
@@ -86,6 +87,13 @@ describe("correctionBody", () => {
 
   it("is null when nothing changed", () => {
     expect(correctionBody(entry, { quantity: 110, meal: "lunch", localDate: "2026-06-10" })).toBeNull();
+  });
+
+  it("names the candidate a new amount came from, and no candidate without a new amount (FOOD-14)", () => {
+    expect(correctionBody(entry, { quantity: 200, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, quantity: 200, servingId: "pack" });
+    // The server takes a candidate only with an amount (the same amount would be no change).
+    expect(correctionBody(entry, { quantity: 110, meal: "dinner", localDate: "2026-06-10", servingId: "pack" })).toEqual({ version: 3, meal: "dinner" });
+    expect(correctionBody(entry, { quantity: 110, meal: "lunch", localDate: "2026-06-10", servingId: "pack" })).toBeNull();
   });
 });
 

@@ -21,14 +21,17 @@ const meal = z.enum(MEALS);
 /**
  * `POST /api/v1/food-entries`. The client converts a chosen conversion
  * candidate to g/ml itself (spec 7.3: the converted amount stays adjustable),
- * so only the amount is sent. Unknown keys (nutrients, names) are a 422: the
- * snapshot always comes from the food row.
+ * so the amount is what is logged; `servingId` names the candidate the amount
+ * came from, only so an estimated portion's grams are marked as an estimate
+ * (FOOD-14). Unknown keys (nutrients, names) are a 422: the snapshot always
+ * comes from the food and candidate rows.
  */
 export const createEntrySchema = z.strictObject({
   foodId: idParam,
   localDate,
   meal,
   quantity,
+  servingId: idParam.optional(),
 });
 export type CreateEntry = z.output<typeof createEntrySchema>;
 
@@ -37,12 +40,19 @@ export type CreateEntry = z.output<typeof createEntrySchema>;
  * value; none of them can be cleared. The food cannot be swapped (delete and
  * log again).
  */
-export const updateEntrySchema = z.strictObject({
-  version: versionField,
-  localDate: localDate.optional(),
-  meal: meal.optional(),
-  quantity: quantity.optional(),
-});
+export const updateEntrySchema = z
+  .strictObject({
+    version: versionField,
+    localDate: localDate.optional(),
+    meal: meal.optional(),
+    quantity: quantity.optional(),
+    /** The candidate a new `quantity` came from (FOOD-14); meaningless without one. */
+    servingId: idParam.optional(),
+  })
+  .refine((body) => body.servingId === undefined || body.quantity !== undefined, {
+    path: ["servingId"],
+    error: "Must come with quantity.",
+  });
 export type UpdateEntry = z.output<typeof updateEntrySchema>;
 
 /** `/api/v1/food-days/[date]`: an impossible date is a 404 like any malformed path id. */

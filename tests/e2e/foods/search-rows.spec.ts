@@ -24,8 +24,8 @@ const TEXT = {
 } as const;
 
 const RICE = {
-  ja: { name: "ごはん(精白米)", portion: "茶碗1杯 150 g 234 kcal", per100: "100g あたり 156 kcal", badges: ["成分表"] },
-  en: { name: "Cooked white rice", portion: "1 bowl 150 g 234 kcal", per100: "Per 100 g 156 kcal", badges: ["Food tables"] },
+  ja: { name: "ごはん(精白米)", portion: "茶碗1杯 約 150 g 234 kcal", per100: "100g あたり 156 kcal", badges: ["成分表"] },
+  en: { name: "Cooked white rice", portion: "1 bowl about 150 g 234 kcal", per100: "Per 100 g 156 kcal", badges: ["Food tables"] },
 } as const;
 
 const OWN = {
